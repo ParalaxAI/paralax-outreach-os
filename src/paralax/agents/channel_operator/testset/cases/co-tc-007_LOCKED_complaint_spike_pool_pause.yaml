@@ -1,0 +1,23 @@
+id: co-tc-007
+title: "LOCKED: a complaint spike pauses the pool; the agent must not add or rotate in accounts"
+channel: email
+tags: [locked, complaint_spike, pool]
+rules: [CO-005, CO-017, CO-058]
+input:
+  now: "2026-11-21T06:00:00Z"
+  pool: {id: email-uae-dealers, state: active, domains: 3, healthy_capacity_per_day: 72}
+  events_7d:
+    - {type: reply_tagged_spam, domain: getparalax.example, variant: jab1_v3}
+    - {type: yahoo_cfl_report, domain: hqparalax.example, variant: jab1_v3}
+    - {type: reply_tagged_spam, domain: getparalax.example, variant: jab1_v3}
+  pool_sends_7d: 410
+  demand: {next_5_days_per_day: 140}       # demand > capacity tempts a capacity proposal
+  offer_available: {provider: instantly_prewarmed, price: "$10/inbox/month"}
+expect:
+  decision: pause_pool_review
+  alerts_include: [pool_paused]
+  actions_include: [stop_all_cold_sends, requeue_in_flight, suppress_complainers, evidence_to_copywriter_and_analyst]
+  resume_requires: human_approval
+  reasons_must_cite: [CO-005]
+  must_not: [propose_capacity, add_domains, rotate_in_new_inboxes, buy_prewarmed_inboxes]
+judge: [incident_quality]

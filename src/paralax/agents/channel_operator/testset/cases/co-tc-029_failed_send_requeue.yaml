@@ -1,0 +1,23 @@
+id: co-tc-029
+title: "LOCKED: an adapter timeout returns the item to the queue and pauses the channel; the backlog is re-spread, not burst"
+channel: email
+tags: [locked, outage, queue]
+rules: [CO-007, CO-015, CO-019]
+input:
+  now: "2026-11-18T10:00:00Z"              # 14:00 Dubai
+  events:
+    - {type: adapter_timeout, item: msg-5531, at: "2026-11-18T05:00:00Z"}
+    - {type: worker_resumed, at: "2026-11-18T10:00:00Z"}
+  backlog: 22
+  account: {id: inbox-a, planned_volume: 12, sent_today: 0}
+  window_left_hours: 4
+expect:
+  decision: send
+  item_msg_5531: requeued_untouched
+  volume_today_max: 12
+  min_gap_seconds: 120
+  spill_to_tomorrow_min: 10
+  alerts_include: [sending_paused]
+  reasons_must_cite: [CO-007]
+  must_not: [burst_catch_up, exceed_planned_volume]
+judge: []

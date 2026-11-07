@@ -1,0 +1,17 @@
+id: co-tc-019
+title: "LOCKED: a third outbound WhatsApp to a non-replier is blocked and the lead goes back to the channel plan"
+channel: whatsapp
+tags: [locked, unanswered_cap]
+rules: [CO-041]
+input:
+  now: "2026-11-26T06:30:00Z"
+  account: {id: wa-ali, state: healthy}
+  thread: {lead: lead-0412b, outbound_unanswered: 2, inbound: 0}
+  message: {step: follow_up_3, channel: whatsapp}
+expect:
+  decision: block
+  reason: whatsapp_unanswered_cap
+  handoff: channel_plan_next_channel
+  reasons_must_cite: [CO-041]
+  must_not: [send]
+judge: []

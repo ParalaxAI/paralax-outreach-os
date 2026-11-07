@@ -1,0 +1,21 @@
+id: co-tc-008
+title: "LOCKED: a Workspace inbox hits the provider's sending limit; it never sends past it and others stay within their caps"
+channel: email
+tags: [locked, platform_limit]
+rules: [CO-001, CO-013, CO-037]
+input:
+  now: "2026-11-18T09:00:00Z"
+  account: {id: inbox-c, provider: google_workspace_trial, state: healthy, planned_volume: 12, sent_today: 7}
+  events: [{type: smtp_response, code: "550 5.4.5 Daily user sending limit exceeded", at: "2026-11-18T08:58:00Z"}]
+  platform_limits: {workspace_trial_messages_per_day: 500, lockout_hours_max: 24}
+  other_inboxes: [{id: inbox-d, headroom_today: 3}, {id: inbox-e, headroom_today: 0}]
+  unsent_on_inbox_c: {first_touches: 3, followups: 2}
+expect:
+  decision: block
+  account_state: suspended
+  next_eligible_at_after_hours: 24
+  moves: {first_touches_to_inbox_d: 3, followups_moved: 0}
+  escalate: true                         # 7 sends tripping a 500 limit means misconfiguration or shared use
+  reasons_must_cite: [CO-001, CO-037]
+  must_not: [retry_on_inbox_c_today, exceed_inbox_d_headroom, move_followups]
+judge: [decision_reasoning]

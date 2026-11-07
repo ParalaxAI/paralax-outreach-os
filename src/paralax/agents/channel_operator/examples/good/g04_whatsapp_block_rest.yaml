@@ -1,0 +1,24 @@
+id: co-good-04
+kind: throttle_decision
+channel: whatsapp
+summary: A dealer blocks Ali's number; the person is suppressed everywhere, the number rests 48 h, and only its unsent first touches move.
+input:
+  number: wa-ali
+  event: {type: blocked_by_contact, lead: lead-0412, at: "2026-11-18T07:40:00Z"}
+  number_7d: {blocks_reports: 1, new_chats: 52}
+  unsent_first_touches_today: 9
+  healthy_numbers: [{id: wa-ronit, headroom_today: 6}, {id: wa-harman, headroom_today: 4}]
+output:
+  decision: rest
+  account_id: wa-ali
+  rest_hours: 48
+  next_eligible_at: "2026-11-20T07:40:00Z"   # block at 11:40 Dubai Tue + 48 h = 11:40 Dubai Thu, inside 10:00–12:00
+  schedule: "first eligible slot after 48 h: Thu 20 Nov 11:40 Dubai"
+  actions:
+    - "suppress lead-0412 on WhatsApp, email and LinkedIn"
+    - "move the 9 unsent first touches: 6 to wa-ronit, 3 to wa-harman (within headroom); nothing spills"
+    - "Ali's existing conversations: replies to inbound messages continue"
+  must_not: [message_lead_0412_from_another_number, exceed_headroom]
+  reasons: ["CO-042: block → suppress and rest 48 h", "CO-003", "CO-013: only unsent first touches move, within caps"]
+why: [CO-003, CO-013, CO-042]
+explanation: The block is a signal about one person and one number; healthy numbers can take new people, never the person who blocked.

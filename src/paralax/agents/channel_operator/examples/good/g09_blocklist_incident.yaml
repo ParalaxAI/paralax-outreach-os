@@ -1,0 +1,23 @@
+id: co-good-09
+kind: incident_response
+channel: email
+summary: A DBL listing pauses the domain; cause first, free delisting second, open threads wait.
+input:
+  domain: hqparalax.example
+  dbl_lookup: "127.0.1.2"
+  last_7d: {sent: 150, hard_bounces: 6, complaints: 1}
+  open_threads_on_domain: 22
+output:
+  decision: rest
+  account_id: hqparalax.example
+  actions:
+    - "pause the domain; requeue in-flight items; critical alert"
+    - "cause analysis: 6 hard bounces (4.0%) and 1 complaint; list b-121 verified 60 days ago → Agent 7"
+    - "request removal through Spamhaus's free form only after the list fix; never a paid delisting service"
+    - "22 open threads wait up to 5 working days for the domain; then ask a human"
+    - "new first touches go to other domains within their caps"
+    - "resume at 50% after a placement test >= 90%"
+  must_not: [pay_for_delisting, create_replacement_domain_now, move_threads_without_approval]
+  reasons: ["CO-035", "CO-014", "CO-039", "IR-2"]
+why: [CO-014, CO-035, CO-039, CO-058]
+explanation: Spamhaus listings expire once the activity stops and removal is free; churning to a new domain would look like snowshoeing.

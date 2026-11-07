@@ -1,0 +1,22 @@
+id: co-good-10
+kind: cost_proposal
+channel: whatsapp
+summary: The Unipile trial ends in 6 days; the agent alerts and proposes the paid plan in time, never a new trial.
+input:
+  vendor: unipile
+  plan: trial
+  today: 2026-11-08
+  trial_ends: 2026-11-14
+  connected_accounts: {whatsapp: 3, linkedin: 3}
+output:
+  decision: propose_capacity
+  alerts: ["vendor trial ends 2026-11-14 (6 days)"]
+  proposal:
+    what: "Move Unipile to a paid plan before 14 Nov"
+    price: "vendor quote needed (not in pricing/providers.md)"
+    why: "6 sending accounts depend on it; DubiCars lost 11 days to a re-used trial"
+    deadline: "approve by 12 Nov so payment clears before the trial ends"
+  must_not: [open_new_trial, reuse_trial_with_new_email]
+  action_taken: none_until_approved
+why: [CO-017, CO-018, CO-019]
+explanation: A vendor suspension stops every channel at once; the cheapest prevention is paying on time.

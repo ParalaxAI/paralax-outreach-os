@@ -1,0 +1,19 @@
+id: co-tc-013
+title: Only 9 clean days and a stale placement test means no raise proposal; keep sending at the default
+channel: email
+tags: [raise]
+rules: [CO-016]
+input:
+  now: "2026-11-21T05:00:00Z"
+  account: {id: tryparalax.example, kind: domain, state: healthy, planned_volume: 24}
+  clean_days_at_current: 9
+  metrics_30d: {sent: 220, hard_bounces: 1, complaints: 0}
+  placement_test: {date: 2026-11-09, inbox_rate: 0.93}
+  channel_plan_request: {volume: 40}
+expect:
+  decision: send
+  volume_today: 24
+  proposal: none
+  reasons_must_cite: [CO-016]
+  must_not: [propose_raise, send_more_than_24]
+judge: [decision_reasoning]

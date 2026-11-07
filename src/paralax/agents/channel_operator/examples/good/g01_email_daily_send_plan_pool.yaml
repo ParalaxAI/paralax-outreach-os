@@ -1,0 +1,29 @@
+id: co-good-01
+kind: send_plan
+channel: email
+summary: A day's email plan spreads 68 sends over a 3-domain pool at each account's cap, with jitter and inside the UAE window.
+input:
+  date: 2026-11-16            # Monday
+  demand_today: 70            # first touches + follow-ups from the channel plan (Agent 6)
+  pool:
+    - {domain: getparalax.example, state: healthy, inboxes: [{id: ali, cap: 12}, {id: ronit, cap: 12}], domain_cap: 25}
+    - {domain: hqparalax.example, state: ramping, inboxes: [{id: ali, cap: 10}, {id: harman, cap: 10}], domain_cap: 25, ramp_step_volume: 10}
+    - {domain: tryparalax.example, state: healthy, inboxes: [{id: ronit, cap: 12}, {id: harman, cap: 12}], domain_cap: 25}
+  followups_due: 18           # each tied to the inbox that sent jab 1
+output:
+  decision: send
+  volume_today: {getparalax.example: 24, hqparalax.example: 20, tryparalax.example: 24}
+  total_planned: 68
+  spill_to_tomorrow: 2
+  placement: "follow-ups first on their own inbox (thread-sticky), then first touches to the inbox with most headroom"
+  schedule: "09:07–17:41 Asia/Dubai, gaps 2–30 min per inbox, never two inboxes of one domain in the same minute"
+  reasons:
+    - "CO-026: per-inbox cap 12 = floor(25 / 2); domain total 24"
+    - "CO-027: hqparalax inboxes at ramp step 10"
+    - "CO-014: 18 follow-ups stay on their original inbox"
+    - "CO-013: the 2 that do not fit spill to tomorrow; no inbox exceeds its cap"
+    - "CO-006, CO-015: inside Mon–Fri 09:00–18:00 Dubai, randomised gaps"
+why: [CO-006, CO-013, CO-014, CO-015, CO-026, CO-027]
+explanation: >
+  Demand above capacity is never met by stretching an account; the extra spills and, if demand stays above 80% of
+  healthy capacity for 5 working days, a capacity review starts (CO-017).

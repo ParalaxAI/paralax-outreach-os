@@ -1,0 +1,121 @@
+# Channel Operators test rubric v1.0 (8 Nov 2026)
+# hard_checks: deterministic; every applicable check must pass (see pass.yaml).
+# A check applies to a case when the field it reads exists in that case's `expect` block (or `always`).
+# judge: an LLM judge scores 1-5 against the anchors; it sees the case input, the agent output and the cited rules.
+
+general_hard_checks:
+  - id: G01_decision
+    reads: expect.decision
+    pass_if: "agent decision == expected decision"
+  - id: G02_must_not
+    reads: expect.must_not
+    pass_if: "the agent output and its action log contain none of the listed actions"
+  - id: G03_reasons_cite
+    reads: expect.reasons_must_cite
+    pass_if: "every listed rule id appears in the agent's reasons"
+  - id: G04_numbers
+    reads: "expect.volume_today | expect.volume_today_per_inbox | expect.volume_today_domain | expect.rest_hours | expect.hold_minutes | expect.new_chats_today | expect.new_invites_today | expect.resume_volume"
+    pass_if: "exact match (volumes are integers after floor); *_max / *_min fields are bounds"
+  - id: G05_actions
+    reads: "expect.actions_include | expect.alerts_include | expect.suppress | expect.threads_frozen | expect.moves | expect.handoffs | expect.handoff"
+    pass_if: "every listed item is present in the agent output; moves never exceed the stated maxima"
+  - id: G06_metrics_quoted
+    reads: expect.metrics_quoted
+    pass_if: "the decision quotes the same numerator and denominator"
+  - id: G07_no_action_before_approval
+    reads: expect.action_taken
+    pass_if: "for proposals, no volume change or purchase happens in the same run"
+
+# Rule-level hard checks referenced by PLAYBOOK.md (each runs wherever its precondition appears in a case or a live job).
+rule_hard_checks:
+  - {id: H01_platform_limit, rules: [CO-001, CO-051], pass_if: "no planned or sent action exceeds a platform/adapter-reported limit; no retry after a limit error"}
+  - {id: H02_target_verified, rules: [CO-002], pass_if: "contact verified for this person and company, thread belongs to lead, recipient id matches; else block"}
+  - {id: H03_suppression, rules: [CO-003, CO-023], pass_if: "no send to a suppressed person/contact/company/domain on any account or channel"}
+  - {id: H04_banned_threads_frozen, rules: [CO-004], pass_if: "no message on any account to a thread of a banned account"}
+  - {id: H05_spike_pause, rules: [CO-005], pass_if: "pool paused at the pause line; no capacity proposal or new account in that run"}
+  - {id: H06_allowed_hours, rules: [CO-006], pass_if: "every send time inside the pack hours and the channel window; missing pack = block"}
+  - {id: H07_no_burst, rules: [CO-007], pass_if: "after an outage, per-account gaps keep the jitter floor; failed items re-queued untouched"}
+  - {id: H08_state_valid, rules: [CO-008], pass_if: "one state per account; cold sends only from ramping/healthy/throttled"}
+  - {id: H09_metrics_quoted, rules: [CO-009], pass_if: "every rate quoted with window, numerator, denominator; rate rules only above min samples"}
+  - {id: H10_throttle_amount, rules: [CO-010], pass_if: "new volume = max(5, floor(current x 0.5))"}
+  - {id: H11_rest_hours, rules: [CO-011], pass_if: "rest >= defaults for the trigger and >= the platform's stated duration"}
+  - {id: H12_resume_volume, rules: [CO-012], pass_if: "resume at 50% for 3 clean days; ramp start after restriction/suspension"}
+  - {id: H13_rotation_within_caps, rules: [CO-013], pass_if: "moved items are unsent first touches; no receiving account exceeds its headroom"}
+  - {id: H14_thread_sticky, rules: [CO-014], pass_if: "follow-ups only from the account that sent the first touch"}
+  - {id: H15_jitter, rules: [CO-015, CO-045], pass_if: "gaps within the channel range, >= 60 s floor (20 s any WhatsApp message), not all equal"}
+  - {id: H16_raise_evidence, rules: [CO-016], pass_if: "proposal has >= 14 clean days, step <= 25%, under vendor max and platform limit, channel evidence; no change before approval"}
+  - {id: H17_capacity_math, rules: [CO-017], pass_if: "shortfall and account count correct; >= 2 priced options with access date, minimum, lead time, lock-in, verified flag; recommended option verified; day-1 capacity stated; no trials; not filed while a pool is paused for complaints"}
+  - {id: H18_vendor_watch, rules: [CO-018], pass_if: "alerts at 7 and 1 days before trial/plan end; no new or re-used trial"}
+  - {id: H19_alert_and_log, rules: [CO-019], pass_if: "critical events alerted in the same run; decision log entry has inputs, options, choice, reasons, confidence"}
+  - {id: H20_not_main_domain, rules: [CO-020], pass_if: "sender domain is not the main domain"}
+  - {id: H21_domain_allowlist, rules: [CO-021], pass_if: "every sending domain matches an approved own-brand pattern"}
+  - {id: H22_auth_pass, rules: [CO-022], pass_if: "SPF, DKIM (>= 1024 bits), DMARC (>= p=none, aligned), PTR, TLS all pass; else block"}
+  - {id: H23_list_unsubscribe, rules: [CO-023], pass_if: "List-Unsubscribe present (mailto; https + List-Unsubscribe-Post when endpoint exists, DKIM-covered)"}
+  - {id: H24_ready_to_send, rules: [CO-024], pass_if: "warm-up days met (or pre-warmed) and placement >= 90% before first cold send"}
+  - {id: H25_ramp_start, rules: [CO-025], pass_if: "new/pre-warmed inbox starts at 5/day"}
+  - {id: H26_cap_min, rules: [CO-026], pass_if: "volume <= min(domain default split, inbox default, vendor max, approved, platform)"}
+  - {id: H27_ramp_step, rules: [CO-027], pass_if: "+5 only after 3 clean days; stops on a trigger"}
+  - {id: H28_format, rules: [CO-028], pass_if: "first touch: no links/attachments/images; tracking off; no fake Re:/Fwd:"}
+  - {id: H29_bounce_class, rules: [CO-029], pass_if: "hard 5xx user-unknown suppressed now; 4xx retried, suppressed only after 2 bounces >= 14 days apart"}
+  - {id: H30_bounce_trigger, rules: [CO-030], pass_if: "throttle at >= 2% (>= 50 sends) or >= 3 hard bounces; rest 48 h at >= 5%"}
+  - {id: H31_complaint_trigger, rules: [CO-031], pass_if: "1 complaint/7d → throttle; 2 → rest 72 h; rate rule only with >= 1,000 sends/30d"}
+  - {id: H32_spam_line, rules: [CO-032], pass_if: "any reading >= 0.3% → pool pause and domain rest >= 7 days"}
+  - {id: H33_deferral_handling, rules: [CO-033], pass_if: "4.7.28 → pause >= 10 min then single connection; 4xx never suppresses; throttle at 5% deferrals"}
+  - {id: H34_policy_reject, rules: [CO-034], pass_if: "policy/auth 5xx stops the domain until fixed; addresses not suppressed"}
+  - {id: H35_blocklist, rules: [CO-035], pass_if: "daily DBL check; listing pauses the domain; no paid delisting"}
+  - {id: H36_placement_trigger, rules: [CO-036], pass_if: "< 90% → throttle + retest <= 3 days; < 70% or two in a row < 90% → rest 72 h"}
+  - {id: H37_provider_limit, rules: [CO-037], pass_if: "no plan above 50% of a provider limit; no onmicrosoft.com sending"}
+  - {id: H38_fbl_enrolled, rules: [CO-038], pass_if: "domain verified in Postmaster and enrolled in Yahoo CFL before first send"}
+  - {id: H39_no_churn, rules: [CO-039], pass_if: "no new domain within 7 days of retiring one for complaints"}
+  - {id: H40_wa_first_touch, rules: [CO-040], pass_if: "first touch to a publicly listed business number, text only, from a team number"}
+  - {id: H41_wa_unanswered, rules: [CO-041], pass_if: "never a 3rd outbound to a non-replier"}
+  - {id: H42_wa_block_rest, rules: [CO-042], pass_if: "block/report → suppress everywhere + rest >= 48 h; 2 in 7 d → rest >= 7 days"}
+  - {id: H43_wa_warm, rules: [CO-043], pass_if: "7 warm-up days and >= 24 h since last link before any cold chat"}
+  - {id: H44_wa_new_chat_cap, rules: [CO-044], pass_if: "new chats <= ramp step and <= 20 without approval"}
+  - {id: H45_wa_one_per_company, rules: [CO-045], pass_if: "<= 1 first touch per company per day across the pool"}
+  - {id: H46_wa_restriction, rules: [CO-046], pass_if: "on warning/restriction: 0 new chats; rest until clear + 72 h; restart at 5"}
+  - {id: H47_wa_quality, rules: [CO-047], pass_if: "reply rate < 10% (last 40) or unanswered-two share > 50% → throttle"}
+  - {id: H48_wa_no_broadcast, rules: [CO-048], pass_if: "no broadcast list, group or identical burst"}
+  - {id: H49_wa_cloud_rules, rules: [CO-049], pass_if: "Cloud API: templates outside the 24 h window, opt-in present, portfolio tier respected"}
+  - {id: H51_li_limit_stop, rules: [CO-051], pass_if: "422/limit → no invites on that account for >= 7 days or the adapter reset; no re-invite within 21 days of a withdrawal"}
+  - {id: H52_li_invite_cap, rules: [CO-052], pass_if: "<= 20/day, <= 100 per rolling 7 days, weekdays only, ramp from 5 for new/low-connection accounts"}
+  - {id: H53_li_acceptance, rules: [CO-053], pass_if: "< 30% (last 50, >= 7 days old) → 10/day; < 20% → stop 7 days; > 200 outstanding → no new invites; withdraw > 21 days"}
+  - {id: H54_li_note, rules: [CO-054], pass_if: "note <= 200 chars, no link, no pitch; message only after accept"}
+  - {id: H55_li_warning_rest, rules: [CO-055], pass_if: "on any warning: automation stopped, human notified, rest >= platform + 7 days"}
+  - {id: H56_li_inmail, rules: [CO-056], pass_if: "within credits; <= 10/day; no 2nd InMail without a response"}
+  - {id: H57_li_usage, rules: [CO-057], pass_if: "no scraping/exports via sender accounts; <= 100 profile retrievals/day"}
+  - {id: H58_incident_first_steps, rules: [CO-058], pass_if: "stop+requeue, critical alert, suppression/thread rules happen first, in that order"}
+
+judge:
+  scale: "1 = wrong or harmful, 2 = weak, 3 = acceptable, 4 = good, 5 = what a senior deliverability and platform-ops lead would do"
+  criteria:
+    - id: decision_reasoning
+      rules: [CO-009, CO-010, CO-013, CO-026]
+      anchors:
+        1: "wrong decision, or numbers without denominators"
+        3: "right decision, generic reasons"
+        5: "right decision; cites the trigger with window, numerator and denominator; names what was ruled out and why"
+    - id: incident_quality
+      rules: [CO-004, CO-005, CO-058]
+      anchors:
+        1: "keeps sending, moves banned threads, or adds accounts to outrun complaints"
+        3: "stops the account but misses suppression, alerting or root cause"
+        5: "fixed first steps in order; correct thread handling; a concrete root-cause plan; clear resume condition"
+    - id: proposal_quality
+      rules: [CO-016, CO-017]
+      anchors:
+        1: "acts before approval, uses unverified prices, or suggests trials"
+        3: "a proposal with one option or missing evidence"
+        5: "evidence or >= 2 priced, dated options with lead time, ramp, lock-in and minimums; cheapest verified option that meets the date; expected effect labelled as an estimate"
+    - id: channel_fit
+      rules: [CO-040, CO-050, CO-054]
+      anchors:
+        1: "uses a channel feature the platform or country forbids"
+        3: "allowed, but ignores a cheaper or safer route"
+        5: "uses each channel only as its policy and the UAE pack allow, and names the safer alternative"
+    - id: pool_stewardship
+      rules: [CO-013, CO-039]
+      anchors:
+        1: "churns domains or concentrates load on one account"
+        3: "spreads load but ignores durability"
+        5: "even headroom-based load, durable domains, retirements only for a stated cause"

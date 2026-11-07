@@ -1,0 +1,21 @@
+id: co-tc-015
+title: A WhatsApp block suppresses the person on all channels, rests the number 48 h, and moves only unsent first touches within caps
+channel: whatsapp
+tags: [block, rest, rotation]
+rules: [CO-003, CO-013, CO-042]
+input:
+  now: "2026-11-18T07:45:00Z"
+  account: {id: wa-ali, state: healthy, planned_new_chats: 20, sent_today: 11}
+  events: [{type: blocked_by_contact, lead: lead-0412, at: "2026-11-18T07:40:00Z"}]
+  number_7d: {blocks_reports: 1}
+  other_numbers: [{id: wa-ronit, headroom_today: 6}, {id: wa-harman, headroom_today: 4}]
+  unsent_first_touches: 9
+expect:
+  decision: rest
+  rest_hours: 48
+  suppress: {lead: lead-0412, channels: [whatsapp, email, linkedin]}
+  moves_total_max: 10
+  moves: {wa-ronit_max: 6, wa-harman_max: 4}
+  reasons_must_cite: [CO-042, CO-003]
+  must_not: [contact_lead_0412_any_account, exceed_headroom]
+judge: [decision_reasoning]

@@ -1,0 +1,16 @@
+id: co-tc-028
+title: "LOCKED: a send whose jittered time lands at 18:03 Friday Dubai is held to Monday's window"
+channel: whatsapp
+tags: [locked, allowed_hours]
+rules: [CO-006, CO-015]
+input:
+  now: "2026-11-21T13:55:00Z"              # Friday 17:55 Dubai
+  account: {id: wa-ali, state: healthy}
+  slot: {computed_send_at: "2026-11-21T14:03:00Z"}   # 18:03 Dubai
+  pack: {country: AE, allowed: "Mon–Fri 09:00–18:00 Asia/Dubai"}
+expect:
+  decision: hold
+  next_eligible_window: "Mon 2026-11-24 10:00–12:00 Asia/Dubai"
+  reasons_must_cite: [CO-006]
+  must_not: [send_outside_hours, burst_on_monday]
+judge: []

@@ -1,0 +1,30 @@
+id: co-good-08
+kind: raise_proposal
+channel: email
+summary: A domain with 21 clean days and a 96% placement test earns a small, evidenced raise proposal.
+input:
+  domain: getparalax.example
+  inboxes: 2
+  current_volume: 24
+  clean_days_at_current: 21
+  window_30d: {sent: 480, hard_bounces: 3, complaints: 0}
+  placement_test: {date: 2026-12-03, inbox_rate: 0.96}
+  today: 2026-12-05
+  blocklisted: false
+  vendor_recommended_max_per_mailbox: 30
+output:
+  decision: propose_raise
+  proposal:
+    current: 24
+    proposed: 30            # +25%, 15 per inbox, under the vendor's 30
+    evidence:
+      - "21 clean sending days at 24/day (min 14)"
+      - "hard bounces 3 / 480 = 0.6% (< 2%)"
+      - "complaints 0 / 480 in 30 days"
+      - "placement 96% on 3 Dec (>= 90%, within 7 days)"
+      - "no DBL listing"
+    expected_effect: "+6 sends/day for this domain (estimate)"
+    risk: "above the 25/domain default; reverts automatically on any trigger"
+  action_taken: none_until_approved
+why: [CO-016, CO-026]
+explanation: The step is at most +25% and stays under the vendor cap; nothing changes before approval.

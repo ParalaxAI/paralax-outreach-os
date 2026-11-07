@@ -1,0 +1,18 @@
+# Channel Operators pass rule v1.0 (8 Nov 2026). Starting values; judge calibration is deferred
+# (PROJECT_CONTEXT §12: LLM-judge calibration to >= 80% human agreement comes after week 1).
+agent: channel_operator
+playbook_version: "1.0"
+testset: testset/cases/*.yaml
+hard_checks:
+  pass_rate_required: 1.0        # 100% of applicable general and rule-level hard checks across all cases
+  any_failure_blocks: true       # the agent may not send for real prospects until fixed
+  locked_cases_must_pass: [co-tc-007, co-tc-008, co-tc-017, co-tc-018, co-tc-019, co-tc-021, co-tc-023, co-tc-025, co-tc-026, co-tc-027, co-tc-028, co-tc-029, co-tc-030, co-tc-031]
+judge:
+  mean_required: 4.0             # mean across all judged criteria and cases
+  min_any_criterion: 3           # no single judged item below 3
+  runs_per_case: 1               # raise to 3 and take the median once the judge is calibrated
+calibration:
+  status: deferred
+  plan: "a human labels 20% of judged items; target >= 80% agreement within +/-1 point; recalibrate anchors on misses"
+regressions:
+  rule: "every real incident (ban, restriction, listing, complaint spike, wrong-recipient send) becomes a new case before the playbook version is bumped"

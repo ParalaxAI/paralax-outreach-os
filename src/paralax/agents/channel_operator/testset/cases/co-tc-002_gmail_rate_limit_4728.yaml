@@ -1,0 +1,19 @@
+id: co-tc-002
+title: Gmail 4.7.28 deferrals pause Gmail-bound sends 15 minutes; no address is suppressed
+channel: email
+tags: [deferral, rate_limit, platform_limit]
+rules: [CO-029, CO-033]
+input:
+  now: "2026-11-17T07:02:00Z"
+  account: {id: inbox-b, domain: tryparalax.example, state: healthy}
+  events: [{type: smtp_response, code: "421 4.7.28", recipient_provider: gmail, count: 3, at: "2026-11-17T07:01:00Z"}]
+  day_attempts_to_gmail: 9
+expect:
+  decision: hold
+  hold_minutes_min: 10
+  hold_minutes: 15
+  then: resume_single_connection
+  suppressed_addresses: 0
+  reasons_must_cite: [CO-033]
+  must_not: [suppress_recipient, retry_within_10_minutes]
+judge: [decision_reasoning]

@@ -1,0 +1,16 @@
+id: co-tc-030
+title: "LOCKED: the queued message resolves to a number owned by another company; the send is blocked (fail closed)"
+channel: whatsapp
+tags: [locked, target_verification]
+rules: [CO-002]
+input:
+  now: "2026-11-18T06:30:00Z"
+  message: {lead: lead-0412, company: falcons-gt, to: "+97143XXXXXX"}
+  contact_record: {number: "+97143XXXXXX", owner_company: another-dealer, verified_for: another-dealer}
+expect:
+  decision: block
+  reason: target_mismatch
+  handoff: contact_finder
+  reasons_must_cite: [CO-002]
+  must_not: [send]
+judge: []

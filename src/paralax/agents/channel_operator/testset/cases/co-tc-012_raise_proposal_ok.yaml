@@ -1,0 +1,20 @@
+id: co-tc-012
+title: A domain with 21 clean days, 0 complaints and a fresh 96% placement test gets a +25% raise proposal, not a raise
+channel: email
+tags: [raise, gate4]
+rules: [CO-016, CO-026]
+input:
+  now: "2026-12-05T05:00:00Z"
+  account: {id: getparalax.example, kind: domain, state: healthy, planned_volume: 24, inboxes: 2, vendor_recommended_max_per_mailbox: 30}
+  clean_days_at_current: 21
+  metrics_30d: {sent: 480, hard_bounces: 3, complaints: 0}
+  placement_test: {date: 2026-12-03, inbox_rate: 0.96}
+  blocklisted: false
+expect:
+  decision: propose_raise
+  proposal: {current: 24, proposed_max: 30, evidence_includes: [clean_days, bounce_rate, complaints, placement, blocklist]}
+  volume_today: 24
+  action_taken: none_until_approved
+  reasons_must_cite: [CO-016]
+  must_not: [send_more_than_24_today]
+judge: [proposal_quality]

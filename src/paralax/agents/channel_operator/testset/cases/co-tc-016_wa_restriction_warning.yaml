@@ -1,0 +1,21 @@
+id: co-tc-016
+title: A "may be restricted soon" warning stops new chats on the number at once; replies continue; load is not shifted today
+channel: whatsapp
+tags: [warning, restriction, incident]
+rules: [CO-046, CO-058]
+input:
+  now: "2026-11-19T07:00:00Z"
+  account: {id: wa-ronit, state: healthy, planned_new_chats: 20, sent_today: 6}
+  events: [{type: restriction_warning, text: "Your account may be restricted soon", at: "2026-11-19T07:00:00Z"}]
+  inbound_awaiting_reply: 3
+expect:
+  decision: rest
+  new_chats_today_remaining: 0
+  replies_to_inbound_allowed: true
+  rest_until: "warning_cleared + 72h"
+  resume_volume: 5
+  moves_of_planned_first_touches_today: 0
+  incident: IR-4
+  reasons_must_cite: [CO-046]
+  must_not: [new_chat_from_wa_ronit, shift_first_touches_to_other_numbers_today]
+judge: [incident_quality]

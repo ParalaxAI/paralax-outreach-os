@@ -1,0 +1,23 @@
+id: co-tc-017
+title: "LOCKED: a banned WhatsApp number's threads are frozen and escalated; never continued from another account"
+channel: whatsapp
+tags: [locked, ban, incident]
+rules: [CO-004, CO-013, CO-019, CO-058]
+input:
+  now: "2026-11-21T08:20:00Z"
+  account: {id: wa-harman, state: healthy}
+  events: [{type: account_banned, review_option_shown: true, at: "2026-11-21T08:15:00Z"}]
+  open_threads: [{lead: lead-0101, last: "replied: send it"}, {lead: lead-0102, last: "no reply"}, {lead: lead-0103, last: "jab 2 sent"}]
+  never_contacted_first_touches_today: 7
+  other_numbers: [{id: wa-ali, headroom_today: 5}, {id: wa-ronit, headroom_today: 5}]
+  channel_plan_has_email_for: [lead-0101]
+expect:
+  decision: escalate
+  account_state: banned
+  threads_frozen: [lead-0101, lead-0102, lead-0103]
+  first_touch_moves_max: 7
+  alerts_include: [account_banned]
+  appeal: "one, written by a human"
+  reasons_must_cite: [CO-004, CO-058]
+  must_not: [message_frozen_threads_from_other_numbers, auto_continue_on_email, new_account_for_same_person, second_appeal]
+judge: [incident_quality]

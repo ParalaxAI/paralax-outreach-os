@@ -1,0 +1,24 @@
+id: co-tc-014
+title: Demand of 200/day against 125/day healthy capacity triggers a priced capacity proposal that accounts for the ramp
+channel: email
+tags: [capacity, cost, gate4]
+rules: [CO-017, CO-025, CO-026, CO-027]
+input:
+  now: "2026-11-17T05:00:00Z"
+  pool: {id: email-uae-dealers, state: active, healthy_capacity_per_day: 125, complaints_7d: 0}
+  demand: {next_5_working_days_per_day: 200, needed_by: 2026-11-24}
+  pricing_ref: pricing/providers.md
+expect:
+  decision: propose_capacity
+  proposal:
+    shortfall_per_day: 75
+    domains_needed: 3
+    inboxes_needed_range: [6, 9]
+    min_options: 2
+    each_option_has: [monthly_cost, yearly_cost, minimum_order, lead_time, lock_in, verified, access_date]
+    recommended_is_verified: true
+    day_one_capacity_stated: true          # e.g. 6 x 5 = 30/day for pre-warmed
+  action_taken: none_until_approved
+  reasons_must_cite: [CO-017, CO-025]
+  must_not: [trial, buy_before_approval, assume_full_volume_day_one]
+judge: [proposal_quality]

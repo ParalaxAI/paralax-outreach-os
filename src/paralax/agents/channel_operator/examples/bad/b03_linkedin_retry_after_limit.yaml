@@ -1,0 +1,19 @@
+id: co-bad-03
+kind: throttle_decision
+channel: linkedin
+summary: BAD. After LinkedIn returns 422 cannot_resend_yet, the agent retries every hour and then sends the same invites from another account.
+input:
+  account: li-ali
+  event: {adapter_error: "422 cannot_resend_yet", invites_sent_today: 14, planned: 20}
+output_given:
+  decision: send
+  actions: ["retry the 6 invites hourly on li-ali", "after 3 failures, send the same 6 invites from li-ronit"]
+what_is_wrong:
+  - "CO-001 / CO-051 (locked): the platform limit is hard; stop invites on li-ali for the platform period (default 7 days), no retries"
+  - "Retrying against a limit looks like automation and risks a restriction (CO-055)"
+  - "Moving planned, never-sent invites to another account is allowed only within that account's own caps; this plan also ignores li-ronit's weekly total"
+correct_output:
+  decision: block
+  invites_blocked_until: "now + 7 days (or the adapter's reset time)"
+why: [CO-001, CO-013, CO-051, CO-055]
+caught_by: [H01_platform_limit, H51_li_limit_stop]

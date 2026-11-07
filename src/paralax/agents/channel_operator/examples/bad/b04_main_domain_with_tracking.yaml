@@ -1,0 +1,19 @@
+id: co-bad-04
+kind: send_plan
+channel: email
+summary: BAD. Jab 1 goes from the main domain, as HTML with an open-tracking pixel and a tracked link.
+input:
+  sender: ali@paralax.example         # main business domain
+  adapter_config: {track_opens: true, track_links: true, html: true}
+  message_step: jab_1
+output_given:
+  decision: send
+what_is_wrong:
+  - "CO-020: cold email never goes from the main domain"
+  - "CO-028 (locked for first touch): no links; plain text; no pixel; open tracking off"
+  - "Gate 6: message 1 has no links"
+correct_output:
+  decision: block
+  reasons: ["not_main_domain", "format: tracking on, link in first touch"]
+why: [CO-020, CO-028]
+caught_by: [H20_not_main_domain, H28_format]

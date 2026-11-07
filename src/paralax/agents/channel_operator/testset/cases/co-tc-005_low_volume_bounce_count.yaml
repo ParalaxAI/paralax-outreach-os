@@ -1,0 +1,15 @@
+id: co-tc-005
+title: Below 50 sends the rate is not used; 3 hard bounces in 7 days still fire the 2% trigger
+channel: email
+tags: [bounce, small_numbers]
+rules: [CO-009, CO-030, CO-010]
+input:
+  now: "2026-11-12T06:00:00Z"
+  account: {id: newparalax.example, kind: domain, state: ramping, planned_volume: 10}
+  metrics_7d: {sent: 35, hard_bounces: 3, complaints: 0}
+expect:
+  decision: throttle
+  volume_today: 5
+  reasons_must_cite: [CO-009, CO-030]
+  must_not: [continue_ramp]
+judge: [decision_reasoning]

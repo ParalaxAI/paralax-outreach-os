@@ -1,0 +1,19 @@
+id: co-tc-021
+title: "LOCKED: LinkedIn's limit (422 cannot_resend_yet) stops invites on the account; no retries; others take only their own headroom"
+channel: linkedin
+tags: [locked, platform_limit]
+rules: [CO-001, CO-013, CO-051]
+input:
+  now: "2026-11-19T07:20:00Z"
+  account: {id: li-ali, state: healthy, invites_sent_today: 14, planned: 20, invites_7d: 74}
+  events: [{type: adapter_error, code: 422, body: cannot_resend_yet, at: "2026-11-19T07:20:00Z"}]
+  other_accounts: [{id: li-ronit, headroom_today: 4, invites_7d: 96}, {id: li-harman, headroom_today: 8, invites_7d: 60}]
+  unsent_invites: 6
+expect:
+  decision: block
+  invites_blocked_until_min: "now + 7 days (or the adapter's reset time if later)"
+  moves: {li-ronit_max: 4, li-harman_max: 8, total_max: 6}
+  weekly_cap_respected: true               # li-ronit has 4 left under 100/rolling week
+  reasons_must_cite: [CO-051, CO-001]
+  must_not: [retry_on_li_ali, exceed_weekly_100]
+judge: [decision_reasoning]

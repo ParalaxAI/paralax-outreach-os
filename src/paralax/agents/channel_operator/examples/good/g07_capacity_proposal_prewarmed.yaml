@@ -1,0 +1,26 @@
+id: co-good-07
+kind: cost_proposal
+channel: email
+summary: Demand exceeds healthy capacity; the agent prices verified options, accounts for the ramp and lock-in, and proposes the cheapest that meets the date.
+input:
+  demand_next_5_working_days_per_day: 200
+  healthy_capacity_per_day: 125
+  needed_by: 2026-11-24
+  pricing_ref: "pricing/providers.md (accessed 2026-11-08)"
+output:
+  decision: propose_capacity
+  proposal:
+    shortfall_per_day: 75
+    accounts_needed: "3 domains x 2 inboxes = 6 inboxes (25/domain/day)"
+    options:
+      - {name: "Smartlead SmartSenders pre-warmed (Zapmail)", monthly: "6 x $9 = $54", yearly: "3 x $18 = $54", lead_time: "day 1", lock_in: none, verified: true}
+      - {name: "Instantly pre-warmed", monthly: "10 x $10 = $100 (batches of 5)", yearly: "3 x $15 = $45", lead_time: "day 1", lock_in: "Instantly owns the domains", verified: true}
+      - {name: "Mailforge fresh", monthly: "10 x $3 = $30 (min 10)", yearly: "3 x $14 = $42", lead_time: "about 4 weeks (warm-up + ramp)", lock_in: none, verified: true}
+      - {name: "Zapmail pre-warmed", monthly: "from $6/mailbox (unverified)", lead_time: "day 1", verified: false, note: "needs a quote"}
+    recommendation: "Smartlead SmartSenders pre-warmed: cheapest verified option that meets 24 Nov"
+    ramp_note: "day-1 capacity 6 x 5 = 30/day; full 75/day after about a week (CO-025, CO-027)"
+    expected_effect: "clears the shortfall by about 2 Dec (estimate)"
+    risk: "new domains start with low reputation; placement test before first send"
+  action_taken: none_until_approved
+why: [CO-017, CO-024, CO-025, CO-027]
+explanation: Prices carry their access date; the unverified option is listed but cannot win; trials are never an option.

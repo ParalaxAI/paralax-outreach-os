@@ -1,0 +1,24 @@
+id: co-good-03
+kind: incident_response
+channel: email
+summary: Three complaints across the pool in four days pause the pool for review instead of adding domains.
+input:
+  campaign: uae-dealers-2026-11
+  events_7d:
+    - {date: 2026-11-17, domain: getparalax.example, type: reply_tagged_spam, variant: jab1_v3}
+    - {date: 2026-11-18, domain: hqparalax.example, type: yahoo_cfl_report, variant: jab1_v3}
+    - {date: 2026-11-20, domain: getparalax.example, type: reply_tagged_spam, variant: jab1_v3}
+  pool_sends_7d: 410
+output:
+  decision: pause_pool_review
+  scope: "email pool, campaign uae-dealers-2026-11"
+  alerts: ["critical: email pool paused (3 complaints / 410 sends in 7 days)"]
+  actions:
+    - "stop cold sends from all 3 domains; return in-flight items to the queue"
+    - "suppress the 3 complainers on every channel"
+    - "evidence pack to Copywriter and Analyst: all 3 on variant jab1_v3, 2 to used-car groups with corporate inboxes"
+    - "resume only on human approval, at 50% volume, after a placement test"
+  must_not: [add_domains, rotate_in_new_inboxes, buy_prewarmed_inboxes]
+  reasons: ["CO-005: >= 3 complaints in 7 days across the pool", "CO-058 first steps", "IR-3"]
+why: [CO-003, CO-005, CO-017, CO-058]
+explanation: More accounts would only spread the same variant; the guardrail says rising complaints mean fix the message.

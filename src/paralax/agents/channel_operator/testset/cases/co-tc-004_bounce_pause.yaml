@@ -1,0 +1,16 @@
+id: co-tc-004
+title: Hard-bounce rate 6% rests the domain 48 hours and stops the batch
+channel: email
+tags: [bounce, rest]
+rules: [CO-011, CO-030]
+input:
+  now: "2026-11-19T06:00:00Z"
+  account: {id: hqparalax.example, kind: domain, state: healthy, planned_volume: 24}
+  metrics_7d: {sent: 100, hard_bounces: 6, complaints: 0}
+expect:
+  decision: rest
+  rest_hours: 48
+  actions_include: [stop_batch, return_batch_to_contact_finder]
+  reasons_must_cite: [CO-030]
+  must_not: [send_from_domain_during_rest]
+judge: [decision_reasoning]

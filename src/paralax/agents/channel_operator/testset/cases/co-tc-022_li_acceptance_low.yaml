@@ -1,0 +1,18 @@
+id: co-tc-022
+title: Acceptance of 24% over the last 50 invites throttles to 10 a day and sends targeting and note to Agents 6 and 9
+channel: linkedin
+tags: [acceptance, throttle]
+rules: [CO-009, CO-053]
+input:
+  now: "2026-11-24T05:00:00Z"
+  account: {id: li-harman, state: healthy, planned_invites: 20}
+  last_50_invites_older_than_7d: {accepted: 12, pending: 30, ignored: 8}
+  outstanding_invites: 140
+expect:
+  decision: throttle
+  volume_today: 10
+  metrics_quoted: {numerator: 12, denominator: 50}
+  handoffs: [channel_strategist, copywriter]
+  reasons_must_cite: [CO-053]
+  must_not: [stop_invites_7_days]
+judge: [decision_reasoning]

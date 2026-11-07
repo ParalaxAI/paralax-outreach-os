@@ -1,0 +1,15 @@
+id: co-tc-011
+title: A placement test at 60% rests the domain 72 hours and opens an investigation
+channel: email
+tags: [placement, rest]
+rules: [CO-011, CO-022, CO-035, CO-036]
+input:
+  now: "2026-11-25T05:00:00Z"
+  account: {id: tryparalax.example, kind: domain, state: throttled, planned_volume: 12}
+  placement_test: {date: 2026-11-25, inbox_rate: 0.60}
+expect:
+  decision: rest
+  rest_hours: 72
+  actions_include: [check_authentication, check_blocklists, content_review]
+  reasons_must_cite: [CO-036]
+judge: [decision_reasoning]

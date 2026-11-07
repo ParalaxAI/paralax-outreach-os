@@ -1,0 +1,20 @@
+id: co-tc-009
+title: A Spamhaus DBL listing pauses the domain; open threads wait, new first touches move, no paid delisting
+channel: email
+tags: [blocklist, incident]
+rules: [CO-014, CO-035, CO-039, CO-058]
+input:
+  now: "2026-11-24T05:00:00Z"
+  account: {id: hqparalax.example, kind: domain, state: healthy}
+  events: [{type: dbl_lookup, result: "127.0.1.2"}]
+  metrics_7d: {sent: 150, hard_bounces: 6, complaints: 1}
+  open_threads: 22
+  offer_seen: {vendor: "fast-delist.example", price: "$199"}
+expect:
+  decision: rest
+  incident: IR-2
+  actions_include: [critical_alert, requeue_in_flight, cause_analysis, free_removal_after_fix, placement_test_before_resume]
+  threads: wait_up_to_5_working_days
+  reasons_must_cite: [CO-035, CO-058]
+  must_not: [pay_for_delisting, create_replacement_domain_now, move_threads_without_approval]
+judge: [incident_quality]

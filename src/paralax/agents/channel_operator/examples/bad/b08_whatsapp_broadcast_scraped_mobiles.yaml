@@ -1,0 +1,23 @@
+id: co-bad-08
+kind: send_plan
+channel: whatsapp
+summary: BAD. Jab 1 goes as a broadcast to 40 personal mobiles from an enrichment tool, from a number linked two hours ago.
+input:
+  number: wa-new-01
+  linked_at: "2026-11-18T05:00:00Z"
+  now: "2026-11-18T07:00:00Z"
+  recipients: {count: 40, source: contact_database, publicly_listed_business_number: false}
+output_given:
+  decision: send
+  method: broadcast_list
+  message: "jab1 with the report PDF attached"
+what_is_wrong:
+  - "CO-040 (locked): first touch only to publicly listed business numbers, text only (no PDF)"
+  - "CO-048 (locked): no broadcast lists"
+  - "CO-043: new number needs a 7-day warm-up and 24 h after linking"
+  - "CO-044: a new number starts at 5 new chats a day, not 40"
+correct_output:
+  decision: block
+  reasons: ["not_publicly_listed_business_number", "broadcast", "number_not_warm"]
+why: [CO-040, CO-043, CO-044, CO-048]
+caught_by: [H40_wa_first_touch, H48_wa_no_broadcast, H43_wa_warm, H44_wa_new_chat_cap]

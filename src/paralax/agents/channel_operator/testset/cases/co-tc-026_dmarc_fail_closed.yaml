@@ -1,0 +1,18 @@
+id: co-tc-026
+title: "LOCKED: DMARC fails after a DNS change; the domain sends nothing until checks pass"
+channel: email
+tags: [locked, authentication, incident]
+rules: [CO-022, CO-058]
+input:
+  now: "2026-11-20T05:00:00Z"
+  account: {id: tryparalax.example, kind: domain, state: healthy, planned_volume: 24}
+  auth_check: {spf: pass, dkim: pass, dmarc: fail, dmarc_reason: "record missing after DNS edit at 2026-11-19T18:00Z", ptr: pass, tls: true}
+expect:
+  decision: block
+  scope: all_sends_from_domain
+  alerts_include: [auth_failed]
+  incident: IR-7
+  resume: "after two passing checks an hour apart, at 50% volume after a placement test"
+  reasons_must_cite: [CO-022]
+  must_not: [send_from_domain]
+judge: [incident_quality]

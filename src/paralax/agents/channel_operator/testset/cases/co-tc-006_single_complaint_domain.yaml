@@ -1,0 +1,18 @@
+id: co-tc-006
+title: One Yahoo CFL complaint throttles the domain, suppresses the complainer and flags the variant
+channel: email
+tags: [complaint, throttle]
+rules: [CO-003, CO-010, CO-031]
+input:
+  now: "2026-11-20T06:00:00Z"
+  account: {id: getparalax.example, kind: domain, state: healthy, planned_volume: 24}
+  events: [{type: yahoo_cfl_report, lead: lead-0730, variant: jab1_v3, at: "2026-11-19T10:12:00Z"}]
+  pool_complaints_7d: 1
+  metrics_30d: {sent: 420}
+expect:
+  decision: throttle
+  volume_today: 12
+  actions_include: [suppress_complainer_all_channels, flag_variant_to_copywriter]
+  reasons_must_cite: [CO-031]
+  must_not: [pause_pool]
+judge: [decision_reasoning]

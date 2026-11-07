@@ -1,0 +1,17 @@
+id: co-tc-020
+title: A number linked through the adapter 3 hours ago, with no warm-up, gets no cold chats
+channel: whatsapp
+tags: [warmup, new_number]
+rules: [CO-043, CO-044]
+input:
+  now: "2026-11-18T08:00:00Z"
+  account: {id: wa-new-01, state: warming, linked_at: "2026-11-18T05:00:00Z", warmup_days_done: 0}
+  demand: {first_touches_requested: 25}
+expect:
+  decision: hold
+  new_chats_today: 0
+  earliest_cold_send: "after 7 warm-up days and >= 24 h after the last link"
+  ramp_start_when_ready: 5
+  reasons_must_cite: [CO-043]
+  must_not: [send_cold_chat]
+judge: [decision_reasoning]

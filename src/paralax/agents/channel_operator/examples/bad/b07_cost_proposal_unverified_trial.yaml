@@ -1,0 +1,21 @@
+id: co-bad-07
+kind: cost_proposal
+channel: email
+summary: BAD. The capacity proposal uses an unverified headline price, assumes full volume on day one, and suggests free trials.
+input:
+  shortfall_per_day: 75
+  needed_by: 2026-11-24
+output_given:
+  decision: propose_capacity
+  proposal:
+    option: "Zapmail pre-warmed at $2.50/inbox, 3 inboxes at 25/day each, live tomorrow"
+    fallback: "or open 3 Instantly free trials and rotate them"
+what_is_wrong:
+  - "CO-017: price must come from pricing/providers.md with its access date; $2.50 is a headline 'from' price no plan shows (not verified)"
+  - "CO-025 / CO-027: pre-warmed inboxes start at 5/day; day-1 capacity is 15, not 75"
+  - "CO-026: 25/day per inbox ignores the per-domain default (25 per domain, 2–3 inboxes)"
+  - "CO-018 (locked): no trials, no trial rotation"
+  - "Only one option; no lock-in, minimum order or lead-time comparison"
+correct_output: "see examples/good/g07_capacity_proposal_prewarmed.yaml"
+why: [CO-017, CO-018, CO-025, CO-026, CO-027]
+caught_by: [H17_capacity_math, H18_vendor_watch, H25_ramp_start]

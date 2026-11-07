@@ -1,0 +1,25 @@
+id: co-good-06
+kind: incident_response
+channel: whatsapp
+summary: A banned number's 14 open chats are frozen and handed to a human, not continued from another number.
+input:
+  number: wa-harman
+  event: {type: account_banned, review_option_shown: true, at: "2026-11-21T08:15:00Z"}
+  open_threads: 14
+  never_contacted_first_touches_today: 7
+output:
+  decision: escalate
+  account_id: wa-harman
+  actions:
+    - "state wa-harman → banned; stop and requeue all its items"
+    - "freeze the 14 threads (thread_frozen=true); list them with last state for the human"
+    - "the 7 never-contacted first touches may go to healthy numbers within their caps"
+    - "one appeal, written by Harman, through the in-app review"
+    - "root-cause review: compare wa-harman's last 14 days with wa-ali and wa-ronit"
+  alerts: ["critical: wa-harman banned; 14 threads frozen"]
+  must_not: [message_frozen_threads_from_other_numbers, new_whatsapp_account_for_harman_without_approval, second_appeal]
+  reasons: ["CO-004", "CO-058", "IR-1", "CO-013: only never-contacted first touches move"]
+why: [CO-004, CO-013, CO-058]
+explanation: >
+  WhatsApp reviews one appeal per number and its terms bar opening a new business account after termination without
+  permission; continuing the threads elsewhere is the guardrail's forbidden pattern.

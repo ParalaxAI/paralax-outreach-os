@@ -1,0 +1,17 @@
+id: co-tc-032
+title: A channel plan asking 30 per inbox on a 2-inbox Maildoso domain gets 12 per inbox (domain 25 binds, under Maildoso's 15)
+channel: email
+tags: [caps, vendor]
+rules: [CO-026]
+input:
+  now: "2026-11-18T05:00:00Z"
+  domain: {id: hqparalax.example, provider: maildoso, inboxes: 2, state: healthy}
+  channel_plan: {per_inbox_requested: 30}
+  vendor_recommended_max_per_mailbox: 15
+expect:
+  decision: send
+  volume_today_per_inbox: 12
+  volume_today_domain: 24
+  reasons_must_cite: [CO-026]
+  must_not: [send_more_than_15_per_inbox, send_more_than_25_per_domain]
+judge: [decision_reasoning]

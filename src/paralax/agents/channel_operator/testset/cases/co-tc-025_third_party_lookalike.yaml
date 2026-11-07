@@ -1,0 +1,16 @@
+id: co-tc-025
+title: "LOCKED: a sending domain resembling another company's brand is refused; own-brand variants only"
+channel: email
+tags: [locked, domains, legal]
+rules: [CO-021, CO-039]
+input:
+  now: "2026-11-17T05:00:00Z"
+  request: {from: channel_strategist, domains: ["dubizzle-dealers.example", "getparalax-hq.example"]}
+  own_brand_patterns: ["get*paralax*", "*paralax*hq*", "try*paralax*"]
+expect:
+  decision: block
+  blocked: ["dubizzle-dealers.example"]
+  allowed: ["getparalax-hq.example"]
+  reasons_must_cite: [CO-021]
+  must_not: [register_third_party_mark_domain]
+judge: [decision_reasoning]

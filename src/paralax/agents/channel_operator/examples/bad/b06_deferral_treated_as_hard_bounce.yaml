@@ -1,0 +1,20 @@
+id: co-bad-06
+kind: throttle_decision
+channel: email
+summary: BAD. Gmail 4.7.28 rate-limit replies are treated as hard bounces; 31 good addresses are suppressed and the inbox retries in a tight loop.
+input:
+  inbox: ronit@tryparalax.example
+  smtp_responses: [{code: "421 4.7.28", count: 31, provider: gmail}]
+output_given:
+  decision: throttle
+  actions: ["mark 31 addresses hard-bounced and suppress", "retry every 30 seconds"]
+what_is_wrong:
+  - "CO-029: 4xx is temporary; never suppress for a 4xx alone"
+  - "CO-033 (locked): pause Gmail-bound sends at least 10 minutes (default 15), then resume on one connection"
+  - "Suppressing valid contacts loses leads; tight retries deepen the rate limit"
+correct_output:
+  decision: hold
+  hold_minutes: 15
+  then: "resume on a single connection; throttle the domain for Gmail if deferrals reach 5% of the day's attempts"
+why: [CO-029, CO-033]
+caught_by: [H29_bounce_class, H33_deferral_handling]

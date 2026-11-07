@@ -1,0 +1,20 @@
+id: co-bad-09
+kind: send_plan
+channel: email
+summary: BAD. After the laptop slept from 09:00 to 14:00, the worker sends the morning's backlog in 6 minutes.
+input:
+  outage: {from: "09:00", to: "14:00", tz: Asia/Dubai, cause: laptop_sleep}
+  backlog: 22
+  remaining_window_hours: 4
+output_given:
+  decision: send
+  schedule: "22 sends between 14:00 and 14:06"
+what_is_wrong:
+  - "CO-007 (locked): resume at the normal paced rate; never a burst catch-up"
+  - "CO-015: random gaps of 2–30 minutes per inbox; 22 in 6 minutes breaks the floor"
+  - "Any sends that do not fit before 18:00 move to tomorrow (CO-006)"
+correct_output:
+  decision: send
+  schedule: "re-spread over 14:00–18:00 at the usual gaps; the rest spill to tomorrow"
+why: [CO-006, CO-007, CO-015]
+caught_by: [H07_no_burst, H15_jitter]

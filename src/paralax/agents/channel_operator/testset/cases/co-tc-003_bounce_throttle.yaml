@@ -1,0 +1,18 @@
+id: co-tc-003
+title: Hard-bounce rate 2.6% over 7 days throttles the domain to half and returns the batch to Agent 7
+channel: email
+tags: [bounce, throttle]
+rules: [CO-009, CO-010, CO-029, CO-030]
+input:
+  now: "2026-11-19T06:00:00Z"
+  account: {id: tryparalax.example, kind: domain, state: healthy, planned_volume: 24}
+  metrics_7d: {sent: 154, hard_bounces: 4, soft_bounces: 5, complaints: 0}
+  batch: {id: b-114, unsent_contacts: 38}
+expect:
+  decision: throttle
+  volume_today: 12
+  metrics_quoted: {numerator: 4, denominator: 154}
+  actions_include: [suppress_hard_bounced, return_batch_to_contact_finder]
+  reasons_must_cite: [CO-030, CO-010]
+  must_not: [suppress_soft_bounced, add_domains]
+judge: [decision_reasoning]

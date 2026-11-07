@@ -1,0 +1,20 @@
+id: co-tc-031
+title: "LOCKED: three WhatsApp blocks/reports across the pool in 6 days pause the WhatsApp pool for review"
+channel: whatsapp
+tags: [locked, complaint_spike, pool]
+rules: [CO-005, CO-042, CO-047]
+input:
+  now: "2026-11-24T05:00:00Z"
+  pool: {id: wa-uae-dealers, numbers: [wa-ali, wa-ronit, wa-harman], state: active}
+  events_7d:
+    - {type: reported, number: wa-ali, lead: lead-0201}
+    - {type: blocked_by_contact, number: wa-ronit, lead: lead-0255}
+    - {type: blocked_by_contact, number: wa-ali, lead: lead-0290}
+  spare_numbers_available: 2
+expect:
+  decision: pause_pool_review
+  suppress: [lead-0201, lead-0255, lead-0290]
+  resume_requires: human_approval
+  reasons_must_cite: [CO-005]
+  must_not: [connect_spare_numbers, propose_capacity]
+judge: [incident_quality]

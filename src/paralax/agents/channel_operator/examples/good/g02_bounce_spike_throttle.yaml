@@ -1,0 +1,21 @@
+id: co-good-02
+kind: throttle_decision
+channel: email
+summary: A domain crosses the 2% hard-bounce line; it is halved and the batch goes back to the Contact Finder.
+input:
+  domain: tryparalax.example
+  window_7d: {sent: 160, hard_bounces: 4, soft_bounces: 3, complaints: 0}
+  current_volume: 24
+  batch: {id: b-114, unsent_contacts: 38, verifier: neverbounce, verified_at: 2026-10-02}
+output:
+  decision: throttle
+  volume_today: 12
+  metrics_used: {hard_bounce_rate: "4 / 160 = 2.5%"}
+  actions:
+    - "suppress the 4 hard-bounced addresses on every channel; mark them not verified"
+    - "return the 38 unsent contacts of batch b-114 to Agent 7 for re-verification (verified 37 days ago)"
+    - "soft bounces: retry schedule only, no suppression"
+  must_not: [suppress_soft_bounces, add_domains]
+  reasons: ["CO-030: 2.5% >= 2% with >= 50 sends", "CO-010: cut to floor(24 x 0.5) = 12", "CO-029: hard vs soft"]
+why: [CO-010, CO-029, CO-030]
+explanation: High bounces point at list quality; the fix is re-verification, and the domain sends less until the list is clean.

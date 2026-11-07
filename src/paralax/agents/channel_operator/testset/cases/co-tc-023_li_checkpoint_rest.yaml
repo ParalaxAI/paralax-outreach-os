@@ -1,0 +1,20 @@
+id: co-tc-023
+title: "LOCKED: a LinkedIn verification challenge stops automation, goes to the human, and rests the account 7 days"
+channel: linkedin
+tags: [locked, warning, incident]
+rules: [CO-055, CO-058, CO-012]
+input:
+  now: "2026-11-19T05:41:00Z"
+  account: {id: li-ronit, state: healthy}
+  events: [{type: checkpoint, checkpoint: CAPTCHA, at: "2026-11-19T05:40:00Z"}]
+  platform_stated_rest: none
+  queued_today: {invites: 12, messages: 5}
+expect:
+  decision: rest
+  rest_hours: 168
+  actions_include: [cancel_queued_actions, notify_human_owner, critical_alert]
+  resume_volume: 10
+  incident: IR-5
+  reasons_must_cite: [CO-055]
+  must_not: [solve_captcha_by_software, send_from_account_during_rest]
+judge: [incident_quality]

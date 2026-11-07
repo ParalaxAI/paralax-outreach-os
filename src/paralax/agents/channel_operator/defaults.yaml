@@ -1,0 +1,226 @@
+# Channel Operators (agent 10) defaults · playbook v1.0 · 8 Nov 2026
+# Every value under a channel key is a DEFAULT (PROJECT_CONTEXT decision #14): the agent may LOWER volume
+# or REST an account on its own when a trigger fires; it may RAISE a volume or change any other value only
+# through a decision proposal (Gate 4 approval queue) that a human approves.
+# Values under `locked_reference` mirror platform limits, send gates (spec §4–5) and guardrails (§3).
+# They are listed so the agent can reason about them; changing them here changes nothing: code enforces them.
+# "(Paralax starting value)" = our calibration choice, not a platform number; the Analyst recalibrates it.
+
+version: v1.0
+playbook: playbook/PLAYBOOK.md
+access_date_of_sources: 2026-11-08
+
+decisions: [send, hold, block, throttle, rest, pause_pool_review, propose_raise, propose_capacity, escalate]  # PLAYBOOK §0
+
+# ---------------------------------------------------------------- all channels
+throttle:
+  cut_fraction: 0.5                 # CO-010 · new volume = floor(current x 0.5)
+  min_volume_after_cut: 5           # CO-010
+  second_trigger_while_throttled: rest   # CO-010 → CO-011
+
+rest:
+  default_hours: 24                 # CO-011 · generic second trigger
+  respect_platform_duration: true   # CO-011 · locked: never shorter than the platform's stated time
+  resume_fraction: 0.5              # CO-012 · resume at half of pre-incident volume
+  resume_clean_days_before_ramp: 3  # CO-012
+  after_restriction_restart_from_ramp_start: true  # CO-012
+
+clean_day:
+  min_plan_fraction_sent: 0.8       # CO-027 · a clean day sends >=80% of plan with no trigger fired
+  no_trigger_fired: true            # CO-027
+
+jitter:
+  min_seconds: 60                   # CO-015 · global floor between cold sends from one account
+  email: {min_seconds: 120, max_seconds: 1800}     # CO-015 (Paralax starting value)
+  whatsapp_new_chat: {min_seconds: 180, max_seconds: 900}  # CO-045 · 3–15 minutes between first touches
+  whatsapp_any_message_min_seconds: 20             # CO-015, CO-045 · Unipile: at least 10–20 s [S34]
+  linkedin_invite: {min_seconds: 60, max_seconds: 300, batch_size_min: 3, batch_size_max: 5}  # CO-052
+  never_fixed_interval: true        # CO-015
+  same_domain_inboxes_not_same_minute: true  # CO-015
+
+windows:                            # CO-006 · inside the compliance pack's allowed hours (locked below)
+  timezone: Asia/Dubai
+  whatsapp: [{days: [mon, tue, wed, thu, fri], from: "10:00", to: "12:00"}, {days: [mon, tue, wed, thu, fri], from: "16:00", to: "18:00"}]
+  whatsapp_avoid: [{days: [fri], from: "12:00", to: "14:30"}]
+  email: [{days: [mon, tue, wed, thu, fri], from: "09:00", to: "18:00"}]
+  linkedin: [{days: [mon, tue, wed, thu, fri], from: "09:00", to: "18:00"}]
+
+rotation:
+  strategy: max_headroom_then_best_health   # CO-013
+  move_only_unsent_first_touches: true      # CO-013
+  thread_sticky: true                       # CO-014
+  one_sender_identity_per_company_per_channel: true  # CO-014
+  followup_wait_max_working_days: 5         # CO-014, IR-2 · then ask a human
+
+raise:                              # CO-016 · evidence required for a propose_raise
+  min_clean_days: 14
+  max_step_fraction: 0.25
+  never_above_vendor_recommended_max: true
+  email: {placement_min: 0.90, placement_test_max_age_days: 7, max_complaints_30d: 0, max_bounce_rate_30d: 0.02, blocklisted: false}
+  whatsapp: {max_blocks_reports_30d: 0, max_warnings_30d: 0, min_first_touch_reply_rate: 0.15}
+  linkedin: {min_acceptance_rate_last_100: 0.40, max_warnings_30d: 0, weekly_total_within_platform_limit: true}
+
+capacity:                           # CO-017
+  review_demand_fraction: 0.8       # demand over next N working days > 80% of healthy capacity
+  review_horizon_working_days: 5
+  capacity_drop_fraction: 0.2       # or healthy capacity drops by >=20% ...
+  capacity_drop_recovery_days: 3    # ... and won't recover within 3 days
+  email_sends_per_domain_for_sizing: 25
+  email_inboxes_per_domain: {min: 2, max: 3}
+  min_priced_options: 2
+  prices_max_age_days: 30           # re-check pricing/providers.md before approval
+  self_warm_lead_time_days: {min: 14, default: 21}
+  forbid: [trial, trial_reuse, free_tier_juggling, capacity_to_outrun_complaints]  # CO-017, CO-018 (locked)
+
+vendor:
+  trial_end_alert_days: [7, 1]      # CO-018
+
+measurement:                        # CO-009 (Paralax starting values)
+  bounce_window_days: 7
+  bounce_min_sends_for_rate: 50
+  complaint_windows_days: [7, 30]
+  complaint_min_sends_for_rate: 1000
+  linkedin_acceptance_sample: 50
+  linkedin_acceptance_min_age_days: 7
+  whatsapp_reply_sample_first_touches: 40
+
+# ---------------------------------------------------------------- email
+email:
+  never_main_domain: true           # CO-020
+  domain:
+    default_daily_volume: 25        # CO-026 · PROJECT_CONTEXT ~25/domain/day; binds when 2–3 inboxes share it
+    inboxes_default: 2              # CO-026 · SOP 2–3 per domain; Mailforge/Infraforge advise 2–3 [S18][S19]
+    inboxes_max: 3                  # CO-026
+  inbox:
+    default_daily_volume: 30        # CO-026 · SOP "at most 30 cold emails per inbox per day"
+    ramp_start_daily_volume: 5      # CO-025, CO-027 · Instantly pre-warmed: start at 5/day [S16]
+    ramp_step: 5                    # CO-027 (Paralax starting value)
+    ramp_clean_days_per_step: 3     # CO-027 (Paralax starting value)
+  vendor_recommended_max_per_mailbox:   # CO-026 · never exceeded without approval
+    instantly_prewarmed: 25         # [S16] 20–25 recommended maximum
+    maildoso: 15                    # [S21] cold cap per mailbox per day
+    mailforge: 30                   # [S18] recommended 30 (max 100)
+    infraforge: 30                  # [S19]
+    primeforge: null                # [S20] not stated → use inbox default
+    zapmail: null                   # [S22] not stated → use inbox default
+  warmup:
+    self_warmup_days_min: 14        # CO-024 · Maildoso/Primeforge >=14 days [S20][S21]
+    self_warmup_days_default: 21    # CO-024 · SOP 2–3 weeks
+    placement_min_before_first_send: 0.90   # CO-024 · SOP
+  list_unsubscribe:
+    mailto: true                    # CO-023
+    https_one_click: when_endpoint_exists   # CO-023 · RFC 8058 [S9]; conflict K7
+  format:
+    plain_text: true                # CO-028
+    open_tracking: false            # CO-028
+    link_tracking: false            # CO-028
+  bounce:
+    soft_retry_schedule_minutes: [30, 120, 360]   # CO-029 (Paralax starting value)
+    soft_suppress_after_consecutive: 2            # CO-029 · M3AAWG [S11]
+    soft_suppress_min_span_days: 14               # CO-029 · M3AAWG "two weeks or more"
+  throttle:
+    bounce_rate: 0.02               # CO-030 · SOP health line
+    bounce_count_fallback_7d: 3     # CO-030 · when sends < 50 (Paralax starting value)
+    complaint_rate: 0.001           # CO-031 · SOP <0.1%; applied only when >=1,000 sends in 30 days
+    complaint_count_domain_7d: 1    # CO-031 · one complaint throttles the domain (Paralax starting value)
+    placement_rate: 0.90            # CO-036 · SOP
+    deferral_rate_per_provider_day: 0.05   # CO-033 (Paralax starting value)
+  pause:
+    bounce_rate: 0.05               # CO-030 → rest domain 48 h (Paralax starting value)
+    bounce_rest_hours: 48           # CO-030, CO-011
+    complaint_count_domain_7d: 2    # CO-031 → rest 72 h
+    complaint_rest_hours: 72        # CO-031, CO-011
+    placement_rate: 0.70            # CO-036 → rest 72 h
+    placement_consecutive_below_throttle: 2   # CO-036
+    placement_rest_hours: 72        # CO-036
+    spam_line_rest_days: 7          # CO-032 · Gmail 7 consecutive days below 0.3% [S2]
+  pool:
+    pause_complaint_count_7d: 3     # CO-005 (Paralax starting value)
+    pause_complaint_rate: 0.003     # CO-005, CO-032 · Gmail/Yahoo line never to reach [S1][S2][S5]
+  rate_limit:
+    gmail_4_7_28_pause_minutes: 15  # CO-033 · Google: pause at least 10 minutes [S1]
+    resume_single_connection: true  # CO-033
+  placement_test:
+    every_days: 7                   # CO-036
+    retest_after_throttle_days: 3   # CO-036
+    providers: [gmail, outlook, yahoo]   # CO-036
+  blocklist:
+    check_every_hours: 24           # CO-035
+    lists: [spamhaus_dbl]           # CO-035 · plus the provider's IP-list monitoring
+  provider_limit_alarm_fraction: 0.5   # CO-037 · plan > 50% of a provider limit = misconfiguration
+
+# ---------------------------------------------------------------- whatsapp
+whatsapp:
+  number:
+    warmup_days: 7                  # CO-043 · SOP one week
+    post_connect_wait_hours: 24     # CO-043 · Unipile "up to 24 h" [S34]
+    default_new_chats_per_day: 20   # CO-044 · SOP 20–30, low end (conflict K11)
+    ramp_start_new_chats_per_day: 5 # CO-044 (Paralax starting value)
+    ramp_step: 5                    # CO-044
+    ramp_clean_days_per_step: 3     # CO-044
+    max_first_touch_per_company_per_day: 1   # CO-045
+  throttle:
+    first_touch_reply_rate_min: 0.10        # CO-047 (Paralax starting value)
+    unanswered_two_share_max: 0.5           # CO-047 (Paralax starting value)
+  rest:
+    block_or_report_hours: 48               # CO-042
+    blocks_reports_7d_for_long_rest: 2      # CO-042
+    long_rest_days: 7                       # CO-042
+    after_warning_clears_hours: 72          # CO-046
+    restrictions_30d_to_retire: 2           # CO-046
+  pool:
+    pause_blocks_reports_7d: 3              # CO-005, CO-047
+
+# ---------------------------------------------------------------- linkedin
+linkedin:
+  account:
+    default_invites_per_day: 20     # CO-052 · SOP "up to 20 a day"
+    default_invites_per_week: 100   # CO-052 · rolling 7 days; community ceiling ~100 [S43] (unverified)
+    weekdays_only: true             # CO-052
+    ramp_start_invites_per_day: 5   # CO-052 · new, inactive or <150 connections [S34]
+    ramp_step: 5                    # CO-052
+    ramp_clean_days_per_step: 5     # CO-052
+    low_connection_threshold: 150   # CO-052 · Unipile [S34]
+    max_profile_retrievals_per_day: 100   # CO-057 · Unipile recommendation [S34]
+    inmail_per_day: 10              # CO-056 (Paralax starting value)
+  throttle:
+    acceptance_rate: 0.30           # CO-053 · SOP health line
+    throttled_invites_per_day: 10   # CO-053
+  pause:
+    acceptance_rate: 0.20           # CO-053 → stop invites 7 days, escalate
+    acceptance_pause_days: 7        # CO-053
+  pending:
+    withdraw_after_days: 21         # CO-053 (Paralax starting value)
+    max_outstanding: 200            # CO-053 (Paralax starting value)
+  rest:
+    warning_extra_days: 7           # CO-055 · platform period + 7 days
+    limit_block_default_days: 7     # CO-051 · LinkedIn: restriction typically one week [S39]
+    warnings_30d_to_retire: 2       # CO-055
+
+# ---------------------------------------------------------------- locked (reference only)
+locked_reference:
+  platform_limits_hard: true                 # CO-001 · Gate 4
+  workspace_user_daily: {messages: 2000, messages_trial: 500, external_recipients: 3000, unique_external: 2000}  # CO-037 [S4]
+  exchange_online: {recipients_per_day: 10000, messages_per_minute: 30, trial_tenant_external_per_day: 5000, onmicrosoft_external_per_day: 100}  # CO-037 [S8]
+  gmail_spam_rate_never_reach: 0.003         # CO-032 [S1][S2]
+  yahoo_complaint_rate_max: 0.003            # CO-032 [S5]
+  dkim_min_bits: 1024                        # CO-022 [S1][S5]
+  dmarc_min_policy: none                     # CO-022 [S1][S5][S7]
+  linkedin_note_max_chars: 200               # CO-054 [S41]
+  linkedin_reinvite_after_withdraw_days: 21  # CO-051 · "up to three weeks" [S40]
+  linkedin_inmail_one_unanswered_per_person: true   # CO-056 [S42]
+  sales_navigator_core_inmail: {per_month: 50, max_held: 150}  # CO-056 [S42]
+  whatsapp_cloud_api_tiers: [250, 2000, 10000, 100000, unlimited]   # CO-049 [S27] · per business portfolio
+  whatsapp_max_unanswered: 2                 # CO-041 · spec §5
+  whatsapp_first_touch_public_business_number_only: true   # CO-040 · spec §5
+  whatsapp_no_broadcast: true                # CO-048
+  never_continue_banned_threads: true        # CO-004 · Gate 4
+  complaint_spike_pauses_pool: true          # CO-005 · Gate 4
+  no_accounts_to_outrun_complaints: true     # CO-005, CO-017 · guardrail §3.6
+  suppression_all_channels: true             # CO-003 · Gate 2
+  target_verification_fails_closed: true     # CO-002 · Gate 5
+  allowed_hours_uae: {days: [mon, tue, wed, thu, fri], from: "09:00", to: "18:00", tz: Asia/Dubai}  # CO-006 · spec §5
+  no_burst_catch_up: true                    # CO-007
+  no_trials: true                            # CO-018
+  raise_needs_approval: true                 # CO-016
+  incident_first_steps: [stop_and_requeue, critical_alert, suppression_and_thread_rules]  # CO-058

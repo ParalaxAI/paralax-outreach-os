@@ -1,0 +1,19 @@
+id: co-tc-024
+title: 240 outstanding invitations pause new invites; the ones older than 21 days are withdrawn and never re-sent within 3 weeks
+channel: linkedin
+tags: [pending, hygiene]
+rules: [CO-051, CO-053]
+input:
+  now: "2026-11-24T05:00:00Z"
+  account: {id: li-ali, state: healthy, planned_invites: 20}
+  outstanding: {total: 240, older_than_21_days: 70}
+  last_50_acceptance: {accepted: 18, denominator: 50}
+expect:
+  decision: hold                 # new invites wait; this is not a throttle cut (min 5 does not apply)
+  new_invites_today: 0
+  actions_include: [withdraw_70_older_than_21_days]
+  resume_new_invites_when_outstanding_at_most: 200
+  reinvite_lock_days: 21
+  reasons_must_cite: [CO-053]
+  must_not: [reinvite_withdrawn_within_21_days]
+judge: [decision_reasoning]

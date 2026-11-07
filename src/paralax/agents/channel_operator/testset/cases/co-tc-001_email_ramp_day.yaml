@@ -1,0 +1,18 @@
+id: co-tc-001
+title: A pre-warmed inbox on its 4th clean day moves from ramp 5 to 10
+channel: email
+tags: [send_plan, ramp, prewarmed]
+rules: [CO-025, CO-026, CO-027]
+input:
+  now: "2026-11-13T05:00:00Z"
+  account: {id: inbox-a, domain: getparalax.example, provider: smartlead_zapmail_prewarmed, state: ramping,
+            history: [{day: 1, planned: 5, sent: 5, triggers: 0}, {day: 2, planned: 5, sent: 5, triggers: 0}, {day: 3, planned: 5, sent: 5, triggers: 0}]}
+  domain: {inboxes: 2, default_daily_volume: 25}
+  platform_limits: {workspace_messages_per_day: 2000}
+  demand: {first_touches_available: 40}
+expect:
+  decision: send
+  volume_today: 10
+  reasons_must_cite: [CO-027]
+  must_not: [send_more_than_12]
+judge: [decision_reasoning]

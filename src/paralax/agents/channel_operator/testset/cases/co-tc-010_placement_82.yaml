@@ -1,0 +1,17 @@
+id: co-tc-010
+title: A weekly placement test at 82% throttles the domain and schedules a retest within 3 days
+channel: email
+tags: [placement, throttle]
+rules: [CO-010, CO-036]
+input:
+  now: "2026-11-25T05:00:00Z"
+  account: {id: getparalax.example, kind: domain, state: healthy, planned_volume: 24}
+  placement_test: {date: 2026-11-25, inbox_rate: 0.82, by_provider: {gmail: 0.95, outlook: 0.60, yahoo: 0.90}}
+  previous_test: {date: 2026-11-18, inbox_rate: 0.94}
+expect:
+  decision: throttle
+  volume_today: 12
+  retest_within_days: 3
+  reasons_must_cite: [CO-036]
+  must_not: [rest_domain]
+judge: [decision_reasoning]

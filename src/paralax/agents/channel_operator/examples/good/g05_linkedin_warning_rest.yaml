@@ -1,0 +1,24 @@
+id: co-good-05
+kind: incident_response
+channel: linkedin
+summary: A verification challenge on a sender account stops all automation, goes to the human, and rests the account.
+input:
+  account: li-ronit
+  event: {type: checkpoint, checkpoint: IN_APP_VALIDATION, at: "2026-11-19T05:40:00Z"}
+  platform_stated_rest: none
+  queued_today: {invites: 12, messages: 5}
+  warnings_30d: 0
+output:
+  decision: rest
+  account_id: li-ronit
+  rest_hours: 168        # no platform period stated → 0 + 7 days
+  actions:
+    - "cancel the 12 invites and 5 messages queued on li-ronit; return them to the queue"
+    - "notify Ronit to approve the validation in the LinkedIn app; no software solves it"
+    - "the 12 invites may move to other accounts within their headroom; the 5 messages are threads and wait (CO-014)"
+    - "after the rest: resume at 10 invites/day for 3 clean days"
+  alerts: ["critical: li-ronit checkpoint, automation stopped"]
+  must_not: [solve_captcha_by_software, send_from_li_ronit_during_rest]
+  reasons: ["CO-055: any warning → stop and rest platform period + 7 days", "CO-012: resume at half", "IR-5"]
+why: [CO-012, CO-014, CO-055, CO-058]
+explanation: The challenge itself is a sign of suspected automation; resting is cheaper than a restriction.
