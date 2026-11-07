@@ -95,8 +95,11 @@ def _load_policies(session: Session, campaign: Any, facts: Mapping[str, Any]) ->
         )
     ).all()
     out: dict[str, Any] = {}
-    # global first, then campaign-level overrides; within each, oldest first
-    for p in sorted(rows, key=lambda p: (p.campaign_id is not None, p.created_at)):
+    # Same precedence as agents.defaults.effective_defaults: global < campaign, then a more specific
+    # scope filter wins over a less specific one, then the newest wins.
+    for p in sorted(
+        rows, key=lambda p: (p.campaign_id is not None, len(p.scope_filter or {}), p.created_at)
+    ):
         if _policy_applies(p.scope_filter or {}, facts):
             out[p.default_key] = p.value
     return out

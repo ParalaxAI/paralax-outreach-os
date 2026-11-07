@@ -1,0 +1,147 @@
+"""LLM-as-judge: scores an agent output 1-5 per rubric criterion, with a reason each.
+
+The judge runs on the ``strong`` tier through the JUDGE chain (``LLM_JUDGE_CHAIN``, Claude first by default)
+so it is a different, stronger model than the one generating. Calibration against human labels is deferred
+(PROJECT_CONTEXT §12).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from pydantic import BaseModel, Field
+
+from paralax.agents.knowledge import KnowledgeBase
+
+
+class CriterionScore(BaseModel):
+    criterion: str
+    score: int = Field(ge=1, le=5)
+    reason: str
+
+
+class JudgeVerdict(BaseModel):
+    scores: list[CriterionScore]
+
+
+@dataclass
+class Criterion:
+    id: str
+    question: str = ""
+    anchors: dict[str, str] = field(default_factory=dict)
+    rules: list[str] = field(default_factory=list)
+    weight: float = 1.0
+    min: float | None = None  # per-case minimum, from the case
+
+
+class JudgeError(Exception):
+    pass
+
+
+def rubric_criteria(rubric: Mapping[str, Any]) -> list[Criterion]:
+    """Criteria from ``judge.criteria`` / ``criteria`` (lists) or ``judge_items`` (mapping by id)."""
+    judge = rubric.get("judge") if isinstance(rubric.get("judge"), Mapping) else {}
+    raw: Any = judge.get("criteria") or rubric.get("criteria") or rubric.get("judge_items") or []
+    items = [{"id": k, **(v or {})} for k, v in raw.items()] if isinstance(raw, Mapping) else list(raw)
+    out = []
+    for it in items:
+        if not isinstance(it, Mapping) or not (it.get("id") or it.get("name")):
+            continue
+        anchors = it.get("anchors") or it.get("scale") or {}
+        out.append(
+            Criterion(
+                id=str(it.get("id") or it.get("name")),
+                question=str(it.get("question") or ""),
+                anchors={str(k): str(v) for k, v in anchors.items()} if isinstance(anchors, Mapping) else {},
+                rules=[str(r) for r in it.get("rules") or []],
+                weight=float(it.get("weight") or 1.0),
+            )
+        )
+    return out
+
+
+def case_criteria(case: Mapping[str, Any], criteria: list[Criterion]) -> list[Criterion]:
+    """The criteria for one case. A case ``judge`` list (ids or {criterion, min}) narrows them and sets
+    minimums; otherwise every rubric criterion applies."""
+    expect = case.get("expect", case.get("expected"))
+    listed = case.get("judge") or (expect.get("judge") if isinstance(expect, Mapping) else None)
+    if not listed:
+        return [Criterion(**{**c.__dict__}) for c in criteria]
+    by_id = {c.id: c for c in criteria}
+    out = []
+    for item in listed:
+        cid = item if isinstance(item, str) else (item.get("criterion") or item.get("id"))
+        base = by_id.get(str(cid)) or Criterion(id=str(cid))
+        c = Criterion(**{**base.__dict__})
+        if isinstance(item, Mapping) and item.get("min") is not None:
+            c.min = float(item["min"])
+        out.append(c)
+    return out
+
+
+class Judge(Protocol):
+    def score(
+        self,
+        *,
+        agent: str,
+        case: Mapping[str, Any],
+        output: Mapping[str, Any],
+        criteria: list[Criterion],
+        kb: KnowledgeBase | None,
+    ) -> dict[str, tuple[int, str]]: ...
+
+
+class LLMJudge:
+    def __init__(self, llm: Any, *, model_tier: str = "strong", chain: str = "judge", timeout_s: float = 90):
+        self.llm = llm
+        self.model_tier = model_tier
+        self.chain = chain
+        self.timeout_s = timeout_s
+
+    def score(
+        self,
+        *,
+        agent: str,
+        case: Mapping[str, Any],
+        output: Mapping[str, Any],
+        criteria: list[Criterion],
+        kb: KnowledgeBase | None,
+    ) -> dict[str, tuple[int, str]]:
+        rule_ids = {r for c in criteria for r in c.rules}
+        rules_text = ""
+        if kb is not None:
+            rules_text = "\n".join(f"[{r.id}] {r.name}: {r.rule}" for r in kb.rules if r.id in rule_ids)
+        system = (
+            f"You are a strict evaluator of the '{agent}' agent. Score the agent output on each "
+            "criterion from 1 to 5 using the anchors. Judge only what is in the output; do not reward "
+            "intent. Give a one or two sentence reason per criterion, citing rule ids where relevant. "
+            "Return every criterion listed.\n\n"
+            f"Rules referenced by the criteria:\n{rules_text or '(none)'}"
+        )
+        payload = {
+            "case_id": case.get("id"),
+            "input": case.get("input"),
+            "expect": case.get("expect", case.get("expected")),
+            "agent_output": output,
+            "criteria": [
+                {"id": c.id, "question": c.question, "anchors": c.anchors, "rules": c.rules} for c in criteria
+            ],
+        }
+        user = json.dumps(payload, ensure_ascii=False, default=str, indent=1)
+        verdict = self.llm.complete_json(
+            f"judge.{agent}",
+            system=system,
+            user=user,
+            schema=JudgeVerdict,
+            model_tier=self.model_tier,
+            timeout_s=self.timeout_s,
+            chain=self.chain,
+        )
+        scores = {s.criterion: (s.score, s.reason) for s in verdict.scores}
+        missing = [c.id for c in criteria if c.id not in scores]
+        if missing:
+            raise JudgeError(f"judge did not score {missing}")
+        return {c.id: scores[c.id] for c in criteria}

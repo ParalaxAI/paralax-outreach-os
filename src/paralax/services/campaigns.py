@@ -150,7 +150,7 @@ def load_approval_modules() -> None:
     """Import the modules that register hashers/effects for non-brief approval kinds."""
     import importlib
 
-    for name in ("paralax.services.target_lists", "paralax.services.batches"):
+    for name in ("paralax.services.target_lists", "paralax.services.batches", "paralax.services.decisions"):
         importlib.import_module(name)
 
 

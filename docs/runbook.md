@@ -43,6 +43,16 @@ An alert that keeps happening is grouped; it isn't re-emailed. Resolve it on Das
 - `uv run pytest`: everything except `@live`
 - `uv run pytest -m guardrail`: the locked safety rules only
 
+## Demo and agent evals
+
+- **Demo database:** `uv run paralax demo-seed` builds `var/demo.db` (separate from the real DB). It contains the full Day-1 story: a returned brief, approvals, three leads through every state, and a blocked send after STOP. View it with `uv run paralax web --database-url sqlite:///var/demo.db`. Login: `demo@paralax.local` / `demo-password` (demo DB only).
+- **Agent eval:** `uv run paralax eval <agent> [--cases cw-001,cw-002] [--json]` runs the agent's research-built test set (`src/paralax/agents/<agent>/testset/`), applies the hard checks plus the LLM judge, and records an `EvalRun`. Live jobs only run for agents whose active playbook version has a passing eval for the current model config.
+- **Knowledge bases:** `src/paralax/agents/<agent>/playbook/` (PLAYBOOK.md with cited rules, SOURCES.md, CHANGELOG.md), plus `defaults.yaml`, `examples/` and `testset/`. Editing any of these creates a new playbook version, which must pass its eval again.
+
+## LLM
+
+The provider chain comes from `.env`: `LLM_CHAIN=openai,gemini,anthropic` by default. Override models per tier with `LLM_MODEL_STRONG_OPENAI`, `LLM_MODEL_FAST_OPENAI`, and so on. A provider without a key is skipped. Spend is metered in `adapter_calls`; there's an alert at 80% of the monthly cap and a hard stop at 100%.
+
 ## CI (GitHub Actions)
 
 The workflow is kept at `ci/github-actions-ci.yml` because the GitHub CLI login lacks the `workflow` scope.

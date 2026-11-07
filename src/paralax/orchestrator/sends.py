@@ -14,6 +14,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from paralax.adapters.capabilities.email_sender import EmailSender, OutboundEmail
@@ -120,6 +121,22 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
             msg = s.get_one(Message, mid)
             account = s.get_one(SendingAccount, msg.sending_account_id)
             cp = s.get_one(ContactPoint, msg.contact_point_id)
+            # Follow-ups thread under our earlier emails to this lead (RFC 5322 References, oldest first).
+            earlier = [
+                m.provider_message_id
+                for m in s.scalars(
+                    select(Message)
+                    .where(
+                        Message.lead_id == msg.lead_id,
+                        Message.channel == "email",
+                        Message.direction == "out",
+                        Message.status.in_(("sent", "delivered")),
+                        Message.provider_message_id != "",
+                        Message.id != mid,
+                    )
+                    .order_by(Message.sent_at)
+                )
+            ]
             email = OutboundEmail(
                 message_id=mid,
                 idempotency_key=key,
@@ -128,6 +145,9 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
                 to_address=cp.value_normalized,
                 subject=msg.subject,
                 body_text=msg.body,
+                in_reply_to=earlier[-1] if earlier else None,
+                references=tuple(earlier),
+                sending_account_id=account.id,
             )
             sender = _sender_for(account)
         return sender.send(email)

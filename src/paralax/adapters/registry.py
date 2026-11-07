@@ -1,0 +1,190 @@
+"""Adapter registry: capability name -> implementation name -> factory.
+
+Every implementation module registers itself on import (``register_impl`` at the bottom of the module);
+``get_adapter`` imports them all on first use.
+
+Resolution order for ``get_adapter(capability, campaign_id=..., session=...)``:
+1. ``implementation`` if given explicitly.
+2. Active ``adapter_bindings`` rows for the capability: this campaign's rows first, then global rows
+   (campaign_id NULL); within each, ``primary`` before ``fallback``, then by ``priority`` (lower first).
+   ``booster`` rows are extras, not part of the chain.
+3. The configured default for the capability (``fake`` when PARALAX_ENV=test).
+The first candidate whose factory builds (no ``AdapterNotConfigured``, e.g. a missing key) is returned.
+"""
+
+from __future__ import annotations
+
+import importlib
+import os
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from paralax.adapters.impl._common import AdapterNotConfigured
+from paralax.core.clock import Clock
+
+CAPABILITIES = (
+    "places",
+    "reviews",
+    "web_fetch",
+    "email_verifier",
+    "email_sender",
+    "inbox",
+    "whatsapp_sender",
+    "linkedin_sender",
+    "chat_inbox",
+)
+
+# Production defaults when no binding exists. Change with ``set_default``.
+DEFAULTS: dict[str, str] = {
+    "places": "google",
+    "reviews": "apify",
+    "web_fetch": "httpx",
+    "email_verifier": "neverbounce",
+    "email_sender": "smtp",
+    "inbox": "imap",
+    "whatsapp_sender": "unipile",
+    "linkedin_sender": "unipile",
+    "chat_inbox": "unipile",
+}
+
+_IMPL_MODULES = (
+    "paralax.adapters.impl.places_fake",
+    "paralax.adapters.impl.places_google",
+    "paralax.adapters.impl.reviews_fake",
+    "paralax.adapters.impl.reviews_apify",
+    "paralax.adapters.impl.reviews_outscraper",
+    "paralax.adapters.impl.web_fetch_fake",
+    "paralax.adapters.impl.web_fetch_httpx",
+    "paralax.adapters.impl.email_verifier_fake",
+    "paralax.adapters.impl.email_verifier_neverbounce",
+    "paralax.adapters.impl.email_verifier_zerobounce",
+    "paralax.adapters.impl.email_smtp",
+    "paralax.adapters.impl.inbox_fake",
+    "paralax.adapters.impl.inbox_imap",
+    "paralax.adapters.impl.chat_fake",
+    "paralax.adapters.impl.unipile",
+)
+
+
+@dataclass
+class AdapterContext:
+    capability: str
+    implementation: str
+    session: Any = None
+    campaign_id: str | None = None
+    job_id: str | None = None
+    config: dict[str, Any] = field(default_factory=dict)  # from the binding row (no secrets)
+    clock: Clock | None = None
+
+
+Factory = Callable[[AdapterContext], Any]
+_IMPLS: dict[str, dict[str, Factory]] = {}
+_loaded = False
+
+
+def register_impl(capability: str, name: str, factory: Factory) -> None:
+    _IMPLS.setdefault(capability, {})[name] = factory
+
+
+def set_default(capability: str, name: str) -> None:
+    DEFAULTS[capability] = name
+
+
+def _ensure_loaded() -> None:
+    global _loaded
+    if _loaded:
+        return
+    for mod in _IMPL_MODULES:
+        importlib.import_module(mod)
+    _loaded = True
+
+
+def implementations(capability: str) -> list[str]:
+    _ensure_loaded()
+    return sorted(_IMPLS.get(capability, {}))
+
+
+def _default_for(capability: str) -> str | None:
+    if os.environ.get("PARALAX_ENV", "") == "test":
+        return "fake"
+    return DEFAULTS.get(capability)
+
+
+def _binding_candidates(session: Any, capability: str, campaign_id: str | None) -> list[tuple[str, dict]]:
+    if session is None:
+        return []
+    from sqlalchemy import or_, select
+
+    from paralax.db.models import AdapterBinding
+
+    q = select(AdapterBinding).where(
+        AdapterBinding.capability == capability,
+        AdapterBinding.active.is_(True),
+        AdapterBinding.mode.in_(("primary", "fallback")),
+    )
+    if campaign_id is not None:
+        q = q.where(or_(AdapterBinding.campaign_id == campaign_id, AdapterBinding.campaign_id.is_(None)))
+    else:
+        q = q.where(AdapterBinding.campaign_id.is_(None))
+    rows = list(session.scalars(q))
+    rows.sort(
+        key=lambda b: (0 if b.campaign_id is not None else 1, 0 if b.mode == "primary" else 1, b.priority)
+    )
+    return [(b.implementation, dict(b.config or {})) for b in rows]
+
+
+def candidates(
+    capability: str, *, campaign_id: str | None = None, session: Any = None
+) -> list[tuple[str, dict]]:
+    """The ordered (implementation, config) chain ``get_adapter`` walks (deduplicated)."""
+    out: list[tuple[str, dict]] = []
+    names: set[str] = set()
+    chain = _binding_candidates(session, capability, campaign_id)
+    default = _default_for(capability)
+    if default:
+        chain.append((default, {}))
+    for name, cfg in chain:
+        if name not in names:
+            names.add(name)
+            out.append((name, cfg))
+    return out
+
+
+def get_adapter(
+    capability: str,
+    implementation: str | None = None,
+    *,
+    campaign_id: str | None = None,
+    session: Any = None,
+    job_id: str | None = None,
+    clock: Clock | None = None,
+) -> Any:
+    _ensure_loaded()
+    if capability not in _IMPLS:
+        raise AdapterNotConfigured(f"unknown capability {capability!r}")
+    chain = (
+        [(implementation, {})]
+        if implementation
+        else candidates(capability, campaign_id=campaign_id, session=session)
+    )
+    problems: list[str] = []
+    for name, cfg in chain:
+        factory = _IMPLS[capability].get(name)
+        if factory is None:
+            problems.append(f"{name}: not registered")
+            continue
+        ctx = AdapterContext(
+            capability=capability,
+            implementation=name,
+            session=session,
+            campaign_id=campaign_id,
+            job_id=job_id,
+            config=cfg,
+            clock=clock,
+        )
+        try:
+            return factory(ctx)
+        except AdapterNotConfigured as exc:
+            problems.append(f"{name}: {exc}")
+    raise AdapterNotConfigured(f"no usable {capability} adapter ({'; '.join(problems) or 'nothing bound'})")

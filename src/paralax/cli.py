@@ -108,7 +108,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     demo.add_argument("--db", default="var/demo.db")
     demo.set_defaults(func=_cmd_demo_seed)
+    ev = sub.add_parser("eval", help="run an agent's test set and record the eval run (paralax eval <agent>)")
+    ev.add_argument("rest", nargs=argparse.REMAINDER)
+    ev.set_defaults(func=_cmd_eval)
     return parser
+
+
+def _cmd_eval(args: argparse.Namespace) -> int:
+    from paralax.training import cli_main
+
+    return int(cli_main(list(args.rest)) or 0)
 
 
 def _cmd_demo_seed(args: argparse.Namespace) -> int:

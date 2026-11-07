@@ -17,6 +17,12 @@ class OutboundEmail:
     body_text: str
     in_reply_to: str | None = None
     headers: dict[str, str] = field(default_factory=dict)
+    # Follow-ups: Message-IDs of the earlier messages in the thread, oldest first (RFC 5322 References).
+    references: tuple[str, ...] = ()
+    # Where "unsubscribe" mail goes (List-Unsubscribe mailto). Defaults to the from address.
+    unsubscribe_address: str | None = None
+    # Lets a multi-account sender (SMTP) pick the account without a lookup by from address.
+    sending_account_id: str | None = None
 
 
 class EmailSender(Protocol):
