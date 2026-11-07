@@ -1,0 +1,16 @@
+id: ql-bad-08
+industry: car_rental
+summary: WRONG. Budget, authority and champion were "scored" before any contact.
+input:
+  signals:
+    - {id: E1, signal_type: branch_count, value: 5}
+output_given:
+  bant: {budget: high, authority: "owner decides", need: high, timeline: "Q1"}
+  meddic: {champion: "fleet manager", economic_buyer: "CFO"}
+output_expected:
+  fields_absent: [budget, authority, economic_buyer, decision_criteria, decision_process, champion, paper_process]
+  scores: {size: {value: 2, evidence: [E1]}, hard_intent: {value: 0}, soft_intent: {value: 0}}
+why: [QL-037, QL-004]
+explanation: >
+  These fields are learned in conversation. Before contact they have no public evidence, so they are guesses, and they would leak
+  into reports and messages as if they were facts.

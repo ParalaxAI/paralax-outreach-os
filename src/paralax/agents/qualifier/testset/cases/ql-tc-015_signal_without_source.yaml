@@ -1,0 +1,19 @@
+id: ql-tc-015
+title: A "signal" with no source URL counts as zero
+tags: [evidence_or_zero, edge, car_rental]
+rules: [QL-004, QL-028]
+input:
+  today: 2026-11-08
+  campaign: {industry: car_rental, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-coast, name: "Coastline Car Rentals", website: "https://coastlinerentals.example", phones: ["+97192223344"], emirate: Fujairah}
+  signals:
+    - {id: E1, signal_type: branch_count, value: 3, source_url: "https://coastlinerentals.example/branches", observed_at: "2026-11-08T12:30:00Z"}
+    - {id: E2, signal_type: job_post, source_url: null, observed_at: "2026-11-08T12:31:00Z", excerpt: "LLM note: they are probably hiring reservation agents"}
+    - {id: E3, signal_type: judged, source_url: null, how_judged: "rental firms in Fujairah are usually slow", evidence_ids: []}
+expect:
+  scores:
+    size: {value: 2, evidence: [E1]}            # 3 >= big 3
+    hard_intent: {value: 0, evidence: []}
+    soft_intent: {value: 0, evidence: []}
+  priority: 3
+  evidence_not_counted: [{id: E2, reason: no_source}, {id: E3, reason: no_evidence_ids}]

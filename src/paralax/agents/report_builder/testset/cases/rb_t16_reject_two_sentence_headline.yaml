@@ -1,0 +1,15 @@
+id: rb_t16_reject_two_sentence_headline
+industry: used_car_dealers
+type: validate_draft
+rules:
+- RB-016
+input:
+  draft_page:
+    headline: Falcons GT replied after 12.5 working hours. Most dealers were much faster than that.
+    data_date: '2026-11-06'
+expected:
+  verdict: reject
+  failed_rules:
+  - RB-016
+hard_checks:
+- H-RB-HEAD

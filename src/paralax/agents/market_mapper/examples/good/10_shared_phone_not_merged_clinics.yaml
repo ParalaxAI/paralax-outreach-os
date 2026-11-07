@@ -1,0 +1,15 @@
+id: mm-good-10
+industry: clinics
+summary: Two different clinics share a business-centre reception phone, and the mapper sends them to review instead of merging.
+input:
+  places:
+    - {fixture_id: s1, displayName: {text: "BrightPath Physiotherapy"}, internationalPhoneNumber: "+971 4 339 1111", websiteUri: "https://brightpath.example", formattedAddress: "Office 1204, Bay Square 3, Business Bay, Dubai", location: {latitude: 25.1870, longitude: 55.2790}}
+    - {fixture_id: s2, displayName: {text: "Lumen Dermatology"}, internationalPhoneNumber: "+971 4 339 1111", websiteUri: "https://lumenderm.example", formattedAddress: "Office 1610, Bay Square 3, Business Bay, Dubai", location: {latitude: 25.1871, longitude: 55.2791}}
+output:
+  decision: review
+  reason: "Same phone, but conflicting own-domains and a name similarity well below 0.85. The same site alone cannot override conflicting domains."
+  rows: [s1, s2]
+why: [MM-023, MM-024, MM-027]
+explanation: >
+  Common values carry little evidence: a shared reception number has a high chance of agreeing by coincidence. Conflicting own-domains are
+  strong evidence that these are different companies, so a human decides and the decision is logged.

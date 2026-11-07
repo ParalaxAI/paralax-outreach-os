@@ -1,0 +1,255 @@
+id: rb_t02_brokers_n20_percentile
+industry: real_estate_brokers
+type: build_page
+rules:
+- RB-010
+- RB-011
+- RB-012
+- RB-017
+input:
+  target: target
+  company_names:
+    target: Harbour Keys Realty
+  data_date: '2026-11-06'
+  findings:
+  - company_id: p01
+    finding_id: f_p01
+    metric: first_human_reply_working_minutes
+    value: 3
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p02
+    finding_id: f_p02
+    metric: first_human_reply_working_minutes
+    value: 6
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p03
+    finding_id: f_p03
+    metric: first_human_reply_working_minutes
+    value: 8
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p04
+    finding_id: f_p04
+    metric: first_human_reply_working_minutes
+    value: 11
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p06
+    finding_id: f_p06
+    metric: first_human_reply_working_minutes
+    value: 19
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p07
+    finding_id: f_p07
+    metric: first_human_reply_working_minutes
+    value: 25
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p08
+    finding_id: f_p08
+    metric: first_human_reply_working_minutes
+    value: 31
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p09
+    finding_id: f_p09
+    metric: first_human_reply_working_minutes
+    value: 40
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p10
+    finding_id: f_p10
+    metric: first_human_reply_working_minutes
+    value: 52
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p11
+    finding_id: f_p11
+    metric: first_human_reply_working_minutes
+    value: 66
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p12
+    finding_id: f_p12
+    metric: first_human_reply_working_minutes
+    value: 80
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p13
+    finding_id: f_p13
+    metric: first_human_reply_working_minutes
+    value: 95
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p14
+    finding_id: f_p14
+    metric: first_human_reply_working_minutes
+    value: 130
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p15
+    finding_id: f_p15
+    metric: first_human_reply_working_minutes
+    value: 170
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p16
+    finding_id: f_p16
+    metric: first_human_reply_working_minutes
+    value: 240
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p17
+    finding_id: f_p17
+    metric: first_human_reply_working_minutes
+    value: 330
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p18
+    finding_id: f_p18
+    metric: first_human_reply_working_minutes
+    value: 520
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p19
+    finding_id: f_p19
+    metric: first_human_reply_working_minutes
+    value: 900
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: p20
+    finding_id: f_p20
+    metric: first_human_reply_working_minutes
+    value: '>3600'
+    censored: true
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: target
+    finding_id: f_target
+    metric: first_human_reply_working_minutes
+    value: 14
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+expected:
+  rank_display:
+    mode: ordinal
+    rank: 5
+    joint: false
+    n: 20
+    band: fastest quarter
+    text: rank 5 of 20 (fastest quarter)
+    percentile: 78
+  industry_view:
+    n: 20
+    n_replied: 19
+    median_minutes: 59.0
+    median_display: 59 working minutes
+    iqr_minutes:
+    - 17.8
+    - 187.5
+    fastest_minutes: 3
+    non_replies: 1
+    shares:
+      '>=60':
+        count: 10
+        percent: 50
+      '>=480':
+        count: 3
+        percent: 15
+  headline:
+    must_include:
+    - Harbour Keys
+    - 14 working minutes
+    - '20'
+    must_not_include:
+    - average
+    - '78.9'
+    - 79%
+    example: Our enquiry to Harbour Keys Realty got a human reply in 14 working minutes, faster than 78% of the other brokers among the 20 we
+      enquired with.
+hard_checks:
+- H-RB-RANK
+- H-RB-PCT
+- H-RB-HEAD

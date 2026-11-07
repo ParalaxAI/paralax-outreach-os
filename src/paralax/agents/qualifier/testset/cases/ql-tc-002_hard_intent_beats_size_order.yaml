@@ -1,0 +1,26 @@
+id: ql-tc-002
+title: A small dealer hiring for the exact role ranks above a big dealer with only soft intent (both P2)
+tags: [used_car_dealers, priority, hard_beats_size, batch]
+rules: [QL-023, QL-024, QL-018, QL-020]
+input:
+  today: 2026-11-08
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, problem: slow_reply}
+  companies:
+    - company: {id: co-sand, name: "Sand Dune Autos", phones: ["+971527771212"], emirate: Ajman}
+      signals:
+        - {id: A1, signal_type: listings_count, value: 25, source_url: "https://www.dubicars.com/dealers/sand-dune-autos-fixture", observed_at: "2026-11-08T07:00:00Z"}
+        - {id: A2, signal_type: job_post, source_url: "https://www.linkedin.com/jobs/view/fixture-2002", published_at: 2026-11-02, observed_at: "2026-11-08T07:02:00Z", language: en, title: "Lead Coordinator", excerpt: "answer customer enquiries on WhatsApp and phone, book test drives", match_key: "company page: Sand Dune Autos"}
+    - company: {id: co-grand, name: "Grand Auto Plaza", website: "https://grandautoplaza.example", phones: ["+97143217700"], emirate: Dubai}
+      signals:
+        - {id: B1, signal_type: listings_count, value: 320, source_url: "https://www.dubicars.com/dealers/grand-auto-plaza-fixture", observed_at: "2026-11-08T07:05:00Z"}
+        - {id: B2, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-grand", published_at: 2026-09-20, observed_at: "2026-11-08T07:06:00Z", language: en, excerpt: "Called twice, no one answered, took hours to get a reply", via: places_place_details_api}
+        - {id: B3, signal_type: website_observation, source_url: "https://grandautoplaza.example/cars", observed_at: "2026-11-08T07:07:00Z", excerpt: "listings show phone and WhatsApp buttons only"}
+expect:
+  companies:
+    co-sand:
+      scores: {size: {value: 1, evidence: [A1]}, hard_intent: {value: 3, evidence: [A2]}, soft_intent: {value: 0, evidence: []}}
+      priority: 2
+    co-grand:
+      scores: {size: {value: 3, evidence: [B1]}, hard_intent: {value: 1, evidence: [B2]}, soft_intent: {value: 3, evidence: [B2, B3]}}
+      priority: 2
+  order_within_p2: [co-sand, co-grand]

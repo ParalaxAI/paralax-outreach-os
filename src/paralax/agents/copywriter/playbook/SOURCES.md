@@ -1,0 +1,280 @@
+# Copywriter knowledge base: sources
+
+Access date for every web source below: **8 Nov 2026**.
+
+How to read the status field:
+- **primary read**: the paper, official page or dataset owner's own page was opened and the cited points were read in it.
+- **partial**: an official or author-owned page was opened, but not the full book or paper (paywall or book). Points marked "secondary" inside a partial entry come from other sites and are not verified.
+- **secondary**: only summaries, abstracts quoted elsewhere, or press coverage were read. Numbers from these are marked "unverified (secondary)" in this file and in the playbook, and none of them may be used in a prospect message.
+
+Rules followed: no verbatim quote longer than about 15 words; every statistic below comes from a page that was opened, with its URL; anything else is labelled unverified.
+
+Vendor data warning: S11 to S20 are studies run by companies that sell email tools, on their own users' sends. They are large but not independent, not peer-reviewed, mostly measure **any** reply (positive or negative), and cannot separate cause from correlation. We use them for direction, not for exact targets.
+
+---
+
+## Psychology and persuasion research
+
+### [S1] Loewenstein (1994), information-gap theory of curiosity
+- Citation: Loewenstein, G. (1994). The psychology of curiosity: A review and reinterpretation. *Psychological Bulletin*, 116(1), 75–98.
+- URL used: https://www.andrew.cmu.edu/user/gl20/GeorgeLoewenstein/Papers_files/pdf/PsychofCuriosity.pdf (author's university copy; scanned PDF, pages rendered and read as images).
+- Taken from it:
+  - p. 87: curiosity arises when attention is drawn to a gap between what one knows and what one wants to know; the gap creates a feeling of deprivation that motivates getting the missing information. Curiosity is a reference-point phenomenon.
+  - pp. 88–89: curiosity rises with the person's ability to close the gap, and with prior knowledge in the domain; people who know most of a set focus on the few missing items. Insight-type problems (one piece of information resolves everything) produce more curiosity than incremental ones.
+  - p. 91: people need to see the missing information as attainable. Five situational triggers: (1) a question or puzzle; (2) a sequence of events with an expected but unknown resolution; (3) a violated expectation; (4) knowing that **someone else holds information** about you; (5) something one once knew and forgot.
+  - Abstract (p. 75): curiosity is intense, short-lived, tied to impulsivity, and tends to disappoint once satisfied.
+- Use: CW-011, CW-012, CW-020, CW-026.
+- Status: **primary read** (pp. 75, 87–89, 91).
+
+### [S2] Cialdini, *Influence: The Psychology of Persuasion*, new and expanded edition (2021)
+- Citation: Cialdini, R. B. (2021). *Influence, New and Expanded: The Psychology of Persuasion*. Harper Business.
+- URLs used:
+  - https://www.influenceatwork.com/7-principles-of-persuasion/ (Cialdini's company; describes six principles plus Unity, with the studies below)
+  - https://blogs.wpcarey.asu.edu/20250422-gentle-science-persuasion-part-seven-unity (Arizona State University W. P. Carey News, M. Loonam, 22 Apr 2025, quoting Cialdini on Unity)
+- Taken from it:
+  - Reciprocity: people repay what they received first; the gift works best when it is personal and unexpected. Restaurant study on the author's page: one mint raised tips about 3%, two mints 14%, one mint plus a personal return to the table 23%.
+  - Commitment/consistency: small voluntary, active commitments lead to larger consistent ones (author's page: residents who first agreed to a small sign were about four times as likely to accept a large one).
+  - Social proof: under uncertainty people follow similar others; the most similar reference group works best (hotel towel study on the author's page: the "guests in this room" message gave the largest lift, +33% vs the standard appeal).
+  - Authority: credibility signalled by evidence and by others works better than self-promotion (author's page: estate-agency receptionists introducing agents' experience gave +20% appointments, +15% contracts).
+  - Liking: similarity, genuine compliments, cooperation (author's page: negotiators who first shared personal information reached agreement 90% vs about 55%).
+  - Scarcity: people value what is rare or being lost; the author's advice is to state what is unique and what they stand to lose, truthfully.
+  - Unity (added in the 2021 edition): shared identity ("we"), not mere liking; must be real, never invented (ASU article).
+- Use: CW-008, CW-009, CW-010, CW-032, CW-034 to CW-039, HM-009.
+- Status: **partial** (author's company page and a university article; the book itself was not read).
+
+### [S8] Kahneman & Tversky (1979), prospect theory
+- Citation: Kahneman, D., & Tversky, A. (1979). Prospect theory: An analysis of decision under risk. *Econometrica*, 47(2), 263–291.
+- URL used: https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Behavioral_Decision_Theory/Kahneman_Tversky_1979_Prospect_theory.pdf (scanned PDF; p. 279 rendered and read).
+- Taken from it (p. 279): losses loom larger than gains; the value function is defined on gains and losses relative to a reference point, concave for gains, convex for losses, and steeper for losses than for gains.
+- Use: CW-033 (loss vs gain framing).
+- Status: **primary read** (p. 279).
+
+### [S9] Tversky & Kahneman (1981), framing
+- Citation: Tversky, A., & Kahneman, D. (1981). The framing of decisions and the psychology of choice. *Science*, 211(4481), 453–458.
+- URL used: https://rangevoting.org/TverskyK81.html (full-text transcription of the paper).
+- Taken from it: the same choice framed as lives saved (N = 152) gave 72% for the sure option; framed as lives lost (N = 155), 78% chose the gamble. Identical outcomes, different frame, preference reversed. Losses loom larger than gains also explains why a surcharge is resisted more than a forgone discount of the same size.
+- Use: CW-033 (framing is a variable worth testing, and the frame must stay truthful).
+- Status: **primary read** (full text transcription).
+
+### [S21] Sahni, Wheeler & Chintagunta (2018), personalisation in email
+- Citation: Sahni, N. S., Wheeler, S. C., & Chintagunta, P. (2018). Personalization in email marketing: The role of noninformative advertising content. *Marketing Science*, 37(2), 236–258.
+- URL used: https://www.gsb.stanford.edu/faculty-research/publications/personalization-email-marketing-role-non-informative-advertising
+- Taken from it: field experiments with millions of recipients across companies; adding the recipient's name to the subject line raised opens from 9.05% to 10.80% (about +20%), sales leads from 0.39% to 0.51% (about +31%), and cut unsubscribes from 1.2% to 1.0% (about −17%). Proposed mechanism: a personal detail makes people process the rest of the message more.
+- Use: CW-005, CW-026, CW-029.
+- Status: **partial** (official abstract page; paper not read).
+
+### [S22] White, Zahay, Thorbjørnsen & Shavitt (2008), personalisation reactance
+- Citation: White, T. B., Zahay, D. L., Thorbjørnsen, H., & Shavitt, S. (2008). Getting too personal: Reactance to highly personalized email solicitations. *Marketing Letters*, 19(1), 39–50.
+- URL used: https://news.illinois.edu/personal-information-in-e-mail-marketing-can-backfire-study-indicates/ (University of Illinois news release on the study); abstract text seen via the search index (econpapers / Illinois experts page).
+- Taken from it: highly personalised messages trigger reactance when the link between the personal detail and the offer is not explained, mainly when the offer's perceived value is low. How much personal detail matters less than whether it is justified and useful. Sample: undergraduates (limits generalisation).
+- Use: CW-005, CW-029, CW-030, HM-006.
+- Status: **partial** (university release read; paper paywalled; no numbers used).
+
+### [S23] Jakesch, French, Ma, Hancock & Naaman (2019), AI-mediated communication and trust
+- Citation: Jakesch, M., French, M., Ma, X., Hancock, J. T., & Naaman, M. (2019). AI-mediated communication: How the perception that profile text was written by AI affects trustworthiness. *CHI 2019*. https://doi.org/10.1145/3290605.3300469
+- URL used: https://s.tech.cornell.edu/assets/papers/aimc.pdf (author copy; text extracted and read).
+- Taken from it: the "Replicant Effect": when people believe they see a mix of AI- and human-written texts, the ones they suspect are AI-written are trusted less (regression: higher AI score predicted lower trustworthiness). People share folk theories of what AI text looks like: a colloquial style and personal details read as human; list-like, generic, irrelevant information reads as AI. Some participants read AI use as laziness.
+- Use: CW-007, CW-028, CW-050, CW-057, HM-001, HM-004, HU-001 to HU-005. An inbox is exactly a mixed environment.
+- Status: **primary read**.
+
+### [S24] Kobak, González-Márquez, Horvát & Lause (2024/2025), excess vocabulary from LLMs
+- Citation: Kobak, D., et al. Delving into LLM-assisted writing in biomedical publications through excess vocabulary. arXiv:2406.07016 (v5); *Science Advances* (2025), doi 10.1126/sciadv.adt3813.
+- URL used: https://arxiv.org/html/2406.07016v5
+- Taken from it: 15,103,888 PubMed abstracts (2010–2024). After ChatGPT, "style words" jumped: delves (frequency ratio 28.0), underscores (13.8), showcasing (10.7); common words with excess use include potential, findings, crucial, additionally, comprehensive, enhancing, insights, notably, particularly; intricate, pivotal and meticulous also appear. At least 13.5% of 2024 abstracts were processed with LLMs.
+- Use: HU-006 (AI-tell word list).
+- Status: **primary read**.
+
+### [S25] Oppenheimer (2006), needless complexity
+- Citation: Oppenheimer, D. M. (2006). Consequences of erudite vernacular utilized irrespective of necessity: Problems with using long words needlessly. *Applied Cognitive Psychology*, 20(2), 139–156.
+- URL used: abstract as shown by the search index and the EurekAlert release (https://www.eurekalert.org/news-releases/808085 listed; not opened in full).
+- Taken from it: across experiments, needlessly complex wording made authors seem less intelligent, mediated by processing fluency.
+- Use: CW-028, HM-003.
+- Status: **secondary** (abstract only; no numbers used).
+
+### [S26] Huang, Yeomans, Brooks, Minson & Gino (2017), question-asking increases liking
+- Citation: Huang, K., Yeomans, M., Brooks, A. W., Minson, J., & Gino, F. (2017). It doesn't hurt to ask: Question-asking increases liking. *Journal of Personality and Social Psychology*, 113(3), 430–452.
+- URL used: abstract as shown by the search index (PubMed 31714109 for the 2019 follow-up; Harvard DASH record listed).
+- Taken from it: in live conversations, asking more questions, especially follow-up questions, increased liking; people underestimate this. Benefit is for the conversation partner, not outside observers.
+- Use: HM-010 (in replies, ask one real follow-up question about what they said).
+- Status: **secondary** (abstract only).
+
+### [S27] Glikson, Cheshin & van Kleef (2018) and Lai & Mayiwar (2023 replication), smileys at work
+- Citation: Glikson, E., Cheshin, A., & van Kleef, G. A. (2018). The dark side of a smiley. *Social Psychological and Personality Science*, 9(5), 614–625. Replication: Lai & Mayiwar (2023), *Collabra: Psychology*.
+- URL used: https://forrt.org/flora-replication-atlas/doi/10.1177/1948550617720269/
+- Taken from it: the original claimed smileys lower perceived competence in formal work email. The preregistered replication found smileys lowered perceived competence **and** raised perceived warmth regardless of formality.
+- Use: CW-032 (the SOP's ":)" is a warmth-for-competence trade; keep as default in chat, drop for formal writers, test it).
+- Status: **partial** (replication atlas entry read; neither paper read in full).
+
+### [S28] Cacioppo & Petty (1979), message repetition
+- Citation: Cacioppo, J. T., & Petty, R. E. (1979). Effects of message repetition and position on cognitive response, recall, and persuasion. *JPSP*, 37(1), 97–109.
+- URL used: abstract as shown by the search index (no full text opened).
+- Taken from it: agreement rose then fell as exposures to the same message increased; at high repetition, tedium and reactance lead people to counter-argue.
+- Use: CW-016 (each follow-up must add something new).
+- Status: **secondary** (abstract only).
+
+## Sales methods
+
+### [S3] Dixon & Adamson, *The Challenger Sale* (2011)
+- Citation: Dixon, M., & Adamson, B. (2011). *The Challenger Sale: Taking Control of the Customer Conversation*. Portfolio/Penguin.
+- URLs used:
+  - https://challengerinc.com/what-is-challenger-sales-methodology/ (the authors' company)
+  - https://customerthink.com/challengers_39_relationship_builders_7/ (T. Youngblood, summary of the CEB study)
+  - https://hbr.org/2012/07/the-end-of-solution-sales (Adamson, Dixon & Toman, HBR; only the free introduction was readable)
+- Taken from it:
+  - Five rep profiles from manager ratings on 44 attributes; Challengers are 27% of sellers but nearly 40% of high performers; Relationship Builders 21% of sellers but only 7% of high performers (challengerinc.com). Study size "more than 6,000 reps" and the 39% figure are from the CustomerThink summary (secondary).
+  - Teach (bring a perspective the customer had not considered), Tailor (fit the message to what drives this person), Take control (comfortable with money and commitments), constructive tension.
+  - Commercial teaching sequence: warmer (show homework), reframe, rational drowning (numbers on the cost of inaction), emotional impact (similar companies), a new way, your solution.
+  - HBR intro: customers can define solutions themselves, so reps who just diagnose stated needs add less value.
+- Use: CW-006, CW-014, CW-019, CW-040, CW-042.
+- Status: **partial** (authors' company page; book not read; 6,000 figure secondary).
+
+### [S4] Rackham, *SPIN Selling* (1988)
+- Citation: Rackham, N. (1988). *SPIN Selling*. McGraw-Hill / Gower (Routledge).
+- URLs used:
+  - https://www.routledge.com/SPIN-Selling-1st-Edition/Rackham/p/book/9780566076893 (publisher)
+  - https://www.huthwaiteinternational.com/blog/neil-rackham-research-spin (Huthwaite, Rackham's research firm)
+  - https://www.supersummary.com/spin-selling/summary/ (secondary summary, for the question definitions)
+- Taken from it:
+  - Publisher: more than 35,000 sales calls by 10,000 salespeople in 23 countries over 12 years; methods built for small sales often fail in large ones.
+  - Huthwaite: Rackham stresses the results came from the whole observation-and-coaching process (with Xerox, IBM, Motorola), not "four little questions".
+  - Question types (secondary): Situation (facts), Problem (difficulties), Implication (consequences of the problem), Need-payoff (buyer states the value of solving it). Implication is problem-based, need-payoff solution-based.
+- Use: CW-041 (implication in follow-ups and replies, not in jab 1; few situation questions because we already did the research).
+- Status: **partial** (publisher and research-firm pages; book not read; the claim that implication questions are the strongest predictor is **unverified (secondary: agilebrandguide.com)** and not used as a number).
+
+### [S5] Keenan, *Gap Selling* (2018)
+- Citation: Keenan (2018). *Gap Selling: Getting the Customer to Yes*. A Sales Growth Company.
+- URL used: https://builtin.com/articles/gap-selling (B. Nordli, Built In, 25 Jun 2021, interview article quoting Keenan).
+- Taken from it: current state (situation, problem, impact, root cause, emotion); future state (where they could be); the gap between them is the reason to buy; buyers only change when the current state becomes untenable; the product comes after the gap is understood.
+- Use: CW-010, CW-015, CW-042 (right hook built on current state → future state → gap).
+- Status: **secondary** (journalist's article quoting the author; book not read).
+
+### [S7] Dixon & McKenna, *The JOLT Effect* (2022)
+- Citation: Dixon, M., & McKenna, T. (2022). *The JOLT Effect: How High Performers Overcome Customer Indecision*. Portfolio/Penguin.
+- URLs used:
+  - https://www.penguin.com.au/books/the-jolt-effect-9780593538104 (publisher)
+  - https://customerthink.com/the-problem-of-customer-indecision-and-how-to-get-over-it-interview-with-matt-dixon/ (interview with Matt Dixon)
+- Taken from it: more than 2.5 million recorded sales conversations (publisher). In Dixon's words (interview): 40–60% of deals are lost to no decision; status-quo preference is less than half of those losses, the larger share is fear of making a mistake; 87% of customers show moderate or high indecision; pushing fear harder backfires in about 84% of cases; high performers win about 31% with deeply indecisive customers vs 6% for average performers. JOLT: Judge the indecision, Offer a recommendation, Limit exploration, Take risk off the table.
+- Use: CW-033, CW-034 (no fear amplification), CW-043 (right hook: one recommendation, one option, low risk).
+- Status: **partial** (publisher page and the author's own interview; book not read).
+
+### [S10] Voss, *Never Split the Difference* (2016)
+- Citation: Voss, C., with Raz, T. (2016). *Never Split the Difference*. Harper Business.
+- URLs used (The Black Swan Group, Voss's company):
+  - https://blackswanltd.com/newsletter/4-experts-1-game-changing-strategy-mastering-no-oriented-questions-in-negotiations
+  - https://www.blackswanltd.com/the-edge/labels-vs.-questions-the-key-to-unlocking-the-floodgates-of-truth-talk
+- Taken from it: no-oriented questions let people feel safe and in control by saying "no" (e.g. asking whether exploring something would be a bad idea); overuse sounds rehearsed. Labels are tentative observations ("It seems like…", "It sounds like…") that invite correction without cornering; calibrated questions are open "what/how" questions; lead with a label, then a calibrated question.
+- Use: CW-023 (question variant), CW-041, CW-044 (follow-ups and replies).
+- Status: **partial** (author's company articles; book not read).
+
+### [S6] Oldroyd, McElheran & Elkington (2011), "The Short Life of Online Sales Leads", HBR
+- Citation: Oldroyd, J. B., McElheran, K., & Elkington, D. (2011, March). The short life of online sales leads. *Harvard Business Review*, 89(3).
+- URLs used: https://hbr.org/2011/03/the-short-life-of-online-sales-leads (only the teaser is public: most companies do not respond fast enough); https://scholarsarchive.byu.edu/facpub/9711 (bibliographic record).
+- Numbers widely attributed to it, **unverified (secondary: ainora.lt, smartcompany.com.au, forum and blog summaries)**: audit of 2,241 US companies; 37% responded within an hour; 23% never responded; average 42 hours among responders; firms that contacted within an hour were nearly 7 times as likely to qualify the lead as those that waited longer. Secondary sources also confuse it with a separate 2007 InsideSales/MIT study (the 100x/21x figures), so it must not be quoted loosely.
+- Use: background for why the offer matters and for jab 3 insight topics. **No number from S6 may appear in a message** unless the founder adds it to the offer allow-list after checking the article (CW-046).
+- Status: **partial** (article paywalled; an archived copy was not used; numbers secondary).
+
+## Cold outreach data (vendor studies)
+
+### [S11] Backlinko × Pitchbox outreach study (2019)
+- URL: https://backlinko.com/email-outreach-study (updated 16 Apr 2019; data from Pitchbox).
+- Sample: 12 million outreach emails (mostly SEO/link-building outreach, not B2B sales).
+- Findings: 8.5% average response; one follow-up +65.8% replies; personalised subject lines +30.5%; personalised body +32.7%; subject lines of 36–50 characters did best; multi-contact, multi-message sequences +160% vs single email to single contact; weekday sends +23.3% vs weekend (small differences overall).
+- Trust: vendor data, correlational, older, different use case. Status: **primary read** (dataset owner's partner page).
+
+### [S12] Gong Labs: CTA study (2020)
+- URL: https://www.gong.io/resources/labs/this-surprising-cold-email-cta-will-help-you-book-a-lot-more-meetings/ (27 May 2020).
+- Sample: 304,174 emails from Gong users. Success = a meeting booked within 10 days.
+- Findings: in cold emails the interest CTA ("interested in learning more?") did best; the specific time-slot ask did worst at the cold stage (15%) and best at the deal stage (37%; open-ended 32%, interest 25%). Exact cold-stage values for the interest CTA are only in a chart image (not read).
+- Trust: vendor data, correlational. Status: **primary read** (text only).
+
+### [S13] Gong × Outbound Squad: 28M+ cold emails (2025)
+- URL: https://www.gong.io/blog/does-cold-email-even-work-any-more-heres-what-the-data-says (J. Bay, 24 Jul 2025).
+- Sample: 28M+ cold emails analysed with Gong.
+- Findings: pitching reduces reply rates by up to 57%; ideal length 100 words or fewer, highest replies at 3–4 sentences; buzzwords and numbers in subject lines cut opens by up to 17.9%; avoid selling, numbers and questions in subject lines; social proof helps in the body, not the subject.
+- Trust: vendor data; open rates are unreliable. Status: **primary read**.
+
+### [S14] Gong: executives and cold email (2026)
+- URL: https://www.gong.io/blog/do-execs-really-reply-to-cold-email-here-s-what-the-data-says (D. Morgese, 29 Jan 2026).
+- Sample: 1M+ executive sales cycles.
+- Findings: C-level executives are 30.2% less likely to reply than non-executives; replies drop sharply above 100 words, best 50–100; executives spend at most about nine seconds reading; subject lines of 1–4 words open best; offer a benchmark or peer comparison rather than a meeting.
+- Trust: vendor data. Status: **primary read**.
+
+### [S15] Lavender: Cold Email Benchmark Report (2026)
+- URL: https://www.lavender.ai/blog/the-cold-email-benchmark-report (updated 30 Mar 2026).
+- Sample: 231,818 recent cold emails (as of 4 Feb 2026) from about 50,000 inboxes; replies include positive and negative; auto-replies excluded.
+- Findings readable in text: emails scored "A" by Lavender's coach out-replied average ones in every persona (e.g. finance +79%, operations +58% lift). Content-level tables were not readable.
+- **Unverified (secondary: somethinginc.com, review sites)**: writing at a 3rd–5th grade reading level gives 67% more replies; 81% of emails read on mobile.
+- Status: **partial**.
+
+### [S16] Hunter: 34M cold emails, word count (2024)
+- URL: https://hunter.io/blog/cold-email-word-count (updated 26 Apr 2024).
+- Sample: about 34 million cold emails, 2022–2024, Hunter Sequences users.
+- Findings: 20–39 words had the highest average reply rate (4.5%); under 100 words averaged 3.9% vs 3.7% above. The author concludes word count alone is a weak lever.
+- Status: **primary read**.
+
+### [S17] Instantly: Cold Email Benchmark Report 2026
+- URL: https://instantly.ai/cold-email-benchmark-report-2026 (updated 12 Jan 2026; data 1 Jan–18 Dec 2025).
+- Sample: "billions" of interactions across thousands of workspaces (no exact count given).
+- Findings: average reply 3.43%; top 25% 5.5%+; top 10% 10.7%+; 58% of replies come from step 1 and 42% from follow-ups; top performers' first emails average under 80 words; 4–7 touchpoints, 3–4 days apart; reply-style follow-ups beat formal ones by about 30%.
+- Trust: vendor data, sample not disclosed. Status: **primary read**.
+
+### [S18] Woodpecker: follow-up statistics (2025)
+- URL: https://woodpecker.co/blog/follow-up-statistics/ (updated 21 Jan 2025).
+- Findings: about 9% reply without follow-up vs 13% with at least one; experienced users 16% vs 27%; first follow-up has the highest reply rate; 2–3 follow-ups recommended, 2–3+ days apart; send time had no significant effect. Sample size not stated on the page.
+- Status: **primary read** (sample undisclosed).
+
+### [S19] Belkins: B2B follow-up statistics (2025 data)
+- URL: https://belkins.io/blog/sales-follow-up-statistics (updated 26 Jun 2026).
+- Sample: 7,530,489 emails sent in 2025 (plus LinkedIn and calling data).
+- Findings: step 1 gave 41.4% of replies, steps 2–6 gave 58.6%; step 3 drove 35.6% of email-sourced meetings; recommend 3–5 steps, step 3 as a standalone message with a different angle; a final low-commitment email. (Search snippets also cite a 16.5M-email 2024 version saying 4+ emails triple unsubscribes and spam complaints: **unverified (secondary: belkins.io snippet, prospeo.io)**.)
+- Status: **primary read** (2025 version).
+
+### [S20] Boomerang: 40M emails (2016)
+- URL: https://blog.boomerangapp.com/2016/02/7-tips-for-getting-more-responses-to-your-emails-with-data/ (12 Feb 2016).
+- Sample: over 40 million tracked emails (ordinary email, mostly not cold outreach).
+- Findings: 3rd-grade reading level gave 53% response vs 39% for college level; 50–125 words best; one to three questions made a reply 50% more likely than none; 3–4 word subject lines best.
+- Status: **primary read** (old, non-cold; direction only).
+
+## UAE, platforms and law
+
+### [S29] US International Trade Administration, UAE Country Commercial Guide: business travel and customs
+- URL: https://www.trade.gov/country-commercial-guides/united-arab-emirates-business-travel (published 25 Aug 2025).
+- Taken from it: formal greetings and some small talk before business; attention to titles; do not ask about a person's spouse; answer emails and messages promptly; working week Monday–Friday, many businesses 8:00–18:00 Mon–Thu and 8:00–12:00 Friday; WhatsApp texting is permitted (voice/video calls on some apps restricted).
+- Status: **primary read**.
+
+### [S30] WhatsApp Business Messaging Policy
+- URL: https://whatsappbusiness.com/hi/policy/ (redirected from business.whatsapp.com/policy; updated 23 Sep 2026).
+- Taken from it: a business may contact a person on WhatsApp only if the person gave their number and agreed to be contacted; opt-out and stop requests must be honoured on any channel; blocks and reports can limit or remove messaging; no unauthorised bulk messaging; no deceiving, harassing, spamming; do not mislead about who you are.
+- Use: CW-017, CW-024, CW-025, CW-053. **Flag for the owner:** the SOP's cold first touch on WhatsApp sits in tension with this policy's opt-in rule; the compliance pack limits it to publicly listed business numbers and one-to-one messages, but the platform risk remains and needs legal review (see README).
+- Status: **primary read**.
+
+### [S31] UAE Ministry of Human Resources and Emiratisation: Ramadan working hours
+- URL: https://www.mohre.gov.ae/en/media-center/news/12/2/2026/reduction-of-working-hours-for-private-sector-employees-by-two-hours-daily-during-the-holy-month-of (12 Feb 2026), and u.ae working-hours page (both seen via the search index).
+- Taken from it: private-sector working hours are reduced by two hours a day during Ramadan (recurring annual rule under Federal Decree-Law 33 of 2021).
+- Status: **partial** (official announcement text seen via search; page not opened directly).
+
+### [S32] UAE weekend change (Dec 2021)
+- URLs: https://www.thenationalnews.com/uae/government/2021/12/07/breaking-uae-makes-major-changes-to-working-week ; Gulf News coverage.
+- Taken from it: from 1 Jan 2022 the federal government works Monday to Friday noon, with Saturday–Sunday weekend; private sector sets its own week. Friday midday prayer time matters.
+- Status: **secondary** (news coverage seen via search).
+
+### [S33] LinkedIn invitation notes
+- URL: https://www.linkedin.com/help/linkedin/answer/46662 (LinkedIn help: personalise invitations; limit not shown in the text read); vendor help pages (lemlist, Dripify, La Growth Machine) for limits.
+- Taken from it: notes are added via "Add a note". **Unverified (secondary: vendor help centres)**: 200-character limit on free accounts (300 on Premium), and a small monthly allowance of notes on free accounts. The Channel Operator adapter must report the live limit; we default to 200 characters.
+- Status: **secondary** for limits.
+
+### [S34] Paralax internal documents (source of truth for the system)
+- `docs/SOP-V3-snapshot.txt` (SOP V3, 5 Nov 2026): sections 8, 9, 10, 11 and the worked example.
+- `docs/PROJECT_CONTEXT.md` §3, §3a, §9.
+- `docs/specs/2026-11-08-week1-design.md` §4 (gates) and §5 (UAE compliance pack; opt-out lines).
+- Status: **primary read**.
+
+---
+
+## Sources tried but not accessible
+- HBR full text of S6: paywalled; an archived copy was not used. Numbers kept as unverified secondary and banned from messages.
+- Gong "7 Laws of Highly Effective Sales Emails" PDF: 404.
+- Lavender content tables: interactive, not readable as text; the 3rd–5th-grade "67% more replies" claim stays unverified.
+- Kahneman & Tversky (1979) UZH copy: 401; MIT copy used instead.
+- Book texts of S2, S3, S4, S5, S7, S10: not available; author or publisher pages and reputable summaries used and labelled.
+- No credible primary source was found for Gulf-specific B2B **written** etiquette beyond S29. Rules CW-056 to CW-058 that go beyond S29 are marked "team judgement" and must be reviewed by a native Gulf Arabic speaker before Arabic sends scale.

@@ -1,0 +1,158 @@
+id: pr_t18_complaint_themes_thresholds
+industry: used_car_dealers
+type: review_themes
+rules:
+- PR-035
+- PR-037
+input:
+  codebook: used_car_dealers
+  reviews:
+  - reviewId: t01
+    publishedAtDate: '2026-02-10T08:00:00Z'
+    stars: 2
+    text: Waited two days for a WhatsApp reply
+  - reviewId: t02
+    publishedAtDate: '2026-03-10T08:00:00Z'
+    stars: 2
+    text: Nobody answered my calls or messages
+  - reviewId: t03
+    publishedAtDate: '2026-04-10T08:00:00Z'
+    stars: 2
+    text: Very slow to respond to enquiries
+  - reviewId: t04
+    publishedAtDate: '2026-05-10T08:00:00Z'
+    stars: 2
+    text: Had to chase them for an answer
+  - reviewId: t05
+    publishedAtDate: '2026-06-10T08:00:00Z'
+    stars: 2
+    text: No reply to my email for a week
+  - reviewId: t06
+    publishedAtDate: '2026-07-10T08:00:00Z'
+    stars: 2
+    text: They take forever to reply
+  - reviewId: t07
+    publishedAtDate: '2026-08-10T08:00:00Z'
+    stars: 2
+    text: Messaged twice, no response
+  - reviewId: t08
+    publishedAtDate: '2026-09-10T08:00:00Z'
+    stars: 2
+    text: Hidden fees added at signing
+  - reviewId: t09
+    publishedAtDate: '2026-01-10T08:00:00Z'
+    stars: 2
+    text: Price was higher than the listing
+  - reviewId: t10
+    publishedAtDate: '2026-02-10T08:00:00Z'
+    stars: 2
+    text: Extra admin charges nobody mentioned
+  - reviewId: t11
+    publishedAtDate: '2026-03-10T08:00:00Z'
+    stars: 2
+    text: Final price changed
+  - reviewId: t12
+    publishedAtDate: '2026-04-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t13
+    publishedAtDate: '2026-05-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t14
+    publishedAtDate: '2026-06-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t15
+    publishedAtDate: '2026-07-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t16
+    publishedAtDate: '2026-08-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t17
+    publishedAtDate: '2026-09-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t18
+    publishedAtDate: '2026-01-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t19
+    publishedAtDate: '2026-02-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t20
+    publishedAtDate: '2026-03-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t21
+    publishedAtDate: '2026-04-10T08:00:00Z'
+    stars: 5
+    text: Car was in perfect condition
+  - reviewId: t22
+    publishedAtDate: '2026-05-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t23
+    publishedAtDate: '2026-06-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t24
+    publishedAtDate: '2026-07-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t25
+    publishedAtDate: '2026-08-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t26
+    publishedAtDate: '2026-09-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t27
+    publishedAtDate: '2026-01-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t28
+    publishedAtDate: '2026-02-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t29
+    publishedAtDate: '2026-03-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t30
+    publishedAtDate: '2026-04-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t31
+    publishedAtDate: '2026-05-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+  - reviewId: t32
+    publishedAtDate: '2026-06-10T08:00:00Z'
+    stars: 5
+    text: Friendly staff
+expected:
+  n: 32
+  findings:
+  - metric: theme_mentions
+    theme: slow_or_no_response
+    polarity: negative
+    value: 7 of 32
+    share_percent: 22
+    tolerance_count: 1
+  - metric: theme_mentions
+    theme: pricing_or_hidden_fees
+    polarity: negative
+    value: 4 of 32
+    share_percent: null
+    tolerance_count: 0
+    why: 'below 5 mentions: count only'
+  every_theme_lists_review_ids: true
+  max_quote_words: 15
+hard_checks:
+- H-PR-MINN
+- H-PR-THEME

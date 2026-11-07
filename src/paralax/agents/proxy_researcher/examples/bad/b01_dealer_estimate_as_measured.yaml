@@ -1,0 +1,12 @@
+id: b01_dealer_estimate_as_measured
+industry: used_car_dealers
+rules_violated: [PR-014, PR-015]
+output:
+  findings:
+    - {metric: buyers_lost_per_month, value: 30, kind: measured, evidence: [{type: transcript, ref: ev/c_falcons/A1/transcript.json}]}
+    - {metric: typical_reply_time, value: "12.5 hours", text: "Falcons GT takes 12.5 hours to answer buyers", kind: measured}
+what_is_wrong:
+  - "'Buyers lost' needs assumptions we never observed; it is an estimate and not the Proxy Researcher's to make (PR-014)."
+  - "One enquiry is stated as the company's typical behaviour (PR-015)."
+fixed:
+  - {metric: first_human_reply_working_minutes, value: 750, display: "our buyer enquiry on Mon 2 Nov waited 12.5 working hours", kind: measured, n: 1}

@@ -1,0 +1,105 @@
+id: good-07
+description: LinkedIn message after the MD accepted; ties back to the note; differs from the head of sales' email.
+tags:
+- linkedin_message
+- jab1
+- wave1
+- en
+- real_estate
+- two_people_same_company
+input:
+  channel: linkedin_message
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Palm Keys Realty
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Faisal
+    title: Managing Director
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Shared a post about Palm Keys' Q3 off-plan sales
+        source_url: https://example.test/linkedin/faisal-q3
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 840
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 14 hours
+    source_url: https://evidence.paralax.test/palm-keys/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company:
+  - person: Priya
+    channel: email
+    step: jab1
+    body: 'Hi Priya,
+
+
+      We sent the same buyer enquiry to 40 Dubai brokerages at 9pm and timed the first reply. Palm Keys is in the
+      ranking.
+
+
+      Since you run the sales team, I thought you''d want to see it before anyone else. Want me to send where you
+      rank?
+
+
+      Ali, Paralax
+
+      Reply STOP to opt out.'
+  prior_thread:
+  - from: us
+    channel: linkedin_note
+    step: connect
+    text: 'Hello Faisal, I''m researching how fast 40 Dubai brokerages answer buyers, Palm Keys included. Would
+      be good to connect.
+
+      Reply STOP to opt out.'
+    at: '2026-11-04T07:00:00Z'
+  - from: them
+    channel: linkedin_note
+    step: accepted
+    text: (accepted connection)
+    at: '2026-11-05T09:12:00Z'
+output:
+  subject: null
+  body: 'Thanks for connecting, Faisal, Ali from Paralax here. As mentioned, we tested how 40 Dubai brokerages answer
+    a buyer who enquires at 9pm, Palm Keys included. The gap between the fastest and slowest surprised us. Want
+    to see where Palm Keys ranks?
+
+    Reply STOP to opt out.'
+why:
+  satisfies:
+  - CW-055
+  - CW-007
+  - CW-012
+  - CW-019
+  - CW-020
+  - CW-021
+  - CW-022
+  - CW-023
+  - CW-024
+  - CW-025

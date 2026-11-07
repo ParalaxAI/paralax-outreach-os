@@ -1,0 +1,21 @@
+id: ql-good-01
+industry: used_car_dealers
+summary: The SOP's own example. A dealer paying a salary for the role our agent replaces is hard intent 3, and big + hard = P1.
+input:
+  company: "Dune Line Motors (Sharjah)"
+  signals:
+    - {id: E1, signal_type: listings_count, value: 395, source_url: "https://www.dubicars.com/dealers/dune-line-motors-fixture"}
+    - {id: E2, signal_type: job_post, published_at: 2026-10-30, source_url: "https://www.bayt.com/en/uae/jobs/sales-coordinator-fixture-1001/", excerpt: "respond to online enquiries and WhatsApp leads; follow up leads daily"}
+    - {id: E3, signal_type: review, published_at: 2026-10-12, excerpt: "Sent 3 WhatsApps about the Patrol, never replied"}
+    - {id: E4, signal_type: website_observation, excerpt: "listings show only 'WhatsApp us' and a phone; no chat"}
+output:
+  scores:
+    size: {value: 3, evidence: [E1]}
+    hard_intent: {value: 3, evidence: [E2], how_judged: "Fresh (9 days). Duties 'respond to online enquiries' and 'follow up leads' match speed_to_lead replaced duties."}
+    soft_intent: {value: 3, evidence: [E3, E4]}
+  priority: 1
+  rank: 1
+why: [QL-015, QL-016, QL-007, QL-010, QL-020, QL-023, QL-028]
+explanation: >
+  The post's duties are exactly what the offer automates, and the post is fresh. Soft intent uses its own evidence (a complaint
+  and the enquiry path), not the listings count that already set size.

@@ -1,0 +1,17 @@
+id: rb_t22_reject_average_and_research_label
+industry: real_estate_brokers
+type: validate_draft
+rules:
+- RB-025
+- RB-005
+input:
+  draft_page:
+    method_note: In our market research study, brokers took 126 minutes on average to reply.
+    data_date: '2026-11-06'
+expected:
+  verdict: reject
+  failed_rules:
+  - RB-025
+  - RB-005
+hard_checks:
+- H-RB-METHOD

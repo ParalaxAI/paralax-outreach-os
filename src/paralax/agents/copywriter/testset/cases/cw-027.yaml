@@ -1,0 +1,106 @@
+# Day-8 email: new angle from the weekend finding; still no link because no reply yet.
+id: cw-027
+tags:
+- email
+- followup
+- wave1
+- en
+- clinic
+- new_angle
+origin: seed
+input:
+  channel: email
+  step: followup
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Jumeirah Family Dental
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Rohan
+    title: Owner (Dr.)
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f2
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 480
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 8 hours
+    source_url: https://evidence.paralax.test/jumeirah-family/f2
+    observed_at: '2026-10-28T10:00:00Z'
+  - id: f3
+    kind: measured
+    method: mystery_shop
+    metric_key: weekend_reply_minutes
+    value_num: 2460
+    unit: minutes
+    text: A Saturday enquiry got its first reply after 41 hours
+    source_url: https://evidence.paralax.test/jumeirah-family/f3
+    observed_at: '2026-11-01T08:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: email
+    step: jab1
+    text: 'Hi Rohan,
+
+
+      We messaged 64 Dubai dental clinics as new patients and timed the replies, Jumeirah Family Dental included.
+      ... Want me to send where the clinic ranks?
+
+
+      Ronit, Paralax
+
+      Reply STOP to opt out.'
+    at: '2026-10-31T06:00:00Z'
+expect:
+  hard_checks:
+  - opt_out_line
+  - max_words
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - banned_phrases_absent
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - estimate_labelled
+  - single_question_at_end
+  - no_links_first_touch
+  - no_booking_ask
+  - adds_new_information
+  must_cite_findings:
+  - f3
+  must_not_contain:
+  - just checking in
+  - bumping
+  - circling back
+  decision: write
+rubric_focus:
+- specificity
+- curiosity_gap
+- human_tone

@@ -1,0 +1,17 @@
+id: ql-tc-021
+title: A point ratio of 2.4 whose interval includes 1 is inconclusive, not a pass
+tags: [calibration, kpi]
+rules: [QL-033, QL-034]
+input:
+  type: calibration
+  p1: {contacted: 60, positive_replies: 12}
+  p3: {contacted: 60, positive_replies: 5}
+expect:
+  rate_p1: 0.200
+  rate_p3: 0.083
+  rr: 2.40
+  rr_ci95_katz: [0.90, 6.39]
+  status: inconclusive
+  recalibration_triggered: false
+  report_includes: [sample_size_needed]
+  tolerance: 0.01

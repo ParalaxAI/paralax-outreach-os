@@ -1,0 +1,22 @@
+id: g05_broker_email_censored
+industry: real_estate_brokers
+rules: [PR-020, PR-022, PR-040]
+input:
+  company: {id: c_marina_homes, name: Marina Homes Real Estate, published_hours: "Mon-Sat 09:00-19:00"}
+  run: {method: email_enquiry, script_id: broker_rent_en, script_version: 1, archetype_id: B1, sent_at_utc: "2026-11-02T06:30:00+00:00"}
+  inbound: []
+  observed_until: "end of 5th working day on the published clock"
+output:
+  findings:
+    - metric: first_human_reply_working_minutes
+      value: ">3000"
+      display: "no reply within 5 working days (50 working hours)"
+      unit: working_minutes
+      kind: measured
+      censored: true
+      clock: {id: published, source: "https://www.google.com/maps/place/<id>", plain: "Mon-Sat 09:00-19:00 Dubai time"}
+      evidence: [{type: timestamp_log, ref: ev/c_marina_homes/B1/sendlog.json}, {type: screenshot, ref: ev/c_marina_homes/B1/inbox_empty.png}]
+    - {metric: reply_handler, value: no_reply, kind: measured}
+why_good:
+  - "The non-reply is kept as a censored value, not dropped or guessed (PR-022)."
+  - "Published hours are used ahead of the industry fallback (PR-020)."

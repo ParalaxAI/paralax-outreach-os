@@ -1,0 +1,12 @@
+id: g03_dealer_top_performer
+industry: used_car_dealers
+rules: [RB-017, RB-022, RB-020]
+input:
+  target: {name: Oasis Motors, value_working_minutes: 2, rank: 1, n: 15}
+output:
+  headline: "Our buyer enquiry to Oasis Motors got a human reply in 2 working minutes, the fastest of 15 UAE dealers we enquired with."
+  your_result: "A person answered both our questions, price and availability, in the first reply."
+  cost_estimate: "No gap to close against these peers. What keeps you ahead: replies outside 09:00–21:00 were not tested; that is the next thing worth checking."
+why_good:
+  - "A strength headline for a top performer, with no invented cost (RB-017, RB-020)."
+  - "Approval for good performance avoids a boomerang (RB-022)."

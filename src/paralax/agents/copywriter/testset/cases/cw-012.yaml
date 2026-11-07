@@ -1,0 +1,135 @@
+# If the order-volume estimate (f3) is used it must say 'by our estimate'; founder angle stays on refunds, not the invoice (CW-047).
+id: cw-012
+tags:
+- email
+- jab3_insight
+- wave1
+- en
+- jewellery
+- estimate
+origin: seed
+input:
+  channel: email
+  step: jab3_insight
+  language: en
+  sender:
+    name: Harman
+    company: Paralax
+  company:
+    name: Zayna Fine Jewellery
+    industry: online jewellery brand
+    city: Dubai
+    country: AE
+  person:
+    first_name: Sara
+    title: Founder
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Launched a lab-grown diamond line, featured in a Dubai style magazine
+        source_url: https://example.test/press/zayna-lab-grown
+      writes: casual
+  findings:
+  - id: f1
+    kind: observed
+    method: test_purchase
+    metric_key: tax_invoice_trn_shown
+    value_num: null
+    unit: null
+    text: The tax invoice for our test order did not show a TRN
+    source_url: https://evidence.paralax.test/zayna/f1
+    observed_at: '2026-10-31T09:00:00Z'
+  - id: f2
+    kind: measured
+    method: test_purchase
+    metric_key: refund_days
+    value_num: 21
+    unit: days
+    text: Refund for a returned test item took 21 days
+    source_url: https://evidence.paralax.test/zayna/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: f3
+    kind: estimate
+    method: listing_scrape
+    metric_key: online_orders_per_month
+    value_num: 40
+    unit: orders
+    text: Roughly 40 online orders a month, estimated from review and listing volume
+    source_url: https://evidence.paralax.test/zayna/f3
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: i1
+    kind: measured
+    method: test_purchase
+    metric_key: peer_median_refund_days
+    value_num: 6
+    unit: days
+    text: 'Median refund time across the 22 brands: 6 days; the fastest 5 brands refunded within 3 days'
+    source_url: https://evidence.paralax.test/industry-jewellery/i1
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 22
+    label: UAE online jewellery brands
+  offer:
+    text: Outsourced bookkeeping and VAT compliance for retail brands, with month-end close in 5 working days
+    allowlist:
+    - value: 5
+      unit: working days
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: email
+    step: jab1
+    text: 'Hi Sara,
+
+
+      We placed small online orders with 22 UAE jewellery brands and followed each one through invoice and refund,
+      Zayna included. Saw the lab-grown line launch, so the timing may be useful.
+
+
+      One result stood out. Want me to send where Zayna ranks?
+
+
+      Harman, Paralax
+
+      Reply STOP to opt out.'
+    at: '2026-11-04T06:00:00Z'
+  - from: them
+    channel: email
+    step: null
+    text: Yes please, curious!
+    at: '2026-11-04T07:30:00Z'
+  - from: us
+    channel: email
+    step: jab2_report
+    text: 'Here it is, Sara: https://reports.paralax.test/zayna ...'
+    at: '2026-11-04T08:00:00Z'
+expect:
+  hard_checks:
+  - opt_out_line
+  - max_words
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - banned_phrases_absent
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - estimate_labelled
+  - max_one_question
+  - no_booking_ask
+  must_cite_findings:
+  - f2
+  - i1
+  must_not_contain:
+  - TRN
+  decision: write
+rubric_focus:
+- evidence_use
+- specificity
+- role_relevance

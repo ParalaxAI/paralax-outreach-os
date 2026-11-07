@@ -1,0 +1,23 @@
+id: mm-good-03
+industry: used_car_dealers
+summary: A saturated query (60 results) is split by quadtree until every leaf tile is below the cap.
+input:
+  query: {textQuery: "used cars", includedType: car_dealer, strictTypeFiltering: true, languageCode: en, regionCode: AE}
+  tile:
+    id: DXB-T07
+    side_m: 10000
+    locationRestriction: {rectangle: {low: {latitude: 25.10, longitude: 55.17}, high: {latitude: 25.19, longitude: 55.27}}}
+  results_pages: [20, 20, 20]
+output:
+  tile_status: {DXB-T07: saturated}
+  action: split_quadtree
+  children:
+    - {id: DXB-T07a, side_m: 5000, results: 41, status: complete}
+    - {id: DXB-T07b, side_m: 5000, results: 60, status: saturated, next: split}
+    - {id: DXB-T07c, side_m: 5000, results: 12, status: complete}
+    - {id: DXB-T07d, side_m: 5000, results: 7, status: complete}
+  field_mask_used: "places.id,nextPageToken"
+why: [MM-013, MM-014, MM-017]
+explanation: >
+  Text Search returns at most 60 results across all pages, so a full 60 means "there may be more". Only the saturated tile is split.
+  Discovery uses the IDs-only mask, which is free and unlimited, and the Enterprise mask is used only on final leaf tiles.

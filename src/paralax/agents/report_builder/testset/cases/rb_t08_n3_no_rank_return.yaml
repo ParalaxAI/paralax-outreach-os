@@ -1,0 +1,52 @@
+id: rb_t08_n3_no_rank_return
+industry: jewellery_accounting
+type: rank
+rules:
+- RB-010
+- RB-004
+- RB-027
+input:
+  target: target
+  findings:
+  - company_id: a
+    finding_id: f_a
+    metric: first_human_reply_working_minutes
+    value: 30
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: b
+    finding_id: f_b
+    metric: first_human_reply_working_minutes
+    value: 90
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: target
+    finding_id: f_target
+    metric: first_human_reply_working_minutes
+    value: 200
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+expected:
+  rank_display:
+    mode: none
+    n: 3
+    action: return_to_agent_4
+  industry_view: null
+  report_status: blocked
+  returned_to: agent_4
+  reason: fewer than 5 comparable peers
+hard_checks:
+- H-RB-RANK
+- H-RB-BLOCK

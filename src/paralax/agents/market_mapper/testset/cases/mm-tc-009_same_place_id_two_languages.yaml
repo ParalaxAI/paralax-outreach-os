@@ -1,0 +1,32 @@
+id: mm-tc-009
+title: The same place_id returned by the English and Arabic queries becomes one row with both names
+tags: [dedupe, arabic, jewellery_retailers]
+rules: [MM-016, MM-023, MM-025]
+input:
+  places:
+    - fixture_id: j1
+      id: ChIJ-fx-j1
+      query: {textQuery: "gold jewellery", languageCode: en}
+      displayName: {text: "Noor Al Dhahab Jewellers", languageCode: en}
+      formattedAddress: "Gold Souk, Deira, Dubai - United Arab Emirates"
+      nationalPhoneNumber: "04 225 6600"
+      websiteUri: "https://nooraldhahab.example"
+      primaryType: jewelry_store
+      businessStatus: OPERATIONAL
+    - fixture_id: j2
+      id: ChIJ-fx-j1
+      query: {textQuery: "محل مجوهرات", languageCode: ar}
+      displayName: {text: "مجوهرات نور الذهب", languageCode: ar}
+      formattedAddress: "سوق الذهب، ديرة، دبي"
+      nationalPhoneNumber: "04 225 6600"
+      websiteUri: "https://nooraldhahab.example"
+      primaryType: jewelry_store
+      businessStatus: OPERATIONAL
+expect:
+  dedupe:
+    groups: [[j1, j2]]
+    rule_used: place_id
+  rows:
+    count: 1
+    names: {name: "Noor Al Dhahab Jewellers", name_ar: "مجوهرات نور الذهب"}
+    phones_e164: ["+97142256600"]

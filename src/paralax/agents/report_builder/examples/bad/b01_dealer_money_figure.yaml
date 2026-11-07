@@ -1,0 +1,10 @@
+id: b01_dealer_money_figure
+industry: used_car_dealers
+rules_violated: [RB-002, RB-018, RB-016]
+output:
+  headline: "Slow replies cost Falcons GT AED 2.4M a year."
+what_is_wrong:
+  - "AED 2.4M has no finding, formula or assumption behind it (RB-002)."
+  - "An estimate in the headline, unlabelled and a point not a range (RB-018, RB-016)."
+fixed:
+  headline: "Our buyer enquiry to Falcons GT got its first human reply after 12.5 working hours; the median across 115 UAE dealers was 126 working minutes."

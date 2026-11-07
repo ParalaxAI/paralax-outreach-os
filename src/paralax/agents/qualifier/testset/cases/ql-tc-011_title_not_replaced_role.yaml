@@ -1,0 +1,21 @@
+id: ql-tc-011
+title: A "Real Estate Agent" post is not the role the offer replaces (hard stays 1 from two complaints); big + soft = P2
+tags: [real_estate_brokers, role_match, edge]
+rules: [QL-016, QL-018, QL-020, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: real_estate_brokers, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-marina, name: "Marina Gate Properties", website: "https://marinagateproperties.example", phones: ["+97143391400"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: active_listings, value: 650, source_url: "https://marinagateproperties.example/listings", observed_at: "2026-11-08T11:10:00Z"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.linkedin.com/jobs/view/fixture-7007", published_at: 2026-11-04, observed_at: "2026-11-08T11:11:00Z", language: en, title: "Real Estate Agent", excerpt: "commission-based; list and sell off-plan and secondary properties", match_key: "company page: Marina Gate Properties"}
+    - {id: E3, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-marina", published_at: 2026-10-15, observed_at: "2026-11-08T11:12:00Z", language: en, excerpt: "agent never called back about the 2BR", via: places_place_details_api}
+    - {id: E3b, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-marina", published_at: 2026-09-01, observed_at: "2026-11-08T11:12:00Z", language: en, excerpt: "enquired twice, unanswered", via: places_place_details_api}
+    - {id: E4, signal_type: website_observation, source_url: "https://marinagateproperties.example/listings/fixture-1", observed_at: "2026-11-08T11:13:00Z", excerpt: "enquiry button opens an agent's WhatsApp; no instant reply"}
+expect:
+  scores:
+    size: {value: 2, evidence: [E1]}                 # 650 >= big 200, < very_big 1000, no second independent big signal
+    hard_intent: {value: 1, evidence: [E3, E3b]}     # 2 complaints = hard 1; E2 is not the replaced role
+    soft_intent: {value: 3, evidence_include: [E4]}  # visible (E3/E3b) + model dependence (E4)
+  priority: 2
+  evidence_not_counted: [{id: E2, reason: role_not_replaced}]

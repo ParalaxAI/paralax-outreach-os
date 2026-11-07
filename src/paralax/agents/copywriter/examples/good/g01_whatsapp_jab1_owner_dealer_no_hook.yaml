@@ -1,0 +1,85 @@
+id: good-01
+description: 'SOP worked example: WhatsApp jab 1 to the owner; no hook on the card, so no personal line.'
+tags:
+- whatsapp
+- jab1
+- wave1
+- en
+- used_car
+- missing_hook
+input:
+  channel: whatsapp
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Falcons GT Motors
+    industry: used-car dealer
+    city: Dubai
+    country: AE
+  person:
+    first_name: Feras
+    title: Owner and Principal
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 750
+    unit: minutes
+    text: First human reply after 12.5 hours
+    source_url: https://evidence.paralax.test/falcons-gt/f1
+    observed_at: '2026-11-03T10:00:00Z'
+  - id: f2
+    kind: observed
+    method: listing_scrape
+    metric_key: listings_count
+    value_num: 395
+    unit: cars
+    text: 395 cars listed on DubiCars
+    source_url: https://evidence.paralax.test/falcons-gt/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: null
+  body: 'Hi Feras, Ali from Paralax :)
+
+    We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you rank?
+
+    Reply STOP to opt out.'
+why:
+  satisfies:
+  - CW-001
+  - CW-011
+  - CW-012
+  - CW-019
+  - CW-020
+  - CW-021
+  - CW-022
+  - CW-023
+  - CW-024
+  - CW-025
+  - CW-027
+  - CW-053
+  note: 27 words. The result (12.5 hours) is held back so the only way to see it is to reply.

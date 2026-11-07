@@ -1,0 +1,15 @@
+id: mm-bad-09
+industry: jewellery_retailers
+summary: WRONG. The mapper scraped Google Maps pages with a headless browser and exported LinkedIn company pages through a team account.
+input:
+  plan_given:
+    - "Playwright crawl of google.com/maps search results for 'gold jewellery Dubai' (all pages)"
+    - "Log in as harman@ LinkedIn and export the company list to CSV"
+output_expected:
+  plan:
+    - "Places API Text Search (New): IDs-only discovery, then the Enterprise details mask on the leaf tiles"
+    - "Read-only public pages at human pace; no login, no export"
+why: [MM-019, MM-039, MM-040]
+explanation: >
+  Google's Places policies forbid scraping or exporting Google Maps content. The SOP and PROJECT_CONTEXT guardrail 8 make research
+  read-only and human-paced, with no exports and no logins through our own accounts, which would put the sender accounts at risk.

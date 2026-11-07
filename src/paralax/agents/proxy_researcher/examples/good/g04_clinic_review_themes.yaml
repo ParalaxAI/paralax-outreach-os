@@ -1,0 +1,19 @@
+id: g04_clinic_review_themes
+industry: clinics
+rules: [PR-034, PR-035, PR-036, PR-037]
+input:
+  company: {id: c_family, name: Family Care Clinic}
+  scrape: {adapter: apify_google_maps_reviews, run_id: apify_7731, sort: newest, window: "2025-11-08..2026-11-08", scraped_at_utc: "2026-11-08T05:00:00+00:00"}
+  fixture_summary: {reviews_in_window: 64, with_owner_response: 22, negative_1_2_star: 15, negative_with_response: 3}
+  coded_aspects: {waiting_time_negative: 14, booking_difficulty_negative: 6, reception_responsiveness_negative: 4, doctor_care_positive: 31}
+output:
+  findings:
+    - {metric: owner_response_rate, value: 34, unit: percent, display: "34% (22 of 64)", n: 64, kind: measured}
+    - {metric: negative_response_rate, value: "3 of 15", n: 15, kind: measured, note: "n below 20, so a count, not a percent"}
+    - {metric: theme_mentions, theme: waiting_time, polarity: negative, value: "14 of 64", share_percent: 22, kind: measured, review_ids_ref: ev/c_family/themes.json}
+    - {metric: theme_mentions, theme: booking_difficulty, polarity: negative, value: "6 of 64", share_percent: 9, kind: measured}
+    - {metric: theme_mentions, theme: reception_responsiveness, polarity: negative, value: "4 of 64", share_percent: null, kind: measured, note: "below 5 mentions: count only"}
+  not_claimed: ["replying more would raise their rating"]
+why_good:
+  - "Percentages only where n and mention thresholds allow; counts otherwise (PR-035)."
+  - "Every theme count traces to review ids (PR-037); no causal promise about responding (PR-036)."

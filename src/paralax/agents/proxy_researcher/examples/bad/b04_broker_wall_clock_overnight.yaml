@@ -1,0 +1,14 @@
+id: b04_broker_wall_clock_overnight
+industry: real_estate_brokers
+rules_violated: [PR-020, PR-023]
+input:
+  company: {name: Creek View Realty, published_hours: "Daily 09:00-21:00"}
+  sent_at_utc: "2026-11-02T16:00:00+00:00"
+  first_human_at_utc: "2026-11-03T06:30:00+00:00"
+output:
+  findings:
+    - {metric: first_human_reply_minutes, value: 870, display: "14.5 hours", kind: measured}
+what_is_wrong:
+  - "The enquiry went at 20:00 Dubai time; 13 of the 14.5 hours were outside their published hours. No clock named (PR-020, PR-023)."
+fixed:
+  - {metric: first_human_reply_working_minutes, value: 150, display: "2.5 working hours", wall_minutes: 870, clock: {id: published, plain: "09:00-21:00 Dubai time, every day"}, kind: measured}

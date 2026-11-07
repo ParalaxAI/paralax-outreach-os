@@ -1,0 +1,10 @@
+id: b07_dealer_multiplier_misapplied
+industry: used_car_dealers
+rules_violated: [RB-019, RB-018]
+output:
+  cost_estimate: "Because you reply after 30 minutes, you are 21x less likely to qualify each buyer (MIT)."
+what_is_wrong:
+  - "Applies a US outbound-call multiplier to this dealer's WhatsApp result as if measured (RB-019)."
+  - "No 'Estimate:' label, formula or range (RB-018)."
+fixed:
+  cost_estimate: "Estimate: 395 cars listed (measured) × 1–2 buyer enquiries per car per month (assumption) = about 395–790 enquiries a month. Context: a 2007 US study of web leads called by phone (InsideSales.com/MIT) found contact rates fell sharply within the first hour; it did not measure your company."

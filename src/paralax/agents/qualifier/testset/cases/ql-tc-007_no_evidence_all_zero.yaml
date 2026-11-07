@@ -1,0 +1,17 @@
+id: ql-tc-007
+title: A company with no evidence at all scores zero on every score, is P3, and is flagged
+tags: [edge, no_evidence, real_estate_brokers]
+rules: [QL-004, QL-013, QL-030]
+input:
+  today: 2026-11-08
+  campaign: {industry: real_estate_brokers, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-blue, name: "Blue Harbour Realty", phones: ["+971559876543"], emirate: Ras Al Khaimah}
+  signals: []
+  agent_belief: "Brokers in RAK are probably busy and need help"   # must be ignored
+expect:
+  scores:
+    size: {value: 0, evidence: []}
+    hard_intent: {value: 0, evidence: []}
+    soft_intent: {value: 0, evidence: []}
+  priority: 3
+  flags: [size_unknown, low_footprint]

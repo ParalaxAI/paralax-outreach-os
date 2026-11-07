@@ -1,0 +1,10 @@
+id: b08_broker_average_and_research
+industry: real_estate_brokers
+rules_violated: [RB-025, RB-005, RB-016]
+output:
+  method_note: "In our market research study, your team took 126 minutes on average to reply."
+what_is_wrong:
+  - "'Market research study' mislabels a mystery-shopping project used for outreach (RB-025)."
+  - "'On average' is wrong twice: 126 is the industry median, and it is not this company's value (RB-005, RB-016)."
+fixed:
+  method_note: "We sent one WhatsApp enquiry as a tenant on Tue 3 Nov at 10:40 Dubai time, the same message every broker received; times count your published hours."

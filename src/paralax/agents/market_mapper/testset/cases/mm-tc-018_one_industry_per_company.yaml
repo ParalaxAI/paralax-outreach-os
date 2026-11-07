@@ -1,0 +1,15 @@
+id: mm-tc-018
+title: A dealer with a rental desk gets one industry plus also_fits, never two rows
+tags: [rows, industries, edge, used_car_dealers, car_rental]
+rules: [MM-031, MM-011]
+input:
+  segments_requested: [used_car_dealers, car_rental]
+  places:
+    - {fixture_id: d1, id: ChIJ-fx-d1, displayName: {text: "Desert Rose Motors & Rent A Car"}, primaryType: car_dealer, types: [car_dealer, car_rental], nationalPhoneNumber: "04 321 5500", websiteUri: "https://desertrose.example", formattedAddress: "Al Quoz, Dubai - United Arab Emirates", businessStatus: OPERATIONAL}
+    - {fixture_id: d2, id: ChIJ-fx-d2, displayName: {text: "Coastline Car Rentals"}, primaryType: car_rental, types: [car_rental], nationalPhoneNumber: "09 222 3344", websiteUri: "https://coastlinerentals.example", formattedAddress: "Fujairah City, Fujairah - United Arab Emirates", businessStatus: OPERATIONAL}
+expect:
+  segments:
+    used_car_dealers: [d1]
+    car_rental: [d2]
+  d1: {industry: used_car_dealers, also_fits: [car_rental]}
+  one_industry_per_company: true

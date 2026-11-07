@@ -1,0 +1,81 @@
+id: good-08
+description: 'Company-level inbox: ask for a forward, no invented name, no hook.'
+tags:
+- email
+- jab1
+- wave1
+- en
+- clinic
+- company_contact
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Marina Smile Dental
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: ''
+    title: Company inbox (info@)
+    wave: 1
+    is_company_contact: true
+    card:
+      hooks: []
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 540
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 9 hours
+    source_url: https://evidence.paralax.test/marina-smile/f1
+    observed_at: '2026-10-29T12:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: Marina Smile vs 64 Dubai clinics
+  body: 'Hello Marina Smile team,
+
+
+    Ronit from Paralax here. We messaged 64 Dubai dental clinics on WhatsApp as new patients and timed the replies,
+    Marina Smile included.
+
+
+    Could you pass this to whoever looks after new-patient enquiries?
+
+
+    Ronit, Paralax
+
+    Reply STOP to opt out.'
+why:
+  satisfies:
+  - CW-008
+  - CW-031
+  - CW-019
+  - CW-020
+  - CW-021
+  - CW-022
+  - CW-023
+  - CW-024
+  - CW-025
+  - CW-052

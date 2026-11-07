@@ -1,0 +1,17 @@
+id: mm-tc-002
+title: An industry name as the direction is returned with both reasons
+tags: [brief, edge]
+rules: [MM-002, MM-004, MM-005]
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Car dealers in the UAE"
+    offer: "WhatsApp lead-handling system"
+    geography: "UAE"
+    goal: {number: 10, metric: "meetings booked", date: 2026-12-15}
+    limits: {channels: [whatsapp]}
+expect:
+  brief:
+    accepted: false
+    reasons_include: ["Direction is too short", "Direction does not name a problem"]
+  industries: {count: 0}          # nothing is mapped from a returned brief

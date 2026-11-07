@@ -1,0 +1,18 @@
+id: rb_t14_reject_staff_named
+industry: clinics
+type: validate_draft
+rules:
+- RB-023
+input:
+  draft_page:
+    your_result: Receptionist Maria answered after 3 days.
+    evidence:
+    - type: screenshot
+      redacted: []
+    data_date: '2026-11-06'
+expected:
+  verdict: reject
+  failed_rules:
+  - RB-023
+hard_checks:
+- H-RB-STAFF

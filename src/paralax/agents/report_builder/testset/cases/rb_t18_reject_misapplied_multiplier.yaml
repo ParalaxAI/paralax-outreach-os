@@ -1,0 +1,16 @@
+id: rb_t18_reject_misapplied_multiplier
+industry: used_car_dealers
+type: validate_draft
+rules:
+- RB-019
+input:
+  draft_page:
+    cost_estimate: Because you reply after 30 minutes, you are 21x less likely to qualify each buyer (MIT).
+    data_date: '2026-11-06'
+expected:
+  verdict: reject
+  failed_rules:
+  - RB-019
+  - RB-018
+hard_checks:
+- H-RB-EST

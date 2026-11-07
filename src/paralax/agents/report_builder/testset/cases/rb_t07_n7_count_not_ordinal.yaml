@@ -1,0 +1,93 @@
+id: rb_t07_n7_count_not_ordinal
+industry: clinics
+type: rank
+rules:
+- RB-010
+- RB-027
+input:
+  target: target
+  findings:
+  - company_id: a
+    finding_id: f_a
+    metric: first_human_reply_working_minutes
+    value: 10
+    censored: false
+    kind: measured
+    comparable: true
+    script: clinic_availability_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: b
+    finding_id: f_b
+    metric: first_human_reply_working_minutes
+    value: 25
+    censored: false
+    kind: measured
+    comparable: true
+    script: clinic_availability_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c
+    finding_id: f_c
+    metric: first_human_reply_working_minutes
+    value: 40
+    censored: false
+    kind: measured
+    comparable: true
+    script: clinic_availability_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: d
+    finding_id: f_d
+    metric: first_human_reply_working_minutes
+    value: 70
+    censored: false
+    kind: measured
+    comparable: true
+    script: clinic_availability_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: target
+    finding_id: f_target
+    metric: first_human_reply_working_minutes
+    value: 95
+    censored: false
+    kind: measured
+    comparable: true
+    script: clinic_availability_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: e
+    finding_id: f_e
+    metric: first_human_reply_working_minutes
+    value: 180
+    censored: false
+    kind: measured
+    comparable: true
+    script: clinic_availability_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: f
+    finding_id: f_f
+    metric: first_human_reply_working_minutes
+    value: 400
+    censored: false
+    kind: measured
+    comparable: true
+    script: clinic_availability_en v1
+    archetype_id: A1
+    channel: whatsapp
+expected:
+  rank_display:
+    mode: count
+    better_count: 4
+    others: 6
+    n: 7
+    text: 4 of the other 6 clinics replied faster
+    ordinal: null
+    percentile: null
+  industry_view_label: Early read (n = 7)
+  top_group: null
+  percentile: null
+hard_checks:
+- H-RB-RANK

@@ -1,0 +1,131 @@
+# Market Mapper (Agent 1): defaults, playbook v1.0 (8 Nov 2026)
+# Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
+# Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
+
+playbook_version: "1.0"
+
+brief:
+  min_direction_words: 6          # MM-002 (mirrors brief_validation.MIN_DIRECTION_WORDS) LOCKED
+  require_future_iso_goal_date: true   # MM-003 LOCKED
+  return_all_reasons: true        # MM-004
+
+industries:
+  min_candidates: 5               # MM-007 [S1 "start wide"]; the DubiCars run listed 4 (dealers, pre-owned arms, rental, real estate), so 5 adds one
+  reason_max_words: 30            # MM-008 one line
+  rank_by: bottom_up_count_x_value   # MM-009 [S17]
+
+places:
+  api: places_v1                  # MM-019 official API only LOCKED
+  primary_endpoint: text_search   # MM-012 [S4]
+  page_size: 20                   # MM-013 [S4: max 20 per page]
+  max_pages_per_query: 3          # MM-013 [S4: max 60 results across pages]
+  saturation_results: 60          # MM-013 / MM-014 a query returning this many is saturated [S4]
+  strict_type_filtering: true     # MM-012 [S4]
+  region_code: AE                 # MM-016 [S4]
+  languages: [en, ar]             # MM-016 [S4][S11] ab_test the Arabic yield
+  tiling:                         # MM-014 (our method; [S4] gives the cap and shapes)
+    shape: rectangle              # [S4: locationRestriction is rectangle-only, categorical queries only]
+    initial_tile_side_m: 10000    # start per emirate bounding box at 10 km tiles
+    min_tile_side_m: 500          # below this, split by sub-query instead of area
+    split: quadtree               # 4 children per saturated tile
+    categorical_queries_use: locationRestriction
+    keyword_queries_use: locationBias
+  nearby:                         # MM-015 [S5]
+    max_result_count: 20
+    max_radius_m: 50000
+    rank_preference: DISTANCE
+    use_for: gap_checks_only
+  field_masks:                    # MM-017 [S6][S12]; billed at highest SKU triggered
+    discovery: "places.id,nextPageToken"      # Text Search Essentials (IDs Only)
+    details: "places.id,places.displayName,places.formattedAddress,places.location,places.primaryType,places.types,places.businessStatus,places.nationalPhoneNumber,places.internationalPhoneNumber,places.websiteUri,places.userRatingCount,places.googleMapsUri,nextPageToken"   # Text Search Enterprise
+    forbidden: ["*", "places.reviews"]        # MM-017 (* discouraged [S4]; reviews = Enterprise+Atmosphere, Qualifier/Proxy only)
+  pricing:                        # MM-018 [S7], accessed 2026-11-08; USD per 1,000 requests, 0–100k tier; re-check before paid runs
+    text_search_ids_only: {free_per_month: unlimited, usd_per_1000: 0}
+    text_search_pro: {free_per_month: 5000, usd_per_1000: 32.00}
+    text_search_enterprise: {free_per_month: 1000, usd_per_1000: 35.00}
+    text_search_enterprise_atmosphere: {free_per_month: 1000, usd_per_1000: 40.00}
+    nearby_search_pro: {free_per_month: 5000, usd_per_1000: 32.00}
+    nearby_search_enterprise: {free_per_month: 1000, usd_per_1000: 35.00}
+    place_details_essentials: {free_per_month: 10000, usd_per_1000: 5.00}
+    place_details_pro: {free_per_month: 5000, usd_per_1000: 17.00}
+    place_details_enterprise: {free_per_month: 1000, usd_per_1000: 20.00}
+  propose_if_projected_spend_usd_over: 0   # MM-018 any spend beyond free caps or brief budget → Gate 4
+  drop_business_status: [CLOSED_PERMANENTLY]   # MM-020 [S6]
+  flag_business_status: [CLOSED_TEMPORARILY]   # MM-020
+  place_id_refresh_months: 12     # MM-020 [S9]
+  latlng_cache_days_max: 30       # MM-019 [S8] LOCKED
+  store_place_id: indefinitely    # MM-019 [S8][S9]
+  type_map:                       # MM-012 [S10] Table A; no used_car_dealer type exists
+    used_car_dealers: {included_type: car_dealer, keywords_en: ["used cars", "pre-owned cars", "car showroom"], keywords_ar: ["معرض سيارات مستعملة", "سيارات مستعملة"]}
+    car_rental: {included_type: car_rental, keywords_en: ["car rental", "rent a car"], keywords_ar: ["تأجير سيارات"]}
+    real_estate_brokers: {included_type: real_estate_agency, keywords_en: ["real estate broker", "property agency"], keywords_ar: ["وسيط عقاري", "مكتب عقارات"]}
+    clinics: {included_type: medical_clinic, also_types: [dental_clinic, doctor, skin_care_clinic, medical_center], keywords_en: ["clinic", "polyclinic", "dental clinic"], keywords_ar: ["عيادة", "عيادة أسنان", "مجمع طبي"]}
+    jewellery_retailers: {included_type: jewelry_store, keywords_en: ["jewellery", "gold jewellery"], keywords_ar: ["مجوهرات", "محل ذهب"]}
+    beauty_salons: {included_type: beauty_salon, keywords_en: ["beauty salon"], keywords_ar: ["صالون تجميل"]}
+
+geography:
+  uae_emirates: [Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah, Fujairah]   # MM-014 [S22]
+  default_phone_region: AE        # MM-022 / MM-030
+
+dedupe:
+  order: [place_id, own_domain, phone_with_second_signal, blocked_name_similarity]   # MM-023 / MM-024
+  same_site_m: 200                # MM-023 / MM-024 distance that counts as "same site"
+  cross_script_same_site_m: 50    # MM-025 Arabic vs Latin name, same site → review
+  auto_merge_threshold: 0.92      # MM-024 name similarity (max of Jaro-Winkler, token-set) [S20]
+  review_threshold: 0.85          # MM-023 / MM-024 review band lower bound
+  similarity: max(jaro_winkler_core, token_set_ratio_core)   # MM-024 [S20 no single metric is best]
+  blocking_keys: [emirate+primary_type, phone_prefix_3]      # MM-024 [S21]
+  never_compare_cross_script: true   # MM-025 LOCKED
+  platform_domains:               # MM-029 not a website key [S21 high-u values]
+    [facebook.com, instagram.com, linktr.ee, wa.me, api.whatsapp.com, business.site, sites.google.com, google.com, maps.app.goo.gl,
+     linkedin.com, x.com, twitter.com, tiktok.com, youtube.com, snapchat.com, dubicars.com, dubizzle.com, bayut.com,
+     propertyfinder.ae, yellowpages.ae, connect.ae, booking.com, practo.com, okadoc.com]
+  legal_suffixes:                 # MM-022 [S25 secondary]; Arabic forms unverified (SOURCES "Not found")
+    [llc, l.l.c, l.l.c., co, co., company, est, est., establishment, trading, tr, fze, fzco, fzc, fz-llc, fz llc, "fz-co", ltd, limited, plc, group,
+     "ذ.م.م", "ش.ذ.م.م", "م.م.ح", "ش.م.ح", "ش.م.م"]
+  articles: [al, el, "al-", "el-", "ال"]   # MM-022 transliteration variants [S24]
+  generic_tokens:                 # MM-022 removed before similarity (low idf) [S20 tf-idf]
+    used_car_dealers: [motors, motor, cars, car, auto, autos, automobiles, used, showroom, "سيارات", "معرض"]
+    clinics: [clinic, clinics, medical, centre, center, polyclinic, dental, "عيادة", "مركز", "طبي"]
+    real_estate_brokers: [real, estate, properties, property, realty, brokers, broker, "عقارات", "العقارية"]
+    jewellery_retailers: [jewellery, jewelry, jewellers, jewelers, gold, diamonds, "مجوهرات", "ذهب"]
+    car_rental: [rent, rental, "a", car, cars, "تأجير"]
+  merge_log_required: true        # MM-027 LOCKED
+  franchise_rule: shared_own_domain_or_brand_phone_is_one_company   # MM-026
+
+rows:
+  require_one_of: [website, phone]   # MM-028 LOCKED (Agent 2 acceptance)
+  require: [name, emirate, city, size_signal, sources]   # MM-028
+  one_industry_per_company: true  # MM-031 LOCKED
+  reject_reasons: [no_contact, platform_only, closed, outside_geography, do_not_target, duplicate]   # MM-010 / MM-020 / MM-028 / MM-029
+
+coverage:                         # MM-033 .. MM-037
+  target: 0.90                    # [S1 KPI]
+  ci_method: wilson               # [S16]
+  ci_level: 0.95
+  min_sample: 35                  # ≈ ±10 pts at p=0.9 (n = 1.96²·0.9·0.1/0.10² = 34.6), computed
+  recommended_sample: 139         # ±5 pts at p=0.9 (n = 1.96²·0.09/0.05² = 138.3), computed
+  sample_draw: simple_random      # MM-033
+  second_source_must_be_independent: true   # MM-034 LOCKED [S13 §6]
+  size_estimator: chapman         # MM-035 [S13 §3.1]; variance: Seber [S13 §5.2]
+  size_check_estimator: chao_lower_bound    # MM-035 [S13 §3.2]
+  min_overlap_for_estimate: 7     # MM-035 default; below this report bounds only (judgement, unverified)
+  unmatched_review_required: true # MM-036 LOCKED
+  fresh_sample_each_round: true   # MM-037
+  min_gain_per_round: 0.02        # MM-037 two rounds below +2 pts → free sources exhausted → MM-038
+
+paid_sources:                     # MM-038
+  require_gate4: true             # LOCKED [S2 §3a]
+  bakeoff_sample_size: 20         # [S1 Contact Finder "same 20 names"]
+  candidates: [scrapio, apify, tinyfish, sales_navigator, licence_data_vendor]   # [S2 §8]; each needs a ToS check (MM-019)
+
+pacing:                           # MM-039 LOCKED (values are defaults)
+  read_only: true                 # LOCKED
+  max_requests_per_domain_per_minute: 2
+  max_pages_per_site: 5           # home, contact, about, branches, one more
+  respect_robots_txt: true
+  no_login: true                  # LOCKED
+  no_form_submissions: true       # LOCKED
+
+data:
+  business_info_only: true        # MM-040 LOCKED [S2 guardrails 8, 10]

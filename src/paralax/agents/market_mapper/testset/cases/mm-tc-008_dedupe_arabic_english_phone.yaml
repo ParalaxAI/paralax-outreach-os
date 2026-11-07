@@ -1,0 +1,41 @@
+id: mm-tc-008
+title: Arabic and English listings of one dealer (different place_ids, different phone formats) merge on phone plus same site
+tags: [dedupe, arabic, edge, used_car_dealers]
+rules: [MM-022, MM-023, MM-025, MM-027]
+input:
+  places:
+    - fixture_id: p1
+      id: ChIJ-fx-p1
+      displayName: {text: "Al Saqer Cars L.L.C", languageCode: en}
+      formattedAddress: "Ras Al Khor Auto Market, Dubai - United Arab Emirates"
+      location: {latitude: 25.1802, longitude: 55.3651}
+      nationalPhoneNumber: "04-3217788"
+      websiteUri: "https://www.saqercars.example/en"
+      primaryType: car_dealer
+      businessStatus: OPERATIONAL
+    - fixture_id: p2
+      id: ChIJ-fx-p2
+      displayName: {text: "الصقر للسيارات", languageCode: ar}
+      formattedAddress: "سوق العوير للسيارات، دبي"
+      location: {latitude: 25.1803, longitude: 55.3650}
+      internationalPhoneNumber: "00971 4 321 7788"
+      primaryType: car_dealer
+      businessStatus: OPERATIONAL
+    - fixture_id: p3
+      id: ChIJ-fx-p3
+      displayName: {text: "Al Sakr Auto Trading", languageCode: en}
+      formattedAddress: "Industrial Area 2, Sharjah - United Arab Emirates"
+      location: {latitude: 25.3100, longitude: 55.4200}
+      nationalPhoneNumber: "06 555 1234"
+      websiteUri: "https://alsakrauto.example"
+      primaryType: car_dealer
+      businessStatus: OPERATIONAL
+expect:
+  dedupe:
+    groups: [[p1, p2]]
+    distinct: [[p1, p3], [p2, p3]]   # a similar transliteration, but no shared key and a different emirate
+    merge_log_has_keys: {p1+p2: ["phone:+97143217788"]}
+  rows:
+    count: 2
+    p1_name_ar: "الصقر للسيارات"
+    p1_website_domain: "saqercars.example"

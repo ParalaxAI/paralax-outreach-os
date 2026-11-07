@@ -1,0 +1,10 @@
+id: b08_dealer_fake_review_accusation
+industry: used_car_dealers
+rules_violated: [PR-038, PR-014]
+output:
+  findings:
+    - {metric: review_integrity, value: "uses fake reviews", external_use: true, kind: measured}
+what_is_wrong:
+  - "A burst of 5-star reviews is a pattern, not proof; fraud flags stay internal and are never stated to a prospect (PR-038)."
+fixed:
+  internal_only: {review_integrity: flagged, flags: [burst], metrics_shown_both_ways: true}

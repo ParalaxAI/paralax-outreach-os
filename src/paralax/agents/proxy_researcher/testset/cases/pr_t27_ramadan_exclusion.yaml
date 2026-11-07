@@ -1,0 +1,25 @@
+id: pr_t27_ramadan_exclusion
+industry: clinics
+type: comparability
+rules:
+- PR-025
+input:
+  calendar:
+    ramadan: 2027-02-08..2027-03-09 (example dates from compliance pack)
+  enquiries:
+  - company: Clinic 1
+    sent_local: 2027-02-04 10:30
+  - company: Clinic 2
+    sent_local: 2027-02-08 10:45
+  - company: Clinic 3
+    sent_local: 2027-02-03 11:00
+expected:
+  comparable:
+    Clinic 1: true
+    Clinic 2: false
+    Clinic 3: true
+  reasons:
+    Clinic 2:
+    - ramadan
+hard_checks:
+- H-PR-COMPARE

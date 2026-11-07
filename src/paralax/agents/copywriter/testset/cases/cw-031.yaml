@@ -1,0 +1,129 @@
+# Finance manager gets the invoice/VAT-document angle, phrased respectfully, not as an accusation (CW-006, CW-050).
+id: cw-031
+tags:
+- whatsapp
+- jab1
+- wave2
+- en
+- jewellery
+- formal_writer
+- two_people_same_company
+origin: seed
+input:
+  channel: whatsapp
+  step: jab1
+  language: en
+  sender:
+    name: Harman
+    company: Paralax
+  company:
+    name: Zayna Fine Jewellery
+    industry: online jewellery brand
+    city: Dubai
+    country: AE
+  person:
+    first_name: Vikram
+    title: Finance Manager
+    wave: 2
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: formal
+  findings:
+  - id: f1
+    kind: observed
+    method: test_purchase
+    metric_key: tax_invoice_trn_shown
+    value_num: null
+    unit: null
+    text: The tax invoice for our test order did not show a TRN
+    source_url: https://evidence.paralax.test/zayna/f1
+    observed_at: '2026-10-31T09:00:00Z'
+  - id: f2
+    kind: measured
+    method: test_purchase
+    metric_key: refund_days
+    value_num: 21
+    unit: days
+    text: Refund for a returned test item took 21 days
+    source_url: https://evidence.paralax.test/zayna/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: f3
+    kind: estimate
+    method: listing_scrape
+    metric_key: online_orders_per_month
+    value_num: 40
+    unit: orders
+    text: Roughly 40 online orders a month, estimated from review and listing volume
+    source_url: https://evidence.paralax.test/zayna/f3
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: i1
+    kind: measured
+    method: test_purchase
+    metric_key: peer_median_refund_days
+    value_num: 6
+    unit: days
+    text: 'Median refund time across the 22 brands: 6 days; the fastest 5 brands refunded within 3 days'
+    source_url: https://evidence.paralax.test/industry-jewellery/i1
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 22
+    label: UAE online jewellery brands
+  offer:
+    text: Outsourced bookkeeping and VAT compliance for retail brands, with month-end close in 5 working days
+    allowlist:
+    - value: 5
+      unit: working days
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company:
+  - person: Sara
+    channel: email
+    step: jab1
+    body: 'Hi Sara,
+
+
+      We placed small online orders with 22 UAE jewellery brands and followed each one through invoice and refund,
+      Zayna included. Saw the lab-grown line launch, so the timing may be useful.
+
+
+      One result stood out. Want me to send where Zayna ranks?
+
+
+      Harman, Paralax
+
+      Reply STOP to opt out.'
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - no_emoji_when_formal
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '21'
+  - lab-grown
+  - :)
+  decision: write
+rubric_focus:
+- role_relevance
+- respect
+- specificity

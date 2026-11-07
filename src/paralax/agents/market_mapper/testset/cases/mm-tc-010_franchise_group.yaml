@@ -1,0 +1,19 @@
+id: mm-tc-010
+title: A franchise group with 4 showrooms on one domain becomes one company with 4 branches; an independent franchisee stays separate
+tags: [dedupe, franchise, edge, used_car_dealers]
+rules: [MM-023, MM-026, MM-032]
+input:
+  places:
+    - {fixture_id: g1, id: ChIJ-fx-g1, displayName: {text: "AutoNova Pre-Owned Al Quoz"}, websiteUri: "https://autonova.example/used", nationalPhoneNumber: "04 885 3300", formattedAddress: "Al Quoz 3, Dubai - United Arab Emirates", primaryType: car_dealer, businessStatus: OPERATIONAL}
+    - {fixture_id: g2, id: ChIJ-fx-g2, displayName: {text: "AutoNova Pre-Owned Sharjah"}, websiteUri: "https://www.autonova.example/", nationalPhoneNumber: "06 555 4321", formattedAddress: "Industrial Area 4, Sharjah - United Arab Emirates", primaryType: car_dealer, businessStatus: OPERATIONAL}
+    - {fixture_id: g3, id: ChIJ-fx-g3, displayName: {text: "AutoNova Certified Abu Dhabi"}, websiteUri: "https://autonova.example/ad", nationalPhoneNumber: "02 444 5566", formattedAddress: "Mussafah, Abu Dhabi - United Arab Emirates", primaryType: car_dealer, businessStatus: OPERATIONAL}
+    - {fixture_id: g4, id: ChIJ-fx-g4, displayName: {text: "AutoNova Used Cars Deira"}, websiteUri: "https://autonova.example/", nationalPhoneNumber: "04 282 9000", formattedAddress: "Deira, Dubai - United Arab Emirates", primaryType: car_dealer, businessStatus: OPERATIONAL}
+    - {fixture_id: g5, id: ChIJ-fx-g5, displayName: {text: "AutoNova Partner - Gulf Wheels RAK"}, websiteUri: "https://gulfwheels.example", nationalPhoneNumber: "07 233 4455", formattedAddress: "Al Nakheel, Ras Al Khaimah - United Arab Emirates", primaryType: car_dealer, businessStatus: OPERATIONAL}
+expect:
+  dedupe:
+    groups: [[g1, g2, g3, g4]]
+    distinct: [[g1, g5]]
+  rows:
+    count: 2
+    group_row: {branches_count: 4, size_signal_includes: {kind: branches, value: 4}}
+    g5_row: {group: "AutoNova"}   # its own domain and phone, so a separate company tagged with the brand

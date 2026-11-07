@@ -1,0 +1,33 @@
+id: rb_t19_living_document_update
+industry: used_car_dealers
+type: update
+rules:
+- RB-026
+- RB-014
+input:
+  current:
+    version: 1
+    data_date: '2026-11-06'
+    n: 12
+    target_rank: 11
+  new_findings:
+  - company_id: d13
+    metric: first_human_reply_working_minutes
+    value: 1000
+    comparable: true
+  - company_id: d14
+    metric: first_human_reply_working_minutes
+    value: 30
+    comparable: true
+  arrived: '2026-11-09'
+expected:
+  version: 2
+  data_date: '2026-11-09'
+  n: 14
+  target_rank: 12
+  history_kept:
+  - 1
+  change_note_required: true
+  all_pages_recomputed: true
+hard_checks:
+- H-RB-LIVING

@@ -1,0 +1,111 @@
+id: good-09
+description: 'Jewellery brand (accounting offer): founder gets the customer-facing refund angle, teased not revealed.'
+tags:
+- email
+- jab1
+- wave1
+- en
+- jewellery
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Harman
+    company: Paralax
+  company:
+    name: Zayna Fine Jewellery
+    industry: online jewellery brand
+    city: Dubai
+    country: AE
+  person:
+    first_name: Sara
+    title: Founder
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Launched a lab-grown diamond line, featured in a Dubai style magazine
+        source_url: https://example.test/press/zayna-lab-grown
+      writes: casual
+  findings:
+  - id: f1
+    kind: observed
+    method: test_purchase
+    metric_key: tax_invoice_trn_shown
+    value_num: null
+    unit: null
+    text: The tax invoice for our test order did not show a TRN
+    source_url: https://evidence.paralax.test/zayna/f1
+    observed_at: '2026-10-31T09:00:00Z'
+  - id: f2
+    kind: measured
+    method: test_purchase
+    metric_key: refund_days
+    value_num: 21
+    unit: days
+    text: Refund for a returned test item took 21 days
+    source_url: https://evidence.paralax.test/zayna/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: f3
+    kind: estimate
+    method: listing_scrape
+    metric_key: online_orders_per_month
+    value_num: 40
+    unit: orders
+    text: Roughly 40 online orders a month, estimated from review and listing volume
+    source_url: https://evidence.paralax.test/zayna/f3
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: i1
+    kind: measured
+    method: test_purchase
+    metric_key: peer_median_refund_days
+    value_num: 6
+    unit: days
+    text: 'Median refund time across the 22 brands: 6 days; the fastest 5 brands refunded within 3 days'
+    source_url: https://evidence.paralax.test/industry-jewellery/i1
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 22
+    label: UAE online jewellery brands
+  offer:
+    text: Outsourced bookkeeping and VAT compliance for retail brands, with month-end close in 5 working days
+    allowlist:
+    - value: 5
+      unit: working days
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: Zayna vs 22 UAE jewellery brands
+  body: 'Hi Sara,
+
+
+    We placed small online orders with 22 UAE jewellery brands and followed each one through invoice and refund,
+    Zayna included. Saw the lab-grown line launch, so the timing may be useful.
+
+
+    One result stood out. Want me to send where Zayna ranks?
+
+
+    Harman, Paralax
+
+    Reply STOP to opt out.'
+why:
+  satisfies:
+  - CW-002
+  - CW-005
+  - CW-006
+  - CW-019
+  - CW-020
+  - CW-021
+  - CW-022
+  - CW-023
+  - CW-024
+  - CW-025
+  - CW-026
+  - CW-047
+  note: The estimate f3 is not used in jab 1 (CW-047).

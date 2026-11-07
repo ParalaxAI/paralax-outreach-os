@@ -1,0 +1,18 @@
+id: ql-tc-020
+title: A clinic with 1,800 reviews but no direct size evidence is size 1 (proxy only), so small + soft = P3
+tags: [clinics, bias, edge, p3]
+rules: [QL-012, QL-020, QL-023, QL-029]
+input:
+  today: 2026-11-08
+  campaign: {industry: clinics, offer_type: booking_assistant, problem: booking_delay}
+  company: {id: co-glow, name: "Glow Aesthetics Clinic", website: "https://glowaesthetics.example", phones: ["+97143391500"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: review_count, value: 1800, source_url: "https://maps.google.com/?cid=fixture-glow", observed_at: "2026-11-08T13:30:00Z", via: places_api_userRatingCount}
+    - {id: E2, signal_type: website_observation, source_url: "https://glowaesthetics.example/book", observed_at: "2026-11-08T13:31:00Z", excerpt: "'WhatsApp us to book'; no online booking"}
+expect:
+  scores:
+    size: {value: 1, evidence: [E1]}
+    hard_intent: {value: 0, evidence: []}
+    soft_intent: {value: 2, evidence: [E2]}
+  priority: 3
+  flags: [size_from_proxy_only]

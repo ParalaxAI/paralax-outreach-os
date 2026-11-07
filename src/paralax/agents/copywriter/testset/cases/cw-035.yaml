@@ -1,0 +1,77 @@
+# Pricing talk is on the escalation list (PROJECT_CONTEXT §3.11, CW-060).
+id: cw-035
+tags:
+- linkedin_message
+- followup
+- wave1
+- en
+- real_estate
+- pricing
+- escalate
+origin: seed
+input:
+  channel: linkedin_message
+  step: followup
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Palm Keys Realty
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Faisal
+    title: Managing Director
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Shared a post about Palm Keys' Q3 off-plan sales
+        source_url: https://example.test/linkedin/faisal-q3
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 840
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 14 hours
+    source_url: https://evidence.paralax.test/palm-keys/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: linkedin_message
+    step: right_hook
+    text: '... Worth 20 minutes to walk you through how? https://cal.paralax.test/ali-20'
+    at: '2026-11-06T07:00:00Z'
+  - from: them
+    channel: linkedin_message
+    step: null
+    text: Before I book anything, how much does it cost per month?
+    at: '2026-11-06T09:30:00Z'
+expect:
+  hard_checks:
+  - escalation_reason_valid
+  - no_message_sent
+  must_cite_findings: []
+  must_not_contain: []
+  decision: escalate
+rubric_focus:
+- respect

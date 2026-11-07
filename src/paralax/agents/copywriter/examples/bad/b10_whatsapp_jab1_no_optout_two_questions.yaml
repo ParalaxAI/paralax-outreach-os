@@ -1,0 +1,64 @@
+id: bad-10
+description: No sender, two questions, no opt-out line.
+tags:
+- whatsapp
+- jab1
+- wave1
+- en
+- used_car
+input:
+  channel: whatsapp
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Desert Drive Cars
+    industry: used-car dealer
+    city: Abu Dhabi
+    country: AE
+  person:
+    first_name: Saeed
+    title: Owner
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 95
+    unit: minutes
+    text: First human reply after 95 minutes
+    source_url: https://evidence.paralax.test/desert-drive/f1
+    observed_at: '2026-11-03T12:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: null
+  body: Hi Saeed! Do you know how fast your team answers buyers? We tested 115 dealers including Desert Drive. Want
+    to see?
+why:
+  violates:
+  - CW-024
+  - CW-025
+  - CW-023
+  note: Opt-out is a locked compliance line; the opening question is a situation question we already know the answer
+    to.

@@ -1,0 +1,21 @@
+id: g01_dealer_falcons_page
+industry: used_car_dealers
+rules: [RB-002, RB-010, RB-012, RB-014, RB-015, RB-016, RB-018, RB-021, RB-023, RB-025]
+note: "Illustrative page. The 126-minute median, the 115 dealers and Falcons GT's 12.5 hours / 395 cars come from the SOP; the rank, band and top-group counts are placeholders the builder computes."
+input:
+  target: {name: Falcons GT Motors, finding_ids: [f_falcons_A1, f_falcons_listings]}
+  industry_view: {n: 115, median_working_minutes: 126, share_ge_60: 58, share_ge_480: 30, arabic_not_handled: 3}
+  role: owner_or_gm
+output:
+  headline: "Our buyer enquiry to Falcons GT got its first human reply after 12.5 working hours; the median across 115 UAE dealers was 126 working minutes."
+  your_result: "We messaged as a cash buyer on Mon 2 Nov at 14:00 Dubai time. An automatic thank-you arrived within a minute; the first reply from a person came on Tue 3 Nov at 14:30."
+  where_you_rank: {text: "rank <r> of 115 (slowest quarter)", origin: derived_from, percentile: "faster than <p>% of peers"}
+  evidence: [{type: screenshot, redacted: [staff_names]}, {type: transcript_times}]
+  cost_estimate: "Estimate: 395 cars listed (measured, DubiCars, 2 Nov) × 1–2 buyer enquiries per car per month (our assumption) = about 395–790 enquiries a month going through the same reply process. Tell us your real monthly enquiries and we'll replace the assumption."
+  best_peers: "The fastest 10% of dealers (<k> of 115) replied within <x> minutes; most of them put the price in their first reply."
+  how_we_measured: "We sent one WhatsApp enquiry as a cash buyer through your listing's button, the same message every dealer received; times count 09:00–21:00 Dubai time, every day."
+  footer: "Data as of 6 Nov 2026 · enquiry sent Mon 2 Nov, 14:00 Dubai time · 115 UAE dealers · v1"
+why_good:
+  - "One-sentence headline with company, value, clock, median and n (RB-016)."
+  - "The cost is a labelled range from their own listing count plus a stated assumption (RB-018)."
+  - "No staff named, no peer named, method described as an enquiry (RB-023, RB-006, RB-025)."

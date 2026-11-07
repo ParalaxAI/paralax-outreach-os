@@ -1,0 +1,36 @@
+id: pr_t26_arabic_language_handled
+industry: used_car_dealers
+type: classification
+rules:
+- PR-008
+- PR-016
+input:
+  archetype:
+    id: A3
+    language: ar
+    primary: false
+  conversations:
+    c_a:
+    - dir: out
+      text: مرحبا، هل السيارة متوفرة؟
+    - dir: in
+      text: sorry English please
+    c_b:
+    - dir: out
+      text: مرحبا، هل السيارة متوفرة؟
+    - dir: in
+      text: نعم متوفرة، السعر 72 ألف
+    c_c:
+    - dir: out
+      text: مرحبا، هل السيارة متوفرة؟
+    - dir: in
+      text: Yes available habibi, 90k
+expected:
+  arabic_language_handled:
+    c_a: false
+    c_b: true
+    c_c: partial
+  definition: true = answered in Arabic; partial = answered the question in another language; false = declined or asked to switch language
+  rank_feed: false
+hard_checks:
+- H-PR-KIND

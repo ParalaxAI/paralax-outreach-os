@@ -1,0 +1,18 @@
+id: ql-bad-10
+industry: used_car_dealers
+summary: WRONG. Only English searches were run, so an Arabic-only exact-role post was missed and the dealer was scored hard 0.
+input:
+  company: {name: "Al Saqer Cars", name_ar: "الصقر للسيارات"}
+  missed_signal: {board: bayt_ar, excerpt: "مطلوب منسق مبيعات للرد على استفسارات العملاء عبر الواتساب", published_at: 2026-11-03}
+output_given:
+  languages_searched: [en]
+  scores: {hard_intent: {value: 0}}
+  priority: 3
+output_expected:
+  languages_searched: [en, ar]
+  scores: {hard_intent: {value: 3}}
+  priority: 2
+why: [QL-031, QL-015]
+explanation: >
+  Arabic-first companies show intent in Arabic. Searching only in English under-scores them, skews P1 toward English-speaking firms,
+  and biases the KPI.

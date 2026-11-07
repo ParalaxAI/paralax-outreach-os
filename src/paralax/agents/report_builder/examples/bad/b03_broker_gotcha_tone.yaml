@@ -1,0 +1,10 @@
+id: b03_broker_gotcha_tone
+industry: real_estate_brokers
+rules_violated: [RB-021, RB-016]
+output:
+  headline: "Shockingly, Skyline Homes ignored our enquiry for over two days!"
+what_is_wrong:
+  - "Shaming words, an exclamation mark, and 'ignored' assigns intent (RB-021)."
+  - "No n, no median, no clock (RB-016)."
+fixed:
+  headline: "Our enquiry to Skyline Homes had no human reply after 50 working hours; the median across 10 UAE brokers was 118 working minutes."

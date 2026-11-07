@@ -1,0 +1,17 @@
+id: ql-bad-02
+industry: clinics
+summary: WRONG. A 6-month-old receptionist post was counted as hard intent 3 and put a clinic in P1.
+input:
+  today: 2026-11-08
+  signals:
+    - {id: E2, signal_type: job_post, published_at: 2026-05-10, title: "Dental Receptionist", excerpt: "book appointments and answer calls"}
+output_given:
+  scores: {hard_intent: {value: 3, evidence: [E2]}}
+  priority: 1
+output_expected:
+  scores: {hard_intent: {value: 0, evidence: []}}
+  evidence_not_counted: [{id: E2, reason: older_than_90_days}]
+why: [QL-007, QL-018]
+explanation: >
+  The role was almost certainly filled or dropped: free LinkedIn posts close after 30 days. Old evidence fails "trying to fix this
+  right now" and inflates P1, which is exactly how the 2x KPI gets missed.

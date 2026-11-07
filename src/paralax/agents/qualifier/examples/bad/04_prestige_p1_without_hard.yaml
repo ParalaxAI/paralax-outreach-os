@@ -1,0 +1,16 @@
+id: ql-bad-04
+industry: jewellery_retailers
+summary: WRONG. A famous jewellery house was put in P1 with no hard-intent evidence, "because they are the market leader".
+input:
+  signals:
+    - {id: E1, signal_type: store_count, value: 14}
+output_given:
+  scores: {size: {value: 3, evidence: [E1]}, hard_intent: {value: 2, evidence: [], how_judged: "market leader, surely investing in finance"}, soft_intent: {value: 2, evidence: [E1]}}
+  priority: 1
+output_expected:
+  scores: {size: {value: 3, evidence: [E1]}, hard_intent: {value: 0, evidence: []}, soft_intent: {value: 0, evidence: []}}
+  priority: 3
+why: [QL-004, QL-020, QL-023, QL-029]
+explanation: >
+  Three errors: hard intent with no evidence, soft intent re-using the size evidence, and reputation driving the score.
+  Big with no intent is P3 by the SOP's own priority rule.

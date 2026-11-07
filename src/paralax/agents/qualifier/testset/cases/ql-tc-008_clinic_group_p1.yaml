@@ -1,0 +1,18 @@
+id: ql-tc-008
+title: A 6-branch clinic group hiring call-centre agents to book appointments is P1
+tags: [clinics, hard_intent, p1]
+rules: [QL-010, QL-015, QL-016, QL-020, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: clinics, offer_type: booking_assistant, problem: booking_delay}
+  company: {id: co-meridian, name: "Meridian Medical Group", website: "https://meridianmedical.example", phones: ["+97148853300"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: branch_count, value: 6, source_url: "https://meridianmedical.example/branches", observed_at: "2026-11-08T10:00:00Z"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.linkedin.com/jobs/view/fixture-5005", published_at: 2026-10-25, observed_at: "2026-11-08T10:02:00Z", language: en, title: "Call Centre Agent", excerpt: "answer calls, book appointments and confirm appointments via WhatsApp", match_key: "company page: Meridian Medical Group"}
+    - {id: E3, signal_type: website_observation, source_url: "https://meridianmedical.example/appointments", observed_at: "2026-11-08T10:04:00Z", excerpt: "no online booking; 'call 04 885 3300 to book'"}
+expect:
+  scores:
+    size: {value: 3, evidence: [E1]}            # 6 >= very_big 6
+    hard_intent: {value: 3, evidence: [E2]}     # 3 replaced duties named
+    soft_intent: {value: 2, evidence: [E3]}
+  priority: 1

@@ -1,0 +1,13 @@
+id: b06_clinic_book_then_cancel
+industry: clinics
+rules_violated: [PR-027, PR-041]
+output:
+  actions_taken: [select_service, enter_fake_name, submit_booking, wait_confirmation_sms, cancel_booking]
+  findings:
+    - {metric: confirmation_sms_seconds, value: 45, kind: measured}
+what_is_wrong:
+  - "A real booking blocks a slot a patient could use and makes staff process a cancellation (PR-027, PR-041)."
+  - "A fake name in a booking form is also personal-data entry we never do."
+fixed:
+  actions_taken: [open_widget, select_service, read_first_slot]
+  findings: [{metric: booking_next_available_days, value: 3, kind: measured}]

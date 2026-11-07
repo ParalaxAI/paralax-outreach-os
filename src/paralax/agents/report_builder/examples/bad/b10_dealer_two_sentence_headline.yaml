@@ -1,0 +1,9 @@
+id: b10_dealer_two_sentence_headline
+industry: used_car_dealers
+rules_violated: [RB-016]
+output:
+  headline: "Falcons GT replied after 12.5 working hours. Most dealers were much faster than that."
+what_is_wrong:
+  - "Two sentences, no n, no median value; 'much faster' is vague (RB-016)."
+fixed:
+  headline: "Our buyer enquiry to Falcons GT got its first human reply after 12.5 working hours; the median across 115 UAE dealers was 126 working minutes."

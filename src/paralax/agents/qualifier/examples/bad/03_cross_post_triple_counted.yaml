@@ -1,0 +1,17 @@
+id: ql-bad-03
+industry: real_estate_brokers
+summary: WRONG. One post seen on LinkedIn, Bayt and Indeed was counted as three signals of "strong hiring".
+input:
+  signals:
+    - {id: E2, board: linkedin, title: "Lead Response Executive", published_at: 2026-11-01}
+    - {id: E5, board: bayt, title: "Lead Response Executive", published_at: 2026-11-03}
+    - {id: E6, board: indeed, title: "Lead Response Executive", published_at: 2026-11-02}
+output_given:
+  evidence_count_for_hard: 3
+  how_judged: "three active hiring signals"
+output_expected:
+  evidence_merged: [[E2, E5, E6]]
+  evidence_count_for_hard: 1
+why: [QL-008]
+explanation: >
+  The same employer, same title, within 14 days, is one hiring decision. Triple-counting makes the company look more urgent than it is.

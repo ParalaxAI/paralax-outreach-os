@@ -1,0 +1,20 @@
+id: mm-good-02
+industry: used_car_dealers
+summary: The mapper starts wide with 6 industries that share the slow-reply problem, each with a mechanism reason, then picks one.
+input:
+  brief_direction: "Dealers lose buyers because WhatsApp enquiries wait hours for a first reply"
+  geography: UAE
+output:
+  industries:
+    - {id: used_car_dealers, rank: 1, count_estimate: "~1,223 on DubiCars (estimate)", reason: "Buyers enquire on several listings at once; the first dealer to answer on WhatsApp usually gets the viewing."}
+    - {id: real_estate_brokers, rank: 2, reason: "Portal enquiries go cold within hours as buyers book viewings with whoever calls back first."}
+    - {id: new_car_preowned_arms, rank: 3, reason: "Franchise used-car desks get portal leads routed to busy showroom staff, so replies queue behind walk-ins."}
+    - {id: car_rental, rank: 4, reason: "Rental quotes are compared in minutes; an unanswered WhatsApp quote goes to the next agency."}
+    - {id: clinics, rank: 5, reason: "Patients message to book; a slow reply sends them to the next clinic that confirms a slot."}
+    - {id: beauty_salons, rank: 6, reason: "Same-day booking requests arrive on WhatsApp and Instagram; unanswered ones book elsewhere."}
+  chosen_first: used_car_dealers
+  choice_reason: "Largest bottom-up count with public phones on marketplaces; the brief names dealers."
+why: [MM-007, MM-008, MM-009, MM-011]
+explanation: >
+  This follows the SOP's "start wide, then narrow". There are at least 5 candidates. Each reason names the moment and what it costs,
+  not just "they need it". The ranking is bottom-up and every count is labelled as an estimate.

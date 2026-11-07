@@ -1,0 +1,15 @@
+id: mm-tc-019
+title: Fuzzy names merge only inside a block on the same site; common names in different emirates stay distinct
+tags: [dedupe, edge, used_car_dealers, clinics]
+rules: [MM-022, MM-024]
+input:
+  places:
+    - {fixture_id: a1, id: ChIJ-fx-a1, displayName: {text: "Star Motors"}, formattedAddress: "Shop 12, Al Aweer Used Car Complex, Dubai - United Arab Emirates", location: {latitude: 25.1745, longitude: 55.3790}, primaryType: car_dealer, businessStatus: OPERATIONAL, nationalPhoneNumber: "050 123 4567"}
+    - {fixture_id: a2, id: ChIJ-fx-a2, displayName: {text: "STAR MOTOR TRADING L.L.C."}, formattedAddress: "Shop 12, Al Aweer Used Car Complex, Dubai - United Arab Emirates", location: {latitude: 25.1746, longitude: 55.3791}, primaryType: car_dealer, businessStatus: OPERATIONAL, websiteUri: "https://starmotor.example"}
+    - {fixture_id: n1, id: ChIJ-fx-n1, displayName: {text: "Al Noor Medical Centre"}, formattedAddress: "Al Majaz, Sharjah - United Arab Emirates", location: {latitude: 25.3290, longitude: 55.3900}, primaryType: medical_clinic, businessStatus: OPERATIONAL, nationalPhoneNumber: "06 555 8800", websiteUri: "https://alnoor-shj.example"}
+    - {fixture_id: n2, id: ChIJ-fx-n2, displayName: {text: "Al Noor Polyclinic"}, formattedAddress: "Khalidiya, Abu Dhabi - United Arab Emirates", location: {latitude: 24.4700, longitude: 54.3500}, primaryType: medical_clinic, businessStatus: OPERATIONAL, nationalPhoneNumber: "02 444 9900", websiteUri: "https://alnoorpoly-ad.example"}
+expect:
+  dedupe:
+    groups: [[a1, a2]]          # core names are both "star" after removing legal suffixes and generic tokens; ~15 m apart, same block
+    distinct: [[n1, n2]]        # different emirates (blocks), different phones and domains
+  rows: {count: 3}

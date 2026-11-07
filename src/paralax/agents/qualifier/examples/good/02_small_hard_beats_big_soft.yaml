@@ -1,0 +1,14 @@
+id: ql-good-02
+industry: used_car_dealers
+summary: Two P2 dealers. The small one hiring a lead coordinator is ranked above the big one with only soft intent.
+input:
+  companies:
+    - {name: "Sand Dune Autos", size_evidence: "25 listings", hard_evidence: "Lead Coordinator post, 6 days old: answer customer enquiries on WhatsApp, book test drives"}
+    - {name: "Grand Auto Plaza", size_evidence: "320 listings", soft_evidence: "1 review 'no one answered, took hours'; WhatsApp-only listings"}
+output:
+  - {name: "Sand Dune Autos", scores: {size: 1, hard_intent: 3, soft_intent: 0}, priority: 2, rank: 1}
+  - {name: "Grand Auto Plaza", scores: {size: 3, hard_intent: 1, soft_intent: 3}, priority: 2, rank: 2}
+why: [QL-023, QL-024, QL-018]
+explanation: >
+  This is the SOP's "Hard intent beats size": a small company hiring for the exact role we replace is a better lead than a big one
+  that is not looking. One complaint stays at hard 1 and does not count as hard intent.

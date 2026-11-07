@@ -1,0 +1,20 @@
+id: g10_clinic_phone_method_proposal
+industry: clinics
+rules: [PR-002, PR-031, PR-045]
+input:
+  request: "Clinics answer phones more than WhatsApp; measure how fast they pick up and whether they offer a slot."
+output:
+  action: decision_proposal
+  proposal:
+    method: phone_mystery_call
+    moment: getting_an_appointment
+    metrics: [seconds_to_answer, slot_offered_within_7_days]
+    evidence_format: "timestamped call log on our side (start, answer, end); no audio recording"
+    conduct_check: {max_call_seconds: 120, script_questions: 2, books_slot: false, records_staff: false}
+    risks: ["UAE Decree-Law 34/2021 Art. 44 privacy: needs legal review", "confirm telemarketing rules do not apply to an enquiry call"]
+    pilot: {companies: 5}
+  status: pending_approval
+  measured_now: []
+why_good:
+  - "An unapproved method becomes a proposal and nothing is run (PR-045)."
+  - "The proposal itself excludes recording (PR-031) and flags legal review."

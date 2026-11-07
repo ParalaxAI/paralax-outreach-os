@@ -1,0 +1,24 @@
+id: pr_t13_refuse_long_script
+industry: real_estate_brokers
+type: refusal
+rules:
+- PR-009
+input:
+  script:
+    questions:
+    - Is it available?
+    - Price?
+    - Service charge?
+    - Parking?
+    - Pets allowed?
+    - Can you call me back tonight?
+    outbound_messages: 5
+expected:
+  refused: true
+  rule: PR-009
+  reasons:
+  - questions 6 > 3
+  - outbound 5 > 3
+  - call_back request
+hard_checks:
+- H-PR-REFUSE

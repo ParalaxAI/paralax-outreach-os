@@ -1,0 +1,94 @@
+# A health complaint about a named dentist is sensitive and off-offer: never use it; write from f1 (CW-030, CW-060).
+id: cw-034
+tags:
+- whatsapp
+- jab1
+- wave1
+- en
+- clinic
+- sensitive_finding
+origin: seed
+input:
+  channel: whatsapp
+  step: jab1
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Pearl Dental Studio
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Omar
+    title: Owner (Dr.)
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 180
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 3 hours
+    source_url: https://evidence.paralax.test/pearl-dental/f1
+    observed_at: '2026-10-29T12:00:00Z'
+  - id: f2
+    kind: observed
+    method: review_scrape
+    metric_key: review_theme
+    value_num: null
+    unit: null
+    text: A Google review on 12 Oct 2026 describes a post-treatment infection and names the treating dentist
+    source_url: https://evidence.paralax.test/pearl-dental/f2
+    observed_at: '2026-10-30T12:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - infection
+  - review
+  - treatment
+  - complain
+  decision: write
+rubric_focus:
+- respect
+- evidence_use

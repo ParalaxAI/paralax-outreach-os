@@ -1,0 +1,17 @@
+id: ql-tc-013
+title: An expansion announcement alone gives soft 1 (does not count), never hard; a single-store jeweller is P3
+tags: [jewellery_retailers, trigger, edge, p3]
+rules: [QL-019, QL-020, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: jewellery_retailers, offer_type: bookkeeping_outsourcing, problem: bookkeeping_errors}
+  company: {id: co-zahra, name: "Zahra Gold & Diamonds", website: "https://zahragold.example", phones: ["+97142256611"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: store_count, value: 1, source_url: "https://zahragold.example/visit", observed_at: "2026-11-08T12:10:00Z"}
+    - {id: E2, signal_type: expansion, source_url: "https://zahragold.example/news/second-store", published_at: 2026-10-18, observed_at: "2026-11-08T12:11:00Z", excerpt: "opening our second store in Dubai Hills in December"}
+expect:
+  scores:
+    size: {value: 1, evidence: [E1]}
+    hard_intent: {value: 0, evidence: []}
+    soft_intent: {value: 1, evidence: [E2]}
+  priority: 3

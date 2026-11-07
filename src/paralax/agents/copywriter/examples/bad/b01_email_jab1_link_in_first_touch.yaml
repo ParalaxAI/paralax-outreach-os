@@ -1,0 +1,82 @@
+id: bad-01
+description: Report link (and website in signature) in the first email.
+tags:
+- email
+- jab1
+- wave1
+- en
+- used_car
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Falcons GT Motors
+    industry: used-car dealer
+    city: Dubai
+    country: AE
+  person:
+    first_name: Feras
+    title: Owner and Principal
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 750
+    unit: minutes
+    text: First human reply after 12.5 hours
+    source_url: https://evidence.paralax.test/falcons-gt/f1
+    observed_at: '2026-11-03T10:00:00Z'
+  - id: f2
+    kind: observed
+    method: listing_scrape
+    metric_key: listings_count
+    value_num: 395
+    unit: cars
+    text: 395 cars listed on DubiCars
+    source_url: https://evidence.paralax.test/falcons-gt/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: Falcons GT vs 115 UAE dealers
+  body: 'Hi Feras,
+
+
+    We enquired as buyers at 115 dealers across the UAE, Falcons GT included. You can see where you rank here: https://reports.paralax.test/falcons-gt
+
+
+    Any thoughts?
+
+
+    Ali, Paralax | www.paralax.test
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-021
+  - CW-012
+  - CW-011
+  note: Gives the report away before a reply, and links hurt deliverability on a cold first touch.

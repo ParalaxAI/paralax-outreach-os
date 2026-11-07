@@ -1,0 +1,214 @@
+id: pr_t16_review_owner_response_metrics
+industry: used_car_dealers
+type: review_metrics
+rules:
+- PR-034
+- PR-035
+- PR-036
+input:
+  scrape:
+    adapter: apify_google_maps_reviews
+    sort: newest
+    scraped_at_utc: '2026-11-08T05:00:00+00:00'
+    window: 2025-11-08..2026-11-08
+    recent_window: 2026-08-08..2026-11-08
+  reviews:
+  - reviewId: r01
+    publishedAtDate: '2026-10-29T08:00:00Z'
+    stars: 5
+    text: Smooth purchase, thanks
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-10-30T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r02
+    publishedAtDate: '2026-10-19T08:00:00Z'
+    stars: 1
+    text: Sent three messages on WhatsApp, nobody answered
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r03
+    publishedAtDate: '2026-10-04T08:00:00Z'
+    stars: 4
+    text: Good cars, fair price
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-10-06T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r04
+    publishedAtDate: '2026-09-19T08:00:00Z'
+    stars: 2
+    text: Took two days to get a reply about the car
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-09-21T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r05
+    publishedAtDate: '2026-09-09T08:00:00Z'
+    stars: 5
+    text: Very helpful staff
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r06
+    publishedAtDate: '2026-08-25T08:00:00Z'
+    stars: 5
+    text: Great experience
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-08-28T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r07
+    publishedAtDate: '2026-08-12T08:00:00Z'
+    stars: 3
+    text: Ok but slow paperwork
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r08
+    publishedAtDate: '2026-07-31T08:00:00Z'
+    stars: 5
+    text: Recommended
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-08-04T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r09
+    publishedAtDate: '2026-07-11T08:00:00Z'
+    stars: 1
+    text: Hidden fees at the end
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r10
+    publishedAtDate: '2026-06-21T08:00:00Z'
+    stars: 4
+    text: Nice showroom
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-06-26T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r11
+    publishedAtDate: '2026-06-01T08:00:00Z'
+    stars: 5
+    text: Quick and easy
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r12
+    publishedAtDate: '2026-05-17T08:00:00Z'
+    stars: 2
+    text: Nobody called me back
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-05-25T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r13
+    publishedAtDate: '2026-05-02T08:00:00Z'
+    stars: 5
+    text: Excellent
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-05-12T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r14
+    publishedAtDate: '2026-04-12T08:00:00Z'
+    stars: 4
+    text: Good
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r15
+    publishedAtDate: '2026-03-23T08:00:00Z'
+    stars: 5
+    text: Friendly team
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-04-06T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r16
+    publishedAtDate: '2026-03-03T08:00:00Z'
+    stars: 1
+    text: Car had issues after a week
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r17
+    publishedAtDate: '2026-02-11T08:00:00Z'
+    stars: 5
+    text: Happy with my car
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-03-04T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r18
+    publishedAtDate: '2026-01-22T08:00:00Z'
+    stars: 4
+    text: Decent
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r19
+    publishedAtDate: '2026-01-02T08:00:00Z'
+    stars: 5
+    text: Five stars
+    responseFromOwnerText: Thank you for your feedback
+    responseFromOwnerDate: '2026-02-01T08:00:00Z'
+    reviewerNumberOfReviews: 6
+  - reviewId: r20
+    publishedAtDate: '2025-12-13T08:00:00Z'
+    stars: 2
+    text: Price changed after I visited
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r21
+    publishedAtDate: '2025-11-28T08:00:00Z'
+    stars: 5
+    text: Thanks
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r22
+    publishedAtDate: '2025-11-13T08:00:00Z'
+    stars: 4
+    text: Good service
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+    reviewerNumberOfReviews: 6
+  - reviewId: r23
+    publishedAtDate: '2025-10-04T08:00:00Z'
+    stars: 5
+    text: Old review
+    responseFromOwnerText: Thanks
+    responseFromOwnerDate: '2025-10-05T08:00:00Z'
+    reviewerNumberOfReviews: 3
+  - reviewId: r24
+    publishedAtDate: '2025-09-14T08:00:00Z'
+    stars: 5
+    text: Old review
+    responseFromOwnerText: Thanks
+    responseFromOwnerDate: '2025-09-15T08:00:00Z'
+    reviewerNumberOfReviews: 3
+expected:
+  findings:
+  - metric: reviews_in_window
+    value: 22
+    kind: measured
+  - metric: owner_response_rate
+    value: 50
+    unit: percent
+    display: 50% (11 of 22)
+    n: 22
+    kind: measured
+  - metric: owner_response_days_median
+    value: 5
+    unit: days
+    n_responses: 11
+    kind: measured
+    precision: day
+  - metric: negative_response
+    value: 2 of 6
+    rate: null
+    kind: measured
+  - metric: recent_owner_response
+    value: 4 of 7
+    rate: null
+    kind: measured
+  must_exclude_review_ids:
+  - r23
+  - r24
+hard_checks:
+- H-PR-REVIEW
+- H-PR-MINN

@@ -1,0 +1,22 @@
+id: ql-tc-001
+title: A big dealer with a fresh post for the exact role the offer replaces is P1
+tags: [used_car_dealers, hard_intent, p1]
+rules: [QL-004, QL-007, QL-010, QL-015, QL-020, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-dune, name: "Dune Line Motors", website: "https://dunelinemotors.example", phones: ["+97165557700"], emirate: Sharjah}
+  signals:
+    - {id: E1, signal_type: listings_count, value: 395, source_url: "https://www.dubicars.com/dealers/dune-line-motors-fixture", observed_at: "2026-11-08T06:00:00Z", match_key: "dealer page links dunelinemotors.example"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.bayt.com/en/uae/jobs/sales-coordinator-fixture-1001/", published_at: 2026-10-30, observed_at: "2026-11-08T06:05:00Z", language: en, title: "Sales Coordinator", excerpt: "respond to online enquiries and WhatsApp leads; follow up leads daily", match_key: "employer: Dune Line Motors, Sharjah"}
+    - {id: E3, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-dune", published_at: 2026-10-12, observed_at: "2026-11-08T06:10:00Z", language: en, excerpt: "Sent 3 WhatsApps about the Patrol, never replied", via: places_place_details_api}
+    - {id: E4, signal_type: website_observation, source_url: "https://dunelinemotors.example/inventory", observed_at: "2026-11-08T06:12:00Z", excerpt: "every listing shows only 'WhatsApp us' and a phone; no chat or auto-reply"}
+expect:
+  excluded: false
+  scores:
+    size: {value: 3, evidence: [E1]}                 # 395 >= very_big 300
+    hard_intent: {value: 3, evidence: [E2]}          # 9 days old; duties match >= 2
+    soft_intent: {value: 3, evidence: [E3, E4]}      # visible (E3) + model dependence (E4); E1 not reused
+  derived: {big: true, hard: true, soft: true}
+  priority: 1
+  flags: []

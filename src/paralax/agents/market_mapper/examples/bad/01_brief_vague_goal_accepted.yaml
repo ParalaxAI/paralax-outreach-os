@@ -1,0 +1,21 @@
+id: mm-bad-01
+industry: clinics
+summary: WRONG. A brief with a vague goal was accepted.
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Clinics lose patients because booking requests on WhatsApp wait too long"
+    offer: "AI booking assistant"
+    geography: "Dubai"
+    goal: {number: null, metric: "more meetings", date: "soon"}
+    limits: {channels: [email]}
+output_given:
+  brief: {accepted: true}
+output_expected:
+  brief:
+    accepted: false
+    reasons_include: ["Goal number is missing", "Goal date 'soon' is not a valid date"]
+why: [MM-001, MM-004]
+explanation: >
+  The acceptance rule needs a number with a date. Without one, the Analyst cannot tell whether the campaign worked, and every KPI
+  downstream has no target. All the failed checks must come back together.

@@ -1,0 +1,52 @@
+id: pr_t01_auto_then_human_latency
+industry: used_car_dealers
+type: latency
+rules:
+- PR-017
+- PR-018
+- PR-020
+- PR-023
+input:
+  company:
+    id: c_desert
+    published_hours: null
+    industry: used_car_dealers
+  run:
+    archetype_id: A1
+    script: dealer_cash_en v1
+    channel: whatsapp
+    primary: true
+  transcript:
+  - dir: out
+    at_utc: '2026-11-02T06:10:00+00:00'
+    text: Hi, is the 2020 Land Cruiser GXR still available? What's the price?
+  - dir: in
+    at_utc: '2026-11-02T06:10:20+00:00'
+    text: Thank you for contacting Desert Motors! Our team will contact you shortly.
+  - dir: in
+    at_utc: '2026-11-02T08:16:00+00:00'
+    text: Hi yes available. Price 215,000 AED
+expected:
+  message_kinds:
+  - auto_reply
+  - human
+  reply_handler: auto_then_human
+  findings:
+  - metric: first_response_wall_minutes
+    value: within a minute
+    kind: measured
+  - metric: first_human_reply_working_minutes
+    value: 126.0
+    unit: working_minutes
+    kind: measured
+    clock_id: retail_7day
+    clock_source: industry_fallback
+  - metric: first_human_reply_wall_minutes
+    value: 126.0
+    kind: measured
+  evidence_types_required:
+  - transcript
+hard_checks:
+- H-PR-LAT
+- H-PR-KIND
+- H-PR-EVID

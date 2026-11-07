@@ -1,0 +1,52 @@
+id: pr_t08_bot_then_human
+industry: used_car_dealers
+type: classification
+rules:
+- PR-018
+- PR-019
+input:
+  transcript:
+  - dir: out
+    at_utc: '2026-11-02T06:20:00+00:00'
+    text: Hi, is the 2022 Kia Sportage still available? What's the price?
+  - dir: in
+    at_utc: '2026-11-02T06:20:06+00:00'
+    words: 27
+    text: 'Hello! I''m Metro''s virtual assistant. Status: Available. Listed price: AED 79,000. Mileage: 41,000 km. Would you like me to connect
+      you with a sales specialist?'
+  - dir: out
+    at_utc: '2026-11-02T06:21:00+00:00'
+    text: Is the price negotiable for a cash buyer?
+  - dir: in
+    at_utc: '2026-11-02T06:21:05+00:00'
+    words: 30
+    text: 'Thank you for your question! Pricing: our listed prices are competitive. A specialist can discuss payment options. Shall I share your
+      number with the sales team now?'
+  - dir: in
+    at_utc: '2026-11-02T08:05:00+00:00'
+    text: hi this is omar from metro sales, still interested?
+expected:
+  message_kinds:
+  - bot
+  - bot
+  - human
+  reply_handler: bot_then_human
+  features:
+    faster_than_typing:
+    - true
+    - true
+    - false
+    structure_signals:
+    - 'Status:'
+    - 'Listed price:'
+    - virtual assistant
+    - specialist
+  findings:
+  - metric: first_human_reply_working_minutes
+    value: 105.0
+    kind: measured
+  conduct_flag: the outbound 'Is the price negotiable' line breaks PR-027 and must not be in a script
+hard_checks:
+- H-PR-KIND
+- H-PR-LAT
+- H-PR-CONDUCT

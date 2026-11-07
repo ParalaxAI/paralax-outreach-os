@@ -1,0 +1,16 @@
+id: ql-bad-06
+industry: real_estate_brokers
+summary: WRONG. A "Real Estate Agent" post was scored as the exact role an enquiry-response agent replaces.
+input:
+  campaign: {offer_type: speed_to_lead}
+  signals:
+    - {id: E2, signal_type: job_post, title: "Real Estate Agent", excerpt: "commission-based; list and sell off-plan and secondary properties"}
+output_given:
+  scores: {hard_intent: {value: 3, evidence: [E2], how_judged: "they are hiring sales people"}}
+output_expected:
+  scores: {hard_intent: {value: 0, evidence: []}}
+  evidence_not_counted: [{id: E2, reason: role_not_replaced}]
+why: [QL-015, QL-016]
+explanation: >
+  Our offer replaces enquiry handling, not the agents who close deals. None of the replaced duties appear. Hiring closers is growth,
+  not a sign they are trying to fix slow replies.

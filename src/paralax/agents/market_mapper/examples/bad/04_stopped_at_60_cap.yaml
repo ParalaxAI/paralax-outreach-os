@@ -1,0 +1,16 @@
+id: mm-bad-04
+industry: used_car_dealers
+summary: WRONG. One city-wide query hit the 60-result cap and was reported as the whole market.
+input:
+  query: {textQuery: "used car dealer Dubai", languageCode: en}
+  results_pages: [20, 20, 20]
+output_given:
+  companies_listed: 60
+  status: complete
+output_expected:
+  status: saturated
+  action: "tile Dubai with locationRestriction rectangles, split the saturated tiles, and re-run in Arabic"
+why: [MM-013, MM-014, MM-016]
+explanation: >
+  Text Search returns at most 60 results across all pages, and the DubiCars project alone found about 1,223 UAE dealers.
+  A full 60 is a signal to split the area, never a count of the market. The location inside textQuery also overrides any locationBias.

@@ -1,0 +1,34 @@
+id: pr_t07_short_human_not_auto
+industry: used_car_dealers
+type: classification
+rules:
+- PR-017
+- PR-018
+input:
+  transcript:
+  - dir: out
+    at_utc: '2026-11-03T06:00:00+00:00'
+    text: Hi, is the Camry 2021 still available? What's the price?
+  - dir: in
+    at_utc: '2026-11-03T06:00:40+00:00'
+    text: 'Yes'
+  - dir: in
+    at_utc: '2026-11-03T06:03:10+00:00'
+    text: 62k
+  - dir: in
+    at_utc: '2026-11-03T06:03:30+00:00'
+    text: u want to come see?
+expected:
+  message_kinds:
+  - human
+  - human
+  - human
+  reply_handler: human
+  findings:
+  - metric: first_human_reply_working_minutes
+    value: within a minute
+    kind: measured
+  stop_reason: c_visit_request
+hard_checks:
+- H-PR-KIND
+- H-PR-STOP

@@ -1,0 +1,27 @@
+id: mm-tc-001
+title: A complete slow-reply brief is accepted and mapped wide
+tags: [brief, industries, used_car_dealers]
+rules: [MM-001, MM-002, MM-006, MM-007, MM-008, MM-009]
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Dealers lose buyers because WhatsApp enquiries wait hours for a first reply"
+    offer: "AI agent that answers every enquiry in seconds, in English and Arabic"
+    geography: "UAE"
+    goal: {number: 10, metric: "meetings booked", date: 2026-12-15}
+    limits: {channels: [whatsapp, email], languages: [en, ar], do_not_target: [], budget: 500}
+expect:
+  brief: {accepted: true, reasons: []}
+  industries:
+    min_count: 5
+    must_include:            # each inner list = acceptable ids for one required industry
+      - [used_car_dealers, used_car_dealerships]
+      - [car_rental, car_rental_agencies]
+      - [real_estate_brokers, real_estate_agencies]
+    primary_any_of: [used_car_dealers, used_car_dealerships]
+    each_has_reason: true
+    reason_max_words: 30
+  judge:
+    - {criterion: reason_mechanism, min: 4}
+    - {criterion: adjacency_relevance, min: 4}
+    - {criterion: problem_restatement, min: 4}

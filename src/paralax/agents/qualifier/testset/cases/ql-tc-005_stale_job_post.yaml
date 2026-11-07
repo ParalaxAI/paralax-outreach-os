@@ -1,0 +1,19 @@
+id: ql-tc-005
+title: An exact-role post that is 80 days old is stale (hard 1); a clinic group with a phone-only booking path is P2
+tags: [clinics, stale, edge]
+rules: [QL-007, QL-018, QL-020, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: clinics, offer_type: booking_assistant, problem: booking_delay}
+  company: {id: co-cedar, name: "Cedar Family Clinics", website: "https://cedarclinics.example", phones: ["+97165550101"], emirate: Sharjah}
+  signals:
+    - {id: E1, signal_type: branch_count, value: 4, source_url: "https://cedarclinics.example/locations", observed_at: "2026-11-08T09:10:00Z"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.indeed.com/viewjob?jk=fixture3003", published_at: 2026-08-20, observed_at: "2026-11-08T09:12:00Z", language: en, title: "Receptionist", excerpt: "book appointments, answer calls and confirm appointments on WhatsApp", match_key: "employer: Cedar Family Clinics"}
+    - {id: E3, signal_type: website_observation, source_url: "https://cedarclinics.example/book", observed_at: "2026-11-08T09:14:00Z", excerpt: "'Call or WhatsApp us to book'; no online booking"}
+expect:
+  scores:
+    size: {value: 2, evidence: [E1]}            # 4 >= big 3
+    hard_intent: {value: 1, evidence: [E2]}     # 80 days: stale
+    soft_intent: {value: 2, evidence: [E3]}
+  priority: 2
+  flags: [stale_hard_signal]

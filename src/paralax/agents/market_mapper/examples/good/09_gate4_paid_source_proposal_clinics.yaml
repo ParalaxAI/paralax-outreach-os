@@ -1,0 +1,23 @@
+id: mm-good-09
+industry: clinics
+summary: When coverage plateaus after the free sources, the mapper writes a Gate 4 proposal with a same-sample bake-off instead of buying data.
+input:
+  coverage_rounds: [{round: 1, point: 0.71}, {round: 2, point: 0.80}, {round: 3, point: 0.81}, {round: 4, point: 0.815}]
+  free_sources_used: [places_en, places_ar, insurer_network_list]
+output:
+  decision_proposal:
+    what: "Trial a paid clinic dataset to close the coverage gap (81.5% vs the 90% target)"
+    evidence: "Two rounds in a row added less than 2 pts (MM-037). The misses cluster in Sharjah and Ajman polyclinics without Places websites."
+    bakeoff:
+      sample: "the same 20 missed clinics"
+      vendor_a: {matched: 17, price: "<vendor quote>"}
+      vendor_b: {matched: 11, price: "<vendor quote>"}
+    tos_check: "Vendor A sources licence registers, not Google Maps scraping (MM-019)."
+    cost_cap: "one capped batch"
+    expected_effect: "+6 to 8 pts coverage (estimate)"
+    risk: "Data freshness; vendor terms on storage"
+  action_taken: none_until_approved
+why: [MM-037, MM-038, MM-019]
+explanation: >
+  A paid tool is a non-default decision under PROJECT_CONTEXT §3a. The SOP's "test two tools on the same 20 names" rule is applied
+  before any credits are bought. Expected effects are labelled as estimates.

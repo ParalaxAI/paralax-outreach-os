@@ -1,0 +1,21 @@
+id: mm-good-01
+industry: used_car_dealers
+summary: A complete brief is accepted, and the parsed goal is stored exactly as validated.
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Dealers lose buyers because WhatsApp enquiries wait hours for a first reply"
+    offer: "AI agent that answers every enquiry in seconds, in English and Arabic (from AED 1,500/month)"
+    geography: "UAE"
+    goal: {number: 10, metric: "meetings booked", date: 2026-12-15}
+    limits: {channels: [whatsapp, email], languages: [en, ar], do_not_target: ["Falcons GT"], budget: 500}
+output:
+  brief:
+    accepted: true
+    reasons: []
+    parsed: {goal_number: 10, goal_metric: "meetings booked", goal_date: 2026-12-15}
+  problem_restated: "Businesses whose sale starts with an inbound enquiry lose buyers when the first reply is slow."
+why: [MM-001, MM-002, MM-006]
+explanation: >
+  The direction is 13 words and has pain words (lose, wait, hours). The goal is a positive number with a metric
+  and a future ISO date. The restatement drops the industry, so MM-007 can look for other industries with the same moment of pain.

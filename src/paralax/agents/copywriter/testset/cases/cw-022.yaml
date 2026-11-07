@@ -1,0 +1,93 @@
+# He replied in Arabic: jab 2 in Arabic, headline 'بعد 10 ساعات' from f1, report and video links, no ask (CW-013, CW-018).
+id: cw-022
+tags:
+- email
+- jab2_report
+- wave1
+- ar
+- real_estate
+- language_switch
+origin: seed
+input:
+  channel: email
+  step: jab2_report
+  language: ar
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Creekside Properties
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: حمد
+    title: المالك
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 600
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 10 hours
+    source_url: https://evidence.paralax.test/creekside/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: email
+    step: jab1
+    text: 'السلام عليكم أستاذ حمد، ... هل تودّ أن أرسل لك ترتيب Creekside؟
+
+      للإلغاء، أرسل STOP.'
+    at: '2026-11-04T06:00:00Z'
+  - from: them
+    channel: email
+    step: null
+    text: نعم، أرسل التقرير لو سمحت
+    at: '2026-11-04T08:20:00Z'
+expect:
+  hard_checks:
+  - opt_out_line
+  - max_words
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - banned_phrases_absent
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - estimate_labelled
+  - max_one_question
+  - report_link_present
+  - no_booking_ask
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - Reply STOP
+  - موعد
+  decision: write
+rubric_focus:
+- evidence_use
+- clarity
+- respect

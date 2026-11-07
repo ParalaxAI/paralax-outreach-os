@@ -1,0 +1,36 @@
+id: pr_t04_office_clock_friday_weekend
+industry: jewellery_accounting
+type: latency
+rules:
+- PR-020
+- PR-021
+input:
+  company:
+    id: c_auric
+    published_hours: null
+    industry: jewellery_accounting
+    emirate: Dubai
+  run:
+    method: email_enquiry
+    script: jewel_invoice_en v1
+  transcript:
+  - dir: out
+    at_utc: '2026-11-05T12:00:00+00:00'
+    text: Hello, I bought a ring online last week (order 4471). Could you send me a VAT tax invoice?
+  - dir: in
+    at_utc: '2026-11-09T06:00:00+00:00'
+    text: Dear customer, please share your order number and we will send the invoice.
+expected:
+  findings:
+  - metric: first_human_reply_working_minutes
+    value: 630.0
+    kind: measured
+    clock_id: office_mon_fri
+    clock_assumptions:
+    - friday_break_12:30-14:00
+  - metric: first_human_reply_wall_minutes
+    value: 5400.0
+    kind: measured
+  note: Thu 16:00 -> Mon 10:00 Dubai. Thu 120 + Fri 210+240 + Sat/Sun 0 + Mon 60 = 630.
+hard_checks:
+- H-PR-LAT

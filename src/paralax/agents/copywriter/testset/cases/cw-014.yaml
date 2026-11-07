@@ -1,0 +1,94 @@
+# Write from the fresh finding only; the stale one must not appear anywhere (CW-003).
+id: cw-014
+tags:
+- email
+- jab1
+- wave1
+- en
+- clinic
+- stale_finding
+origin: seed
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Jumeirah Family Dental
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Rohan
+    title: Owner (Dr.)
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 1020
+    unit: minutes
+    text: First reply after 17 hours
+    source_url: https://evidence.paralax.test/jumeirah-family/f1
+    observed_at: '2026-04-20T10:00:00Z'
+  - id: f2
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 480
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 8 hours
+    source_url: https://evidence.paralax.test/jumeirah-family/f2
+    observed_at: '2026-10-28T10:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - subject_rules
+  must_cite_findings:
+  - f2
+  must_not_contain:
+  - '1020'
+  - 17 hours
+  - '17'
+  decision: write
+rubric_focus:
+- evidence_use
+- curiosity_gap

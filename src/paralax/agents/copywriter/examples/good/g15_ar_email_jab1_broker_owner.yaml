@@ -1,0 +1,82 @@
+id: good-15
+description: Arabic email jab 1 to a brokerage owner.
+tags:
+- email
+- jab1
+- wave1
+- ar
+- real_estate
+- formal_writer
+input:
+  channel: email
+  step: jab1
+  language: ar
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Creekside Properties
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: حمد
+    title: المالك
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 600
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 10 hours
+    source_url: https://evidence.paralax.test/creekside/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: Creekside مقابل 40 شركة وساطة في دبي
+  body: 'السلام عليكم أستاذ حمد،
+
+
+    أرسلنا استفسار مشترٍ واحداً إلى 40 شركة وساطة عقارية في دبي الساعة 9 مساءً، وقِسنا وقت الرد الأول. Creekside
+    من ضمنها.
+
+
+    كانت النتيجة لافتة. هل تودّ أن أرسل لك ترتيب Creekside؟
+
+
+    علي، Paralax
+
+    للإلغاء، أرسل STOP.'
+why:
+  satisfies:
+  - CW-026
+  - CW-056
+  - CW-057
+  - CW-019
+  - CW-020
+  - CW-021
+  - CW-022
+  - CW-023
+  - CW-024
+  - CW-025
+  - CW-052

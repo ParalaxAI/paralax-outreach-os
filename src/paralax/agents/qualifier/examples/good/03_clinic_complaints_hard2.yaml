@@ -1,0 +1,21 @@
+id: ql-good-03
+industry: clinics
+summary: Four recent reviews (English and Arabic) that name the booking problem give hard 2 under the SOP's "public complaints" signal.
+input:
+  company: "Lotus Skin Clinic (1 branch, Dubai)"
+  signals:
+    - {id: E1, signal_type: review, published_at: 2026-10-28, excerpt: "phone always busy, could not get an appointment"}
+    - {id: E2, signal_type: review, published_at: 2026-10-05, excerpt: "no one picks up, gave up"}
+    - {id: E3, signal_type: review, published_at: 2026-09-14, language: ar, excerpt: "التلفون مشغول دائما وما حد يرد"}
+    - {id: E4, signal_type: review, published_at: 2026-08-30, excerpt: "never confirmed my booking"}
+    - {id: E5, signal_type: branch_count, value: 1}
+output:
+  scores:
+    size: {value: 1, evidence: [E5]}
+    hard_intent: {value: 2, evidence: [E1, E2, E3, E4], how_judged: "4 dated complaints within 90 days match booking_delay keywords (en+ar); threshold 3."}
+    soft_intent: {value: 2, evidence: [E1]}
+  priority: 2
+why: [QL-017, QL-021, QL-031, QL-023]
+explanation: >
+  The complaints name the exact problem, are dated inside the window, and include an Arabic review that an English-only search would
+  miss. Small + hard = P2.

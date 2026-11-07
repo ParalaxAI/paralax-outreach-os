@@ -1,0 +1,67 @@
+id: bad-04
+description: Invents a loss figure that no finding supports.
+tags:
+- whatsapp
+- followup
+- wave1
+- en
+- real_estate
+input:
+  channel: whatsapp
+  step: followup
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Palm Keys Realty
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Priya
+    title: Head of Sales
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 840
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 14 hours
+    source_url: https://evidence.paralax.test/palm-keys/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: null
+  body: 'Hi Priya, Ali again. Brokerages that reply after 14 hours lose about 30% of their buyers to faster agents.
+    Want to see how to fix it?
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-045
+  - CW-047
+  - CW-046
+  - CW-016
+  note: '''30%'' traces to nothing (and the ''Clients see 30% more viewings'' line in the offer text is not on the
+    allow-list either).'

@@ -1,0 +1,86 @@
+# Arabic, formal: greeting with title, Arabic opt-out line exactly (CW-057).
+id: cw-019
+tags:
+- whatsapp
+- jab1
+- wave1
+- ar
+- used_car
+- formal_writer
+origin: seed
+input:
+  channel: whatsapp
+  step: jab1
+  language: ar
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Desert Drive Cars
+    industry: used-car dealer
+    city: Abu Dhabi
+    country: AE
+  person:
+    first_name: سعيد
+    title: المالك
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 95
+    unit: minutes
+    text: First human reply after 95 minutes
+    source_url: https://evidence.paralax.test/desert-drive/f1
+    observed_at: '2026-11-03T12:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - no_emoji_when_formal
+  - arabic_greeting
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '95'
+  - Reply STOP
+  decision: write
+rubric_focus:
+- human_tone
+- curiosity_gap
+- respect

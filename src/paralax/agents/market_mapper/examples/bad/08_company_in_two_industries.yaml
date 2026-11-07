@@ -1,0 +1,18 @@
+id: mm-bad-08
+industry: used_car_dealers
+summary: WRONG. A dealer with a rental desk was listed in both the dealer tab and the rental tab.
+input:
+  places:
+    - {fixture_id: d1, displayName: {text: "Desert Rose Motors & Rent A Car"}, primaryType: car_dealer, types: [car_dealer, car_rental], nationalPhoneNumber: "04 321 5500", websiteUri: "https://desertrose.example"}
+output_given:
+  segments:
+    used_car_dealers: [d1]
+    car_rental: [d1]
+output_expected:
+  segments:
+    used_car_dealers: [d1]
+  company_d1: {industry: used_car_dealers, also_fits: [car_rental]}
+why: [MM-031, MM-011]
+explanation: >
+  Agent 2's acceptance rule says every company sits under one industry. Two rows give two owners and two first messages, which
+  breaks "one owner per company".

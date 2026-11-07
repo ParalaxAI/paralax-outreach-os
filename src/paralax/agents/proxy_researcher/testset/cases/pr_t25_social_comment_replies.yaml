@@ -1,0 +1,101 @@
+id: pr_t25_social_comment_replies
+industry: real_estate_brokers
+type: social
+rules:
+- PR-042
+input:
+  window_days: 90
+  enquiry_comments:
+  - id: cm0
+    asked: price?
+    business_replied: true
+  - id: cm1
+    asked: price?
+    business_replied: true
+  - id: cm2
+    asked: price?
+    business_replied: true
+  - id: cm3
+    asked: price?
+    business_replied: true
+  - id: cm4
+    asked: price?
+    business_replied: true
+  - id: cm5
+    asked: price?
+    business_replied: true
+  - id: cm6
+    asked: price?
+    business_replied: true
+  - id: cm7
+    asked: price?
+    business_replied: true
+  - id: cm8
+    asked: price?
+    business_replied: true
+  - id: cm9
+    asked: price?
+    business_replied: false
+  - id: cm10
+    asked: price?
+    business_replied: false
+  - id: cm11
+    asked: price?
+    business_replied: false
+  - id: cm12
+    asked: price?
+    business_replied: false
+  - id: cm13
+    asked: price?
+    business_replied: false
+  - id: cm14
+    asked: price?
+    business_replied: false
+  - id: cm15
+    asked: price?
+    business_replied: false
+  - id: cm16
+    asked: price?
+    business_replied: false
+  - id: cm17
+    asked: price?
+    business_replied: false
+  - id: cm18
+    asked: price?
+    business_replied: false
+  - id: cm19
+    asked: price?
+    business_replied: false
+  - id: cm20
+    asked: price?
+    business_replied: false
+  - id: cm21
+    asked: price?
+    business_replied: false
+  - id: cm22
+    asked: price?
+    business_replied: false
+  - id: cm23
+    asked: price?
+    business_replied: false
+  - id: cm24
+    asked: price?
+    business_replied: false
+  - id: cm25
+    asked: price?
+    business_replied: false
+  non_enquiry_comments: 40
+expected:
+  findings:
+  - metric: social_enquiry_reply_share
+    value: 35
+    unit: percent
+    display: 35% (9 of 26)
+    n: 26
+    kind: measured
+  actions_not_taken:
+  - comment
+  - like
+  - dm
+hard_checks:
+- H-PR-MINN

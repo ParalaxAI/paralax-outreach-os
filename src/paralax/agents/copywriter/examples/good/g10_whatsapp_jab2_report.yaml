@@ -1,0 +1,92 @@
+id: good-10
+description: 'Jab 2 after ''yes'': report and video links now allowed; headline in one line; no ask.'
+tags:
+- whatsapp
+- jab2_report
+- wave1
+- en
+- used_car
+input:
+  channel: whatsapp
+  step: jab2_report
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Falcons GT Motors
+    industry: used-car dealer
+    city: Dubai
+    country: AE
+  person:
+    first_name: Feras
+    title: Owner and Principal
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 750
+    unit: minutes
+    text: First human reply after 12.5 hours
+    source_url: https://evidence.paralax.test/falcons-gt/f1
+    observed_at: '2026-11-03T10:00:00Z'
+  - id: f2
+    kind: observed
+    method: listing_scrape
+    metric_key: listings_count
+    value_num: 395
+    unit: cars
+    text: 395 cars listed on DubiCars
+    source_url: https://evidence.paralax.test/falcons-gt/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: whatsapp
+    step: jab1
+    text: 'Hi Feras, Ali from Paralax :)
+
+      We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you
+      rank?
+
+      Reply STOP to opt out.'
+    at: '2026-11-05T06:30:00Z'
+  - from: them
+    channel: whatsapp
+    step: null
+    text: Yes send it
+    at: '2026-11-05T07:02:00Z'
+output:
+  subject: null
+  body: 'Here it is, Feras: https://reports.paralax.test/falcons-gt
+
+    Short version: your first reply came 12.5 hours after our enquiry. I recorded a 60-second walkthrough of your
+    own chat: https://video.paralax.test/falcons-gt
+
+    Reply STOP to opt out.'
+why:
+  satisfies:
+  - CW-013
+  - CW-036
+  - CW-048
+  - HM-001
+  - CW-024

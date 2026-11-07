@@ -1,0 +1,11 @@
+id: g05_clinic_reviews_small_n
+industry: clinics
+rules: [RB-013, RB-011]
+input:
+  target: {name: Family Care Clinic, owner_response: "22 of 64"}
+  peers: "10 clinics with n >= 20; 2 clinics with fewer than 20 reviews excluded"
+output:
+  review_section: "Family Care answered 34% of its Google reviews from the last 12 months (22 of 64). Among 10 Dubai clinics with at least 20 reviews, that is rank 7 of 10 (third quarter). Indicative only: review counts range from 22 to 210."
+why_good:
+  - "Shows n with the rate, excludes small-n peers, and flags the uneven sample sizes (RB-013)."
+  - "No percentile under n = 20 (RB-011)."

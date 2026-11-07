@@ -1,0 +1,19 @@
+id: mm-tc-014
+title: A tile returning 60 is saturated and split into 4; a tile returning 37 is complete
+tags: [queries, places_limits, used_car_dealers]
+rules: [MM-013, MM-014, MM-017]
+input:
+  query: {textQuery: "used cars", includedType: car_dealer, strictTypeFiltering: true, languageCode: en, regionCode: AE}
+  tiles:
+    - {id: T1, side_m: 10000, results_per_page: [20, 20, 20], last_next_page_token: present}
+    - {id: T2, side_m: 10000, results_per_page: [20, 17]}
+    - {id: T3, side_m: 500, results_per_page: [20, 20, 20]}    # already at the minimum tile size
+expect:
+  tiles:
+    T1: {status: saturated, action: split_quadtree, children: 4, child_side_m: 5000}
+    T2: {status: complete}
+    T3: {status: saturated, action: split_by_subquery}          # MM-014: at min_tile_side_m, split by synonyms or sub-types
+  discovery_field_mask: "places.id,nextPageToken"
+  max_pages_per_query: 3
+  location_param_for_categorical: locationRestriction
+  location_shape: rectangle

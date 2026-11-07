@@ -1,0 +1,15 @@
+id: ql-good-06
+industry: clinics
+summary: An 80-day-old receptionist post is recorded as hard 1 (stale) and flagged, not counted as hard intent.
+input:
+  today: 2026-11-08
+  signals:
+    - {id: E2, signal_type: job_post, published_at: 2026-08-20, title: "Receptionist", excerpt: "book appointments, answer calls and confirm appointments on WhatsApp"}
+output:
+  scores: {hard_intent: {value: 1, evidence: [E2], how_judged: "Exact duties, but 80 days old (> 30): stale."}}
+  flags: [stale_hard_signal]
+  note_to_agent4: "Re-check whether the role is still open."
+why: [QL-007, QL-018]
+explanation: >
+  Hard intent means trying to fix it right now. LinkedIn free posts close automatically at 30 days, so an 80-day-old post is weak
+  evidence that they are still looking. It is kept visible but cannot promote the company.

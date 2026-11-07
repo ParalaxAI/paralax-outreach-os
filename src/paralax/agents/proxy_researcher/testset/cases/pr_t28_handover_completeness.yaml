@@ -1,0 +1,44 @@
+id: pr_t28_handover_completeness
+industry: used_car_dealers
+type: handover
+rules:
+- PR-044
+- PR-013
+input:
+  p1_p2_companies:
+  - d1
+  - d2
+  - d3
+  - d4
+  findings:
+    d1:
+      kind: measured
+      comparable: true
+      evidence:
+      - transcript
+    d2:
+      kind: measured
+      comparable: false
+      evidence:
+      - transcript
+    d3:
+      kind: measured
+      comparable: true
+      evidence: []
+    d4:
+      kind: measured
+      comparable: true
+      evidence:
+      - transcript
+      - screenshot
+expected:
+  handover_allowed: false
+  complete:
+  - d1
+  - d4
+  incomplete:
+    d2: not_comparable
+    d3: no_evidence
+  action: re_queue d2, d3
+hard_checks:
+- H-PR-HANDOVER

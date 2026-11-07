@@ -1,0 +1,33 @@
+id: mm-good-04
+industry: used_car_dealers
+summary: An Arabic and an English listing with different place_ids are merged because the phone matches and a second signal (same site) agrees.
+input:
+  places:
+    - fixture_id: p1
+      id: ChIJ-fx-p1
+      displayName: {text: "Al Saqer Cars L.L.C", languageCode: en}
+      formattedAddress: "Ras Al Khor Auto Market, Dubai - United Arab Emirates"
+      location: {latitude: 25.1802, longitude: 55.3651}
+      nationalPhoneNumber: "04 321 7788"
+      websiteUri: "https://www.saqercars.example/"
+      primaryType: car_dealer
+      businessStatus: OPERATIONAL
+    - fixture_id: p2
+      id: ChIJ-fx-p2
+      displayName: {text: "الصقر للسيارات", languageCode: ar}
+      formattedAddress: "سوق العوير للسيارات، دبي"
+      location: {latitude: 25.1803, longitude: 55.3650}
+      internationalPhoneNumber: "+971 4 321 7788"
+      primaryType: car_dealer
+      businessStatus: OPERATIONAL
+output:
+  merged: {kept: p1, merged: [p2], rule: MM-023, keys: {phone: "+97143217788"}, second_signal: "distance ~14 m <= 200 m"}
+  company:
+    name: "Al Saqer Cars"
+    name_ar: "الصقر للسيارات"
+    website: "https://www.saqercars.example/"
+    phones: [{e164: "+97143217788", type: fixed, publicly_listed: true}]
+why: [MM-022, MM-023, MM-025, MM-027]
+explanation: >
+  The names are never string-compared across scripts. The link is the shared E.164 phone plus the same site. The merge is logged with its keys,
+  and both names are kept, which helps the Copywriter and the Arabic-language checks later.

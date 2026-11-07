@@ -1,0 +1,18 @@
+id: ql-good-10
+industry: veterinary_clinics
+summary: A new industry with no signal map gets a drafted map as a Gate 4 proposal before any company is scored.
+input:
+  campaign: {industry: veterinary_clinics, offer_type: booking_assistant}
+  defaults_has_map: false
+output:
+  decision_proposal:
+    what: "Signal map for veterinary_clinics"
+    size_evidence: {branches: {big: 2, very_big: 5}, vets_listed: {big: 5, very_big: 15}}
+    replaced_duties: "booking_assistant duties (book appointments, answer calls, confirm appointments, reply to WhatsApp)"
+    visible_problem: "reviews naming 'couldn't book', 'no one picks up'; no online booking"
+    rationale: "Appointment-driven like clinics; thresholds are starting estimates, labelled as such"
+  companies_scored_before_approval: 0
+why: [QL-027, QL-001]
+explanation: >
+  The meaning of size and of intent signals differs by industry, and a new map is a non-default decision. Scoring before approval
+  would produce priorities from unreviewed rules.

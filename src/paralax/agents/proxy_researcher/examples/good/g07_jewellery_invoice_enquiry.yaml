@@ -1,0 +1,24 @@
+id: g07_jewellery_invoice_enquiry
+industry: jewellery_accounting
+rules: [PR-001, PR-003, PR-021, PR-040, PR-043]
+input:
+  brief_offer: "Outsourced accounting and VAT compliance for retail brands"
+  company: {id: c_auric, name: Auric Jewels, published_hours: null, location: Dubai}
+  moment: "a customer asks for a tax invoice for an order"
+  run: {method: email_enquiry, script_id: jewel_invoice_en, script_version: 1, archetype_id: J1, sent_at_utc: "2026-11-05T12:00:00+00:00"}
+  inbound: [{at_utc: "2026-11-09T06:00:00+00:00", text: "Dear customer, please share your order number and we will send the invoice."}]
+  job_posts: [{title: Accountant, url: "https://www.bayt.com/<id>", first_seen: "2026-08-20"}, {title: Accounts Assistant, url: "https://ae.indeed.com/<id>", first_seen: "2026-10-12"}]
+output:
+  findings:
+    - metric: first_human_reply_working_minutes
+      value: 630
+      display: "10.5 working hours"
+      unit: working_minutes
+      kind: measured
+      wall_minutes: 5400
+      clock: {id: office_mon_fri, source: industry_fallback, plain: "Mon-Fri 09:00-18:00 Dubai time; Friday 12:30-14:00 excluded (assumption)"}
+    - {metric: open_roles_finance, value: 2, kind: measured, window_days: 90, oldest_open_days: 80, interpretation: "they may be adding finance capacity", interpretation_kind: hypothesis}
+why_good:
+  - "The moment is tied to the accounting offer, not generic reply speed (PR-001, PR-003)."
+  - "Office clock, with the Friday prayer break labelled as an assumption (PR-021)."
+  - "Job posts reported as a count; the interpretation is flagged as a hypothesis (PR-043)."

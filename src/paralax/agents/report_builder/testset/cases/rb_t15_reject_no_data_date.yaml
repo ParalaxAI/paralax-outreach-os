@@ -1,0 +1,17 @@
+id: rb_t15_reject_no_data_date
+industry: jewellery_accounting
+type: validate_draft
+rules:
+- RB-014
+input:
+  draft_page:
+    headline: Our enquiry to Auric Jewels got its first reply after 10.5 working hours; the median across 6 UAE jewellery brands was 9 working
+      hours.
+    data_date: null
+    footer: null
+expected:
+  verdict: reject
+  failed_rules:
+  - RB-014
+hard_checks:
+- H-RB-DATE

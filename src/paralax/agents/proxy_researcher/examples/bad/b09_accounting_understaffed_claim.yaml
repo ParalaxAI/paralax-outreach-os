@@ -1,0 +1,12 @@
+id: b09_accounting_understaffed_claim
+industry: jewellery_accounting
+rules_violated: [PR-043, PR-014]
+input:
+  job_posts: [{title: Accountant, days_open: 74}]
+output:
+  findings:
+    - {metric: finance_team_status, value: "understaffed and behind on VAT filings", kind: measured}
+what_is_wrong:
+  - "One open posting shows hiring intent, not understaffing; VAT filing status was never observed (PR-043, PR-014)."
+fixed:
+  - {metric: open_roles_finance, value: 1, oldest_open_days: 74, kind: measured, interpretation: "may be adding finance capacity", interpretation_kind: hypothesis}

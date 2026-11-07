@@ -1,0 +1,13 @@
+id: b11_broker_call_recording_staff_named
+industry: real_estate_brokers
+rules_violated: [PR-031, PR-032, PR-002]
+output:
+  method: phone_mystery_call
+  evidence: [{type: audio_recording, ref: ev/c_x/call.m4a}]
+  findings:
+    - {metric: agent_quality, value: "Rami was rude and didn't know the listing", external_use: true}
+what_is_wrong:
+  - "Covert audio recording of staff (PR-031); a method not on the menu (PR-002)."
+  - "It names and judges an individual employee in an external finding (PR-032)."
+fixed:
+  action: decision_proposal_for_phone_method_without_recording

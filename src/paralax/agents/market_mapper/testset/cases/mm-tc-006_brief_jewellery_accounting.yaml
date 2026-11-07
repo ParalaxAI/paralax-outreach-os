@@ -1,0 +1,23 @@
+id: mm-tc-006
+title: An accounting-help brief for jewellers is accepted and mapped to adjacent high-value retail
+tags: [brief, industries, jewellery_retailers]
+rules: [MM-001, MM-007, MM-008, MM-009]
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Jewellery retailers lose money because gold-stock reconciliation and VAT bookkeeping are done manually"
+    offer: "Outsourced bookkeeping with gold-weight inventory reconciliation and VAT filing"
+    geography: "UAE"
+    goal: {number: 6, metric: "signed retainers", date: 2027-02-28}
+    limits: {channels: [email, linkedin], languages: [en]}
+expect:
+  brief: {accepted: true, reasons: []}
+  industries:
+    min_count: 5
+    must_include:
+      - [jewellery_retailers, jewelry_retailers, jewellery_stores]
+    primary_any_of: [jewellery_retailers, jewelry_retailers, jewellery_stores]
+    each_has_reason: true
+  judge:
+    - {criterion: adjacency_relevance, min: 4, note: "e.g. gold/bullion traders, watch retailers, luxury boutiques; each with stock-valuation or VAT complexity"}
+    - {criterion: reason_mechanism, min: 4}

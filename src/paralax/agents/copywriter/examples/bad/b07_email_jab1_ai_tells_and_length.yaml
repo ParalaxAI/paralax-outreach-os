@@ -1,0 +1,91 @@
+id: bad-07
+description: Reads as machine-written and runs long.
+tags:
+- email
+- jab1
+- wave1
+- en
+- real_estate
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Palm Keys Realty
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Priya
+    title: Head of Sales
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 840
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 14 hours
+    source_url: https://evidence.paralax.test/palm-keys/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: Unlocking faster lead response for Palm Keys Realty
+  body: 'Hi Priya,
+
+
+    I hope this message finds you well! I wanted to reach out because we recently conducted a comprehensive study
+    of 40 Dubai brokerages that underscores a crucial opportunity in today''s fast-paced real estate landscape.
+
+
+    Our findings showcase:
+
+    - Response times
+
+    - After-hours coverage
+
+    - Lead quality
+
+
+    Would you be open to exploring how Palm Keys can leverage these insights? Let me know if you have any questions!
+
+
+    Best regards,
+
+    Ali
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-051
+  - CW-028
+  - CW-023
+  - HU-002
+  - HU-003
+  - HU-006
+  - HU-007
+  - HM-004
+  - CW-026
+  note: AI-tell vocabulary, bullets, two questions, vague abstractions, hype subject.

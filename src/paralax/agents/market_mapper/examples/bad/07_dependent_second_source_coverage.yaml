@@ -1,0 +1,17 @@
+id: mm-bad-07
+industry: real_estate_brokers
+summary: WRONG. Coverage was "measured" against a Google Maps export and reported as 98% with no interval.
+input:
+  list_source: google_places
+  second_source: {name: "Scrap.io Google Maps export", sample_size: 50}
+  matched: 49
+output_given:
+  coverage: {point: 0.98}
+  claim: "Coverage target met (98%)."
+output_expected:
+  coverage: "not valid: the second source is derived from the same Google Maps data (positive dependence)"
+  action: "re-measure on a sample from an independently built source (regulator listing, portal broker directory, association), with a Wilson 95% CI"
+why: [MM-034, MM-033]
+explanation: >
+  Capture-recapture assumes independent sources. Two Google-derived lists find the same visible businesses, so the overlap is
+  inflated and coverage is overstated (positive dependence makes Petersen and Chapman underestimate N). The interval is also missing.

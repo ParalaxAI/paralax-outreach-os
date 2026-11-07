@@ -1,0 +1,73 @@
+id: bad-11
+description: 'Arabic: letter formula, translated stiffness, English opt-out line.'
+tags:
+- whatsapp
+- jab1
+- wave1
+- ar
+- clinic
+input:
+  channel: whatsapp
+  step: jab1
+  language: ar
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Desert Rose Dental Centre
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: مريم
+    title: المديرة الطبية (د.)
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 420
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 7 hours
+    source_url: https://evidence.paralax.test/desert-rose/f1
+    observed_at: '2026-10-29T12:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: null
+  body: 'تحية طيبة وبعد،
+
+    يسعدنا أن نحيطكم علماً بأن شركتنا قامت بإجراء دراسة شاملة لعدد 64 عيادة أسنان في دبي. هل أنت مهتم بمعرفة النتائج؟
+    هل يمكننا تحديد موعد؟
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-024
+  - CW-057
+  - CW-022
+  - CW-023
+  - CW-025
+  - CW-031
+  - HM-012
+  - CW-051
+  note: Wrong-language opt-out, no greeting by name or title, masculine form to a female doctor, two questions,
+    meeting ask.

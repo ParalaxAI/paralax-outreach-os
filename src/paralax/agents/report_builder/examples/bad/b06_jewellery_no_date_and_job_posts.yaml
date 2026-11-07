@@ -1,0 +1,12 @@
+id: b06_jewellery_no_date_and_job_posts
+industry: jewellery_accounting
+rules_violated: [RB-014, RB-017, RB-001]
+output:
+  headline: "Auric Jewels is struggling to keep up: they've been trying to hire an accountant for months."
+  footer: null
+what_is_wrong:
+  - "A hiring signal turned into a performance claim; 'struggling' was never measured (RB-017, RB-001)."
+  - "No data date or n anywhere (RB-014)."
+fixed:
+  headline: "Our request to Auric Jewels for a VAT invoice got its first reply after 10.5 working hours; the median across 6 UAE jewellery brands was 8.7 working hours."
+  footer: "Data as of 9 Nov 2026 · request sent Thu 5 Nov, 16:00 Dubai time · 6 UAE jewellery brands · v1"

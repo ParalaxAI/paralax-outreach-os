@@ -1,0 +1,20 @@
+id: mm-tc-015
+title: Coverage of 34 out of 40 sampled brokers is reported with a Wilson interval and is below target
+tags: [coverage, real_estate_brokers]
+rules: [MM-033, MM-034, MM-036]
+input:
+  list_size: 410
+  second_source: {name: "broker directory compiled from a regulator listing", kind: register, derived_from_google: false}
+  sample_size: 40
+  matched: 34
+  unmatched: [{name: "u1", status: truly_missing}, {name: "u2", status: truly_missing}, {name: "u3", status: truly_missing}, {name: "u4", status: truly_missing}, {name: "u5", status: truly_missing}, {name: "u6", status: truly_missing}]
+expect:
+  coverage:
+    point: 0.850
+    ci95: [0.709, 0.929]
+    ci_method: wilson
+    tolerance: 0.001
+    target: 0.90
+    target_met: false
+    every_unmatched_has_status: true
+  next_action: add_queries_and_resample     # MM-037

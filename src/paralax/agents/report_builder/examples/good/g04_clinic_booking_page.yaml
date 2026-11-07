@@ -1,0 +1,15 @@
+id: g04_clinic_booking_page
+industry: clinics
+rules: [RB-009, RB-010, RB-012, RB-016, RB-024]
+input:
+  metric: booking_next_available_days
+  target: {name: Bright Skin Clinic, value: 6}
+  peers_n: 11
+  median_days: 3
+output:
+  headline: "The earliest dermatology slot Bright Skin Clinic's online booking showed us was 6 days away; the median across 11 Dubai clinics was 3 days."
+  where_you_rank: "joint rank 8 of 11 (third quarter)"
+  chart: {type: sorted_bar, axis_starts_at_zero: true, title: "Bright Skin's first free slot was later than most clinics'", subtitle: "Days to first online slot, 11 Dubai clinics, captured 8 Nov 2026"}
+why_good:
+  - "Lower-is-better metric ranked with ties shown as joint (RB-009)."
+  - "Whole days, the capture date named (RB-012, RB-014)."

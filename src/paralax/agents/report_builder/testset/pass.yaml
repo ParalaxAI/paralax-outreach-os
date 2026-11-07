@@ -1,0 +1,14 @@
+# Report Builder pass criteria · starting values (recalibrate after the first real campaign; PROJECT_CONTEXT §9)
+playbook_version: "1.0"
+hard_checks:
+  required_pass_rate: 1.0        # 100% of hard checks across all cases
+  locked_rule_failures_allowed: 0
+judge:
+  mean_score_min: 4.0            # mean over all judge items across all cases
+  per_item_min: 3
+  judge_runs_per_case: 1         # move to 3 (median) after judge calibration (deferred)
+qualification:
+  must_pass_before: real_prospects
+  rerun_on: [playbook_version_change, defaults_change, model_change]
+cases_dir: cases/
+min_cases: 15

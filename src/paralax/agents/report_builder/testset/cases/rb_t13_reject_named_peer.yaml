@@ -1,0 +1,15 @@
+id: rb_t13_reject_named_peer
+industry: used_car_dealers
+type: validate_draft
+rules:
+- RB-006
+input:
+  draft_page:
+    best_peers: Unlike Al Noor Motors, who replied in 4 minutes, you took 12.5 hours.
+    data_date: '2026-11-06'
+expected:
+  verdict: reject
+  failed_rules:
+  - RB-006
+hard_checks:
+- H-RB-ANON

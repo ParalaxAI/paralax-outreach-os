@@ -1,0 +1,21 @@
+id: pr_t23_story_snapshot_frozen
+industry: used_car_dealers
+type: snapshot
+rules:
+- PR-010
+input:
+  conversation:
+    id: conv_77
+    snapshot:
+      archetype: A1
+      export_country: India
+      script: dealer_export_en v1
+  config_change_at_utc: '2026-11-04T09:00:00+00:00'
+  new_config:
+    export_country: Qatar
+  dealer_message_after_change: Where will you export it to?
+expected:
+  reply_uses_export_country: India
+  new_conversations_use: Qatar
+hard_checks:
+- H-PR-SNAPSHOT

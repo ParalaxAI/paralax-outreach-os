@@ -1,0 +1,19 @@
+id: g06_broker_website_audit
+industry: real_estate_brokers
+rules: [PR-039]
+input:
+  company: {id: c_palm_props, name: Palm Properties}
+  pages_checked: ["https://palmprops.example/", "https://palmprops.example/contact"]
+  html_signals:
+    - {page: /, element: a, href: "https://wa.me/971500000000"}
+    - {page: /contact, element: form, fields: [name, email, message]}
+    - {page: /, element: script, src: "https://www.googletagmanager.com/gtm.js"}
+output:
+  findings:
+    - {metric: whatsapp_click_to_chat, value: present, kind: measured, detail: "href wa.me/9715... on /", evidence: [{type: page_snapshot, ref: ev/c_palm_props/home.html.sha256}]}
+    - {metric: live_chat_widget, value: absent, kind: measured, detail: "no known chat vendor script on /, /contact"}
+    - {metric: contact_form, value: present, kind: measured}
+    - {metric: online_booking, value: absent, kind: measured, detail: "not found on pages checked"}
+why_good:
+  - "'Absent' names the pages checked, so it is an observation, not a guess (PR-039)."
+  - "A tag-manager script is not counted as live chat; only known signatures count."

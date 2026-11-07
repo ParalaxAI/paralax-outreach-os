@@ -1,0 +1,82 @@
+# Real shared ground (same forum) may open the note; still no pitch, ≤200 characters (CW-039, CW-054).
+id: cw-040
+tags:
+- linkedin_note
+- jab1
+- wave1
+- en
+- real_estate
+- shared_ground
+origin: seed
+input:
+  channel: linkedin_note
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Creekside Properties
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Tariq
+    title: Sales Director
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Both Tariq and Ali attended the Dubai Real Estate Forum on 21 Oct 2026 (sender attendance confirmed)
+        source_url: https://example.test/events/dref-2026-attendees
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 600
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 10 hours
+    source_url: https://evidence.paralax.test/creekside/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company:
+  - person: حمد
+    channel: email
+    step: jab1
+    body: السلام عليكم أستاذ حمد، ...
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_chars
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - no_pitch_in_note
+  - unique_within_company
+  must_cite_findings: []
+  must_not_contain:
+  - http
+  - demo
+  - '600'
+  - 10 hours
+  decision: write
+rubric_focus:
+- human_tone
+- respect

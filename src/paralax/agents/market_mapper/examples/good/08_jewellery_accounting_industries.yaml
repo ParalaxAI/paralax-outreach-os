@@ -1,0 +1,23 @@
+id: mm-good-08
+industry: jewellery_retailers
+summary: An accounting-help direction is mapped wide (gold, watches, luxury retail), and each company gets one industry.
+input:
+  brief:
+    direction: "Jewellery retailers lose money because gold-stock reconciliation and VAT bookkeeping are done manually"
+    offer: "Outsourced bookkeeping with gold-weight inventory reconciliation and VAT filing"
+    geography: UAE
+    goal: {number: 6, metric: "signed retainers", date: 2027-02-28}
+    limits: {channels: [email, linkedin], languages: [en]}
+output:
+  brief: {accepted: true, reasons: []}
+  industries:
+    - {id: jewellery_retailers, reason: "Stock is valued by weight at daily gold prices; manual reconciliation hides shrinkage and VAT errors."}
+    - {id: gold_bullion_traders, reason: "High-value, thin-margin trades whose VAT treatment depends on metal purity; errors are costly."}
+    - {id: watch_retailers, reason: "Serialised high-value stock and brand consignment need item-level reconciliation."}
+    - {id: luxury_fashion_boutiques, reason: "Multi-branch consignment stock and VAT on mixed supplies, often reconciled by hand."}
+    - {id: perfume_and_oud_retailers, reason: "Many branches and SKUs, with mall rent tied to sales; manual books delay month-end."}
+  example_assignment: {company: "Noor Al Dhahab Jewellers (also sells watches)", industry: jewellery_retailers, also_fits: [watch_retailers]}
+why: [MM-001, MM-007, MM-008, MM-031]
+explanation: >
+  The pain words "lose" and "manually" pass MM-002. The mechanism reasons differ by industry. A jeweller that also sells watches
+  stays in one tab, with the second fit recorded but never duplicated.

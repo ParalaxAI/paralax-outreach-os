@@ -1,0 +1,100 @@
+id: rb_t10_clinic_booking_days
+industry: clinics
+type: build_page
+rules:
+- RB-009
+- RB-010
+- RB-012
+- RB-016
+input:
+  target: target
+  company_names:
+    target: Bright Skin Clinic
+  metric: booking_next_available_days
+  captured: '2026-11-08'
+  findings:
+  - company_id: a
+    finding_id: f_a
+    metric: booking_next_available_days
+    value: 0
+    kind: measured
+    comparable: true
+  - company_id: b
+    finding_id: f_b
+    metric: booking_next_available_days
+    value: 1
+    kind: measured
+    comparable: true
+  - company_id: c
+    finding_id: f_c
+    metric: booking_next_available_days
+    value: 1
+    kind: measured
+    comparable: true
+  - company_id: d
+    finding_id: f_d
+    metric: booking_next_available_days
+    value: 2
+    kind: measured
+    comparable: true
+  - company_id: target
+    finding_id: f_target
+    metric: booking_next_available_days
+    value: 6
+    kind: measured
+    comparable: true
+  - company_id: e
+    finding_id: f_e
+    metric: booking_next_available_days
+    value: 6
+    kind: measured
+    comparable: true
+  - company_id: f
+    finding_id: f_f
+    metric: booking_next_available_days
+    value: 3
+    kind: measured
+    comparable: true
+  - company_id: g
+    finding_id: f_g
+    metric: booking_next_available_days
+    value: 9
+    kind: measured
+    comparable: true
+  - company_id: h
+    finding_id: f_h
+    metric: booking_next_available_days
+    value: 14
+    kind: measured
+    comparable: true
+  - company_id: i
+    finding_id: f_i
+    metric: booking_next_available_days
+    value: 4
+    kind: measured
+    comparable: true
+  - company_id: j
+    finding_id: f_j
+    metric: booking_next_available_days
+    value: 2
+    kind: measured
+    comparable: true
+expected:
+  rank_display:
+    mode: ordinal
+    rank: 8
+    joint: true
+    n: 11
+    band: third quarter
+    text: joint rank 8 of 11 (third quarter)
+  median_days: 3
+  headline:
+    must_include:
+    - Bright Skin
+    - 6 days
+    - '11'
+    example: The earliest dermatology slot Bright Skin Clinic's online booking showed us was 6 days away; the median across 11 Dubai clinics was
+      3 days.
+hard_checks:
+- H-RB-RANK
+- H-RB-HEAD

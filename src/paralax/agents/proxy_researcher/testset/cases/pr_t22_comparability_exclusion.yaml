@@ -1,0 +1,50 @@
+id: pr_t22_comparability_exclusion
+industry: real_estate_brokers
+type: comparability
+rules:
+- PR-006
+- PR-007
+- PR-025
+input:
+  run:
+    band: Mon-Thu 10:00-12:00 Asia/Dubai
+    channel: whatsapp
+    script: broker_rent_en v1
+  enquiries:
+  - company: Broker A
+    sent_utc: '2026-11-03T06:40:00+00:00'
+    channel: whatsapp
+    script: broker_rent_en v1
+  - company: Broker B
+    sent_utc: '2026-11-07T18:15:00+00:00'
+    channel: whatsapp
+    script: broker_rent_en v1
+  - company: Broker C
+    sent_utc: '2026-11-04T07:10:00+00:00'
+    channel: email
+    script: broker_rent_en v1
+  - company: Broker D
+    sent_utc: '2026-11-04T07:30:00+00:00'
+    channel: whatsapp
+    script: broker_rent_en v2
+  - company: Broker E
+    sent_utc: '2026-11-05T06:05:00+00:00'
+    channel: whatsapp
+    script: broker_rent_en v1
+expected:
+  comparable:
+    Broker A: true
+    Broker B: false
+    Broker C: false
+    Broker D: false
+    Broker E: true
+  reasons:
+    Broker B:
+    - outside_time_band
+    Broker C:
+    - different_channel
+    Broker D:
+    - different_script_version
+  action_for_excluded: re_run
+hard_checks:
+- H-PR-COMPARE

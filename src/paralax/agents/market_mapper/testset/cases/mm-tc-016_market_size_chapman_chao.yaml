@@ -1,0 +1,15 @@
+id: mm-tc-016
+title: The market size is estimated with Chapman (Seber variance) and checked with Chao; a large gap flags dependence
+tags: [coverage, estimate, clinics]
+rules: [MM-035, MM-034]
+input:
+  n1_our_list: 200
+  n2_second_list: 60          # a full association member list (not a sample)
+  m_overlap: 51
+expect:
+  lincoln_petersen: 235.3
+  chapman: {n_hat: 234.8, ci95: [213.8, 255.8]}
+  chao_lower_bound: 331.4      # n = 209, f1 = 158, f2 = 51
+  coverage_point: 0.850        # m / n2
+  flags_include: [dependence_suspected]   # Chao much higher than Chapman
+  tolerance: 0.5

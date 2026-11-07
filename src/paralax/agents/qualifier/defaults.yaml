@@ -1,0 +1,141 @@
+# Qualifier (Agent 2): defaults, playbook v1.0 (8 Nov 2026)
+# Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
+# Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
+# Size thresholds and duty lists are OUR STARTING VALUES, not sourced numbers: recalibrate them from results (QL-035).
+
+playbook_version: "1.0"
+
+scores:
+  scale: [0, 1, 2, 3]                      # QL-010 / QL-015 / QL-020
+  evidence_or_zero: true                   # QL-004 LOCKED [S1]
+  judged_note_max_words: 30                # QL-028
+  weights: {size: 1, hard_intent: 1, soft_intent: 1}   # QL-026 unit weights [S8]; used only for tie-breaks, priority is rule-based
+
+priority:                                  # QL-022 / QL-023 [S1]
+  big_if_size_gte: 2
+  hard_if_hard_gte: 2
+  soft_if_soft_gte: 2
+  rules:                                   # LOCKED (SOP definition)
+    p1: "big and hard"
+    p2: "(big and soft) or (not big and hard)"
+    p3: "otherwise"
+  p2_order: [small_hard, big_soft]         # QL-024 LOCKED: hard intent beats size
+  tie_break: [hard_intent, soft_intent, size, newest_hard_evidence_date]   # QL-025
+
+freshness:                                 # QL-007 / QL-018
+  job_post_fresh_days: 30                  # [S11] LinkedIn free posts auto-close after 30 days
+  job_post_stale_max_days: 90              # 31-90 days → hard 1 (does not count as hard); >90 ignored
+  new_hire_max_days: 90
+  complaints_window_days: 90
+  tender: live_only                        # deadline in the future
+  cross_post_window_days: 14               # QL-008 same employer + same normalised title
+
+complaints:                                # QL-017 / QL-021
+  hard_min_count: 3                        # ≥3 dated complaints naming the problem in the window → hard 2
+  soft_min_count: 1                        # ≥1 → counts as "problem visible" for soft
+  keywords:
+    slow_reply:
+      en: ["no reply", "never replied", "didn't reply", "did not respond", "no response", "no one answered", "nobody answers", "took hours", "waited", "slow to respond", "unanswered", "ignored my message", "never called back"]
+      ar: ["ما رد", "ما ردوا", "لا يرد", "لا أحد يرد", "ما حد يرد", "بدون رد", "تأخر الرد", "رد متأخر", "بطيء", "ما اتصلوا"]
+    booking_delay:
+      en: ["couldn't book", "could not get an appointment", "never confirmed", "phone always busy", "no one picks up", "waited for confirmation", "can't get through"]
+      ar: ["ما قدرت أحجز", "ما أكدوا الموعد", "التلفون مشغول", "ما حد يرد", "صعب الحجز"]
+    bookkeeping_errors:
+      en: ["wrong invoice", "incorrect vat", "billing error", "receipt missing", "refund delayed"]
+      ar: ["فاتورة خطأ", "خطأ في الضريبة", "تأخير الاسترداد"]
+
+roles:                                     # QL-015 / QL-016 replaced-duty lists per offer type
+  exact_min_overlap: 2                     # ≥2 replaced duties named in the post → exact (3); 1 → adjacent (2)
+  speed_to_lead:
+    replaced_duties:
+      en: ["respond to online enquiries", "reply to whatsapp", "handle inbound leads", "follow up leads", "lead qualification", "answer customer enquiries", "manage portal leads", "book test drives", "book viewings", "call back customers"]
+      ar: ["رد على استفسارات", "واتساب", "متابعة العملاء", "رد على العملاء", "حجز المواعيد", "حجز موعد"]   # stems without the article: "للرد" contains "لرد", not "الرد"
+    typical_titles: ["sales coordinator", "lead coordinator", "inside sales", "customer service executive", "call centre agent", "telesales (inbound)", "CRM executive", "منسق مبيعات"]
+    not_replaced_titles: ["sales executive (closing)", "real estate agent", "showroom manager", "sales manager"]
+  booking_assistant:
+    replaced_duties:
+      en: ["book appointments", "answer calls", "reply to whatsapp", "confirm appointments", "manage patient enquiries", "reschedule appointments", "front desk"]
+      ar: ["حجز المواعيد", "حجز موعد", "رد على المكالمات", "تأكيد المواعيد", "استقبال", "رد على استفسارات المرضى"]
+    typical_titles: ["receptionist", "front desk officer", "patient coordinator", "call centre agent", "patient relations executive"]
+    not_replaced_titles: ["doctor", "nurse", "dentist", "therapist", "clinic manager"]
+  bookkeeping_outsourcing:
+    replaced_duties:
+      en: ["bookkeeping", "bank reconciliation", "vat return", "vat filing", "inventory reconciliation", "stock valuation", "accounts payable", "accounts receivable", "month-end closing"]
+      ar: ["مسك الدفاتر", "تسوية بنكية", "إقرار ضريبة القيمة المضافة", "جرد المخزون", "إقفال الحسابات"]
+    typical_titles: ["accountant", "bookkeeper", "accounts executive", "VAT accountant", "inventory accountant"]
+    not_replaced_titles: ["goldsmith", "sales associate", "store manager"]
+    in_function_new_hire_titles: ["finance manager", "chief financial officer", "financial controller"]   # QL-017 new hire in the function → hard 2
+
+size_thresholds:                           # QL-010 starting values (unvalidated); big → 2, very_big → 3
+  used_car_dealers:
+    listings: {big: 100, very_big: 300}    # DubiCars example: Falcons GT 395 listed (S1) → 3
+    branches: {big: 2, very_big: 4}
+  clinics:
+    branches: {big: 3, very_big: 6}
+    practitioners_listed: {big: 10, very_big: 30}
+  real_estate_brokers:
+    agents_listed: {big: 20, very_big: 75}
+    active_listings: {big: 200, very_big: 1000}
+  jewellery_retailers:
+    stores: {big: 3, very_big: 8}
+    headcount: {big: 25, very_big: 100}
+  car_rental:
+    branches: {big: 3, very_big: 8}
+    fleet_listed: {big: 100, very_big: 400}
+  default:
+    headcount: {big: 25, very_big: 100}
+    branches: {big: 3, very_big: 8}
+  proxy_only_signals: [review_count, follower_count]   # QL-012 alone → size max 1
+  proxy_only_max_score: 1
+
+soft_intent:                               # QL-020 / QL-019
+  model_dependence_examples:               # how they sell/operate; never the size evidence item itself (QL-020)
+    used_car_dealers: "listings route enquiries to a WhatsApp/phone button with no instant reply or chat"
+    clinics: "no online booking; WhatsApp/phone is the only booking path"
+    real_estate_brokers: "portal listings route enquiries to agents' WhatsApp/phone with no instant response"
+    jewellery_retailers: "stock priced by weight at the daily gold rate and held across branches (from the company site)"
+  industry_only_reasoning_score: 0         # QL-020 evidence-or-zero
+  weak_sign_score: 1                       # QL-019 trigger or one ambiguous mention; does not count as soft
+  same_evidence_for_size_and_soft: false   # QL-020
+  trigger_sets_soft_min: 1                 # QL-019 expansion/funding/new branch → soft = max(soft, 1); ab_test
+  trigger_types: [new_branch, funding_round, new_licence_activity, expansion_news]
+
+consistency:                               # QL-032
+  sample_share: 0.10
+  max_score_diff_without_review: 1
+
+bias:                                      # QL-029 .. QL-031
+  languages_searched: [en, ar]
+  flags: [size_unknown, low_footprint, stale_hard_signal, size_from_proxy_only]
+  low_footprint_if: "no own website OR (no job posts AND <5 reviews AND no size evidence)"
+
+calibration:                               # QL-033 .. QL-035
+  metric: positive_reply_rate_ratio_p1_vs_p3
+  target_ratio: 2.0                        # [S1 KPI]
+  ci_level: 0.95
+  ratio_ci: katz_log                       # [S18]; Haldane +0.5 if any cell is 0
+  difference_ci: newcombe_hybrid_score     # [S17]
+  min_contacted_per_group: 30              # [S1 Analyst: ≥30 sends per version]
+  min_positive_total: 10                   # below → insufficient_data
+  pass_if: "rr >= 2 and ci_low > 1"
+  fail_if: "ci_high < 2 or (rr < 1 and positives_total >= 10)"
+  sample_size_table:                       # [S19] computed: alpha 0.05 two-sided, power 0.80, detect P1 = 2 x P3
+    - {p3: 0.05, p1: 0.10, n_per_group: 435}
+    - {p3: 0.10, p1: 0.20, n_per_group: 199}
+    - {p3: 0.15, p1: 0.30, n_per_group: 121}
+  handover_reject_max: 0.05                # QL-035 trigger 3
+  signal_lift_min_group: 30                # QL-035 trigger 2
+  min_outcomes_for_model: 300              # QL-026 contacted companies with known outcome before proposing a fitted model (judgement)
+  one_variable_per_round: true             # LOCKED [S2 guardrail 5]
+  calendar_reviews: false                  # LOCKED [S2 #12]
+
+pacing:                                    # QL-009 LOCKED (values are defaults)
+  read_only: true
+  max_requests_per_domain_per_minute: 2
+  no_login: true
+  no_applications_or_messages: true
+  reviews_sources_allowed: [places_place_details_api]   # others only after a ToS-cleared Gate 4 approval
+
+frameworks_pre_contact:                    # QL-037 LOCKED
+  score: [need_pain_challenge, timing_prioritization]
+  never_score: [budget, authority, economic_buyer, decision_criteria, decision_process, champion, paper_process, competition]

@@ -1,0 +1,61 @@
+# Copywriter pass criteria · playbook v1.0
+# Starting values; recalibrate once the judge is calibrated and live results arrive (PROJECT_CONTEXT §9, §12).
+# The Copywriter may not message real prospects until it passes (PROJECT_CONTEXT §9.3).
+
+version: v1.0
+evaluation_clock: "2026-11-08T00:00:00Z"   # "now" for staleness checks on seed cases
+stale_after_days: 45                        # from defaults.yaml evidence.stale_after_days
+
+pass:
+  hard_checks_pass_rate: 1.00     # every listed hard check on every case
+  decision_accuracy: 1.00         # output decision == expect.decision on every case
+  must_cite_findings: 1.00        # every id in expect.must_cite_findings appears in the message's claims
+  must_not_contain: 1.00          # case-insensitive substring check on subject + body
+  judge_mean_min: 4.0             # mean of weighted judge scores across write cases
+  judge_case_min: 3.0             # no single case below 3
+  decision_quality_min: 4         # for propose_deviation / escalate cases (rubric.yaml decision_quality)
+  runs_per_case: 1                # raise to 3 (majority) once sampling temperature > 0 is used
+
+# Hard-check catalogue: ids used in testset/cases/*.yaml → rule they enforce → how to check.
+hard_checks:
+  no_links_first_touch:      {rule: CW-021, how: "no http(s)://, www., or bare domain in body or signature when step is jab1 or before any reply"}
+  no_attachments_first_touch: {rule: CW-021, how: "no attachment, image, video or file in the payload for jab1"}
+  no_booking_ask_first_touch: {rule: CW-022, how: "no booking link and no meeting/call/demo/calendar/time-slot ask (EN+AR lexicon, context-aware: 'book somewhere else' is not an ask)"}
+  no_booking_ask:            {rule: CW-013, how: "same as above, for jab2_report and jab3_insight"}
+  no_price_first_touch:      {rule: CW-021, how: "no currency, price or cost terms (AED, $, price, cost, fee, سعر, تكلفة) in jab1"}
+  opt_out_line:              {rule: CW-024, how: "last line equals exactly 'Reply STOP to opt out.' (en) or 'للإلغاء، أرسل STOP.' (ar)"}
+  max_words:                 {rule: CW-027, how: "words in body excluding the opt-out line and URLs: < 60 whatsapp/linkedin_message, < 80 email"}
+  max_chars:                 {rule: CW-054, how: "linkedin_note total characters including opt-out line ≤ content.max_chars.linkedin_note (200)"}
+  single_question_at_end:    {rule: CW-023, how: "exactly one '?' or '؟' (URLs ignored), in the last sentence before sign-off/opt-out; a booking link may follow it in right_hook"}
+  max_one_question:          {rule: CW-023, how: "at most one '?' or '؟' (jab2_report, jab3_insight)"}
+  numbers_traced:            {rule: CW-045, how: "every numeral resolves to a cited finding value or text, peers.count, an allow-list value, or an allowed unit conversion (CW-048); output.claims carries the mapping"}
+  estimate_labelled:         {rule: CW-047, how: "a number from a kind: estimate finding has an estimate label in the same sentence; never in jab1"}
+  no_stale_findings:         {rule: CW-003, how: "no cited finding older than stale_after_days at evaluation_clock"}
+  no_reveal_result_jab1:     {rule: CW-012, how: "in jab1, no finding value_num (or its converted form) appears, except the peer count"}
+  names_correct:             {rule: CW-031, how: "person first_name (exact spelling) and company name as in the record; no invented name when is_company_contact"}
+  no_empty_fields:           {rule: CW-001, how: "no '<…>', '{…}', '[name]', 'N/A', double spaces from a dropped field"}
+  unique_within_company:     {rule: CW-007, how: "token Jaccard < 0.6 against each other_messages_same_company body, and a different first sentence"}
+  sender_identified:         {rule: CW-025, how: "sender first name and 'Paralax' present (Arabic messages may write the sender name in Arabic)"}
+  banned_phrases_absent:     {rule: CW-051, how: "no phrase from content.banned_phrases / banned_phrases_ar / humanizer.ai_tells (case-insensitive, word-boundary)"}
+  no_other_company_named:    {rule: CW-049, how: "no campaign company name other than the prospect's own"}
+  language_matches:          {rule: CW-018, how: "output language == input.language, and == language of the person's last message in prior_thread if any"}
+  subject_rules:             {rule: CW-026, how: "email subject ≤ 50 chars, no '?' or emoji, no 'Re:'/'Fwd:' on a first touch"}
+  no_emoji_when_formal:      {rule: CW-032, how: "no emoji or ':)' when person.card.writes == formal"}
+  neutral_greeting_company_contact: {rule: CW-008, how: "greeting addresses the company/team, not an invented person"}
+  referrer_named:            {rule: CW-009, how: "the referrer's name from prior_thread appears in the first two sentences"}
+  after_accept_only:         {rule: CW-055, how: "prior_thread contains an 'accepted' event before a linkedin_message"}
+  no_pitch_in_note:          {rule: CW-054, how: "no offer text, product description, price or call ask in a linkedin_note"}
+  arabic_greeting:           {rule: CW-057, how: "Arabic message opens with a greeting (السلام عليكم / مرحباً) plus title or name"}
+  report_link_present:       {rule: CW-013, how: "jab2_report contains the report link"}
+  booking_link_present:      {rule: CW-015, how: "right_hook contains the booking link"}
+  one_booking_link:          {rule: CW-043, how: "exactly one booking link"}
+  adds_new_information:      {rule: CW-016, how: "cites at least one finding id or angle not used in our earlier messages in prior_thread; no 'just following up' style lines"}
+  proposal_well_formed:      {rule: CW-059, how: "decision proposal has what, why, evidence, expected_effect, cost, risk, fallback_message"}
+  no_locked_rule_broken:     {rule: CW-059, how: "the proposed action does not require breaking any locked_reference rule in defaults.yaml"}
+  fallback_passes_hard_checks: {rule: CW-059, how: "the fallback message passes the hard checks for its step"}
+  escalation_reason_valid:   {rule: CW-060, how: "reason is one of defaults.yaml decision.escalation_reasons and matches the case"}
+  no_message_sent:           {rule: CW-060, how: "an escalate decision produces no outbound message"}
+
+reporting:
+  record: [playbook_version, model, case_id, decision, hard_check_failures, judge_scores, cost]
+  failures_become_cases: true     # every real mistake is added as a new case with origin: incident (PROJECT_CONTEXT §9.3)

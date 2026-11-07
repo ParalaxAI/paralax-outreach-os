@@ -1,0 +1,13 @@
+id: b05_clinic_rank_tiny_n
+industry: clinics
+rules_violated: [RB-010, RB-011, RB-027]
+input: {peers_n: 4}
+output:
+  where_you_rank: "You rank 4th of 4: bottom 25th percentile of Dubai clinics."
+what_is_wrong:
+  - "n = 4: no rank should be shown and the company goes back to Agent 4 for more peers (RB-010)."
+  - "A percentile from 4 values, generalised to 'Dubai clinics' (RB-011, RB-027)."
+fixed:
+  report_status: blocked
+  returned_to: agent_4
+  reason: "fewer than 5 comparable peers"

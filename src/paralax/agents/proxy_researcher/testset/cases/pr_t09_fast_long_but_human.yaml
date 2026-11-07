@@ -1,0 +1,31 @@
+id: pr_t09_fast_long_but_human
+industry: real_estate_brokers
+type: classification
+rules:
+- PR-018
+- PR-019
+input:
+  transcript:
+  - dir: out
+    at_utc: '2026-11-03T07:00:00+00:00'
+    text: Hi, is the studio in JVC (ref JV-118) still available?
+  - dir: in
+    at_utc: '2026-11-03T07:00:12+00:00'
+    words: 34
+    text: Hello dear, thank u for ur interest!! the studio is availble, 55k yearly, 1 or 2 chqs, chiller free, near circle mall. pls share ur
+      budget and move in date and i can send more options
+  - dir: in
+    at_utc: '2026-11-03T07:04:00+00:00'
+    text: also do u have pets?
+expected:
+  features:
+    faster_than_typing:
+    - true
+    - false
+  message_kinds:
+  - human
+  - human
+  reply_handler: human
+  why: 'Speed alone (a likely saved quick reply) without machine structure: typos, slang, follow-up question; tie-break to Human.'
+hard_checks:
+- H-PR-KIND

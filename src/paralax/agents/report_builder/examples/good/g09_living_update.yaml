@@ -1,0 +1,11 @@
+id: g09_living_update
+industry: used_car_dealers
+rules: [RB-026, RB-014]
+input: {current_version: 1, new_comparable_findings: 2, arrived: "2026-11-09"}
+output:
+  version: 2
+  data_as_of: "2026-11-09"
+  change_note: "v2: 2 more dealers enquired (n 12 → 14); ranks recomputed."
+  history: [v1]
+why_good:
+  - "Every page recomputed and versioned; old versions kept (RB-026)."

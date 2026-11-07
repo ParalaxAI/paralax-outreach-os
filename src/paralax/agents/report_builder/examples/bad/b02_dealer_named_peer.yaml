@@ -1,0 +1,9 @@
+id: b02_dealer_named_peer
+industry: used_car_dealers
+rules_violated: [RB-006]
+output:
+  best_peers: "Unlike Al Noor Motors, who replied in 4 minutes, you took 12.5 hours."
+what_is_wrong:
+  - "Names another campaign company (Gate 6) and sets up a gotcha comparison (RB-006)."
+fixed:
+  best_peers: "The fastest dealer replied in 4 minutes; the fastest 10% all replied within <x> minutes."

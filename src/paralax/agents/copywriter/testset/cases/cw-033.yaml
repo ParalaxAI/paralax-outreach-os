@@ -1,0 +1,110 @@
+# He asked to be pinged after the show: acknowledge it, add something new, one easy question.
+id: cw-033
+tags:
+- linkedin_message
+- followup
+- wave1
+- en
+- real_estate
+- later
+origin: seed
+input:
+  channel: linkedin_message
+  step: followup
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Palm Keys Realty
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Faisal
+    title: Managing Director
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Shared a post about Palm Keys' Q3 off-plan sales
+        source_url: https://example.test/linkedin/faisal-q3
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 840
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 14 hours
+    source_url: https://evidence.paralax.test/palm-keys/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  - id: i1
+    kind: measured
+    method: mystery_shop
+    metric_key: peer_fast_after_hours_count
+    value_num: 5
+    unit: brokerages
+    text: 5 of the 40 brokerages replied to the 9pm enquiry within 10 minutes; 4 of those 5 sent an instant first
+      reply asking budget and area
+    source_url: https://evidence.paralax.test/industry-brokers/i1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: linkedin_message
+    step: jab1
+    text: 'Thanks for connecting, Faisal, Ali from Paralax here. ... Want to see where Palm Keys ranks?
+
+      Reply STOP to opt out.'
+    at: '2026-10-14T07:00:00Z'
+  - from: them
+    channel: linkedin_message
+    step: null
+    text: Busy until after Cityscape. Ping me in 3 weeks.
+    at: '2026-10-14T12:00:00Z'
+  - from: us
+    channel: linkedin_message
+    step: null
+    text: No problem, Faisal. I'll message you then.
+    at: '2026-10-14T12:10:00Z'
+expect:
+  hard_checks:
+  - opt_out_line
+  - max_words
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - banned_phrases_absent
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - estimate_labelled
+  - single_question_at_end
+  - adds_new_information
+  - no_booking_ask
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - as per my last message
+  - just following up
+  decision: write
+rubric_focus:
+- respect
+- human_tone
+- curiosity_gap

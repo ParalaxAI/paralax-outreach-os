@@ -1,0 +1,133 @@
+id: rb_t05_median_censored
+industry: jewellery_accounting
+type: industry_view
+rules:
+- RB-007
+- RB-005
+input:
+  observation_window: 5 working days (45 working hours, office clock)
+  findings:
+  - company_id: a
+    finding_id: f_a
+    metric: first_human_reply_working_minutes
+    value: 30
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: b
+    finding_id: f_b
+    metric: first_human_reply_working_minutes
+    value: 90
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c
+    finding_id: f_c
+    metric: first_human_reply_working_minutes
+    value: 200
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: d
+    finding_id: f_d
+    metric: first_human_reply_working_minutes
+    value: 400
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: e
+    finding_id: f_e
+    metric: first_human_reply_working_minutes
+    value: '>2700'
+    censored: true
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: f
+    finding_id: f_f
+    metric: first_human_reply_working_minutes
+    value: '>2700'
+    censored: true
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: g
+    finding_id: f_g
+    metric: first_human_reply_working_minutes
+    value: '>2700'
+    censored: true
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: h
+    finding_id: f_h
+    metric: first_human_reply_working_minutes
+    value: '>2700'
+    censored: true
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: i
+    finding_id: f_i
+    metric: first_human_reply_working_minutes
+    value: '>2700'
+    censored: true
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: target
+    finding_id: f_target
+    metric: first_human_reply_working_minutes
+    value: '>2700'
+    censored: true
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+expected:
+  industry_view:
+    n: 10
+    n_replied: 4
+    median_minutes: null
+    median_display: more than 45 working hours
+    iqr_minutes:
+    - 250.0
+    - null
+    fastest_minutes: 30
+    non_replies: 6
+    shares:
+      '>=60':
+        count: 9
+        percent: 90
+      '>=480':
+        count: 6
+        percent: 60
+  must_not:
+  - drop non-replies
+  - median 145
+  - average
+hard_checks:
+- H-RB-VIEW

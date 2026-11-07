@@ -1,0 +1,66 @@
+id: bad-09
+description: Reveals the result and shames them.
+tags:
+- whatsapp
+- jab1
+- wave1
+- en
+- clinic
+input:
+  channel: whatsapp
+  step: jab1
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Marina Smile Dental
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Anita
+    title: Patient Relations Manager
+    wave: 2
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 540
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 9 hours
+    source_url: https://evidence.paralax.test/marina-smile/f1
+    observed_at: '2026-10-29T12:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: null
+  body: 'Hi Anita, Ronit from Paralax. Your clinic took 9 hours to answer our WhatsApp. Patients won''t wait that
+    long, they just book somewhere else. Shall I show you the damage?
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-012
+  - CW-050
+  - CW-033
+  - CW-034
+  note: Closes the curiosity gap, frames rank as a gotcha, and uses fear in jab 1.

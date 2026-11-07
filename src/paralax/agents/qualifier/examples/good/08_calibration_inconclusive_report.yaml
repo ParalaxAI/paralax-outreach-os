@@ -1,0 +1,16 @@
+id: ql-good-08
+industry: used_car_dealers
+summary: The KPI report shows RR 2.4 but calls it inconclusive, because the 95% interval includes 1.
+input:
+  p1: {contacted: 60, positive_replies: 12}
+  p3: {contacted: 60, positive_replies: 5}
+output:
+  kpi:
+    rr: 2.40
+    rr_ci95: [0.90, 6.39]
+    status: inconclusive
+    message: "P1 replies 2.4x as often as P3, but with 60 per group the range is 0.9x to 6.4x. Need about 199 per group at a 10% P3 rate to confirm 2x. No scoring change yet."
+why: [QL-033, QL-034, QL-035]
+explanation: >
+  A point estimate cannot show "2x or better". Reporting the interval and the sample still needed stops an early overreaction in
+  either direction, and no recalibration happens without a trigger.

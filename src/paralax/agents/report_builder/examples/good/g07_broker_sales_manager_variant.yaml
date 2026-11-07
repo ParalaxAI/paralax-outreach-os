@@ -1,0 +1,13 @@
+id: g07_broker_sales_manager_variant
+industry: real_estate_brokers
+rules: [RB-020, RB-008]
+input:
+  role: sales_or_ops_manager
+  target: {name: Harbour Keys Realty, value_working_minutes: 14, n: 20}
+output:
+  headline: "Our enquiry to Harbour Keys Realty got a human reply in 14 working minutes, faster than 78% of the other brokers among the 20 we enquired with."
+  best_peers: "The fastest 3 brokers replied within 8 minutes; all 3 asked about our move-in date in the first reply (3 of 3, vs 6 of 17 others)."
+  cost_estimate: "Your team's result is already in the fastest quarter; the gap to the fastest 3 is about 6 minutes."
+why_good:
+  - "Framed for the sales manager as the team against peers, with no money estimate (RB-020)."
+  - "Top-group behaviour as observed counts (RB-008)."

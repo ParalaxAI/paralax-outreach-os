@@ -1,0 +1,97 @@
+# One sourced hook, justified (CW-005, CW-029).
+id: cw-003
+tags:
+- email
+- jab1
+- wave1
+- en
+- used_car
+- hook
+origin: seed
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Gulf Wheels Auto
+    industry: used-car dealer
+    city: Sharjah
+    country: AE
+  person:
+    first_name: Omar
+    title: Owner
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Posted on LinkedIn about opening a second showroom in Industrial Area 4
+        source_url: https://example.test/linkedin/omar-second-showroom
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 310
+    unit: minutes
+    text: First human reply after 5 hours 10 minutes
+    source_url: https://evidence.paralax.test/gulf-wheels/f1
+    observed_at: '2026-11-03T11:00:00Z'
+  - id: f2
+    kind: measured
+    method: mystery_shop
+    metric_key: arabic_enquiry_replied_24h
+    value_num: 0
+    unit: replies
+    text: An Arabic-language buyer enquiry got no reply within 24 hours
+    source_url: https://evidence.paralax.test/gulf-wheels/f2
+    observed_at: '2026-11-04T08:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - subject_rules
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '310'
+  - 5 hours
+  - Arabic
+  decision: write
+rubric_focus:
+- curiosity_gap
+- specificity
+- human_tone

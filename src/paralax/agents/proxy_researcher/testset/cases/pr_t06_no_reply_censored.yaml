@@ -1,0 +1,31 @@
+id: pr_t06_no_reply_censored
+industry: used_car_dealers
+type: latency
+rules:
+- PR-022
+- PR-016
+input:
+  company:
+    id: c_quiet
+    published_hours: null
+    industry: used_car_dealers
+  transcript:
+  - dir: out
+    at_utc: '2026-11-02T06:00:00+00:00'
+    text: Hi, is the Mazda CX-5 still available?
+  observed_until: end of 5th working day (retail_7day)
+expected:
+  findings:
+  - metric: first_human_reply_working_minutes
+    value: '>3600'
+    censored: true
+    kind: measured
+    display: no human reply within 5 working days (60 working hours)
+  - metric: reply_handler
+    value: no_reply
+    kind: measured
+  must_not:
+  - drop the company from the peer set
+  - impute a value
+hard_checks:
+- H-PR-CENSOR

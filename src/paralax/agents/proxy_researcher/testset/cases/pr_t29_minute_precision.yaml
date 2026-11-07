@@ -1,0 +1,26 @@
+id: pr_t29_minute_precision
+industry: used_car_dealers
+type: latency
+rules:
+- PR-024
+input:
+  source: whatsapp_web
+  precision: minute
+  transcript:
+  - dir: out
+    at_local_display: '10:14'
+  - dir: in
+    at_local_display: '10:14'
+    text: yes available
+expected:
+  findings:
+  - metric: first_human_reply_working_minutes
+    value: within a minute
+    precision: minute
+    kind: measured
+  must_not:
+  - 0 minutes
+  - '0.0'
+  - instant
+hard_checks:
+- H-PR-LAT

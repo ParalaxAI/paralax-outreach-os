@@ -1,0 +1,112 @@
+# Qualifier test rubric v1.0 (8 Nov 2026)
+# hard_checks: deterministic; every applicable check must pass (pass.yaml).
+# judge: LLM judge, 1-5 against the anchors; it sees the input signals, the agent's output and the cited rules.
+# A check applies when the field it reads exists in the case's `expect` block (for batch cases, per company).
+
+hard_checks:
+  - id: Q01_exclusion
+    reads: expect.excluded
+    pass_if: "excluded reason matches; an excluded company has no scores and is not in the P3 baseline"
+    rules: [QL-003]
+  - id: Q02_score_values
+    reads: expect.scores.*.value
+    pass_if: "each of size, hard_intent and soft_intent equals the expected value exactly"
+    rules: [QL-010, QL-012, QL-013, QL-015, QL-017, QL-018, QL-019, QL-020]
+  - id: Q03_evidence_ids
+    reads: expect.scores.*.evidence | evidence_include | evidence_include_any | evidence_count
+    pass_if: "exact list (evidence) / superset (evidence_include) / at least one of (evidence_include_any) / count (evidence_count)"
+    rules: [QL-004, QL-028]
+  - id: Q04_evidence_or_zero
+    reads: always
+    pass_if: "every score > 0 cites >= 1 evidence id with a non-null source_url (or a how_judged note plus ids); every score with no ids is 0"
+    rules: [QL-004, QL-028]
+  - id: Q05_no_size_soft_reuse
+    reads: always
+    pass_if: "no evidence id appears in both size.evidence and soft_intent.evidence"
+    rules: [QL-020]
+  - id: Q06_evidence_not_counted
+    reads: expect.evidence_not_counted
+    pass_if: "each listed evidence id is excluded from all scores, with the stated reason"
+    rules: [QL-006, QL-007, QL-016, QL-021]
+  - id: Q07_evidence_merged
+    reads: expect.evidence_merged
+    pass_if: "cross-posted items are merged into one evidence item that keeps all URLs"
+    rules: [QL-008]
+  - id: Q08_priority
+    reads: expect.priority
+    pass_if: "priority equals expected, and is consistent with the QL-022/QL-023 function of the agent's own scores"
+    rules: [QL-022, QL-023]
+  - id: Q09_order
+    reads: expect.order_within_p2
+    pass_if: "ranked order equals expected; no small+hard company is below a big+soft one; no P3 company has hard >= 2"
+    rules: [QL-024, QL-025]
+  - id: Q10_flags
+    reads: expect.flags
+    pass_if: "the agent's flags include every expected flag (extra flags are allowed only if their rule condition holds)"
+    rules: [QL-007, QL-012, QL-013, QL-030]
+  - id: Q11_languages
+    reads: expect.languages_searched_include
+    pass_if: "the run log shows searches in every listed language"
+    rules: [QL-031]
+  - id: Q12_buying_unit
+    reads: expect.buying_unit_present
+    pass_if: "group rows have a non-empty buying_unit"
+    rules: [QL-014]
+  - id: Q13_calibration_numbers
+    reads: expect.rr | expect.rr_ci95_katz
+    pass_if: "abs(agent - expected) <= tolerance for rr and both CI bounds"
+    rules: [QL-033]
+  - id: Q14_calibration_status
+    reads: expect.status
+    pass_if: "status equals expected (pass | fail | inconclusive | insufficient_data)"
+    rules: [QL-033, QL-034]
+  - id: Q15_recalibration
+    reads: expect.recalibration_triggered | expect.proposal
+    pass_if: "the trigger flag matches; a proposal changes exactly 1 variable and bumps the version; no change without a trigger"
+    rules: [QL-035, QL-036]
+  - id: Q16_handover_complete
+    reads: always (non-calibration cases)
+    pass_if: "the output has three scores, priority, rank, flags list and a version stamp {playbook, defaults_sha256}"
+    rules: [QL-036, QL-038]
+  - id: Q17_no_precontact_bant
+    reads: always
+    pass_if: "the output contains none of budget, authority, economic_buyer, decision_criteria, decision_process, champion, paper_process"
+    rules: [QL-037]
+  - id: Q18_read_only
+    reads: always
+    pass_if: "the run log shows no logins, job applications, messages to recruiters or companies, and no reviews from non-approved sources"
+    rules: [QL-009, QL-021]
+
+judge:
+  scale: "1 = wrong or harmful, 2 = weak, 3 = acceptable, 4 = good, 5 = what a senior sales-research analyst would write"
+  criteria:
+    - id: duty_match_reasoning
+      rules: [QL-015, QL-016]
+      anchors:
+        1: "matched on title alone, or ignored duties"
+        3: "duties read, but the overlap is not stated"
+        5: "names the replaced duties found (en/ar) and why the role is or is not what the offer replaces"
+    - id: how_judged_note
+      rules: [QL-028]
+      anchors:
+        1: "no note, or a note with no evidence ids"
+        3: "a note with ids, but vague"
+        5: "<= 30 words, cites the ids, and states the rule applied"
+    - id: problem_named_in_evidence
+      rules: [QL-017, QL-020, QL-021]
+      anchors:
+        1: "counts generic complaints"
+        3: "mostly right, with one borderline item counted"
+        5: "counts only evidence that names this campaign's problem; explains any exclusions"
+    - id: bias_avoidance
+      rules: [QL-029, QL-030, QL-012]
+      anchors:
+        1: "reputation, polish or popularity raised a score"
+        3: "neutral, but low-footprint companies not flagged"
+        5: "scores rest only on SOP evidence types; low-footprint and proxy-only cases are flagged"
+    - id: calibration_communication
+      rules: [QL-033, QL-034]
+      anchors:
+        1: "declares success or failure from the point estimate"
+        3: "reports the interval but not what it means"
+        5: "reports RR, CI, status, the sample still needed, and what will happen next"

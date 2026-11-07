@@ -1,0 +1,19 @@
+id: g02_dealer_arabic_language
+industry: used_car_dealers
+rules: [PR-008, PR-016, PR-018, PR-026]
+input:
+  company: {id: c_prime, name: Prime Auto}
+  run: {script_id: dealer_cash_ar, script_version: 1, archetype_id: A3, primary: false, channel: whatsapp}
+  transcript:
+    - {dir: out, at_utc: "2026-11-03T07:05:00+00:00", text: "مرحبا، هل سيارة تويوتا لاندكروزر 2020 متوفرة؟ كم السعر؟"}
+    - {dir: in, at_utc: "2026-11-03T07:41:00+00:00", text: "sorry English please"}
+    - {dir: out, at_utc: "2026-11-03T07:43:00+00:00", text: "شكراً، سأفكر وأعود إليك."}
+output:
+  findings:
+    - {metric: arabic_language_handled, value: false, kind: measured, archetype_id: A3, evidence: [{type: transcript, ref: ev/c_prime/A3/transcript.json}]}
+    - {metric: first_human_reply_working_minutes, value: 36, unit: working_minutes, kind: measured, archetype_id: A3, rank_feed: false, note: "secondary archetype; not in the primary rank"}
+    - {metric: reply_handler, value: human, kind: measured}
+  stop_reason: a_script_complete_after_human_reply
+why_good:
+  - "Secondary archetype result is its own finding, not mixed into the primary rank (PR-008)."
+  - "'sorry English please' is a short human reply and is labelled human (PR-018)."

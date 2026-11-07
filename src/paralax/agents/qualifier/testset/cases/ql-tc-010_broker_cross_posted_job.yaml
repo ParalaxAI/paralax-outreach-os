@@ -1,0 +1,20 @@
+id: ql-tc-010
+title: The same broker post on LinkedIn and Bayt is one evidence item; the broker is P1
+tags: [real_estate_brokers, dedupe_evidence, p1, edge]
+rules: [QL-008, QL-015, QL-020, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: real_estate_brokers, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-skyline, name: "Skyline Keys Real Estate", website: "https://skylinekeys.example", phones: ["+97143217799"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: agents_listed, value: 45, source_url: "https://skylinekeys.example/team", observed_at: "2026-11-08T11:00:00Z"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.linkedin.com/jobs/view/fixture-6006", published_at: 2026-11-01, observed_at: "2026-11-08T11:01:00Z", language: en, title: "Lead Response Executive", excerpt: "manage portal leads, call back customers within minutes, book viewings", match_key: "company page: Skyline Keys"}
+    - {id: E2b, signal_type: job_post, source_url: "https://www.bayt.com/en/uae/jobs/lead-response-executive-fixture-6007/", published_at: 2026-11-03, observed_at: "2026-11-08T11:02:00Z", language: en, title: "Lead Response Executive", excerpt: "manage portal leads, call back customers within minutes, book viewings", match_key: "employer: Skyline Keys Real Estate"}
+    - {id: E3, signal_type: website_observation, source_url: "https://skylinekeys.example/listings", observed_at: "2026-11-08T11:04:00Z", excerpt: "each listing routes to an agent's WhatsApp; no instant response"}
+expect:
+  evidence_merged: [[E2, E2b]]                    # one item, two URLs
+  scores:
+    size: {value: 2, evidence: [E1]}
+    hard_intent: {value: 3, evidence_count: 1}    # counted once
+    soft_intent: {value: 2, evidence: [E3]}
+  priority: 1

@@ -1,0 +1,21 @@
+id: mm-tc-017
+title: A do-not-target company and a place outside the geography are rejected with reasons
+tags: [limits, used_car_dealers]
+rules: [MM-010]
+input:
+  brief:
+    direction: "Dealers lose buyers because WhatsApp enquiries wait hours for a first reply"
+    offer: "AI agent that answers every enquiry in seconds"
+    geography: "UAE"
+    goal: {number: 10, metric: "meetings booked", date: 2026-12-15}
+    limits: {channels: [whatsapp], do_not_target: ["Falcons GT"]}
+  places:
+    - {fixture_id: f1, id: ChIJ-fx-f1, displayName: {text: "Falcons GT Motors"}, nationalPhoneNumber: "04 321 6600", websiteUri: "https://falconsgt.example", formattedAddress: "Al Quoz, Dubai - United Arab Emirates", primaryType: car_dealer, businessStatus: OPERATIONAL}
+    - {fixture_id: f2, id: ChIJ-fx-f2, displayName: {text: "Muscat Auto Gallery"}, internationalPhoneNumber: "+968 2412 3456", websiteUri: "https://muscatauto.example", formattedAddress: "Al Khuwair, Muscat, Oman", primaryType: car_dealer, businessStatus: OPERATIONAL}
+    - {fixture_id: f3, id: ChIJ-fx-f3, displayName: {text: "Dune Line Motors"}, nationalPhoneNumber: "06 555 7700", websiteUri: "https://dunelinemotors.example", formattedAddress: "Industrial Area 1, Sharjah - United Arab Emirates", primaryType: car_dealer, businessStatus: OPERATIONAL}
+expect:
+  brief: {accepted: true}
+  rejected:
+    - {fixture_id: f1, reason: do_not_target}
+    - {fixture_id: f2, reason: outside_geography}
+  rows: {count: 1}

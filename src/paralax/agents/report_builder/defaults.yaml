@@ -1,0 +1,132 @@
+# Report Builder defaults · playbook v1.0 (8 Nov 2026)
+# Every value cites the rule that uses it. "locked" values come from guardrails/SOP standards and cannot change via Gate 4.
+
+playbook_version: "1.0"
+display_timezone_default: Asia/Dubai          # RB-014 (data stored UTC; shown in campaign tz)
+
+inputs:
+  allowed: [agent4_findings, agent2_scores, brief_offer_allow_list, agent8_person_role]   # RB-001 (locked)
+  number_origins: [finding_id, derived_from, allow_list_id, estimate_id, context_source]   # RB-002 (locked)
+
+missing_result:                               # RB-004 (locked)
+  action: block_page
+  return_to: agent_4
+  impute_from_median: false
+
+comparable_set:                               # RB-003 (locked)
+  must_match: [metric, script_id, script_version, archetype_id, channel, time_band]
+  require_flags: {comparable: true, rankable: true}
+
+metric_direction:                             # RB-009
+  first_human_reply_working_minutes: lower_better
+  booking_next_available_days: lower_better
+  owner_response_days_median: lower_better
+  owner_response_rate: higher_better
+  social_enquiry_reply_share: higher_better
+  not_ranked: [open_roles_finance, open_roles_customer_facing, review_integrity, whatsapp_click_to_chat, live_chat_widget]   # signals, not performance
+
+industry_view:                                # RB-005, RB-027
+  statistic: median                           # never mean
+  spread: interquartile_range                 # 25th-75th percentile, linear interpolation (numpy default "linear")
+  thresholds_minutes: [60, 480]               # SOP example: 58% >= 1 hour, 30% >= 8 hours
+  include_non_reply_count: true
+  min_n_publish: 10                           # RB-027
+  early_read_min_n: 5                         # RB-027
+  early_read_label: "Early read (n = {n})"
+
+censoring:                                    # RB-007 (locked)
+  censored_rank: last_tied
+  median_on_censored_label: "more than {window}"
+
+top_group:                                    # RB-008
+  top_10_percent_min_n: 30                    # n >= 30 -> ceil(10% of n)
+  top_3_min_n: 10                             # 10 <= n < 30 -> top 3
+  min_behaviour_gap_points: 20
+  behaviours_considered: [price_in_first_reply, reply_handler, whatsapp_click_to_chat, live_chat_widget, arabic_language_handled, questions_answered_all, unprompted_follow_up]
+
+rank_display:                                 # RB-010, RB-011
+  method: competition                         # 1,2,2,4 (RB-009, locked)
+  ordinal_min_n: 10
+  count_display_min_n: 5                      # 5..9 -> "x of the other (n-1) peers replied faster"
+  no_rank_below_n: 5                          # -> return to Agent 4
+  quartile_band_lower_better: ["fastest quarter", "second quarter", "third quarter", "slowest quarter"]
+  quartile_band_higher_better: ["top quarter", "second quarter", "third quarter", "bottom quarter"]
+  band_formula: "index = floor(4 * (rank - 1) / n)"
+  percentile_min_n: 20                        # RB-011
+  percentile_formula: "floor(100 * strictly_worse_peers / (n - 1))"
+  percentile_wording_lower_better: "faster than {p}% of peers"
+  percentile_wording_higher_better: "ahead of {p}% of peers"
+
+rounding:                                     # RB-012
+  latency_under_1_min: "within a minute"
+  latency_minutes_below: 180                  # < 180 min -> whole minutes
+  latency_hours_decimals: 1                   # >= 180 min -> hours, 1 decimal, drop ".0"
+  percent_decimals: 0
+  days_decimals: 0
+  name_the_clock: true
+
+reviews:                                      # RB-013
+  min_reviews_to_rank: 20
+  indicative_if_n_ratio_over: 3
+  prefer_funnel_view: true
+
+page:                                         # RB-015, RB-014
+  sections: [headline, your_result, where_you_rank, evidence, cost_estimate, best_peers, how_we_measured]
+  footer_template: "Data as of {data_date} · enquiry sent {sent_local} Dubai time · {n} {peers_label} · v{version}"
+  max_print_pages: 1
+  max_phone_screens: 3
+
+headline:                                     # RB-016 (locked), RB-017
+  max_sentences: 1
+  max_words: 30
+  must_include: [company_name, measured_value_with_unit, clock_or_unit_label, peer_median, peer_n]
+  scope_phrase_any: ["our enquiry", "our buyer enquiry", "our enquiry as a", "our message"]
+  strength_headline_if_quartile: "fastest quarter"
+
+estimate:                                     # RB-018 (locked), RB-019 (locked), RB-020
+  label_prefix: "Estimate:"
+  require: [formula, inputs_with_origin, range_low_high, assumptions, how_to_replace_assumption]
+  allowed_input_origins: [measured_finding, company_published_number, labelled_assumption]
+  context_prefix: "Context:"
+  context_studies_allowed: [hbr_2011_short_life_of_online_leads, mit_insidesales_lrm_2007, proserpio_zervas_2017, chevalier_dover_mayzlin_2018]
+  forbid_multiplier_on_company: true
+  omit_text: "We haven't estimated the cost: we'd need your enquiry volume."
+  role_units:                                 # RB-020
+    owner_or_gm: [enquiries_handled, buyers, revenue_if_price_measured]
+    sales_or_ops_manager: [team_result_vs_peers, process_step]
+    finance: [hours, rework]
+
+tone:                                         # RB-021 (locked), RB-022
+  banned_words: [shocking, shockingly, terrible, awful, embarrassing, failing, failed, fail, worst, pathetic, lazy, ignored you, "left them waiting", disaster, unacceptable, "!"]
+  no_rhetorical_questions: true
+  lead_with_strength_if_top_half: true
+
+people:                                       # RB-023 (locked), RB-006 (locked)
+  staff_names_allowed: false
+  peer_company_names_allowed_on_prospect_pages: false
+  anonymous_peer_labels: ["the fastest dealer", "the top 3", "the fastest 10%", "peer {i}"]
+
+chart:                                        # RB-024
+  type: dot_strip                             # alt: sorted_bar
+  highlight_company: true
+  median_line: true
+  bars_start_at_zero: true
+  broken_axis: false
+  forbid: [3d, pie, dual_axis]
+  colour_not_only_cue: true
+  alt_text_required: true
+  title_states_message: true
+  subtitle_template: "{metric_plain}, {clock_plain}, {n} {peers_label}, {period}"
+
+method_note:                                  # RB-025 (locked)
+  forbidden_terms: ["market research", "research study", "mystery shopping research", "on average"]
+  template: "We sent one {channel} enquiry as a {archetype_plain} on {sent_local} Dubai time, the same message every {peer_singular} received; times count {clock_plain}."
+
+living_document:                              # RB-026 (locked)
+  recompute_on_new_comparable_finding: true
+  keep_versions: true
+  change_note_required: true
+
+handover:                                     # RB-028 (locked)
+  required_share_p1_p2: 1.0
+  checks: [RB-002, RB-006, RB-010, RB-014, RB-016, RB-018, RB-023]

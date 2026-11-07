@@ -1,0 +1,30 @@
+id: pr_t20_website_audit_presence
+industry: clinics
+type: website
+rules:
+- PR-039
+input:
+  pages:
+    https://smileclinic.example/: <a href="https://api.whatsapp.com/send?phone=971500000001">Chat</a><script src="https://embed.tawk.to/abc/default"></script><a
+      href="tel:+97143330000">Call</a>
+    https://smileclinic.example/contact: <form><input name="name"><input name="email"><textarea name="message"></textarea></form>
+expected:
+  findings:
+  - metric: whatsapp_click_to_chat
+    value: present
+    evidence_contains: api.whatsapp.com/send
+  - metric: live_chat_widget
+    value: present
+    evidence_contains: embed.tawk.to
+  - metric: phone_shown
+    value: present
+  - metric: contact_form
+    value: present
+  - metric: online_booking
+    value: absent
+    pages_checked:
+    - /
+    - /contact
+  all_kind: measured
+hard_checks:
+- H-PR-WEB

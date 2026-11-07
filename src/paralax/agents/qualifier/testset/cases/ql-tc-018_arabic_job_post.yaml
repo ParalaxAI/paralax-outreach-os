@@ -1,0 +1,18 @@
+id: ql-tc-018
+title: An Arabic-only Bayt post for an enquiry coordinator is exact-role hard intent; small + hard = P2
+tags: [used_car_dealers, arabic, hard_intent, edge]
+rules: [QL-031, QL-015, QL-016, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-saqer, name: "Al Saqer Cars", name_ar: "الصقر للسيارات", website: "https://saqercars.example", phones: ["+97143217788"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: listings_count, value: 60, source_url: "https://www.dubicars.com/dealers/al-saqer-fixture", observed_at: "2026-11-08T13:10:00Z"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.bayt.com/ar/uae/jobs/fixture-1111/", published_at: 2026-11-03, observed_at: "2026-11-08T13:11:00Z", language: ar, title: "منسق مبيعات", excerpt: "مطلوب منسق مبيعات للرد على استفسارات العملاء عبر الواتساب", match_key: "employer: الصقر للسيارات (name_ar on company row)"}
+expect:
+  scores:
+    size: {value: 1, evidence: [E1]}            # 60 < big 100
+    hard_intent: {value: 3, evidence: [E2]}     # "رد على استفسارات" + "واتساب" = 2 duties
+    soft_intent: {value: 0, evidence: []}
+  priority: 2
+  languages_searched_include: [en, ar]

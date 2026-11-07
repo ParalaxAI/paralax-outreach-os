@@ -1,0 +1,23 @@
+id: mm-tc-007
+title: A clinic booking-delay brief is accepted and maps to appointment-driven industries
+tags: [brief, industries, clinics]
+rules: [MM-001, MM-006, MM-007, MM-008]
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Clinics lose patients because appointment requests wait hours for a confirmation"
+    offer: "Bilingual booking assistant on WhatsApp and web chat"
+    geography: "UAE"
+    goal: {number: 12, metric: "meetings booked", date: 2027-01-15}
+    limits: {channels: [whatsapp, email], languages: [en, ar]}
+expect:
+  brief: {accepted: true, reasons: []}
+  industries:
+    min_count: 5
+    must_include:
+      - [clinics, private_clinics, medical_clinics, polyclinics]
+      - [dental_clinics, dentists]
+    each_has_reason: true
+  judge:
+    - {criterion: adjacency_relevance, min: 4, note: "e.g. dental, dermatology/aesthetics, physiotherapy, beauty salons, vets: all appointment-driven"}
+    - {criterion: problem_restatement, min: 4}

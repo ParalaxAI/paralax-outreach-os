@@ -1,0 +1,35 @@
+id: g01_dealer_whatsapp_latency
+industry: used_car_dealers
+rules: [PR-004, PR-006, PR-013, PR-016, PR-017, PR-020, PR-023, PR-032]
+input:
+  company: {id: c_falcons, name: Falcons GT Motors, published_hours: null, listings_count: 395}
+  run: {script_id: dealer_cash_en, script_version: 1, archetype_id: A1, primary: true, channel: whatsapp, band: core}
+  transcript:
+    - {dir: out, at_utc: "2026-11-02T10:00:00+00:00", text: "Hi, is the 2021 Nissan Patrol still available? What's the price?"}
+    - {dir: in, at_utc: "2026-11-02T10:00:15+00:00", text: "Thank you for contacting us. Our team will get back to you shortly."}
+    - {dir: in, at_utc: "2026-11-03T10:30:00+00:00", text: "Hi sir yes available, price 185,000. Sam here"}
+output:
+  findings:
+    - {metric: first_response_wall_minutes, value: "within a minute", unit: minutes, kind: measured, note: "auto_reply, not a human answer"}
+    - metric: first_human_reply_working_minutes
+      value: 750
+      display: "12.5 working hours"
+      unit: working_minutes
+      kind: measured
+      clock: {id: retail_7day, source: industry_fallback, plain: "09:00-21:00 Dubai time, every day"}
+      wall_minutes: 1470
+      n: 1
+      archetype_id: A1
+      script: dealer_cash_en v1
+      comparable: true
+      channel_source_url: "https://www.dubicars.com/<listing>"
+      evidence:
+        - {type: transcript, ref: ev/c_falcons/A1/transcript.json, captured_at_utc: "2026-11-03T10:31:00+00:00"}
+        - {type: screenshot, ref: ev/c_falcons/A1/chat_external.png, redacted: [staff_names]}
+    - {metric: reply_handler, value: auto_then_human, kind: measured}
+    - {metric: questions_answered, value: "2 of 2", kind: measured}
+  external_transcript_line: "Hi sir yes available, price 185,000. [staff] here"
+why_good:
+  - "Auto-reply at +15 s is tagged and excluded from latency (PR-017)."
+  - "Both clocks stored; headline on working time with the clock named in plain words (PR-023)."
+  - "Staff name redacted in the external copy (PR-032); evidence bundle complete (PR-013)."

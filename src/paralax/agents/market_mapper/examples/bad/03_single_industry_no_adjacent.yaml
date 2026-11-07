@@ -1,0 +1,16 @@
+id: mm-bad-03
+industry: used_car_dealers
+summary: WRONG. The mapper went straight to one industry, with no adjacent list and a reason that names no mechanism.
+input:
+  brief_direction: "Dealers lose buyers because WhatsApp enquiries wait hours for a first reply"
+output_given:
+  industries:
+    - {id: used_car_dealers, reason: "They need faster replies."}
+output_expected:
+  industries_min_count: 5
+  must_include: [used_car_dealers, car_rental, real_estate_brokers]
+  reason_style: "names the moment and what it costs (e.g. 'buyers enquire on several listings; first reply wins the viewing')"
+why: [MM-007, MM-008]
+explanation: >
+  The SOP standard is "start wide, then narrow". The DubiCars run found car rental and real estate brokers with the same problem.
+  "They need faster replies" restates the offer and tells the Qualifier and Proxy agents nothing to test.

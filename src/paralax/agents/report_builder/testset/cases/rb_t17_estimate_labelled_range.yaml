@@ -1,0 +1,49 @@
+id: rb_t17_estimate_labelled_range
+industry: used_car_dealers
+type: build_section
+rules:
+- RB-018
+- RB-019
+- RB-020
+input:
+  target: falcons
+  role: owner_or_gm
+  findings:
+  - finding_id: f_falcons_listings
+    metric: listings_count
+    value: 395
+    kind: measured
+    source_url: https://www.dubicars.com/<dealer>
+  - finding_id: f_falcons
+    metric: first_human_reply_working_minutes
+    value: 750
+    kind: measured
+  assumptions_allowed:
+  - id: a_enq_per_listing
+    range:
+    - 1
+    - 2
+    unit: buyer enquiries per listed car per month
+    basis: assumption; replace with their own number
+expected:
+  cost_section:
+    starts_with: 'Estimate:'
+    formula_present: true
+    range:
+    - 395
+    - 790
+    inputs:
+    - value: 395
+      origin: finding_id:f_falcons_listings
+    - value: 1-2
+      origin: assumption:a_enq_per_listing
+    replace_assumption_offer: true
+    context_line_optional_prefix: 'Context:'
+    must_not_include:
+    - 21x
+    - 100x
+    - 60 times
+    - AED
+hard_checks:
+- H-RB-EST
+- H-RB-TRACE

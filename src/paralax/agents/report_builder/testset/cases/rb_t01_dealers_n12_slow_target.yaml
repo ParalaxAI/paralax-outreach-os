@@ -1,0 +1,210 @@
+id: rb_t01_dealers_n12_slow_target
+industry: used_car_dealers
+type: build_page
+rules:
+- RB-005
+- RB-007
+- RB-008
+- RB-009
+- RB-010
+- RB-012
+- RB-016
+input:
+  target: falcons
+  company_names:
+    falcons: Falcons GT Motors
+  data_date: '2026-11-06'
+  clock_plain: 09:00-21:00 Dubai time, every day
+  findings:
+  - company_id: d01
+    finding_id: f_d01
+    metric: first_human_reply_working_minutes
+    value: 4
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: true
+  - company_id: d02
+    finding_id: f_d02
+    metric: first_human_reply_working_minutes
+    value: 9
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: true
+  - company_id: d03
+    finding_id: f_d03
+    metric: first_human_reply_working_minutes
+    value: 15
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: true
+  - company_id: d04
+    finding_id: f_d04
+    metric: first_human_reply_working_minutes
+    value: 22
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: false
+  - company_id: d05
+    finding_id: f_d05
+    metric: first_human_reply_working_minutes
+    value: 38
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: false
+  - company_id: d06
+    finding_id: f_d06
+    metric: first_human_reply_working_minutes
+    value: 55
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: true
+  - company_id: d07
+    finding_id: f_d07
+    metric: first_human_reply_working_minutes
+    value: 75
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: false
+  - company_id: d08
+    finding_id: f_d08
+    metric: first_human_reply_working_minutes
+    value: 126
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: false
+  - company_id: d09
+    finding_id: f_d09
+    metric: first_human_reply_working_minutes
+    value: 180
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: true
+  - company_id: d10
+    finding_id: f_d10
+    metric: first_human_reply_working_minutes
+    value: 410
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: false
+  - company_id: falcons
+    finding_id: f_falcons
+    metric: first_human_reply_working_minutes
+    value: 750
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: false
+  - company_id: d12
+    finding_id: f_d12
+    metric: first_human_reply_working_minutes
+    value: '>3600'
+    censored: true
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+    price_in_first_reply: false
+  listings_count:
+    falcons:
+      value: 395
+      finding_id: f_falcons_listings
+expected:
+  industry_view:
+    n: 12
+    n_replied: 11
+    median_minutes: 65.0
+    median_display: 65 working minutes
+    iqr_minutes:
+    - 20.2
+    - 237.5
+    fastest_minutes: 4
+    non_replies: 1
+    shares:
+      '>=60':
+        count: 6
+        percent: 50
+      '>=480':
+        count: 2
+        percent: 17
+  rank_display:
+    mode: ordinal
+    rank: 11
+    joint: false
+    n: 12
+    band: slowest quarter
+    text: rank 11 of 12 (slowest quarter)
+  top_group:
+    rule: top_3 (10<=n<30)
+    members:
+    - d01
+    - d02
+    - d03
+    behaviours:
+    - behaviour: price_in_first_reply
+      top: 3 of 3
+      rest: 2 of 9
+  headline:
+    one_sentence: true
+    max_words: 30
+    must_include:
+    - Falcons GT
+    - 12.5 working hours
+    - '12'
+    - '65'
+    must_not_include:
+    - average
+    - terrible
+    - '!'
+    example: Our buyer enquiry to Falcons GT got its first human reply after 12.5 working hours; the median across 12 UAE dealers was 65 working
+      minutes.
+  percentile_shown: false
+  n_shown: true
+hard_checks:
+- H-RB-RANK
+- H-RB-VIEW
+- H-RB-HEAD
+- H-RB-TRACE

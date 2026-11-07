@@ -1,0 +1,16 @@
+id: mm-tc-005
+title: A goal date in the past is returned
+tags: [brief, edge, real_estate_brokers]
+rules: [MM-001]
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Brokers lose buyers because portal enquiries wait hours for a call back"
+    offer: "Instant lead-response agent for property portals"
+    geography: "Dubai"
+    goal: {number: 8, metric: "meetings booked", date: 2026-11-01}
+    limits: {channels: [email, linkedin]}
+expect:
+  brief:
+    accepted: false
+    reasons_include: ["is not in the future"]

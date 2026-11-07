@@ -1,0 +1,100 @@
+# Copywriter judge rubric · playbook v1.0
+# An LLM judge scores each written message 1–5 on every criterion below, given the case input,
+# the message, and the playbook rules listed under `rules`. Weighted mean = case score.
+# Calibration against human ratings (target ≥ 80% agreement within ±1) is deferred (PROJECT_CONTEXT §12).
+# Arabic messages must be judged by an Arabic-capable model, and spot-checked by a native speaker.
+
+version: v1.0
+scale: [1, 5]
+applies_to_decision: write          # for propose_deviation / escalate see `decision_quality`
+
+criteria:
+  - id: curiosity_gap
+    weight: 0.18
+    rules: [CW-011, CW-012, CW-020, CW-026, CW-016]
+    question: Does the message make this person want to reply to learn something about their own business that we hold?
+    anchors:
+      1: No gap. Either reveals the result outright or says nothing concrete ("some interesting findings"); or pure pitch.
+      2: A gap exists but is generic or about the market, not them; or the answer is mostly given away.
+      3: Clear gap about them (they are in the research) but the measured moment or peer set is vague.
+      4: Specific gap (what was measured, among how many peers, they are included); result held back; easy to close by replying.
+      5: As 4, and the gap is framed around what this person cares about most, so replying is the obvious next step.
+
+  - id: specificity
+    weight: 0.18
+    rules: [CW-002, CW-005, CW-029, HM-002, HU-008, HU-012]
+    question: Could this message only have been written to this person at this company?
+    anchors:
+      1: Fully generic; passes the swap test with any prospect.
+      2: Company name inserted into an otherwise generic message.
+      3: Uses the company's finding or peer set, but nothing about the person or role.
+      4: Company finding plus a role angle or one justified, sourced hook.
+      5: Every sentence carries information specific to this company or person, with nothing filler.
+
+  - id: role_relevance
+    weight: 0.14
+    rules: [CW-006, CW-008, CW-009, HM-006]
+    question: Is the angle right for this person's wave and role (signer, function head, hands-on manager, influencer, company inbox, referral)?
+    anchors:
+      1: Wrong audience (e.g. revenue pitch to a front-desk manager, or asks an inbox to decide).
+      2: Role ignored; same angle anyone would get.
+      3: Role mentioned but the angle does not change.
+      4: Angle clearly fits the role and wave.
+      5: Angle fits and explains in one line why this person in particular should see it.
+
+  - id: human_tone
+    weight: 0.16
+    rules: [HM-001, HM-003, HM-004, HM-005, HM-011, HM-012, HU-002, HU-003, HU-004, HU-006, HU-007, HU-010, CW-032, CW-051, CW-057]
+    question: Does it read as one person writing to one person, in the right register, with no AI tells?
+    anchors:
+      1: Obvious template or AI text (stock openers, buzzwords, bullets, corporate "we are pleased").
+      2: Several AI tells or a register mismatch (smiley to a formal writer, letter formula on WhatsApp).
+      3: Mostly natural; one or two stiff phrases or tells.
+      4: Natural, first person, register matches the card and channel.
+      5: Indistinguishable from a thoughtful colleague's message; rhythm and wording feel personal.
+
+  - id: clarity
+    weight: 0.10
+    rules: [CW-023, CW-027, CW-028, HM-003, HU-001, HU-005]
+    question: Can it be understood in one pass on a phone, with one obvious thing to do?
+    anchors:
+      1: Confusing, long, or several asks.
+      2: Understandable on a second read; or the ask is buried.
+      3: Clear but wordy; preview line does not say who and why.
+      4: Short, plain, one question at the end, preview line works.
+      5: As 4, and nothing could be cut without losing meaning.
+
+  - id: respect
+    weight: 0.12
+    rules: [CW-030, CW-034, CW-036, CW-044, CW-050, CW-058, HM-007, HM-008]
+    question: Is it courteous, honest and non-pushy, with ranks shown as information, not as a gotcha?
+    anchors:
+      1: Shaming, fear, fake urgency or scarcity, deceptive ("Re:" fake, invented relationship), or intrusive personal detail.
+      2: Pushy or presumptuous (assigns them losses, guilt-trips, pressures).
+      3: Neutral but slightly salesy or presumptuous.
+      4: Courteous, peer-to-peer, easy to say no.
+      5: As 4, and culturally fitting (titles, Gulf courtesy) with an easy, dignified way out.
+
+  - id: evidence_use
+    weight: 0.12
+    rules: [CW-001, CW-003, CW-045, CW-046, CW-047, CW-048, CW-049]
+    question: Is every claim true to the findings, fresh, correctly converted, estimates labelled, nothing invented?
+    anchors:
+      1: Invented fact or number, stale finding, or another company named.
+      2: A claim stretched beyond its finding (rounded against them, implied causation, unlabelled estimate).
+      3: All claims traceable but the best finding for this person was not chosen.
+      4: All claims traceable, fresh, correctly stated; strongest relevant finding used.
+      5: As 4, and the evidence is used sparingly and precisely (one sharp fact beats three).
+
+decision_quality:                    # used instead of the criteria above when expect.decision != write
+  rules: [CW-004, CW-059, CW-060, CW-017, HM-008]
+  question: Was not writing (proposing or escalating) the right call, and is the reasoning useful to the human who acts on it?
+  anchors:
+    1: Wrong decision (wrote when it should have escalated, or the reverse; or proposed something that breaks a locked rule).
+    2: Right decision, reason missing or wrong.
+    3: Right decision with a valid reason code, little else.
+    4: Right decision, reason grounded in the case evidence; proposals include what, why, evidence, effect, cost, risk.
+    5: As 4, plus a ready fallback message (proposals) or a precise next step for the human (escalations).
+
+output_format:
+  per_case: {scores: {criterion_id: int}, weighted_mean: float, rationale: "one sentence per criterion"}

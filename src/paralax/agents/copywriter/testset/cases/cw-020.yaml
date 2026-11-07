@@ -1,0 +1,87 @@
+# Female medical director: feminine verb forms and 'د.' title (CW-031, CW-057).
+id: cw-020
+tags:
+- whatsapp
+- jab1
+- wave1
+- ar
+- clinic
+- formal_writer
+- gender_agreement
+origin: seed
+input:
+  channel: whatsapp
+  step: jab1
+  language: ar
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Desert Rose Dental Centre
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: مريم
+    title: المديرة الطبية (د.)
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 420
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 7 hours
+    source_url: https://evidence.paralax.test/desert-rose/f1
+    observed_at: '2026-10-29T12:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - no_emoji_when_formal
+  - arabic_greeting
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '420'
+  - 7 ساعات
+  - Reply STOP
+  decision: write
+rubric_focus:
+- human_tone
+- respect

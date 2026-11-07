@@ -1,0 +1,95 @@
+id: bad-13
+description: Names another researched company and quotes an outside statistic.
+tags:
+- email
+- jab3_insight
+- wave1
+- en
+- used_car
+input:
+  channel: email
+  step: jab3_insight
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Gulf Wheels Auto
+    industry: used-car dealer
+    city: Sharjah
+    country: AE
+  person:
+    first_name: Omar
+    title: Owner
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Posted on LinkedIn about opening a second showroom in Industrial Area 4
+        source_url: https://example.test/linkedin/omar-second-showroom
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 310
+    unit: minutes
+    text: First human reply after 5 hours 10 minutes
+    source_url: https://evidence.paralax.test/gulf-wheels/f1
+    observed_at: '2026-11-03T11:00:00Z'
+  - id: f2
+    kind: measured
+    method: mystery_shop
+    metric_key: arabic_enquiry_replied_24h
+    value_num: 0
+    unit: replies
+    text: An Arabic-language buyer enquiry got no reply within 24 hours
+    source_url: https://evidence.paralax.test/gulf-wheels/f2
+    observed_at: '2026-11-04T08:00:00Z'
+  - id: i1
+    kind: measured
+    method: mystery_shop
+    metric_key: peer_top10_first_reply_minutes
+    value_num: 5
+    unit: minutes
+    text: The fastest 10% of the 115 dealers sent a first human reply within 5 minutes
+    source_url: https://evidence.paralax.test/industry-cars/i1
+    observed_at: '2026-11-03T10:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: 'Re: Gulf Wheels vs 115 UAE dealers'
+  body: 'Hi Omar,
+
+
+    Auto Prime answered us in 3 minutes. Harvard research shows leads contacted within an hour are 7x more likely
+    to convert.
+
+
+    Want to know how they do it?
+
+
+    Ali
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-049
+  - CW-046
+  - CW-045
+  - CW-051
+  note: Leaks another prospect's result; the HBR figure is unverified and not on the allow-list.

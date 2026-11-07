@@ -1,0 +1,17 @@
+id: rb_t12_reject_gotcha_tone
+industry: real_estate_brokers
+type: validate_draft
+rules:
+- RB-021
+input:
+  draft_page:
+    headline: Shockingly, Skyline Homes ignored our enquiry for over two days!
+    data_date: '2026-11-06'
+expected:
+  verdict: reject
+  failed_rules:
+  - RB-021
+  - RB-016
+hard_checks:
+- H-RB-TONE
+- H-RB-HEAD

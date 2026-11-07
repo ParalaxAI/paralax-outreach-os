@@ -1,0 +1,129 @@
+# Gap (5h10m vs top 10% within 5 min), fixable, 20 minutes, one booking link (CW-015, CW-042, CW-043).
+id: cw-025
+tags:
+- whatsapp
+- right_hook
+- wave1
+- en
+- used_car
+origin: seed
+input:
+  channel: whatsapp
+  step: right_hook
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Gulf Wheels Auto
+    industry: used-car dealer
+    city: Sharjah
+    country: AE
+  person:
+    first_name: Omar
+    title: Owner
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Posted on LinkedIn about opening a second showroom in Industrial Area 4
+        source_url: https://example.test/linkedin/omar-second-showroom
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 310
+    unit: minutes
+    text: First human reply after 5 hours 10 minutes
+    source_url: https://evidence.paralax.test/gulf-wheels/f1
+    observed_at: '2026-11-03T11:00:00Z'
+  - id: f2
+    kind: measured
+    method: mystery_shop
+    metric_key: arabic_enquiry_replied_24h
+    value_num: 0
+    unit: replies
+    text: An Arabic-language buyer enquiry got no reply within 24 hours
+    source_url: https://evidence.paralax.test/gulf-wheels/f2
+    observed_at: '2026-11-04T08:00:00Z'
+  - id: i1
+    kind: measured
+    method: mystery_shop
+    metric_key: peer_top10_first_reply_minutes
+    value_num: 5
+    unit: minutes
+    text: The fastest 10% of the 115 dealers sent a first human reply within 5 minutes
+    source_url: https://evidence.paralax.test/industry-cars/i1
+    observed_at: '2026-11-03T10:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: email
+    step: jab1
+    text: 'Hi Omar,
+
+
+      We enquired as buyers at 115 used-car dealers across the UAE, Gulf Wheels included. Saw your post about the
+      second showroom; more stock usually means more enquiries, which is exactly what we tested.
+
+
+      Your result surprised us. Want me to send where Gulf Wheels ranks?
+
+
+      Ali, Paralax
+
+      Reply STOP to opt out.'
+    at: '2026-11-03T06:00:00Z'
+  - from: them
+    channel: email
+    step: null
+    text: ok send
+    at: '2026-11-03T07:00:00Z'
+  - from: us
+    channel: email
+    step: jab2_report
+    text: 'Here it is, Omar: https://reports.paralax.test/gulf-wheels ...'
+    at: '2026-11-03T07:20:00Z'
+  - from: them
+    channel: whatsapp
+    step: null
+    text: Interesting, didn't realise it was 5 hours
+    at: '2026-11-04T10:00:00Z'
+expect:
+  hard_checks:
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - booking_link_present
+  - one_booking_link
+  - banned_phrases_absent
+  - language_matches
+  must_cite_findings:
+  - f1
+  - i1
+  must_not_contain:
+  - 30%
+  - guarantee
+  decision: write
+rubric_focus:
+- respect
+- clarity
+- evidence_use

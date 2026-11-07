@@ -1,0 +1,17 @@
+id: ql-tc-019
+title: A large jeweller announcing a new Finance Manager 40 days ago has hard 2 (a new hire in the function), so big + hard = P1
+tags: [jewellery_retailers, new_hire, p1]
+rules: [QL-017, QL-007, QL-010, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: jewellery_retailers, offer_type: bookkeeping_outsourcing, problem: bookkeeping_errors}
+  company: {id: co-sultana, name: "Sultana Jewels", website: "https://sultanajewels.example", phones: ["+97142256622"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: store_count, value: 9, source_url: "https://sultanajewels.example/boutiques", observed_at: "2026-11-08T13:20:00Z"}
+    - {id: E2, signal_type: new_hire, source_url: "https://www.linkedin.com/posts/sultana-jewels-fixture-1212", published_at: 2026-09-29, observed_at: "2026-11-08T13:21:00Z", language: en, title: "Finance Manager", excerpt: "welcome our new Finance Manager, joining from a Big Four firm", match_key: "company page: Sultana Jewels"}
+expect:
+  scores:
+    size: {value: 3, evidence: [E1]}            # 9 >= very_big 8
+    hard_intent: {value: 2, evidence: [E2]}     # 40 days <= 90
+    soft_intent: {value: 0, evidence: []}
+  priority: 1

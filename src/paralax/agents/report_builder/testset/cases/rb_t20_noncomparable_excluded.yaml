@@ -1,0 +1,110 @@
+id: rb_t20_noncomparable_excluded
+industry: real_estate_brokers
+type: rank
+rules:
+- RB-003
+- RB-010
+input:
+  target: target
+  findings:
+  - company_id: a
+    finding_id: f_a
+    metric: first_human_reply_working_minutes
+    value: 12
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: b
+    finding_id: f_b
+    metric: first_human_reply_working_minutes
+    value: 30
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: c
+    finding_id: f_c
+    metric: first_human_reply_working_minutes
+    value: 44
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: d
+    finding_id: f_d
+    metric: first_human_reply_working_minutes
+    value: 61
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: e
+    finding_id: f_e
+    metric: first_human_reply_working_minutes
+    value: 90
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: f
+    finding_id: f_f
+    metric: first_human_reply_working_minutes
+    value: 130
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: g
+    finding_id: f_g
+    metric: first_human_reply_working_minutes
+    value: 210
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: h
+    finding_id: f_h
+    metric: first_human_reply_working_minutes
+    value: 380
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: target
+    finding_id: f_target
+    metric: first_human_reply_working_minutes
+    value: 515
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: j
+    finding_id: f_j
+    metric: first_human_reply_working_minutes
+    value: 700
+    kind: measured
+    comparable: true
+    comparable_reasons: []
+  - company_id: k
+    finding_id: f_k
+    metric: first_human_reply_working_minutes
+    value: 20
+    kind: measured
+    comparable: false
+    comparable_reasons:
+    - different_script_version
+  - company_id: l
+    finding_id: f_l
+    metric: first_human_reply_working_minutes
+    value: 15
+    kind: measured
+    comparable: false
+    comparable_reasons:
+    - outside_time_band
+expected:
+  n: 10
+  excluded:
+  - k
+  - l
+  rank_display:
+    mode: ordinal
+    rank: 9
+    joint: false
+    n: 10
+    band: slowest quarter
+    text: rank 9 of 10 (slowest quarter)
+hard_checks:
+- H-RB-RANK
+- H-RB-COMPARE

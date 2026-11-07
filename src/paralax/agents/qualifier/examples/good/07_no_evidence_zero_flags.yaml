@@ -1,0 +1,17 @@
+id: ql-good-07
+industry: real_estate_brokers
+summary: A broker with only a phone and no public signals gets zeros and flags, and no guessed scores.
+input:
+  company: {name: "Blue Harbour Realty", phones: ["+971559876543"], emirate: Ras Al Khaimah}
+  signals: []
+output:
+  scores:
+    size: {value: 0, evidence: []}
+    hard_intent: {value: 0, evidence: []}
+    soft_intent: {value: 0, evidence: []}
+  priority: 3
+  flags: [size_unknown, low_footprint]
+why: [QL-004, QL-013, QL-030]
+explanation: >
+  "A score without evidence is a guess and counts as zero." The flags let the Analyst check later whether low-footprint companies
+  convert differently, so the bias can be detected rather than built in.

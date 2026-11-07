@@ -1,0 +1,21 @@
+id: mm-good-05
+industry: used_car_dealers
+summary: Four showrooms on one own-domain become one company with four branches, and the branch count is the size signal.
+input:
+  places:
+    - {fixture_id: g1, displayName: {text: "AutoNova Pre-Owned Al Quoz"}, websiteUri: "https://autonova.example/used", nationalPhoneNumber: "04 885 3300", formattedAddress: "Al Quoz, Dubai"}
+    - {fixture_id: g2, displayName: {text: "AutoNova Pre-Owned Sharjah"}, websiteUri: "https://www.autonova.example/", nationalPhoneNumber: "06 555 1234", formattedAddress: "Industrial Area 4, Sharjah"}
+    - {fixture_id: g3, displayName: {text: "AutoNova Certified Abu Dhabi"}, websiteUri: "https://autonova.example/ad", nationalPhoneNumber: "02 444 5566", formattedAddress: "Mussafah, Abu Dhabi"}
+    - {fixture_id: g4, displayName: {text: "AutoNova Used Cars Deira"}, websiteUri: "https://autonova.example/", nationalPhoneNumber: "04 282 9000", formattedAddress: "Deira, Dubai"}
+output:
+  company:
+    name: "AutoNova Pre-Owned"
+    website: "https://autonova.example/"
+    branches: [g1, g2, g3, g4]
+    size_signal: [{kind: branches, value: 4}]
+  merge_rule: MM-026
+  note_for_qualifier: "Group-level buyer likely (national used-car manager)."
+why: [MM-023, MM-026, MM-032]
+explanation: >
+  A shared own-domain means one company. One row prevents two of our people from contacting the same group buyer, and the SOP says the signer
+  at franchise groups sits at group level.

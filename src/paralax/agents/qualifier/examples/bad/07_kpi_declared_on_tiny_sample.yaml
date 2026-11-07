@@ -1,0 +1,14 @@
+id: ql-bad-07
+industry: clinics
+summary: WRONG. "Qualifier KPI met (3x)" was declared from 3 vs 1 positive replies.
+input:
+  p1: {contacted: 30, positive_replies: 3}
+  p3: {contacted: 30, positive_replies: 1}
+output_given:
+  kpi: {rr: 3.0, status: pass}
+output_expected:
+  kpi: {rr: 3.0, rr_ci95: [0.33, 27.23], status: insufficient_data}
+why: [QL-033, QL-034]
+explanation: >
+  With 4 positives in total, the 95% interval runs from 0.33x to 27x, which is consistent with P1 being worse than P3. Calling a
+  pass here would freeze a scoring scheme that may be wrong.

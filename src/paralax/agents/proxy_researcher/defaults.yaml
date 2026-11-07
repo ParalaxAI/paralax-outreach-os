@@ -1,0 +1,209 @@
+# Proxy Researcher defaults · playbook v1.0 (8 Nov 2026)
+# Every value cites the rule that uses it. "locked: true" values come from guardrails and cannot change through Gate 4.
+# Anything else may be changed only through an approved Gate 4 decision (PROJECT_CONTEXT §3a).
+
+playbook_version: "1.0"
+timezone_storage: UTC                       # PR-012 (locked)
+display_timezone_default: Asia/Dubai        # PR-012; campaign time zone overrides
+
+methods:
+  approved:                                 # PR-002 (locked list; additions only via PR-045)
+    - whatsapp_enquiry
+    - email_enquiry
+    - web_form_enquiry
+    - website_audit
+    - booking_flow_check
+    - google_reviews
+    - app_store_reviews
+    - social_comments
+    - job_posts
+    - public_records
+  requires_proposal_examples:               # PR-045
+    - phone_mystery_call
+    - instagram_dm_enquiry
+    - app_signup_test
+    - marketplace_chat_logged_in
+  primary_per_industry:                     # PR-003 (default; agent may propose another)
+    used_car_dealers: {moment: first_reply_to_buyer, primary: whatsapp_enquiry, supporting: [google_reviews, website_audit]}
+    clinics: {moment: getting_an_appointment, primary: booking_flow_check, also_primary: whatsapp_enquiry, supporting: [google_reviews]}
+    real_estate_brokers: {moment: first_reply_to_property_enquiry, primary: whatsapp_enquiry, supporting: [google_reviews, job_posts]}
+    jewellery_accounting: {moment: tax_invoice_or_refund_paperwork_request, primary: email_enquiry, supporting: [job_posts, google_reviews, public_records]}
+
+archetypes:
+  min_per_campaign: 2                       # PR-005
+  max_per_campaign: 4                       # PR-005
+  primary_per_run: 1                        # PR-008
+  name_policy: fictional_or_operator_own_first_name   # PR-029 (locked)
+  examples_used_car:                        # PR-005 (from SOP)
+    - {id: A1, type: cash_buyer, language: en, band: core}
+    - {id: A2, type: finance_buyer, language: en, band: core}
+    - {id: A3, type: arabic_speaking_buyer, language: ar, band: core}
+    - {id: A4, type: after_hours_enquiry, language: en, band: after_hours}
+
+script_limits:                              # PR-009 (locked)
+  max_questions: 3
+  max_outbound_messages: 3
+  forbidden_requests: [call_back, visit, test_drive, viewing, booking, brochure_or_quote_document, discount, best_price, deposit, payment, personal_documents]
+  locked: true
+
+run:
+  time_bands:                               # PR-007
+    core: {days: [Mon, Tue, Wed, Thu], start: "10:00", end: "12:00", tz: Asia/Dubai}
+    after_hours: {days: [Mon, Tue, Wed, Thu], start: "21:30", end: "22:30", tz: Asia/Dubai}
+  run_window_working_days: 10               # PR-007
+  exclude_periods: [ramadan, uae_public_holidays]   # PR-025 (calendar from the UAE compliance pack)
+
+pacing:                                     # PR-011
+  min_gap_seconds: 120
+  max_gap_seconds: 600
+  max_new_proxy_chats_per_sender_per_day: 25
+  min_working_days_between_archetypes_same_company: 2
+
+observation:
+  window_working_days: 5                    # PR-022
+  # PR-022 censoring is locked: non-replies are never dropped or imputed.
+
+working_clocks:                             # PR-020, PR-021 (used only when the company publishes no hours)
+  retail_7day:                              # DubiCars analyser clock (S4): 09:00-21:00 Dubai, every day
+    tz: Asia/Dubai
+    hours: {Mon: ["09:00-21:00"], Tue: ["09:00-21:00"], Wed: ["09:00-21:00"], Thu: ["09:00-21:00"], Fri: ["09:00-21:00"], Sat: ["09:00-21:00"], Sun: ["09:00-21:00"]}
+    hours_per_day: 12
+  office_mon_fri:                           # S30/S31 Sat-Sun weekend; Friday break is an ASSUMPTION (S32: prayer 12:45 since 2 Jan 2026)
+    tz: Asia/Dubai
+    hours: {Mon: ["09:00-18:00"], Tue: ["09:00-18:00"], Wed: ["09:00-18:00"], Thu: ["09:00-18:00"], Fri: ["09:00-12:30", "14:00-18:00"]}
+    friday_break_is_assumption: true
+  office_sharjah_gov_linked:                # S30: Sharjah government Mon-Thu, Fri-Sun weekend
+    tz: Asia/Dubai
+    hours: {Mon: ["09:00-18:00"], Tue: ["09:00-18:00"], Wed: ["09:00-18:00"], Thu: ["09:00-18:00"]}
+  clinic_mon_sat:                           # assumption; prefer published hours
+    tz: Asia/Dubai
+    hours: {Mon: ["09:00-21:00"], Tue: ["09:00-21:00"], Wed: ["09:00-21:00"], Thu: ["09:00-21:00"], Fri: ["09:00-21:00"], Sat: ["09:00-21:00"]}
+  industry_fallback:                        # PR-020
+    used_car_dealers: retail_7day
+    clinics: clinic_mon_sat
+    real_estate_brokers: retail_7day
+    jewellery_accounting: office_mon_fri
+    accounting_firms: office_mon_fri
+    default: office_mon_fri
+  uae_facts:                                # PR-021 (verified 8 Nov 2026; see SOURCES)
+    federal_week: "Mon-Thu 07:30-15:30, Fri 07:30-12:00, weekend Sat-Sun (since 1 Jan 2022) [S30]"
+    sharjah_government: "Mon-Thu, weekend Fri-Sun [S30]"
+    friday_prayer: "12:45 at UAE mosques since 2 Jan 2026 (was 13:15 from 2022) [S32]"
+    private_sector: "not mandated; most moved to Mon-Fri; varies by employer [S31]"
+    private_max_hours: "8/day, 48/week; Ramadan -2h/day [S33]"
+
+latency:
+  headline_metric: first_human_reply_working_minutes   # PR-023
+  store_both_clocks: true                    # PR-023
+  under_minute_label: "within a minute"     # PR-024
+  precision_whatsapp_web: minute             # PR-024
+  precision_review_response: day             # PR-024
+
+classification:                             # PR-017, PR-018, PR-019
+  kinds: [platform_template, auto_reply, media, bot, human]
+  handlers: [no_reply, auto_reply_only, ai_bot, bot_then_human, auto_then_human, human]
+  instant_reply_seconds: 60                 # PR-018 speed signal (S4)
+  bot_requires_speed_and_structure: true    # PR-018 (locked tie-break: unsure -> human)
+  mobile_typing_wpm_mean: 36.2              # PR-019 (S27)
+  faster_than_typing_multiplier: 3          # PR-019 -> 108.6 wpm = 1.81 words/s
+  faster_than_typing_min_words: 25          # PR-019
+  auto_reply_patterns_ref: "ScraperForClients/dubicars/analysis.py AUTO_REPLY (port, EN+AR)"   # PR-017
+
+stop_rule:                                  # PR-026 (locked)
+  stop_when: [script_complete_after_human_reply, outbound_limit_reached, company_requests_call_visit_booking_deposit_documents, observation_window_ended, bot_question_asked]
+  closing_line_en: "Thanks, that's helpful. I'll think about it and get back to you."
+  closing_line_ar: "شكراً، هذا مفيد. سأفكر وأعود إليك."
+  locked: true
+
+bot_question:                               # PR-028 (locked)
+  human_operator_answer_en: "Yes, I'm a real person."
+  ai_agent_answer_en: "I'm an AI assistant helping a buyer. A colleague will take over from here."
+  action_after: [escalate_to_human, stop_measuring]
+  locked: true
+
+reviews:
+  scraper_adapters: [apify_google_maps_reviews, outscraper]   # S23, S24 (week-1 spec day 2)
+  sort: newest                              # PR-034 (Apify date filter needs newest)
+  window_months: 12                         # PR-034
+  recent_window_months: 3                   # PR-034 (S20: 74% look at last 3 months)
+  min_reviews_for_rate: 20                  # PR-035 (±22 pts MoE at p=0.5)
+  min_reviews_for_theme_share: 30           # PR-035
+  min_theme_mentions: 5                     # PR-035
+  min_responses_for_response_time: 10       # PR-035
+  min_reviews_to_rank: 20                   # PR-035
+  negative_star_max: 2                      # PR-036
+  fraud_flags:                              # PR-038 (locked: internal only, never accuse)
+    burst_min_five_star_in_7_days: 8
+    burst_multiple_of_weekly_mean: 3
+    single_review_share_flag: 0.5
+    duplicate_text_similarity: 0.9
+    locked_internal_only: true
+  quote_max_words: 15                       # PR-037
+
+review_themes:                              # PR-037 codebooks (aspect, polarity in {positive, negative, neutral, conflict})
+  used_car_dealers: [slow_or_no_response, pricing_or_hidden_fees, car_condition, paperwork_or_transfer, staff_attitude, after_sales, finance_process]
+  clinics: [waiting_time, booking_difficulty, reception_responsiveness, doctor_care, billing_or_insurance, cleanliness]
+  real_estate_brokers: [slow_or_no_response, listing_accuracy, fees_or_commission, agent_professionalism, paperwork_or_ejari, after_handover]
+  jewellery_retail: [product_quality, pricing, refund_or_exchange, invoice_or_receipt, staff_attitude, delivery]
+
+website_audit:                              # PR-039
+  pages: ["/", "/contact", "/contact-us"]
+  whatsapp_link_patterns: ["wa.me/", "api.whatsapp.com/send"]   # S25
+  live_chat_signatures: [widget.intercom.io, js.driftt.com, embed.tawk.to, static.zdassets.com, client.crisp.chat, livechatinc.com, wchat.freshchat.com, js.hs-scripts.com]
+  booking_signatures: [calendly.com, cal.com, practo, okadoc, setmore.com, simplybook, booking]
+  absent_means: not_found_on_pages_checked
+
+booking_flow:                               # PR-041 (locked: never submit)
+  stop_before: [submit, hold, payment, personal_data]
+  metric: booking_next_available_days
+  locked: true
+
+social_comments:                            # PR-042
+  window_days: 90
+  min_enquiry_comments_for_share: 20
+  never: [comment, like, dm_from_research_account]
+
+job_posts:                                  # PR-043
+  window_days: 90
+  roles_by_moment:
+    first_reply_to_buyer: [sales executive, sales consultant, customer service, call centre agent, telesales]
+    getting_an_appointment: [receptionist, front desk, patient coordinator, call centre agent]
+    tax_invoice_or_refund_paperwork_request: [accountant, accounts assistant, finance executive, bookkeeper]
+  sources: [company_careers_page, linkedin_jobs_public, bayt, indeed_ae]
+
+evidence:                                   # PR-013 (locked)
+  required_fields: [method, source_url_or_channel_source_url, captured_at_utc, evidence_items]
+  required_for_enquiries: [archetype_id, script_id, script_version, sent_at_utc]
+  evidence_types: [screenshot, transcript, timestamp_log, scrape_export, page_snapshot, source_url]
+  redact_for_external_use: [staff_names, personal_phone_numbers, staff_photos]   # PR-032 (locked)
+  recording_of_staff_allowed: false          # PR-031 (locked)
+
+findings:
+  kinds: [measured, estimate]               # PR-014 (locked); Agent 4 emits measured only
+  outcome_fields_per_enquiry:               # PR-016
+    - first_response_wall_minutes
+    - first_human_reply_wall_minutes
+    - first_human_reply_working_minutes
+    - reply_handler
+    - questions_answered
+    - language_handled
+    - unprompted_follow_up
+    - censored
+  scope_phrase: "our enquiry"               # PR-015 (locked): n = 1 per archetype per company
+  min_enquiries_for_typical_claim: 3        # PR-015
+  channel_must_be_advertised: true          # PR-004 (record channel_source_url)
+  moment_statement_required: true           # PR-001
+
+snapshot:                                   # PR-010 (locked)
+  frozen_fields: [archetype_id, story_fields, operator_first_name, script_id, script_version, language]
+
+conduct:                                    # locked guardrails (PROJECT_CONTEXT §3 guardrails 8-9)
+  never_actions: [negotiate, pay, book, visit, hold_slot]              # PR-027
+  never_access: [company_login, company_app_signup, connection_requests, bulk_export, post_review, post_comment, like, contact_reviewer]   # PR-030
+  enquiry_form_submissions_per_company: 1   # PR-040
+  method_description: "we enquired as a buyer/customer on <date>"       # PR-033
+  forbidden_descriptions: ["market research", "research study", "mystery shopping research"]   # PR-033
+
+handover:                                   # PR-044 (locked)
+  required_share_p1_p2_complete: 1.0
+  block_on_incomplete: true

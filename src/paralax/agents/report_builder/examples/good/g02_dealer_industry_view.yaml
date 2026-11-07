@@ -1,0 +1,15 @@
+id: g02_dealer_industry_view
+industry: used_car_dealers
+rules: [RB-005, RB-006, RB-007, RB-008, RB-024, RB-027]
+output:
+  title: "Most UAE dealers answer a WhatsApp buyer within a working day, but the spread is wide"
+  subtitle: "First human reply, working hours 09:00–21:00 Dubai time, 115 UAE dealers, 2–6 Nov 2026"
+  stats:
+    - "Median first human reply: 126 working minutes (n = 115)."
+    - "58% took an hour or more; 30% took 8 hours or more."
+    - "3 of 115 could not handle an Arabic-speaking buyer."
+  top_group: "Top 10% = the fastest 12 of 115 (ceil of 11.5)."
+  chart: {type: dot_strip, highlight: none, median_line: true, peers_labelled: anonymous, alt_text: "Dot strip of 115 reply times; median 126 minutes."}
+why_good:
+  - "Median, spread, threshold shares and a secondary-archetype count exactly as in the SOP (RB-005)."
+  - "No company named in the prospect-facing view (RB-006)."

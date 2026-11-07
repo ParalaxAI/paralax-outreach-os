@@ -1,0 +1,84 @@
+# Casual writer: SOP smiley allowed; hands-on manager angle (CW-006, CW-032).
+id: cw-005
+tags:
+- whatsapp
+- jab1
+- wave2
+- en
+- clinic
+- casual_writer
+origin: seed
+input:
+  channel: whatsapp
+  step: jab1
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Marina Smile Dental
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Anita
+    title: Patient Relations Manager
+    wave: 2
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 540
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 9 hours
+    source_url: https://evidence.paralax.test/marina-smile/f1
+    observed_at: '2026-10-29T12:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '540'
+  - 9 hours
+  decision: write
+rubric_focus:
+- role_relevance
+- human_tone
+- curiosity_gap

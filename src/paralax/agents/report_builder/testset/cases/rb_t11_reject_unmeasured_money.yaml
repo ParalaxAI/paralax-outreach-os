@@ -1,0 +1,23 @@
+id: rb_t11_reject_unmeasured_money
+industry: used_car_dealers
+type: validate_draft
+rules:
+- RB-002
+- RB-018
+input:
+  draft_page:
+    headline: Slow replies cost Falcons GT AED 2.4M a year.
+    numbers:
+    - text: AED 2.4M
+      origin: null
+    data_date: '2026-11-06'
+expected:
+  verdict: reject
+  failed_rules:
+  - RB-002
+  - RB-018
+  - RB-016
+hard_checks:
+- H-RB-TRACE
+- H-RB-EST
+- H-RB-HEAD

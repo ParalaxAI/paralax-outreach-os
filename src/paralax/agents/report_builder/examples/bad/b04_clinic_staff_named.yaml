@@ -1,0 +1,11 @@
+id: b04_clinic_staff_named
+industry: clinics
+rules_violated: [RB-023]
+output:
+  your_result: "Receptionist Maria answered after 3 days and didn't offer a slot."
+  evidence: [{type: screenshot, redacted: []}]
+what_is_wrong:
+  - "Identifies and blames an individual employee; the screenshot is not redacted (RB-023)."
+fixed:
+  your_result: "The first reply came after 3 days and did not offer a slot."
+  evidence: [{type: screenshot, redacted: [staff_names]}]

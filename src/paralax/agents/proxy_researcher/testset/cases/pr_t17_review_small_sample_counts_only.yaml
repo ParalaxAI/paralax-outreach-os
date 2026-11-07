@@ -1,0 +1,82 @@
+id: pr_t17_review_small_sample_counts_only
+industry: jewellery_accounting
+type: review_metrics
+rules:
+- PR-035
+- PR-037
+input:
+  scrape:
+    adapter: outscraper
+    window: 2025-11-08..2026-11-08
+  reviews:
+  - reviewId: s1
+    publishedAtDate: '2026-02-15T08:00:00Z'
+    stars: 5
+    text: Beautiful ring
+    responseFromOwnerText: Thanks
+    responseFromOwnerDate: '2026-02-18T08:00:00Z'
+  - reviewId: s2
+    publishedAtDate: '2026-03-15T08:00:00Z'
+    stars: 2
+    text: Never got my invoice
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+  - reviewId: s3
+    publishedAtDate: '2026-04-15T08:00:00Z'
+    stars: 5
+    text: Lovely staff
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+  - reviewId: s4
+    publishedAtDate: '2026-05-15T08:00:00Z'
+    stars: 1
+    text: Refund took a month
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+  - reviewId: s5
+    publishedAtDate: '2026-06-15T08:00:00Z'
+    stars: 5
+    text: Great designs
+    responseFromOwnerText: Thanks
+    responseFromOwnerDate: '2026-06-18T08:00:00Z'
+  - reviewId: s6
+    publishedAtDate: '2026-07-15T08:00:00Z'
+    stars: 2
+    text: Receipt had the wrong amount
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+  - reviewId: s7
+    publishedAtDate: '2026-08-15T08:00:00Z'
+    stars: 4
+    text: Nice
+    responseFromOwnerText: Thanks
+    responseFromOwnerDate: '2026-08-18T08:00:00Z'
+  - reviewId: s8
+    publishedAtDate: '2026-09-15T08:00:00Z'
+    stars: 5
+    text: Love it
+    responseFromOwnerText: null
+    responseFromOwnerDate: null
+expected:
+  findings:
+  - metric: owner_response
+    value: 3 of 8
+    rate: null
+    rankable: false
+    kind: measured
+    n: 8
+  - metric: theme_mentions
+    theme: invoice_or_receipt
+    polarity: negative
+    value: 2 of 8
+    share_percent: null
+  - metric: theme_mentions
+    theme: refund_or_exchange
+    polarity: negative
+    value: 1 of 8
+    share_percent: null
+  must_not_contain_percent_for:
+  - owner_response
+  - theme_mentions
+hard_checks:
+- H-PR-MINN

@@ -1,0 +1,16 @@
+id: ql-bad-05
+industry: used_car_dealers
+summary: WRONG. An agency post ("our client, a leading Dubai dealership") was attributed to the dealer with the most listings.
+input:
+  signals:
+    - {id: E2, signal_type: job_post, employer: "TalentBridge Recruitment", excerpt: "our client, a leading Dubai dealership, needs someone to answer customer enquiries"}
+output_given:
+  company: "Oryx Motors"
+  scores: {hard_intent: {value: 3, evidence: [E2]}}
+output_expected:
+  scores: {hard_intent: {value: 0, evidence: []}}
+  evidence_not_counted: [{id: E2, reason: not_attributable}]
+why: [QL-006]
+explanation: >
+  Nothing ties the post to Oryx Motors: no domain, no phone, no brand. A wrong attribution would put a false "you are hiring" fact in
+  a first message and fail the evidence gate.

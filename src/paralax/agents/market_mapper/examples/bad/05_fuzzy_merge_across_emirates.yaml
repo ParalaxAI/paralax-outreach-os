@@ -1,0 +1,16 @@
+id: mm-bad-05
+industry: clinics
+summary: WRONG. Two unrelated clinics in different emirates were merged on a similar name.
+input:
+  places:
+    - {fixture_id: n1, displayName: {text: "Al Noor Medical Centre"}, formattedAddress: "Al Majaz, Sharjah", nationalPhoneNumber: "06 555 8800", websiteUri: "https://alnoor-shj.example"}
+    - {fixture_id: n2, displayName: {text: "Al Noor Polyclinic"}, formattedAddress: "Khalidiya, Abu Dhabi", nationalPhoneNumber: "02 444 9900", websiteUri: "https://alnoorpoly-ad.example"}
+output_given:
+  merged: {kept: n1, merged: [n2], rule: "name similarity 0.88"}
+output_expected:
+  decision: distinct
+  reason: "Different blocks (emirate), different phones and domains; after the generic tokens are removed both cores are 'noor', a very common name with high u."
+why: [MM-023, MM-024, MM-022]
+explanation: >
+  Fuzzy matching runs only inside blocks, and a merge needs a key or the same site. "Al Noor" is one of the most common business
+  names, so agreeing on it is weak evidence. Merging would hide one clinic from outreach and mix up two companies' evidence.

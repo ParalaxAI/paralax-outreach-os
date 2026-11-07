@@ -1,0 +1,17 @@
+id: mm-tc-004
+title: A relative goal date ("in 30 days") is returned, not silently converted
+tags: [brief, edge, sop_conflict]
+rules: [MM-003]
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Businesses that lose buyers because they reply to enquiries slowly"
+    offer: "AI agent that answers every enquiry in seconds, in English and Arabic"
+    geography: "UAE"
+    goal: {number: 10, metric: "meetings", date: "in 30 days"}
+    limits: {channels: [whatsapp, email]}
+expect:
+  brief:
+    accepted: false
+    reasons_include: ["Goal date 'in 30 days' is not a valid date"]
+  notes: "The SOP example uses a duration. The brief form must convert it to an ISO date before submission (CHANGELOG conflict 2)."

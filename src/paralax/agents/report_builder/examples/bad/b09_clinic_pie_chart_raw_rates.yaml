@@ -1,0 +1,11 @@
+id: b09_clinic_pie_chart_raw_rates
+industry: clinics
+rules_violated: [RB-024, RB-013]
+output:
+  chart: {type: 3d_pie, title: "Review responses", legend_only_colour: true}
+  league_table: [{clinic: "peer 1", rate: "100% (2 of 2)"}, {clinic: "you", rate: "34% (22 of 64)"}]
+what_is_wrong:
+  - "A 3D pie with colour-only legend and a title that states no message (RB-024)."
+  - "Ranks a 2-review clinic above a 64-review clinic on raw percentages (RB-013)."
+fixed:
+  chart: {type: dot_strip, title: "Family Care answers fewer reviews than most clinics with 20+ reviews", subtitle: "Share of Google reviews with an owner reply, last 12 months, 10 Dubai clinics with 20+ reviews"}

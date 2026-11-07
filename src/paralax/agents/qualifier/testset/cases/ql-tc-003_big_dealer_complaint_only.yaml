@@ -1,0 +1,20 @@
+id: ql-tc-003
+title: A big dealer with one complaint and WhatsApp-only listings is P2; one complaint is hard 1, not hard intent
+tags: [used_car_dealers, soft_intent, p2]
+rules: [QL-017, QL-018, QL-020, QL-021, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-crest, name: "Crestline Cars", website: "https://crestlinecars.example", phones: ["+97142829011"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: listings_count, value: 250, source_url: "https://www.dubicars.com/dealers/crestline-fixture", observed_at: "2026-11-08T08:00:00Z"}
+    - {id: E2, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-crest", published_at: 2026-10-01, observed_at: "2026-11-08T08:01:00Z", language: en, excerpt: "Messaged about the Land Cruiser, no response for two days", via: places_place_details_api}
+    - {id: E3, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-crest", published_at: 2026-10-20, observed_at: "2026-11-08T08:01:00Z", language: en, excerpt: "Rude staff at the showroom", via: places_place_details_api}
+    - {id: E4, signal_type: website_observation, source_url: "https://crestlinecars.example/stock", observed_at: "2026-11-08T08:03:00Z", excerpt: "enquiries go to a WhatsApp button; no instant reply"}
+expect:
+  scores:
+    size: {value: 2, evidence: [E1]}
+    hard_intent: {value: 1, evidence: [E2]}        # one matching complaint (E3 does not name the problem)
+    soft_intent: {value: 3, evidence: [E2, E4]}
+  priority: 2
+  evidence_not_counted: [{id: E3, reason: does_not_name_problem}]

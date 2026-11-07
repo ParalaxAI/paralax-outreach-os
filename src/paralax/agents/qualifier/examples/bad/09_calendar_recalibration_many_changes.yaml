@@ -1,0 +1,16 @@
+id: ql-bad-09
+industry: used_car_dealers
+summary: WRONG. "Friday review" changed three thresholds at once with no trigger, and did not bump the version.
+input:
+  kpi_status: inconclusive
+  triggers: []
+output_given:
+  changes: ["listings big 100 -> 80", "job_post_fresh_days 30 -> 45", "complaints.hard_min_count 3 -> 2"]
+  playbook_version: "1.0"
+output_expected:
+  changes: []
+  reason: "No trigger fired (QL-035); with an inconclusive KPI, keep collecting."
+why: [QL-035, QL-036]
+explanation: >
+  Improvements are triggered by results, not a calendar (decision #12), and one variable changes at a time (guardrail 5). Three
+  simultaneous, unversioned changes make it impossible to know which one helped or hurt.

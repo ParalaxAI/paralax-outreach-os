@@ -1,0 +1,15 @@
+id: ql-good-04
+industry: real_estate_brokers
+summary: The same Lead Response Executive post on LinkedIn and Bayt is stored as one evidence item with two URLs.
+input:
+  signals:
+    - {id: E2, board: linkedin, published_at: 2026-11-01, title: "Lead Response Executive"}
+    - {id: E2b, board: bayt, published_at: 2026-11-03, title: "Lead Response Executive"}
+output:
+  evidence:
+    - {id: E2, signal_type: job_post, source_urls: ["https://www.linkedin.com/jobs/view/fixture-6006", "https://www.bayt.com/en/uae/jobs/lead-response-executive-fixture-6007/"], published_at: 2026-11-01}
+  scores: {hard_intent: {value: 3, evidence: [E2]}}
+why: [QL-008, QL-015]
+explanation: >
+  Cross-posting is one hiring decision. Counting it twice would inflate intent and break the assumption behind unit weights
+  that each signal is distinct.

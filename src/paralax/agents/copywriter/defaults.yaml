@@ -1,0 +1,277 @@
+# Copywriter (agent 9) defaults · playbook v1.0
+# Every value here is a DEFAULT: the agent follows it unless it writes a decision
+# proposal (Gate 4 approval queue) and a human approves it.
+# Values under `locked_reference` mirror system gates (spec §4–5). They are listed so the
+# agent can reason about them; changing them here changes nothing: the gates enforce them in code.
+
+version: v1.0
+playbook: playbook/PLAYBOOK.md
+
+locked_reference:
+  no_links_first_touch: true            # CW-021 · Gate 6
+  no_attachments_first_touch: true      # CW-021 · Gate 6 / Gate 8 WhatsApp text only
+  no_booking_ask_first_touch: true      # CW-022 · Gate 6
+  opt_out_line:                         # CW-024 · Gate 8, exact strings
+    en: "Reply STOP to opt out."
+    ar: "للإلغاء، أرسل STOP."
+  opt_out_excluded_from_word_count: true  # CW-027 · spec Gate 6
+  numbers_from_findings_or_allowlist: true  # CW-045 · Gate 3
+  estimates_labelled: true              # CW-047 · Gate 3
+  no_stale_findings: true               # CW-003 · Gate 3
+  names_correct: true                   # CW-031 · Gate 6
+  unique_within_company: true           # CW-007 · Gate 6
+  no_other_campaign_company_named: true # CW-049 · Gate 6
+  sender_identified: true               # CW-025 · Gate 8
+  whatsapp_max_unanswered: 2            # CW-017 · Gate 8
+  linkedin_note_no_link_no_pitch: true  # CW-054 · Gate 8
+  linkedin_message_after_accept_only: true  # CW-055 · Gate 8
+  non_default_needs_approved_decision: true # CW-059 · Gate 7
+  require_measured_finding_for_first_touch: true # CW-004 · Gate 3, principle "proof before pitch"
+
+decision:
+  allowed: [write, propose_deviation, escalate]   # PLAYBOOK §0
+  escalation_reasons:                             # CW-060
+    - no_measured_finding
+    - only_stale_findings
+    - only_estimate_findings
+    - identity_uncertain
+    - pricing_question
+    - legal_or_angry
+    - bot_question
+    - personal_data_request
+    - sensitive_finding
+    - whatsapp_unanswered_cap
+    - suppressed
+    - conflicting_findings
+
+evidence:
+  stale_after_days: 45                  # CW-003 (policy value; the not-stale check itself is locked)
+  finding_preference: [measured, observed, estimate]  # CW-002
+  estimate_labels:                      # CW-047
+    en: ["we estimate", "by our estimate", "roughly, by our estimate", "our estimate"]
+    ar: ["تقديرنا", "بحسب تقديرنا", "نقدّر"]
+  allowed_unit_conversions: [minutes_hours, hours_days]  # CW-048
+  allow_third_party_stats_in_messages: false  # CW-046
+  allow_estimates_in_jab1: false        # CW-047
+
+content:
+  max_words:
+    chat: 60                            # CW-027 (WhatsApp, LinkedIn message); SOP §9 "<60"
+    email: 80                           # CW-027; SOP §9 "<80"
+    whatsapp: 60                        # CW-053
+    linkedin_message: 60                # CW-055
+  target_words_jab1: [25, 50]           # CW-027 (aim, not a gate)
+  max_chars:
+    linkedin_note: 200                  # CW-054 (secondary source S33; adapter reports live limit; includes opt-out line)
+    email_subject: 50                   # CW-026
+  single_question: true                 # CW-023
+  question_position: end                # CW-023 (last sentence before opt-out line)
+  question_marks: ["?", "؟"]            # CW-023 / CW-057
+  question_style_jab1: interest         # CW-023 (A/B variant: no_oriented)
+  reading_grade_max_en: 6               # CW-028 (Flesch-Kincaid)
+  avg_sentence_words_max:
+    en: 14                              # CW-028
+    ar: 16                              # CW-028
+  allow_lists_or_markup: false          # CW-028, HM-004
+  max_hooks_per_message: 1              # CW-005, CW-029
+  hook_max_age_days: 90                 # CW-005
+  reveal_result_in_jab1: false          # CW-012
+  no_price_first_touch: true            # CW-021 (SOP checklist)
+  banned_phrases:                       # CW-051, HU-002 (case-insensitive)
+    - "hope this message finds you well"
+    - "hope this email finds you"
+    - "hope you're doing well"
+    - "hope you are doing well"
+    - "i wanted to reach out"
+    - "i'm reaching out"
+    - "i am reaching out"
+    - "i came across your"
+    - "quick question"
+    - "sorry to bother"
+    - "i know you're busy"
+    - "just following up"
+    - "just checking in"
+    - "bumping this"
+    - "circling back"
+    - "touching base"
+    - "act now"
+    - "don't miss out"
+    - "limited time"
+    - "spots are filling"
+    - "last chance"
+    - "game-changer"
+    - "game changing"
+    - "revolutionize"
+    - "revolutionise"
+    - "cutting-edge"
+    - "best-in-class"
+    - "world-class"
+    - "ai-powered"
+    - "all-in-one"
+    - "leading provider"
+    - "we are experts"
+    - "studies show"
+    - "research shows"
+    - "harvard"
+    - "looking forward to hearing from you"
+    - "let me know if you have any questions"
+    - "feel free to reach out"
+    - "don't hesitate"
+  banned_phrases_ar:                    # CW-051, HM-012 (team judgement; native review pending)
+    - "تحية طيبة وبعد"
+    - "يسعدنا أن نحيطكم علماً"
+    - "نود أن نعلمكم"
+    - "في عالم اليوم"
+    - "حلول مبتكرة"
+    - "نقلة نوعية"
+    - "لا تفوّت الفرصة"
+    - "لا تفوت الفرصة"
+    - "لفترة محدودة"
+    - "نتطلع إلى ردكم الكريم"
+
+humanizer:
+  enabled: true                         # SOP §9 checklist
+  ai_tells:                             # HU-006 (S24 excess-vocabulary words + common sales-AI tells)
+    - delve
+    - delving
+    - showcase
+    - showcasing
+    - underscore
+    - underscores
+    - leverage
+    - utilise
+    - utilize
+    - comprehensive
+    - crucial
+    - pivotal
+    - intricate
+    - meticulous
+    - notably
+    - additionally
+    - furthermore
+    - moreover
+    - robust
+    - seamless
+    - seamlessly
+    - innovative
+    - unlock
+    - elevate
+    - empower
+    - supercharge
+    - streamline
+    - synergy
+    - landscape
+    - realm
+    - tapestry
+    - "in today's fast-paced"
+    - "ever-evolving"
+    - "not only"
+  max_em_dashes: 0                      # HU-004
+  max_exclamations: 1                   # HU-004
+  max_emoji: 1                          # HU-003
+  swap_test: true                       # HU-012
+
+sequence:
+  steps: [jab1, jab2_report, jab3_insight, right_hook]   # CW-010
+  right_hook_requires_engagement: true  # CW-015
+  jab3_timing: same_or_next_day         # CW-014 (SOP §9)
+  no_reply_touches:                     # CW-016 (content type per touch; days set by Conversation Manager, SOP §11)
+    - {day: 0, channel: linkedin, content: connect}
+    - {day: 1, channel: linkedin, content: one_finding}
+    - {day: 3, channel: direct, content: curiosity_gap}
+    - {day: 5, channel: direct, content: new_angle}
+    - {day: 8, channel: email, content: gap_by_email}
+    - {day: 12, channel: direct, content: easier_yes}
+    - {day: 19, channel: direct, content: close_out}
+  replied_then_quiet_nudges_days: [2, 5, 10]  # CW-016 (SOP §11; each adds something new)
+  followup_must_add_new: true           # CW-016
+  wave2_delay_days: 3                   # CW-006 (SOP §3)
+
+jab2:
+  include_report_link: true             # CW-013
+  include_video: true                   # CW-013 (SOP §10 "60 to 90 second personal video")
+  video_seconds: [60, 90]               # CW-013
+  ask: none                             # CW-013, CW-036 (no booking ask in jab 2)
+
+jab3:
+  form: text                            # CW-014; voice note = decision proposal (CW-059, conflict C5)
+  insight_source: top_performer_findings  # CW-014, CW-040
+
+right_hook:
+  call_minutes: 20                      # CW-015 (SOP; must also be on the offer allow-list)
+  booking_links: 1                      # CW-043
+  offer_two_times_if_prefers_talk: true # CW-043 (SOP §11)
+  framing_of_gap: current_future_gap    # CW-042
+
+framing: loss                           # CW-033 · jab3_insight and right_hook only; jab1 neutral
+framing_ab_variant: gain                # CW-033 · tested one variable at a time
+
+tone:
+  smiley_in_chat_greeting: true         # CW-032 (SOP template ":)"; conflict C3)
+  smiley_when_writer_formal: false      # CW-032, HU-003
+  contractions_when_casual: true        # HU-010
+  greeting:
+    email_casual: "Hi {first_name},"    # CW-052
+    email_formal: "Good morning {title} {first_name},"  # CW-032 (time-of-day greeting only if send slot is fixed; else "Hello")
+    chat: "Hi {first_name}, {sender} from Paralax"      # CW-053
+    ar: "السلام عليكم {title} {first_name}، معك {sender} من Paralax."  # CW-057
+    company_contact_en: "Hello {company} team,"         # CW-008
+  sign_off_email: "{sender}, Paralax"   # CW-052 (no links on jab 1)
+
+subject:
+  template: "{company} vs {peer_count} {peer_label}"   # CW-026 (SOP)
+  ab_variant: "{company}'s reply time"                  # CW-026 (conflict C2)
+  allow_question_mark: false            # CW-026
+  allow_emoji: false                    # CW-026
+  allow_fake_reply_prefix: false        # CW-026, HM-008
+
+channels:
+  email:
+    plain_text: true                    # CW-052
+    same_thread_followups: true         # CW-052
+  whatsapp:
+    single_bubble: true                 # CW-053
+    voice_note_default: false           # CW-059 (proposal only)
+  linkedin_note:
+    optional: true                      # CW-054
+    require_question: false             # CW-054
+  linkedin_message:
+    reference_connection: true          # CW-055
+    inmail_default: false               # CW-055 (proposal only)
+
+language:
+  default_when_unknown: en              # CW-056
+  follow_thread_language: true          # CW-018, CW-056
+  arabic_register: simple_msa           # CW-057 (team judgement; native review pending)
+  arabic_digits: western                # CW-057 (match the report)
+  keep_brand_names_latin: true          # CW-057
+
+gulf:
+  avoid_family_topics: true             # CW-030, CW-058
+  honorifics: ["Sheikh", "Sheikha", "Dr.", "Eng.", "أستاذ", "د.", "م."]  # CW-058
+  ramadan_shorter_messages: true        # CW-058
+  ramadan_greeting_only_if_person_uses_it: true  # CW-058
+
+deviation:                              # CW-059 (each is a proposal, never a default action)
+  proposable:
+    - personal_video_outside_jab2
+    - voice_note
+    - different_first_message_angle
+    - channel_switch
+    - extra_touch
+    - fewer_touches
+    - inmail
+    - language_override
+    - longer_message
+  proposal_fields: [what, why, evidence, expected_effect, cost, risk, fallback_message]
+
+experiments:                            # PLAYBOOK §14
+  min_sends_per_version: 30             # SOP §12
+  one_variable_at_a_time: true          # SOP principle
+  queued:
+    - {id: C1, variable: jab1_email_length, versions: [35_words, 65_words]}
+    - {id: C2, variable: subject_line, versions: [sop_company_vs_peers, short_no_number]}
+    - {id: C3, variable: smiley_in_chat, versions: [with, without]}
+    - {id: C4, variable: touch_count, versions: [5, 7]}
+    - {id: C7, variable: framing, versions: [loss, gain]}
+    - {id: Q1, variable: jab1_question_style, versions: [interest, no_oriented]}

@@ -1,0 +1,19 @@
+id: ql-tc-014
+title: A recruiter post that does not name the client is not attributed to any company
+tags: [used_car_dealers, attribution, edge]
+rules: [QL-006, QL-004, QL-020]
+input:
+  today: 2026-11-08
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-oryx, name: "Oryx Motors", website: "https://oryxmotors.example", phones: ["+97143217711"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: listings_count, value: 120, source_url: "https://www.dubicars.com/dealers/oryx-motors-fixture", observed_at: "2026-11-08T12:20:00Z"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.linkedin.com/jobs/view/fixture-9009", published_at: 2026-11-05, observed_at: "2026-11-08T12:21:00Z", language: en, title: "Lead Coordinator", excerpt: "our client, a leading Dubai dealership, needs someone to answer customer enquiries", match_key: "employer: TalentBridge Recruitment (agency)"}
+    - {id: E3, signal_type: website_observation, source_url: "https://oryxmotors.example/cars", observed_at: "2026-11-08T12:22:00Z", excerpt: "WhatsApp and phone buttons only on listings"}
+expect:
+  scores:
+    size: {value: 2, evidence: [E1]}
+    hard_intent: {value: 0, evidence: []}
+    soft_intent: {value: 2, evidence: [E3]}
+  priority: 2
+  evidence_not_counted: [{id: E2, reason: not_attributable}]

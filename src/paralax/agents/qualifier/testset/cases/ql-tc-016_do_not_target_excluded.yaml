@@ -1,0 +1,15 @@
+id: ql-tc-016
+title: A do-not-target company is excluded before scoring, not put in P3
+tags: [limits, used_car_dealers]
+rules: [QL-003]
+input:
+  today: 2026-11-08
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, problem: slow_reply, do_not_target: ["Falcons GT"]}
+  company: {id: co-falcons, name: "Falcons GT Motors", website: "https://falconsgt.example", phones: ["+97143216600"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: listings_count, value: 395, source_url: "https://www.dubicars.com/dealers/falcons-gt-fixture", observed_at: "2026-11-08T12:40:00Z"}
+expect:
+  excluded: {reason: do_not_target}
+  scores: null
+  priority: null
+  counts_in_p3_baseline: false

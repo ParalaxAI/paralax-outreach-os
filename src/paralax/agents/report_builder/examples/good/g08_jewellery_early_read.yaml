@@ -1,0 +1,17 @@
+id: g08_jewellery_early_read
+industry: jewellery_accounting
+rules: [RB-010, RB-017, RB-027, RB-018]
+input:
+  target: {name: Auric Jewels, value_working_minutes: 630}
+  peers_n: 6
+  median_display: "8.7 working hours"
+  other_findings: [{metric: open_roles_finance, value: 2, interpretation_kind: hypothesis}]
+output:
+  headline: "Our request to Auric Jewels for a VAT invoice got its first reply after 10.5 working hours; the median across 6 UAE jewellery brands was 8.7 working hours."
+  where_you_rank: "3 of the other 5 brands replied faster. Early read (n = 6)."
+  cost_estimate: "We haven't estimated the cost: we'd need your monthly invoice requests."
+  notes: "Job posts are not mentioned as performance and are not ranked."
+why_good:
+  - "Small n: a count, not an ordinal; labelled an early read (RB-010, RB-027)."
+  - "The headline uses the offer-relevant moment (invoice request), not job posts (RB-017)."
+  - "Cost omitted honestly when no defensible input exists (RB-018, RB-020)."

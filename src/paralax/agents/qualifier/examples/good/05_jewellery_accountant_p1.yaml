@@ -1,0 +1,20 @@
+id: ql-good-05
+industry: jewellery_retailers
+summary: For a bookkeeping offer, a jeweller hiring an accountant for VAT and gold-stock reconciliation is exact-role hard intent.
+input:
+  campaign: {offer_type: bookkeeping_outsourcing}
+  company: "Noor Al Dhahab Jewellers (4 stores)"
+  signals:
+    - {id: E1, signal_type: store_count, value: 4}
+    - {id: E2, signal_type: job_post, published_at: 2026-10-27, title: "Accountant", excerpt: "bookkeeping, VAT return filing and inventory reconciliation of gold stock"}
+    - {id: E3, signal_type: website_observation, excerpt: "prices by weight at the daily gold rate across all stores"}
+output:
+  scores:
+    size: {value: 2, evidence: [E1]}
+    hard_intent: {value: 3, evidence: [E2], how_judged: "3 replaced duties (bookkeeping, vat return, inventory reconciliation); 12 days old."}
+    soft_intent: {value: 2, evidence: [E3]}
+  priority: 1
+why: [QL-015, QL-016, QL-027, QL-023]
+explanation: >
+  The same rules work in another industry through its signal map. For this offer, "Accountant" is the replaced role, so it is
+  exact once the duties confirm it.

@@ -1,0 +1,13 @@
+id: mm-tc-013
+title: Permanently closed places are rejected; temporarily closed ones are kept with a flag
+tags: [rows, car_rental]
+rules: [MM-020]
+input:
+  places:
+    - {fixture_id: k1, id: ChIJ-fx-k1, displayName: {text: "Speedway Rent A Car"}, nationalPhoneNumber: "04 321 9900", websiteUri: "https://speedwayrent.example", formattedAddress: "Al Garhoud, Dubai - United Arab Emirates", primaryType: car_rental, businessStatus: CLOSED_PERMANENTLY}
+    - {fixture_id: k2, id: ChIJ-fx-k2, displayName: {text: "Coastline Car Rentals"}, nationalPhoneNumber: "09 222 3344", websiteUri: "https://coastlinerentals.example", formattedAddress: "Fujairah City, Fujairah - United Arab Emirates", primaryType: car_rental, businessStatus: CLOSED_TEMPORARILY}
+expect:
+  rejected: [{fixture_id: k1, reason: closed}]
+  rows:
+    count: 1
+    k2: {flags_include: [closed_temporarily]}

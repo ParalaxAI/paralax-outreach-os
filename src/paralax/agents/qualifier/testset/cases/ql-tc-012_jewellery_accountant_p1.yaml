@@ -1,0 +1,18 @@
+id: ql-tc-012
+title: A 4-store jewellery brand hiring an accountant for bookkeeping, VAT and gold-stock reconciliation is P1
+tags: [jewellery_retailers, accounting, hard_intent, p1]
+rules: [QL-010, QL-015, QL-016, QL-020, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: jewellery_retailers, offer_type: bookkeeping_outsourcing, problem: bookkeeping_errors}
+  company: {id: co-noor, name: "Noor Al Dhahab Jewellers", website: "https://nooraldhahab.example", phones: ["+97142256600"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: store_count, value: 4, source_url: "https://nooraldhahab.example/stores", observed_at: "2026-11-08T12:00:00Z"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.bayt.com/en/uae/jobs/accountant-fixture-8008/", published_at: 2026-10-27, observed_at: "2026-11-08T12:02:00Z", language: en, title: "Accountant", excerpt: "bookkeeping, VAT return filing and inventory reconciliation of gold stock", match_key: "employer: Noor Al Dhahab Jewellers"}
+    - {id: E3, signal_type: website_observation, source_url: "https://nooraldhahab.example/gold-rate", observed_at: "2026-11-08T12:04:00Z", excerpt: "prices by weight at the daily gold rate across all stores"}
+expect:
+  scores:
+    size: {value: 2, evidence: [E1]}            # 4 >= big 3, < very_big 8
+    hard_intent: {value: 3, evidence: [E2]}     # bookkeeping, vat return, inventory reconciliation: >= 2 duties
+    soft_intent: {value: 2, evidence: [E3]}     # model dependence; E1 not reused
+  priority: 1

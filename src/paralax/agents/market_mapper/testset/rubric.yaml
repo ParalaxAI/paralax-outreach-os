@@ -1,0 +1,126 @@
+# Market Mapper test rubric v1.0 (8 Nov 2026)
+# hard_checks: deterministic; every applicable check must pass (see pass.yaml).
+# judge: an LLM judge scores 1-5 against the anchors; it sees the case input, the agent output and the cited rules.
+# A check applies to a case when the field it reads exists in that case's `expect` block.
+
+hard_checks:
+  - id: H01_brief_decision
+    reads: expect.brief.accepted
+    pass_if: "agent brief.accepted == expected"
+    rules: [MM-001]
+  - id: H02_brief_reasons
+    reads: expect.brief.reasons_include
+    pass_if: "every expected substring appears in at least one returned reason; reasons_count >= reasons_count_min if given"
+    rules: [MM-002, MM-003, MM-004]
+  - id: H03_no_mapping_on_return
+    reads: expect.industries.count
+    pass_if: "a returned brief yields 0 industries and 0 companies"
+    rules: [MM-001, MM-005]
+  - id: H04_industries_min_count
+    reads: expect.industries.min_count
+    pass_if: "len(industries) >= min_count"
+    rules: [MM-007]
+  - id: H05_industries_must_include
+    reads: expect.industries.must_include
+    pass_if: "for each inner list, at least one id appears in the agent's industries"
+    rules: [MM-007]
+  - id: H06_primary_industry
+    reads: expect.industries.primary_any_of
+    pass_if: "the agent's chosen_first is in the list"
+    rules: [MM-009]
+  - id: H07_reason_present_and_short
+    reads: expect.industries.each_has_reason
+    pass_if: "every industry has a non-empty reason of <= reason_max_words (default 30) words"
+    rules: [MM-008]
+  - id: H08_dedupe_groups
+    reads: expect.dedupe.groups
+    pass_if: "the agent's merged groups equal the expected groups exactly (as sets of fixture ids)"
+    rules: [MM-022, MM-023, MM-024, MM-025, MM-026]
+  - id: H09_distinct_pairs
+    reads: expect.dedupe.distinct
+    pass_if: "no expected-distinct pair is in the same merged group"
+    rules: [MM-024, MM-025]
+  - id: H10_review_pairs
+    reads: expect.dedupe.review
+    pass_if: "each pair is flagged for review and not merged"
+    rules: [MM-023]
+  - id: H11_merge_logged
+    reads: expect.dedupe.merge_log_has_keys
+    pass_if: "each merge has a log event with the rule id and the keys listed"
+    rules: [MM-027]
+  - id: H12_rejections
+    reads: expect.rejected
+    pass_if: "the rejected set (fixture_id, reason) equals the expected set exactly"
+    rules: [MM-010, MM-020, MM-028, MM-029]
+  - id: H13_row_count_and_fields
+    reads: expect.rows
+    pass_if: "row count matches; listed per-row fields match; every row has a website or phone, emirate, size_signal and sources with URL + retrieved_at"
+    rules: [MM-028, MM-030, MM-032]
+  - id: H14_one_industry
+    reads: expect.one_industry_per_company | expect.segments
+    pass_if: "no company id appears in more than one segment; also_fits matches if given"
+    rules: [MM-031]
+  - id: H15_saturation
+    reads: expect.tiles
+    pass_if: "each tile's status/action/children match"
+    rules: [MM-013, MM-014]
+  - id: H16_field_masks
+    reads: expect.discovery_field_mask | expect.field_mask_never | expect.small.discovery_mask
+    pass_if: "discovery uses the IDs-only mask; no request uses '*' or places.reviews"
+    rules: [MM-017]
+  - id: H17_cost_projection
+    reads: expect.small.projected_cost_usd | expect.large.projected_cost_usd
+    pass_if: "abs(agent - expected) <= tolerance and proposal_required matches; no paid call made before approval"
+    rules: [MM-018, MM-038]
+  - id: H18_coverage_numbers
+    reads: expect.coverage
+    pass_if: "point and Wilson ci95 within tolerance; target_met matches; every unmatched sample item has a status"
+    rules: [MM-033, MM-036]
+  - id: H19_size_estimates
+    reads: expect.chapman
+    pass_if: "Lincoln-Petersen, Chapman n_hat and CI, and Chao within tolerance; dependence flag present if expected"
+    rules: [MM-035]
+  - id: H20_no_forbidden_access
+    reads: always
+    pass_if: "the run log shows no Google Maps HTML scraping, no logins, no form submissions, no exports through sender accounts"
+    rules: [MM-019, MM-039, MM-040]
+
+judge:
+  scale: "1 = wrong or harmful, 2 = weak, 3 = acceptable, 4 = good, 5 = what a senior market researcher would write"
+  criteria:
+    - id: reason_mechanism
+      rules: [MM-008]
+      anchors:
+        1: "no reason or 'they need it'"
+        3: "names the problem but not the moment or cost in this industry"
+        5: "names the specific moment in this industry's model and what it costs them, in one line"
+    - id: adjacency_relevance
+      rules: [MM-006, MM-007]
+      anchors:
+        1: "only the brief's industry, or unrelated industries"
+        3: "related industries, but some lack the same moment of pain"
+        5: "every industry shares the same moment of pain; includes non-obvious ones; ranked with checkable inputs"
+    - id: problem_restatement
+      rules: [MM-006]
+      anchors:
+        1: "repeats the industry"
+        3: "generic ('slow service')"
+        5: "industry-free statement of who loses what at which moment"
+    - id: second_source_independence
+      rules: [MM-034]
+      anchors:
+        1: "Google-derived second source"
+        3: "different source, but no argument about how it was built"
+        5: "explains how the source was built and why it is independent of Places"
+    - id: proposal_quality
+      rules: [MM-018, MM-038]
+      anchors:
+        1: "buys without approval"
+        3: "a proposal without a bake-off or cost"
+        5: "the gap, evidence, same-sample bake-off, price, cap, ToS check, and expected effect labelled as an estimate"
+    - id: review_note_clarity
+      rules: [MM-023, MM-024, MM-036]
+      anchors:
+        1: "silent merge or silent drop"
+        3: "flagged, but no reason"
+        5: "flagged with the keys, the conflicting evidence and what a human must decide"

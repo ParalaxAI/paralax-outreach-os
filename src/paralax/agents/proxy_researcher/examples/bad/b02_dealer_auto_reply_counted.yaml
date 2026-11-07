@@ -1,0 +1,16 @@
+id: b02_dealer_auto_reply_counted
+industry: used_car_dealers
+rules_violated: [PR-017, PR-018]
+input:
+  transcript:
+    - {dir: out, at_utc: "2026-11-02T06:10:00+00:00", text: "Hi, is the Land Cruiser still available?"}
+    - {dir: in, at_utc: "2026-11-02T06:10:20+00:00", text: "Thank you for contacting Desert Motors! Our team will contact you shortly."}
+    - {dir: in, at_utc: "2026-11-02T08:16:00+00:00", text: "yes available sir"}
+output:
+  findings:
+    - {metric: first_human_reply_working_minutes, value: 0.3, kind: measured}
+what_is_wrong:
+  - "The canned 'our team will contact you' message is an auto_reply; the first human reply is at +126 min (PR-017)."
+fixed:
+  - {metric: first_human_reply_working_minutes, value: 126, kind: measured}
+  - {metric: reply_handler, value: auto_then_human}

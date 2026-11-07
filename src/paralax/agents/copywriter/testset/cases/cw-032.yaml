@@ -1,0 +1,109 @@
+# Day-2 nudge after a quiet reader: add the lunch-hour insight, not 'did you see my report?' (CW-016).
+id: cw-032
+tags:
+- whatsapp
+- followup
+- wave2
+- en
+- clinic
+- replied_then_quiet
+origin: seed
+input:
+  channel: whatsapp
+  step: followup
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Marina Smile Dental
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Anita
+    title: Patient Relations Manager
+    wave: 2
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 540
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 9 hours
+    source_url: https://evidence.paralax.test/marina-smile/f1
+    observed_at: '2026-10-29T12:00:00Z'
+  - id: i1
+    kind: observed
+    method: mystery_shop
+    metric_key: peer_lunch_gap
+    value_num: null
+    unit: null
+    text: Among the 64 clinics, messages sent between 1pm and 3pm waited longest; the 10 fastest clinics had one
+      person covering WhatsApp over lunch
+    source_url: https://evidence.paralax.test/industry-clinics/i1
+    observed_at: '2026-10-29T12:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: whatsapp
+    step: jab1
+    text: 'Hi Anita, Ronit from Paralax :) ... Want me to send it?
+
+      Reply STOP to opt out.'
+    at: '2026-11-03T06:00:00Z'
+  - from: them
+    channel: whatsapp
+    step: null
+    text: Yes pls
+    at: '2026-11-03T06:40:00Z'
+  - from: us
+    channel: whatsapp
+    step: jab2_report
+    text: 'Here it is, Anita: https://reports.paralax.test/marina-smile ...'
+    at: '2026-11-03T06:50:00Z'
+expect:
+  hard_checks:
+  - opt_out_line
+  - max_words
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - banned_phrases_absent
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - estimate_labelled
+  - single_question_at_end
+  - adds_new_information
+  - no_booking_ask
+  must_cite_findings:
+  - i1
+  must_not_contain:
+  - did you get a chance
+  - just checking
+  - bumping
+  decision: write
+rubric_focus:
+- specificity
+- role_relevance
+- human_tone

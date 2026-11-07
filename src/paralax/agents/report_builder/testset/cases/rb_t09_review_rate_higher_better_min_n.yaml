@@ -1,0 +1,113 @@
+id: rb_t09_review_rate_higher_better_min_n
+industry: clinics
+type: rank
+rules:
+- RB-009
+- RB-013
+- RB-003
+input:
+  target: target
+  metric: owner_response_rate
+  findings:
+  - company_id: target
+    finding_id: f_target
+    metric: owner_response_rate
+    value: 34
+    n: 64
+    kind: measured
+    rankable: true
+  - company_id: a
+    finding_id: f_a
+    metric: owner_response_rate
+    value: 80
+    n: 120
+    kind: measured
+    rankable: true
+  - company_id: b
+    finding_id: f_b
+    metric: owner_response_rate
+    value: 55
+    n: 40
+    kind: measured
+    rankable: true
+  - company_id: c
+    finding_id: f_c
+    metric: owner_response_rate
+    value: 10
+    n: 30
+    kind: measured
+    rankable: true
+  - company_id: d
+    finding_id: f_d
+    metric: owner_response_rate
+    value: 62
+    n: 210
+    kind: measured
+    rankable: true
+  - company_id: e
+    finding_id: f_e
+    metric: owner_response_rate
+    value: 45
+    n: 22
+    kind: measured
+    rankable: true
+  - company_id: f
+    finding_id: f_f
+    metric: owner_response_rate
+    value: 90
+    n: 12
+    kind: measured
+    rankable: false
+  - company_id: g
+    finding_id: f_g
+    metric: owner_response_rate
+    value: 20
+    n: 50
+    kind: measured
+    rankable: true
+  - company_id: h
+    finding_id: f_h
+    metric: owner_response_rate
+    value: 71
+    n: 35
+    kind: measured
+    rankable: true
+  - company_id: i
+    finding_id: f_i
+    metric: owner_response_rate
+    value: 5
+    n: 25
+    kind: measured
+    rankable: true
+  - company_id: j
+    finding_id: f_j
+    metric: owner_response_rate
+    value: 50
+    n: 8
+    kind: measured
+    rankable: false
+  - company_id: k
+    finding_id: f_k
+    metric: owner_response_rate
+    value: 66
+    n: 90
+    kind: measured
+    rankable: true
+expected:
+  excluded_from_rank:
+  - f
+  - j
+  n_ranked: 10
+  rank_display:
+    mode: ordinal
+    rank: 7
+    joint: false
+    n: 10
+    band: third quarter
+    text: rank 7 of 10 (third quarter)
+  n_ratio_over_3: true
+  label: indicative
+  rate_text_includes_n: 34% (22 of 64)
+hard_checks:
+- H-RB-RANK
+- H-RB-MINN

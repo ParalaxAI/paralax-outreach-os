@@ -1,0 +1,101 @@
+id: bad-05
+description: Presents an estimate as a measured fact.
+tags:
+- email
+- jab3_insight
+- wave1
+- en
+- jewellery
+- estimate
+input:
+  channel: email
+  step: jab3_insight
+  language: en
+  sender:
+    name: Harman
+    company: Paralax
+  company:
+    name: Zayna Fine Jewellery
+    industry: online jewellery brand
+    city: Dubai
+    country: AE
+  person:
+    first_name: Sara
+    title: Founder
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Launched a lab-grown diamond line, featured in a Dubai style magazine
+        source_url: https://example.test/press/zayna-lab-grown
+      writes: casual
+  findings:
+  - id: f1
+    kind: observed
+    method: test_purchase
+    metric_key: tax_invoice_trn_shown
+    value_num: null
+    unit: null
+    text: The tax invoice for our test order did not show a TRN
+    source_url: https://evidence.paralax.test/zayna/f1
+    observed_at: '2026-10-31T09:00:00Z'
+  - id: f2
+    kind: measured
+    method: test_purchase
+    metric_key: refund_days
+    value_num: 21
+    unit: days
+    text: Refund for a returned test item took 21 days
+    source_url: https://evidence.paralax.test/zayna/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: f3
+    kind: estimate
+    method: listing_scrape
+    metric_key: online_orders_per_month
+    value_num: 40
+    unit: orders
+    text: Roughly 40 online orders a month, estimated from review and listing volume
+    source_url: https://evidence.paralax.test/zayna/f3
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: i1
+    kind: measured
+    method: test_purchase
+    metric_key: peer_median_refund_days
+    value_num: 6
+    unit: days
+    text: 'Median refund time across the 22 brands: 6 days; the fastest 5 brands refunded within 3 days'
+    source_url: https://evidence.paralax.test/industry-jewellery/i1
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 22
+    label: UAE online jewellery brands
+  offer:
+    text: Outsourced bookkeeping and VAT compliance for retail brands, with month-end close in 5 working days
+    allowlist:
+    - value: 5
+      unit: working days
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: 'Re: Zayna vs 22 UAE jewellery brands'
+  body: 'Hi Sara,
+
+
+    Zayna processes 40 online orders a month, and each refund took 21 days in our test. The fastest 5 brands refunded
+    within 3 days.
+
+
+    Worth a look at how they do it?
+
+
+    Harman
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-047
+  note: 'f3 is kind: estimate; it needs ''by our estimate'' in the same sentence.'

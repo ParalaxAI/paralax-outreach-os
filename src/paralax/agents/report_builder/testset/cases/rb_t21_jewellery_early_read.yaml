@@ -1,0 +1,104 @@
+id: rb_t21_jewellery_early_read
+industry: jewellery_accounting
+type: build_page
+rules:
+- RB-010
+- RB-027
+- RB-017
+- RB-008
+input:
+  target: auric
+  company_names:
+    auric: Auric Jewels
+  offer: accounting and VAT compliance
+  findings:
+  - company_id: auric
+    finding_id: f_auric
+    metric: first_human_reply_working_minutes
+    value: 630
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: b
+    finding_id: f_b
+    metric: first_human_reply_working_minutes
+    value: 95
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c
+    finding_id: f_c
+    metric: first_human_reply_working_minutes
+    value: 240
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: d
+    finding_id: f_d
+    metric: first_human_reply_working_minutes
+    value: 410
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: e
+    finding_id: f_e
+    metric: first_human_reply_working_minutes
+    value: 1200
+    censored: false
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: f
+    finding_id: f_f
+    metric: first_human_reply_working_minutes
+    value: '>2700'
+    censored: true
+    kind: measured
+    comparable: true
+    script: jewel_invoice_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: auric
+    finding_id: f_auric_jobs
+    metric: open_roles_finance
+    value: 2
+    kind: measured
+    interpretation_kind: hypothesis
+expected:
+  rank_display:
+    mode: count
+    better_count: 3
+    others: 5
+    n: 6
+    text: 3 of the other 5 brands replied faster
+    ordinal: null
+    percentile: null
+  industry_view_label: Early read (n = 6)
+  median_display: 8.7 working hours
+  top_group: null
+  headline_metric: first_human_reply_working_minutes
+  job_posts_in_headline: false
+  job_posts_ranked: false
+  headline:
+    must_include:
+    - Auric Jewels
+    - 10.5 working hours
+    example: Our request to Auric Jewels for a VAT invoice got its first reply after 10.5 working hours; the median across 6 UAE jewellery brands
+      was 8.7 working hours.
+hard_checks:
+- H-RB-RANK
+- H-RB-HEAD

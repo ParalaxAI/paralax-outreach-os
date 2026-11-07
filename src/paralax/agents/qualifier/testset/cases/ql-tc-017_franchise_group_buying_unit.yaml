@@ -1,0 +1,20 @@
+id: ql-tc-017
+title: A franchise group row is sized on all branches, gets a buying unit, and a group-level exact-role post makes it P1
+tags: [used_car_dealers, franchise, p1, edge]
+rules: [QL-014, QL-010, QL-015, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, problem: slow_reply}
+  company: {id: co-autonova, name: "AutoNova Pre-Owned", website: "https://autonova.example", phones: ["+97148853300", "+97165554321", "+97124445566", "+97142829000"], emirate: Dubai, branches: 4, group: true}
+  signals:
+    - {id: E1, signal_type: branch_count, value: 4, source_url: "https://autonova.example/locations", observed_at: "2026-11-08T13:00:00Z"}
+    - {id: E2, signal_type: listings_count, value: 520, source_url: "https://www.dubicars.com/dealers/autonova-fixture", observed_at: "2026-11-08T13:01:00Z"}
+    - {id: E3, signal_type: job_post, source_url: "https://www.linkedin.com/jobs/view/fixture-1010", published_at: 2026-10-29, observed_at: "2026-11-08T13:02:00Z", language: en, title: "Used Car Sales Coordinator (all branches)", excerpt: "manage online leads, reply to WhatsApp enquiries, book test drives", match_key: "company page: AutoNova"}
+    - {id: E4, signal_type: website_observation, source_url: "https://autonova.example/used", observed_at: "2026-11-08T13:03:00Z", excerpt: "enquiries via WhatsApp per branch; no instant reply"}
+expect:
+  scores:
+    size: {value: 3, evidence_include: [E1, E2]}   # 4 branches = very_big 4; 520 listings >= very_big 300
+    hard_intent: {value: 3, evidence: [E3]}
+    soft_intent: {value: 2, evidence: [E4]}
+  priority: 1
+  buying_unit_present: true

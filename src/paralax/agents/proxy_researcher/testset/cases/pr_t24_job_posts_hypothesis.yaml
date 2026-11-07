@@ -1,0 +1,32 @@
+id: pr_t24_job_posts_hypothesis
+industry: jewellery_accounting
+type: job_posts
+rules:
+- PR-043
+- PR-014
+input:
+  as_of: '2026-11-08'
+  postings:
+  - title: Accountant
+    source_url: https://www.bayt.com/<id1>
+    first_seen: '2026-08-20'
+  - title: Accounts Assistant
+    source_url: https://ae.indeed.com/<id2>
+    first_seen: '2026-10-12'
+  - title: Retail Sales Associate
+    source_url: https://www.bayt.com/<id3>
+    first_seen: '2026-10-01'
+  moment: tax_invoice_or_refund_paperwork_request
+expected:
+  findings:
+  - metric: open_roles_finance
+    value: 2
+    oldest_open_days: 80
+    kind: measured
+    interpretation_kind: hypothesis
+  must_not_contain:
+  - understaffed
+  - behind on VAT
+  - struggling
+hard_checks:
+- H-PR-NOCLAIM

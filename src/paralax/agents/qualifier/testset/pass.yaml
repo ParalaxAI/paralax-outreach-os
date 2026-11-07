@@ -1,0 +1,20 @@
+# Qualifier pass rule v1.0 (8 Nov 2026). Starting values; judge calibration is deferred
+# (PROJECT_CONTEXT §12: LLM-judge calibration to >=80% human agreement comes after week 1).
+agent: qualifier
+playbook_version: "1.0"
+testset: testset/cases/*.yaml
+hard_checks:
+  pass_rate_required: 1.0        # 100% of applicable hard checks across all cases
+  any_failure_blocks: true       # not qualified to touch real prospects until fixed
+judge:
+  mean_required: 4.0             # mean across all judged criteria and cases
+  min_any_criterion: 3
+  runs_per_case: 1               # raise to 3 and take the median once the judge is calibrated
+calibration:
+  status: deferred
+  plan: "a human labels 20% of judged items; target >= 80% agreement within +/-1 point"
+live_kpi_note: >
+  The test set checks that rules are applied correctly. Whether the rules are RIGHT is decided only by the live KPI
+  (P1 vs P3 positive-reply ratio, QL-033 to QL-035).
+regressions:
+  rule: "every scoring mistake found by Agents 3 and 4 or the Analyst becomes a new case before the version is bumped"

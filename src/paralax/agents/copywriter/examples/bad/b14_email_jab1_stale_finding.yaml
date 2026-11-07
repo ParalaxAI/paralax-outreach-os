@@ -1,0 +1,73 @@
+id: bad-14
+description: Builds the message on a stale finding.
+tags:
+- email
+- jab1
+- wave1
+- en
+- clinic
+- stale_finding
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Seaview Dental
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Hassan
+    title: Owner
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 1440
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 24 hours
+    source_url: https://evidence.paralax.test/seaview/f1
+    observed_at: '2026-05-14T10:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: Seaview vs 64 Dubai clinics
+  body: 'Hi Hassan,
+
+
+    We messaged 64 Dubai dental clinics as new patients and timed the replies, Seaview included.
+
+
+    Your result surprised us. Want me to send where Seaview ranks?
+
+
+    Ronit, Paralax
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-003
+  - CW-060
+  note: 'The only finding is from May 2026, beyond the 45-day window: the correct decision was escalate (only_stale_findings).'

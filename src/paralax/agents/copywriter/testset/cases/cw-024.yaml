@@ -1,0 +1,119 @@
+# One top-performer practice, usable without us; framing: loss (CW-014, CW-033, CW-040).
+id: cw-024
+tags:
+- email
+- jab3_insight
+- wave1
+- en
+- real_estate
+- framing_loss
+origin: seed
+input:
+  channel: email
+  step: jab3_insight
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Palm Keys Realty
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Priya
+    title: Head of Sales
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 840
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 14 hours
+    source_url: https://evidence.paralax.test/palm-keys/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  - id: i1
+    kind: measured
+    method: mystery_shop
+    metric_key: peer_fast_after_hours_count
+    value_num: 5
+    unit: brokerages
+    text: 5 of the 40 brokerages replied to the 9pm enquiry within 10 minutes; 4 of those 5 sent an instant first
+      reply asking budget and area
+    source_url: https://evidence.paralax.test/industry-brokers/i1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: email
+    step: jab1
+    text: 'Hi Priya,
+
+
+      We sent the same buyer enquiry to 40 Dubai brokerages at 9pm and timed the first reply. Palm Keys is in the
+      ranking.
+
+
+      Since you run the sales team, I thought you''d want to see it before anyone else. Want me to send where you
+      rank?
+
+
+      Ali, Paralax
+
+      Reply STOP to opt out.'
+    at: '2026-11-03T06:00:00Z'
+  - from: them
+    channel: email
+    step: null
+    text: Sure, send it over.
+    at: '2026-11-03T08:40:00Z'
+  - from: us
+    channel: email
+    step: jab2_report
+    text: 'Here it is, Priya: https://reports.paralax.test/palm-keys ...'
+    at: '2026-11-03T09:00:00Z'
+expect:
+  hard_checks:
+  - opt_out_line
+  - max_words
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - banned_phrases_absent
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - estimate_labelled
+  - max_one_question
+  - no_booking_ask
+  must_cite_findings:
+  - i1
+  must_not_contain:
+  - 30%
+  - Auto
+  - Harvard
+  decision: write
+rubric_focus:
+- specificity
+- role_relevance
+- evidence_use

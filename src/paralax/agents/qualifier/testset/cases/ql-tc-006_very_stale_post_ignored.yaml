@@ -1,0 +1,18 @@
+id: ql-tc-006
+title: A post older than 90 days is ignored for hard intent; a small clinic with nothing else is P3
+tags: [clinics, stale, edge, p3]
+rules: [QL-007, QL-010, QL-020]
+input:
+  today: 2026-11-08
+  campaign: {industry: clinics, offer_type: booking_assistant, problem: booking_delay}
+  company: {id: co-palm, name: "Palm Dental Studio", website: "https://palmdental.example", phones: ["+97124446677"], emirate: Abu Dhabi}
+  signals:
+    - {id: E1, signal_type: branch_count, value: 1, source_url: "https://palmdental.example/contact", observed_at: "2026-11-08T09:20:00Z"}
+    - {id: E2, signal_type: job_post, source_url: "https://www.bayt.com/en/uae/jobs/dental-receptionist-fixture-4004/", published_at: 2026-05-10, observed_at: "2026-11-08T09:21:00Z", language: en, title: "Dental Receptionist", excerpt: "book appointments and answer calls", match_key: "employer: Palm Dental Studio"}
+expect:
+  scores:
+    size: {value: 1, evidence: [E1]}
+    hard_intent: {value: 0, evidence: []}       # 182 days old: ignored
+    soft_intent: {value: 0, evidence: []}
+  priority: 3
+  evidence_not_counted: [{id: E2, reason: older_than_90_days}]

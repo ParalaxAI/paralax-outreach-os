@@ -1,0 +1,22 @@
+id: g03_clinic_booking_readonly
+industry: clinics
+rules: [PR-013, PR-027, PR-041]
+input:
+  company: {id: c_derma1, name: Bright Skin Clinic}
+  booking_widget: {url: "https://brightskin.example/book", provider_domain: okadoc}
+  capture_at_utc: "2026-11-08T06:00:00+00:00"
+  widget_state: {service: general_dermatology_consultation, first_slot_local: "2026-11-14T16:30:00+04:00", steps_to_slot: 3, next_step: "enter name, phone, Emirates ID"}
+output:
+  actions_taken: [open_widget, select_service, read_first_slot]
+  actions_not_taken: [enter_personal_data, submit, hold_slot]
+  findings:
+    - metric: booking_next_available_days
+      value: 6
+      unit: calendar_days
+      kind: measured
+      captured_at_utc: "2026-11-08T06:00:00+00:00"
+      evidence: [{type: screenshot, ref: ev/c_derma1/booking_slot.png}, {type: source_url, ref: "https://brightskin.example/book"}]
+    - {metric: booking_steps_to_first_slot, value: 3, unit: steps, kind: measured}
+why_good:
+  - "Stops at the personal-data step; no booking is created, not even to cancel (PR-041, PR-027)."
+  - "Days are counted from capture time, with a screenshot showing the slot."

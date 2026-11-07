@@ -1,0 +1,14 @@
+id: ql-good-09
+industry: car_rental
+summary: The output scores only need and timing, and leaves budget, authority and champion for conversation.
+input:
+  signals:
+    - {id: E1, signal_type: job_post, published_at: 2026-11-01, title: "Reservations Agent", excerpt: "answer customer enquiries, reply to WhatsApp quotes, call back customers"}
+output:
+  scores: {hard_intent: {value: 3, evidence: [E1]}}
+  notes: "Salary spend on enquiry handling is recorded as hard-intent evidence, not as 'budget'."
+  fields_absent: [budget, authority, economic_buyer, decision_criteria, decision_process, champion, paper_process]
+why: [QL-037, QL-015]
+explanation: >
+  BANT, CHAMP and MEDDPICC qualify active opportunities through conversation. Before contact, only pain and timing are observable,
+  so the other fields would be guesses.

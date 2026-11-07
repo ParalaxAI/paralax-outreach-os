@@ -1,0 +1,13 @@
+id: b07_jewellery_percent_from_tiny_n
+industry: jewellery_accounting
+rules_violated: [PR-035]
+input:
+  reviews_in_window: 9
+  invoice_complaints: 3
+output:
+  findings:
+    - {metric: theme_share, theme: invoice_or_receipt, value: 33, unit: percent, text: "A third of customers complain about invoices"}
+what_is_wrong:
+  - "n = 9 is far below the 30 needed for a theme share; '33%' implies a precision the data cannot carry (about ±33 points), and 'customers' generalises beyond reviewers (PR-035)."
+fixed:
+  - {metric: theme_mentions, theme: invoice_or_receipt, value: "3 of 9 reviews in the last 12 months", share_percent: null, kind: measured}

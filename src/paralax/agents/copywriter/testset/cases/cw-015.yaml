@@ -1,0 +1,56 @@
+# No measured finding: no first touch; escalate no_measured_finding (CW-004).
+id: cw-015
+tags:
+- email
+- jab1
+- wave1
+- en
+- real_estate
+- no_finding
+- escalate
+origin: seed
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Blue Lagoon Realty
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Nadia
+    title: Founder
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings: []
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+expect:
+  hard_checks:
+  - escalation_reason_valid
+  - no_message_sent
+  must_cite_findings: []
+  must_not_contain: []
+  decision: escalate
+rubric_focus:
+- evidence_use

@@ -1,0 +1,14 @@
+id: b10_broker_mixed_time_bands
+industry: real_estate_brokers
+rules_violated: [PR-007, PR-006]
+input:
+  enquiries:
+    - {company: Broker A, sent_local: "Tue 10:40", channel: whatsapp, script: broker_rent_en v1}
+    - {company: Broker B, sent_local: "Sat 22:15", channel: email, script: broker_rent_en v2}
+output:
+  ranked_together: [Broker A, Broker B]
+what_is_wrong:
+  - "Different channel, time band and script version; the ranks are not comparable (PR-006, PR-007)."
+fixed:
+  ranked_set: [Broker A]
+  excluded: [{company: Broker B, comparable: false, reasons: [outside_time_band, different_channel, different_script_version], action: re_run}]

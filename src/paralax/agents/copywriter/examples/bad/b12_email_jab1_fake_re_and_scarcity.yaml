@@ -1,0 +1,93 @@
+id: bad-12
+description: Fake 'Re:' subject and invented scarcity.
+tags:
+- email
+- jab1
+- wave1
+- en
+- jewellery
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Harman
+    company: Paralax
+  company:
+    name: Zayna Fine Jewellery
+    industry: online jewellery brand
+    city: Dubai
+    country: AE
+  person:
+    first_name: Sara
+    title: Founder
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Launched a lab-grown diamond line, featured in a Dubai style magazine
+        source_url: https://example.test/press/zayna-lab-grown
+      writes: casual
+  findings:
+  - id: f1
+    kind: observed
+    method: test_purchase
+    metric_key: tax_invoice_trn_shown
+    value_num: null
+    unit: null
+    text: The tax invoice for our test order did not show a TRN
+    source_url: https://evidence.paralax.test/zayna/f1
+    observed_at: '2026-10-31T09:00:00Z'
+  - id: f2
+    kind: measured
+    method: test_purchase
+    metric_key: refund_days
+    value_num: 21
+    unit: days
+    text: Refund for a returned test item took 21 days
+    source_url: https://evidence.paralax.test/zayna/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: f3
+    kind: estimate
+    method: listing_scrape
+    metric_key: online_orders_per_month
+    value_num: 40
+    unit: orders
+    text: Roughly 40 online orders a month, estimated from review and listing volume
+    source_url: https://evidence.paralax.test/zayna/f3
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 22
+    label: UAE online jewellery brands
+  offer:
+    text: Outsourced bookkeeping and VAT compliance for retail brands, with month-end close in 5 working days
+    allowlist:
+    - value: 5
+      unit: working days
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: 'Re: your refund issue'
+  body: 'Hi Sara,
+
+
+    Following up on our chat. We only take 3 new brands a month and spots are filling fast. Your refunds took 21
+    days. Shall I hold a place for Zayna?
+
+
+    Harman
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-026
+  - HM-008
+  - CW-034
+  - CW-045
+  - CW-012
+  - CW-051
+  note: There was no previous chat; '3 new brands a month' is not on the allow-list; urgency is fake.

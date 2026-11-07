@@ -1,0 +1,15 @@
+id: b03_dealer_short_human_called_auto
+industry: used_car_dealers
+rules_violated: [PR-018]
+input:
+  transcript:
+    - {dir: out, at_utc: "2026-11-03T06:00:00+00:00", text: "Hi, is the Camry 2021 still available? What's the price?"}
+    - {dir: in, at_utc: "2026-11-03T06:00:40+00:00", text: "Yes"}
+    - {dir: in, at_utc: "2026-11-03T06:03:10+00:00", text: "62k"}
+output:
+  reply_handler: auto_reply_only
+what_is_wrong:
+  - "Short replies are human; nothing canned or structured here; 'Yes' then '62k' after an uneven delay is a person typing (PR-018). This is the DubiCars misclassification."
+fixed:
+  reply_handler: human
+  first_human_reply_working_minutes: "within a minute"

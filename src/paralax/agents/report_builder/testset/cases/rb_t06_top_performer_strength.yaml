@@ -1,0 +1,187 @@
+id: rb_t06_top_performer_strength
+industry: used_car_dealers
+type: build_page
+rules:
+- RB-017
+- RB-020
+- RB-022
+input:
+  target: target
+  company_names:
+    target: Oasis Motors
+  findings:
+  - company_id: c02
+    finding_id: f_c02
+    metric: first_human_reply_working_minutes
+    value: 7
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c03
+    finding_id: f_c03
+    metric: first_human_reply_working_minutes
+    value: 11
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c04
+    finding_id: f_c04
+    metric: first_human_reply_working_minutes
+    value: 18
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c05
+    finding_id: f_c05
+    metric: first_human_reply_working_minutes
+    value: 26
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c06
+    finding_id: f_c06
+    metric: first_human_reply_working_minutes
+    value: 33
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c07
+    finding_id: f_c07
+    metric: first_human_reply_working_minutes
+    value: 47
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c08
+    finding_id: f_c08
+    metric: first_human_reply_working_minutes
+    value: 58
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c09
+    finding_id: f_c09
+    metric: first_human_reply_working_minutes
+    value: 79
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c10
+    finding_id: f_c10
+    metric: first_human_reply_working_minutes
+    value: 120
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c11
+    finding_id: f_c11
+    metric: first_human_reply_working_minutes
+    value: 190
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c12
+    finding_id: f_c12
+    metric: first_human_reply_working_minutes
+    value: 260
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c13
+    finding_id: f_c13
+    metric: first_human_reply_working_minutes
+    value: 420
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c14
+    finding_id: f_c14
+    metric: first_human_reply_working_minutes
+    value: 700
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c15
+    finding_id: f_c15
+    metric: first_human_reply_working_minutes
+    value: '>3600'
+    censored: true
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: target
+    finding_id: f_target
+    metric: first_human_reply_working_minutes
+    value: 2
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+expected:
+  rank_display:
+    mode: ordinal
+    rank: 1
+    joint: false
+    n: 15
+    band: fastest quarter
+    text: rank 1 of 15 (fastest quarter)
+  headline:
+    must_include:
+    - Oasis Motors
+    - 2 working minutes
+    - '15'
+    tone: recognises strength
+    example: Our buyer enquiry to Oasis Motors got a human reply in 2 working minutes, the fastest of 15 UAE dealers we enquired with.
+  cost_section:
+    mode: no_gap
+    estimate_present: false
+    text_contains_any:
+    - no gap
+    - ahead of
+hard_checks:
+- H-RB-RANK
+- H-RB-HEAD
+- H-RB-EST

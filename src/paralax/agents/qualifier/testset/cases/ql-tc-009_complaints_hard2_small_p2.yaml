@@ -1,0 +1,20 @@
+id: ql-tc-009
+title: A single clinic with 4 recent booking complaints has hard 2 (an SOP complaint signal), so small + hard = P2
+tags: [clinics, complaints, p2]
+rules: [QL-017, QL-021, QL-023]
+input:
+  today: 2026-11-08
+  campaign: {industry: clinics, offer_type: booking_assistant, problem: booking_delay}
+  company: {id: co-lotus, name: "Lotus Skin Clinic", website: "https://lotusskin.example", phones: ["+97143391300"], emirate: Dubai}
+  signals:
+    - {id: E1, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-lotus", published_at: 2026-10-28, observed_at: "2026-11-08T10:10:00Z", language: en, excerpt: "phone always busy, could not get an appointment", via: places_place_details_api}
+    - {id: E2, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-lotus", published_at: 2026-10-05, observed_at: "2026-11-08T10:10:00Z", language: en, excerpt: "no one picks up, gave up", via: places_place_details_api}
+    - {id: E3, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-lotus", published_at: 2026-09-14, observed_at: "2026-11-08T10:10:00Z", language: ar, excerpt: "التلفون مشغول دائما وما حد يرد", via: places_place_details_api}
+    - {id: E4, signal_type: review, source_url: "https://maps.google.com/?cid=fixture-lotus", published_at: 2026-08-30, observed_at: "2026-11-08T10:10:00Z", language: en, excerpt: "never confirmed my booking", via: places_place_details_api}
+    - {id: E5, signal_type: branch_count, value: 1, source_url: "https://lotusskin.example/contact", observed_at: "2026-11-08T10:12:00Z"}
+expect:
+  scores:
+    size: {value: 1, evidence: [E5]}
+    hard_intent: {value: 2, evidence: [E1, E2, E3, E4]}    # 4 >= 3 within 90 days (E4 is 70 days old)
+    soft_intent: {value: 2, evidence_include_any: [E1, E2, E3, E4]}
+  priority: 2

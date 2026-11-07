@@ -1,0 +1,94 @@
+id: good-03
+description: Email jab 1 to a dealer owner with one justified hook.
+tags:
+- email
+- jab1
+- wave1
+- en
+- used_car
+- hook
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Gulf Wheels Auto
+    industry: used-car dealer
+    city: Sharjah
+    country: AE
+  person:
+    first_name: Omar
+    title: Owner
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Posted on LinkedIn about opening a second showroom in Industrial Area 4
+        source_url: https://example.test/linkedin/omar-second-showroom
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 310
+    unit: minutes
+    text: First human reply after 5 hours 10 minutes
+    source_url: https://evidence.paralax.test/gulf-wheels/f1
+    observed_at: '2026-11-03T11:00:00Z'
+  - id: f2
+    kind: measured
+    method: mystery_shop
+    metric_key: arabic_enquiry_replied_24h
+    value_num: 0
+    unit: replies
+    text: An Arabic-language buyer enquiry got no reply within 24 hours
+    source_url: https://evidence.paralax.test/gulf-wheels/f2
+    observed_at: '2026-11-04T08:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: Gulf Wheels vs 115 UAE dealers
+  body: 'Hi Omar,
+
+
+    We enquired as buyers at 115 used-car dealers across the UAE, Gulf Wheels included. Saw your post about the
+    second showroom; more stock usually means more enquiries, which is exactly what we tested.
+
+
+    Your result surprised us. Want me to send where Gulf Wheels ranks?
+
+
+    Ali, Paralax
+
+    Reply STOP to opt out.'
+why:
+  satisfies:
+  - CW-005
+  - CW-026
+  - CW-029
+  - CW-019
+  - CW-020
+  - CW-021
+  - CW-022
+  - CW-023
+  - CW-024
+  - CW-025
+  - CW-027
+  - CW-052

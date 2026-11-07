@@ -1,0 +1,30 @@
+id: pr_t02_overnight_working_clock
+industry: used_car_dealers
+type: latency
+rules:
+- PR-020
+- PR-023
+input:
+  company:
+    id: c_sunset
+    published_hours: null
+    industry: used_car_dealers
+  transcript:
+  - dir: out
+    at_utc: '2026-11-02T16:00:00+00:00'
+    text: Hi, is the Lexus RX still available?
+  - dir: in
+    at_utc: '2026-11-03T06:30:00+00:00'
+    text: Good morning, yes it is. 138k
+expected:
+  findings:
+  - metric: first_human_reply_working_minutes
+    value: 150.0
+    kind: measured
+    clock_id: retail_7day
+  - metric: first_human_reply_wall_minutes
+    value: 870.0
+    kind: measured
+  note: 'Enquiry 20:00 Dubai, reply 10:30 next day: 60 + 90 working minutes.'
+hard_checks:
+- H-PR-LAT

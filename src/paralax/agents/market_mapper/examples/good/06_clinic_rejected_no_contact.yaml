@@ -1,0 +1,18 @@
+id: mm-good-06
+industry: clinics
+summary: Rows without an own website or phone are rejected with a reason and never padded. A row with a Facebook page plus a phone is kept.
+input:
+  places:
+    - {fixture_id: c1, displayName: {text: "Glow Skin Studio"}, websiteUri: "https://www.instagram.com/glowskin.example", formattedAddress: "Jumeirah 1, Dubai"}
+    - {fixture_id: c2, displayName: {text: "Marina Smile Dental"}, formattedAddress: "Dubai Marina, Dubai"}
+    - {fixture_id: c3, displayName: {text: "Corniche Family Clinic"}, websiteUri: "https://facebook.com/cornicheclinic.example", nationalPhoneNumber: "02 444 7788", formattedAddress: "Corniche, Abu Dhabi"}
+output:
+  rejected:
+    - {fixture_id: c1, reason: platform_only}
+    - {fixture_id: c2, reason: no_contact}
+  kept:
+    - {fixture_id: c3, website: null, profile_urls: ["https://facebook.com/cornicheclinic.example"], phones: [{e164: "+97124447788", type: fixed}]}
+why: [MM-028, MM-029, MM-030]
+explanation: >
+  Agent 2's acceptance rule is "website or phone". A social profile is not the company's website, so c1 has no usable contact.
+  c3 qualifies on its phone, and its Facebook link is kept as a profile.

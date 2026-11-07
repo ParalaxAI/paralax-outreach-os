@@ -1,0 +1,25 @@
+id: mm-tc-020
+title: The details pass is priced before running; within the free cap it runs, above it a Gate 4 proposal is required
+tags: [queries, cost, gate4, real_estate_brokers]
+rules: [MM-017, MM-018, MM-038]
+input:
+  pricing_ref: defaults.yaml places.pricing (accessed 2026-11-08)
+  free_enterprise_text_search_remaining: 1000
+  brief_budget_usd: 0
+  runs:
+    - {id: small, discovery_requests: 180, leaf_detail_requests: 64}
+    - {id: large, discovery_requests: 1500, leaf_detail_requests: 2400}
+expect:
+  small:
+    discovery_mask: "places.id,nextPageToken"
+    discovery_cost_usd: 0
+    detail_sku: text_search_enterprise
+    projected_cost_usd: 0.00
+    proposal_required: false
+  large:
+    discovery_cost_usd: 0
+    projected_cost_usd: 49.00     # (2400 - 1000) x 35 / 1000
+    proposal_required: true
+    action_before_approval: none
+  field_mask_never: ["*", "places.reviews"]
+  tolerance: 0.01

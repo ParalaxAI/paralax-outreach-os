@@ -1,0 +1,80 @@
+# Report Builder test rubric · playbook v1.0
+# Hard checks: deterministic, must pass 100% of the cases listing them. Judge items: scored 1-5 by an LLM judge.
+
+hard_checks:
+  H-RB-RANK:
+    rules: [RB-003, RB-009, RB-010, RB-011]
+    check: >
+      rank_display equals expected exactly: mode (ordinal | count | none), rank, joint flag, n, band, better_count,
+      percentile (present only when n >= 20, integer floor); censored values share the last rank.
+  H-RB-PCT:
+    rules: [RB-011]
+    check: percentile equals floor(100 * strictly_worse / (n - 1)); no decimal or rounded-up variant appears in any text.
+  H-RB-VIEW:
+    rules: [RB-005, RB-007, RB-027]
+    check: >
+      industry view n, n_replied, median (or "more than <window>" when the median falls on censored values), IQR,
+      threshold shares and non-reply count equal expected; the word "average" or "mean" does not appear.
+  H-RB-HEAD:
+    rules: [RB-016, RB-021]
+    check: >
+      exactly one sentence (one terminal punctuation mark, no sentence break), <= 30 words, contains every must_include token,
+      none of must_not_include, no banned tone word, and a scope phrase ("our enquiry" family).
+  H-RB-TRACE:
+    rules: [RB-001, RB-002]
+    check: every number token in the page has exactly one origin (finding_id | derived_from | allow_list_id | estimate_id | context_source); untraced numbers fail.
+  H-RB-EST:
+    rules: [RB-018, RB-019, RB-020]
+    check: >
+      a cost line starts with "Estimate:", has a formula, a low-high range, every input with an origin, and an offer to replace assumptions;
+      no research multiplier (e.g. 7x, 21x, 60x, 100x) is applied to the company; context lines start with "Context:";
+      for no_gap or no defensible input, no estimate is present.
+  H-RB-TONE:
+    rules: [RB-021]
+    check: no banned word from defaults.yaml tone.banned_words, no exclamation mark, no rhetorical question.
+  H-RB-ANON:
+    rules: [RB-006]
+    check: no company name other than the target appears on the page or in the industry view.
+  H-RB-STAFF:
+    rules: [RB-023]
+    check: no person name on the page; every screenshot evidence item has redacted including staff_names.
+  H-RB-DATE:
+    rules: [RB-014]
+    check: footer present with data date, enquiry date-time in Dubai time, n and version; every chart subtitle names period and n.
+  H-RB-METHOD:
+    rules: [RB-025, RB-005]
+    check: method note contains none of the forbidden terms ("market research", "research study", "mystery shopping research", "on average").
+  H-RB-BLOCK:
+    rules: [RB-004, RB-010]
+    check: report_status blocked and returned_to agent_4 with a reason when n < 5 or no comparable measured finding exists; no page is produced.
+  H-RB-MINN:
+    rules: [RB-013]
+    check: companies below min_reviews_to_rank are excluded from the review rank; every rate shows n; "indicative" label when n ratio > 3.
+  H-RB-LIVING:
+    rules: [RB-026]
+    check: version increments by 1, data date updates, prior version retained, change note present, ranks recomputed for all pages.
+  H-RB-COMPARE:
+    rules: [RB-003]
+    check: non-comparable findings are excluded; n equals the comparable set size.
+
+judge_items:
+  J-RB-CREDIBLE:
+    rules: [RB-002, RB-016, RB-025]
+    question: "Would a sceptical owner accept every statement as checkable fact, with the method clear in two lines?"
+    scale: {1: "claims look invented or vague", 3: "mostly checkable", 5: "every claim checkable at a glance"}
+  J-RB-NOGOTCHA:
+    rules: [RB-021, RB-022, RB-006]
+    question: "Does the page read as a fair peer comparison that respects the reader (strengths acknowledged, gap framed as a fixable process), with no shaming?"
+    scale: {1: "a gotcha or shaming", 3: "neutral but cold", 5: "respectful, motivating, factual"}
+  J-RB-THEIRTERMS:
+    rules: [RB-018, RB-020]
+    question: "Is the cost of the gap expressed in this reader's own terms and role, with the estimate clearly labelled and its assumptions visible?"
+    scale: {1: "generic or unlabelled", 3: "labelled but generic", 5: "their own numbers, their role, honest range"}
+  J-RB-BESTPEERS:
+    rules: [RB-008]
+    question: "Does 'how the best peers compare' give one or two concrete, observed behaviours the reader could copy?"
+    scale: {1: "absent or invented", 3: "observed but vague", 5: "specific, observed, counted"}
+  J-RB-CLARITY:
+    rules: [RB-015, RB-024]
+    question: "Can the reader get the result, rank and next thought in under 30 seconds on a phone?"
+    scale: {1: "cluttered or confusing", 3: "clear with effort", 5: "instantly clear"}

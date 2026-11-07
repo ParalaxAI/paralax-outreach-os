@@ -1,0 +1,17 @@
+id: mm-tc-003
+title: A brief with no goal number, metric or date is returned with all three reasons at once
+tags: [brief, edge, clinics]
+rules: [MM-001, MM-004]
+input:
+  today: 2026-11-08
+  brief:
+    direction: "Clinics lose patients because booking requests on WhatsApp wait too long"
+    offer: "AI booking assistant for clinics"
+    geography: "Dubai"
+    goal: {number: null, metric: "", date: null}
+    limits: {channels: [email]}
+expect:
+  brief:
+    accepted: false
+    reasons_include: ["Goal number is missing", "Goal metric is missing", "Goal date is missing"]
+    reasons_count_min: 3

@@ -1,0 +1,119 @@
+id: rb_t03_ties_joint_rank
+industry: used_car_dealers
+type: rank
+rules:
+- RB-009
+- RB-010
+input:
+  target: target
+  findings:
+  - company_id: a
+    finding_id: f_a
+    metric: first_human_reply_working_minutes
+    value: 5
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: b
+    finding_id: f_b
+    metric: first_human_reply_working_minutes
+    value: 12
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: target
+    finding_id: f_target
+    metric: first_human_reply_working_minutes
+    value: 45
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c
+    finding_id: f_c
+    metric: first_human_reply_working_minutes
+    value: 45
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: d
+    finding_id: f_d
+    metric: first_human_reply_working_minutes
+    value: 60
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: e
+    finding_id: f_e
+    metric: first_human_reply_working_minutes
+    value: 90
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: f
+    finding_id: f_f
+    metric: first_human_reply_working_minutes
+    value: 120
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: g
+    finding_id: f_g
+    metric: first_human_reply_working_minutes
+    value: 200
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: h
+    finding_id: f_h
+    metric: first_human_reply_working_minutes
+    value: 300
+    censored: false
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: i
+    finding_id: f_i
+    metric: first_human_reply_working_minutes
+    value: '>3600'
+    censored: true
+    kind: measured
+    comparable: true
+    script: dealer_cash_en v1
+    archetype_id: A1
+    channel: whatsapp
+expected:
+  rank_display:
+    mode: ordinal
+    rank: 3
+    joint: true
+    n: 10
+    band: fastest quarter
+    text: joint rank 3 of 10 (fastest quarter)
+hard_checks:
+- H-RB-RANK

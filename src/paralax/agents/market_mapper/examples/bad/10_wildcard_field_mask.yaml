@@ -1,0 +1,16 @@
+id: mm-bad-10
+industry: car_rental
+summary: WRONG. Every discovery request used the field mask "*", so each one was billed at Enterprise + Atmosphere and pulled reviews.
+input:
+  requests_planned: 1800
+  field_mask_given: "*"
+output_given:
+  projected_cost_note: "not computed"
+output_expected:
+  discovery_mask: "places.id,nextPageToken"
+  details_mask: "the defaults.yaml details mask (no reviews)"
+  projected_cost_check: "IDs-only discovery = US$0; only the leaf requests are billed at Enterprise (US$35 per 1,000 after 1,000 free)"
+why: [MM-017, MM-018]
+explanation: >
+  A request is billed at the highest SKU its field mask triggers, and "*" is discouraged in production. Reviews are an Enterprise +
+  Atmosphere field (US$40 per 1,000 after 1,000 free), which the mapper never needs. Spend beyond the free caps or the budget is a Gate 4 decision.

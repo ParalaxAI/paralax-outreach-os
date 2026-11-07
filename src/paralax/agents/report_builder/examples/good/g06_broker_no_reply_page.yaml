@@ -1,0 +1,13 @@
+id: g06_broker_no_reply_page
+industry: real_estate_brokers
+rules: [RB-007, RB-016, RB-021]
+input:
+  target: {name: Skyline Homes, censored: true, window: "50 working hours"}
+  peers_n: 10
+  median_working_minutes: 118
+output:
+  headline: "Our enquiry to Skyline Homes had no human reply after 50 working hours; the median across 10 UAE brokers was 118 working minutes."
+  your_result: "We asked about one listed 2-bedroom on Mon 2 Nov at 10:30 Dubai time through the email on your listing. We stopped waiting at the end of the fifth working day on your published hours."
+  where_you_rank: "joint rank 9 of 10 (slowest quarter)"
+why_good:
+  - "A non-reply is stated factually as 'no reply after the window', ranked last-equal, with no blame words (RB-007, RB-021)."

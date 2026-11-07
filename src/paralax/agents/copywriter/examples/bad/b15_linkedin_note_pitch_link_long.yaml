@@ -1,0 +1,69 @@
+id: bad-15
+description: Connection note with a pitch, a link, no opt-out and over the limit.
+tags:
+- linkedin_note
+- jab1
+- wave1
+- en
+- real_estate
+input:
+  channel: linkedin_note
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Palm Keys Realty
+    industry: real estate brokerage
+    city: Dubai
+    country: AE
+  person:
+    first_name: Faisal
+    title: Managing Director
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Shared a post about Palm Keys' Q3 off-plan sales
+        source_url: https://example.test/linkedin/faisal-q3
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 840
+    unit: minutes
+    text: First reply to a 9pm buyer enquiry after 14 hours
+    source_url: https://evidence.paralax.test/palm-keys/f1
+    observed_at: '2026-10-30T18:00:00Z'
+  peers:
+    count: 40
+    label: Dubai real estate brokerages
+  offer:
+    text: 'Lead-response agent for brokerages: answers portal and WhatsApp enquiries in under 2 minutes, day and
+      night. Clients see 30% more viewings.'
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+output:
+  subject: null
+  body: 'Hi Faisal, we help Dubai brokerages answer every portal and WhatsApp lead in under 2 minutes with our AI
+    agent. Palm Keys took 14 hours in our test! See the full benchmark here: https://reports.paralax.test/palm-keys
+    and book a call.'
+why:
+  violates:
+  - CW-054
+  - CW-021
+  - CW-022
+  - CW-024
+  - CW-012
+  - CW-019
+  note: A note is for connecting, not pitching; the result is revealed; no opt-out line.

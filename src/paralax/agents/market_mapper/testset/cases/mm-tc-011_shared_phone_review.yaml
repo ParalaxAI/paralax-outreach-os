@@ -1,0 +1,13 @@
+id: mm-tc-011
+title: Two clinics share a business-centre phone with conflicting domains, so they go to review and are not merged
+tags: [dedupe, edge, clinics]
+rules: [MM-023, MM-024, MM-027]
+input:
+  places:
+    - {fixture_id: s1, id: ChIJ-fx-s1, displayName: {text: "BrightPath Physiotherapy"}, internationalPhoneNumber: "+971 4 339 1111", websiteUri: "https://brightpath.example", formattedAddress: "Bay Square 3, Business Bay, Dubai - United Arab Emirates", location: {latitude: 25.1870, longitude: 55.2790}, primaryType: physiotherapist, businessStatus: OPERATIONAL}
+    - {fixture_id: s2, id: ChIJ-fx-s2, displayName: {text: "Lumen Dermatology"}, internationalPhoneNumber: "+971 4 339 1111", websiteUri: "https://lumenderm.example", formattedAddress: "Bay Square 3, Business Bay, Dubai - United Arab Emirates", location: {latitude: 25.1871, longitude: 55.2791}, primaryType: skin_care_clinic, businessStatus: OPERATIONAL}
+expect:
+  dedupe:
+    groups: []
+    review: [[s1, s2]]
+  rows: {count: 2}

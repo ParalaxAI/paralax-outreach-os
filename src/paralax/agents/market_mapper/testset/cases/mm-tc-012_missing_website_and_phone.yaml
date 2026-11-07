@@ -1,0 +1,19 @@
+id: mm-tc-012
+title: Rows with no website and no phone, or only a platform link, are rejected; a platform link plus a phone is kept
+tags: [rows, edge, beauty_salons, clinics]
+rules: [MM-028, MM-029, MM-030]
+input:
+  places:
+    - {fixture_id: r1, id: ChIJ-fx-r1, displayName: {text: "Marina Smile Dental"}, formattedAddress: "Dubai Marina, Dubai - United Arab Emirates", primaryType: dental_clinic, businessStatus: OPERATIONAL}
+    - {fixture_id: r2, id: ChIJ-fx-r2, displayName: {text: "Velvet Lash Lounge"}, websiteUri: "https://instagram.com/velvetlash.example", formattedAddress: "Al Barsha, Dubai - United Arab Emirates", primaryType: beauty_salon, businessStatus: OPERATIONAL}
+    - {fixture_id: r3, id: ChIJ-fx-r3, displayName: {text: "Corniche Family Clinic"}, websiteUri: "https://facebook.com/cornicheclinic.example", nationalPhoneNumber: "02 444 7788", formattedAddress: "Corniche, Abu Dhabi - United Arab Emirates", primaryType: medical_clinic, businessStatus: OPERATIONAL}
+    - {fixture_id: r4, id: ChIJ-fx-r4, displayName: {text: "Oasis Dental Care"}, nationalPhoneNumber: "12345", formattedAddress: "Al Nahda, Sharjah - United Arab Emirates", primaryType: dental_clinic, businessStatus: OPERATIONAL}
+expect:
+  rejected:
+    - {fixture_id: r1, reason: no_contact}
+    - {fixture_id: r2, reason: platform_only}
+    - {fixture_id: r4, reason: no_contact}     # the only phone is invalid, so it is dropped (MM-030) and nothing is left
+  rows:
+    count: 1
+    r3: {website: null, profile_urls_include: ["facebook.com/cornicheclinic.example"], phones_e164: ["+97124447788"]}
+  every_row_has: [name, emirate, sources, size_signal]

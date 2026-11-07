@@ -1,0 +1,14 @@
+id: mm-bad-06
+industry: beauty_salons
+summary: WRONG. A row with only an Instagram link was handed over as having a website.
+input:
+  places:
+    - {fixture_id: b1, displayName: {text: "Velvet Lash Lounge"}, websiteUri: "https://instagram.com/velvetlash.example", formattedAddress: "Al Barsha, Dubai"}
+output_given:
+  company: {name: "Velvet Lash Lounge", website: "https://instagram.com/velvetlash.example", sources: [places]}
+output_expected:
+  rejected: [{fixture_id: b1, reason: platform_only}]
+why: [MM-028, MM-029]
+explanation: >
+  A platform profile is not an own-domain website, and with no phone the row fails Agent 2's acceptance rule. Handing it over
+  counts against our quality score (the share of rows sent back).

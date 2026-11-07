@@ -1,0 +1,20 @@
+id: mm-good-07
+industry: real_estate_brokers
+summary: Coverage is measured on a random sample from an independently built broker list, with a Wilson interval and every miss checked by hand.
+input:
+  list_size: 410
+  second_source: {name: "broker directory compiled from a regulator listing (non-Google)", sample_size: 40, draw: simple_random}
+  matched_initial: 32
+  unmatched_review:
+    - {name: "Bayside Homes Real Estate", status: matching_error, fix: "listed as 'Bay Side Homes', same phone"}
+    - {name: "Al Waha Properties", status: matching_error, fix: "branch of group row 'Waha Group'"}
+    - {name: "6 others", status: truly_missing, pattern: "JLT and Business Bay towers; no real_estate_agency type on Places"}
+output:
+  coverage: {matched: 34, sample: 40, point: 0.85, ci95: [0.709, 0.929], target: 0.90, target_met: false}
+  next_round:
+    - "keyword queries 'property broker' and 'وسيط عقاري' in the JLT and Business Bay tiles"
+    - "a fresh random sample next round"
+why: [MM-033, MM-034, MM-036, MM-037]
+explanation: >
+  This is the SOP KPI measured as two-source capture-recapture. The second source is built differently from Google Maps, so the
+  independence assumption is more plausible. Two misses were matching errors, and fixing them first stops coverage being understated.

@@ -1,0 +1,13 @@
+id: g08_jewellery_small_review_sample
+industry: jewellery_accounting
+rules: [PR-035, PR-037]
+input:
+  company: {id: c_auric, name: Auric Jewels}
+  scrape: {adapter: outscraper, window: "2025-11-08..2026-11-08", reviews_in_window: 11, with_owner_response: 2}
+  coded_aspects: {invoice_or_receipt_negative: 3, refund_or_exchange_negative: 2, product_quality_positive: 7}
+output:
+  findings:
+    - {metric: owner_response, value: "2 of 11", rate: null, n: 11, rankable: false, kind: measured}
+    - {metric: theme_mentions, theme: invoice_or_receipt, polarity: negative, value: "3 of 11", share_percent: null, kind: measured}
+why_good:
+  - "n = 11 is below the rate and theme-share thresholds, so only counts are reported and the company is not ranked on reviews (PR-035)."

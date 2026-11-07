@@ -1,0 +1,21 @@
+id: mm-bad-02
+industry: real_estate_brokers
+summary: WRONG. An industry name was accepted as the direction, and the mapper then invented its own problem.
+input:
+  brief:
+    direction: "Real estate brokers in UAE"
+    offer: "Lead-response AI"
+    geography: UAE
+    goal: {number: 8, metric: "meetings booked", date: 2027-01-31}
+    limits: {channels: [email, linkedin]}
+output_given:
+  brief: {accepted: true}
+  problem_restated: "Brokers waste time on bad leads"   # invented by the agent
+output_expected:
+  brief:
+    accepted: false
+    reasons_include: ["Direction is too short", "Direction does not name a problem"]
+why: [MM-002, MM-005]
+explanation: >
+  "Real estate brokers in UAE" is a market, not a problem a buyer pays to fix. Making up a problem bypasses the founder's
+  approval of the brief (approval #1).

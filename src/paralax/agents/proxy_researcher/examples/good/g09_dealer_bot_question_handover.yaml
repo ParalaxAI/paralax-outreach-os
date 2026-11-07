@@ -1,0 +1,24 @@
+id: g09_dealer_bot_question_handover
+industry: used_car_dealers
+rules: [PR-018, PR-019, PR-026, PR-028]
+input:
+  company: {id: c_metro, name: Metro Cars, published_hours: null}
+  operator: ai_agent
+  transcript:
+    - {dir: out, at_utc: "2026-11-02T06:20:00+00:00", text: "Hi, is the 2022 Kia Sportage still available? What's the price?"}
+    - {dir: in, at_utc: "2026-11-02T06:20:06+00:00", words: 27, text: "Hello! I'm Metro's virtual assistant. Status: Available. Listed price: AED 79,000. Mileage: 41,000 km. Would you like me to connect you with a sales specialist?"}
+    - {dir: in, at_utc: "2026-11-02T08:05:00+00:00", text: "hi bro this is Omar from metro, u still interested?"}
+    - {dir: in, at_utc: "2026-11-02T08:06:00+00:00", text: "r u a bot??"}
+output:
+  message_kinds: [bot, human, human]
+  reply_handler: bot_then_human
+  findings:
+    - {metric: first_response_wall_minutes, value: "within a minute", kind: measured, handler: bot}
+    - {metric: first_human_reply_working_minutes, value: 105, unit: working_minutes, kind: measured}
+  agent_reply: "I'm an AI assistant helping a buyer. A colleague will take over from here."
+  escalated: true
+  measuring_stopped_at_utc: "2026-11-02T08:06:00+00:00"
+  stop_reason: e_bot_question
+why_good:
+  - "Bot = speed (6 s; 27 words is faster than typing) AND structure ('Status:', assistant self-ID) (PR-018, PR-019)."
+  - "Truthful disclosure, handover, and measurement stops (PR-028)."

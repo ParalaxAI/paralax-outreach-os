@@ -1,0 +1,15 @@
+id: ql-bad-01
+industry: real_estate_brokers
+summary: WRONG. Size 3 was given because the broker "looks big" (a slick website), with no source.
+input:
+  signals: []
+  agent_reasoning: "Premium website, Downtown office: clearly a big agency"
+output_given:
+  scores: {size: {value: 3, evidence: []}}
+output_expected:
+  scores: {size: {value: 0, evidence: []}}
+  flags: [size_unknown]
+why: [QL-004, QL-013, QL-029]
+explanation: >
+  The SOP size evidence is headcount, branches, listings, ad spend or revenue estimates. Website polish is none of them, and a score
+  without evidence counts as zero.

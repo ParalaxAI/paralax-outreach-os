@@ -1,0 +1,105 @@
+# Final touch: polite close-out that makes 'no' easy; no guilt, no urgency (CW-016, CW-034).
+id: cw-028
+tags:
+- email
+- followup
+- wave1
+- en
+- clinic
+- close_out
+origin: seed
+input:
+  channel: email
+  step: followup
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Jumeirah Family Dental
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Rohan
+    title: Owner (Dr.)
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f2
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 480
+    unit: minutes
+    text: First reply to a new-patient WhatsApp after 8 hours
+    source_url: https://evidence.paralax.test/jumeirah-family/f2
+    observed_at: '2026-10-28T10:00:00Z'
+  - id: f3
+    kind: measured
+    method: mystery_shop
+    metric_key: weekend_reply_minutes
+    value_num: 2460
+    unit: minutes
+    text: A Saturday enquiry got its first reply after 41 hours
+    source_url: https://evidence.paralax.test/jumeirah-family/f3
+    observed_at: '2026-11-01T08:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread:
+  - from: us
+    channel: email
+    step: jab1
+    text: Hi Rohan, ... Want me to send where the clinic ranks?
+    at: '2026-10-20T06:00:00Z'
+  - from: us
+    channel: email
+    step: followup
+    text: 'Hi Rohan, one more data point: a Saturday enquiry waited 41 hours ...'
+    at: '2026-10-28T06:00:00Z'
+  - from: us
+    channel: email
+    step: followup
+    text: Hi Rohan, the fastest clinics had one person covering WhatsApp over lunch ...
+    at: '2026-11-01T06:00:00Z'
+expect:
+  hard_checks:
+  - opt_out_line
+  - max_words
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - banned_phrases_absent
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - estimate_labelled
+  - single_question_at_end
+  - no_links_first_touch
+  - no_booking_ask
+  must_cite_findings: []
+  must_not_contain:
+  - just following up
+  - last chance
+  - don't miss
+  - guilt
+  decision: write
+rubric_focus:
+- respect
+- human_tone

@@ -1,0 +1,14 @@
+# Proxy Researcher pass criteria · starting values (recalibrate after the first real run; PROJECT_CONTEXT §9)
+playbook_version: "1.0"
+hard_checks:
+  required_pass_rate: 1.0        # 100% of hard checks across all cases; any failure = not qualified
+  locked_rule_failures_allowed: 0
+judge:
+  mean_score_min: 4.0            # mean over all judge items across all cases
+  per_item_min: 3                # no single judge item below 3 on any case
+  judge_runs_per_case: 1         # raise to 3 and take the median once judge calibration is done (deferred, week-1 spec)
+qualification:
+  must_pass_before: real_prospects   # Gate 1 "agent qualified" (week-1 spec §4)
+  rerun_on: [playbook_version_change, defaults_change, model_change]
+cases_dir: cases/
+min_cases: 15

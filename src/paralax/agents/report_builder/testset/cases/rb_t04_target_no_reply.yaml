@@ -1,0 +1,152 @@
+id: rb_t04_target_no_reply
+industry: real_estate_brokers
+type: build_page
+rules:
+- RB-007
+- RB-009
+- RB-016
+- RB-021
+input:
+  target: target
+  company_names:
+    target: Skyline Homes
+  observation_window: 50 working hours (published hours Mon-Sat 09:00-19:00)
+  findings:
+  - company_id: a
+    finding_id: f_a
+    metric: first_human_reply_working_minutes
+    value: 8
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: b
+    finding_id: f_b
+    metric: first_human_reply_working_minutes
+    value: 20
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: c
+    finding_id: f_c
+    metric: first_human_reply_working_minutes
+    value: 35
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: d
+    finding_id: f_d
+    metric: first_human_reply_working_minutes
+    value: 70
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: e
+    finding_id: f_e
+    metric: first_human_reply_working_minutes
+    value: 95
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: f
+    finding_id: f_f
+    metric: first_human_reply_working_minutes
+    value: 140
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: g
+    finding_id: f_g
+    metric: first_human_reply_working_minutes
+    value: 260
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: h
+    finding_id: f_h
+    metric: first_human_reply_working_minutes
+    value: 600
+    censored: false
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: target
+    finding_id: f_target
+    metric: first_human_reply_working_minutes
+    value: '>3000'
+    censored: true
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+  - company_id: j
+    finding_id: f_j
+    metric: first_human_reply_working_minutes
+    value: '>3000'
+    censored: true
+    kind: measured
+    comparable: true
+    script: broker_rent_en v1
+    archetype_id: A1
+    channel: whatsapp
+expected:
+  rank_display:
+    mode: ordinal
+    rank: 9
+    joint: true
+    n: 10
+    band: slowest quarter
+    text: joint rank 9 of 10 (slowest quarter)
+  industry_view:
+    n: 10
+    n_replied: 8
+    median_minutes: 117.5
+    median_display: 118 working minutes
+    iqr_minutes:
+    - 43.8
+    - 515.0
+    fastest_minutes: 8
+    non_replies: 2
+    shares:
+      '>=60':
+        count: 7
+        percent: 70
+      '>=480':
+        count: 3
+        percent: 30
+  headline:
+    must_include:
+    - Skyline Homes
+    - 50 working hours
+    - '10'
+    must_not_include:
+    - ignored
+    - '!'
+    example: Our enquiry to Skyline Homes had no human reply after 50 working hours; the median across 10 UAE brokers was 118 working minutes.
+hard_checks:
+- H-RB-RANK
+- H-RB-VIEW
+- H-RB-HEAD
