@@ -1,0 +1,56 @@
+"""Campaigns, versioned Direction Briefs, and the offer-number allow-list (guardrail 4)."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from sqlalchemy import Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from paralax.db.base import Base, IdMixin, TimestampMixin
+
+
+class Campaign(IdMixin, TimestampMixin, Base):
+    __tablename__ = "campaigns"
+    name: Mapped[str] = mapped_column(String(200))
+    # draft | brief_pending | brief_returned | active | paused | done
+    status: Mapped[str] = mapped_column(String(24), default="draft")
+    timezone: Mapped[str] = mapped_column(String(48), default="Asia/Dubai")
+    target_countries: Mapped[list[Any]] = mapped_column(default=lambda: ["AE"])
+    send_windows: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    lawful_basis: Mapped[str] = mapped_column(Text, default="")  # PDPL record
+    owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
+    approved_brief_id: Mapped[str | None] = mapped_column(String(36), default=None)
+
+
+class Brief(IdMixin, TimestampMixin, Base):
+    __tablename__ = "briefs"
+    campaign_id: Mapped[str] = mapped_column(ForeignKey("campaigns.id"))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    direction: Mapped[str] = mapped_column(Text, default="")
+    offer: Mapped[str] = mapped_column(Text, default="")
+    offer_price_hint: Mapped[str] = mapped_column(String(200), default="")
+    geography: Mapped[str] = mapped_column(String(200), default="")
+    goal_number: Mapped[float | None] = mapped_column(Float, default=None)
+    goal_metric: Mapped[str] = mapped_column(String(120), default="")
+    goal_date: Mapped[date | None] = mapped_column(Date, default=None)
+    limits: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    validation: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"ok": bool, "reasons": [...]}
+    content_hash: Mapped[str] = mapped_column(String(64), default="")
+    created_by: Mapped[str | None] = mapped_column(String(36), default=None)
+    approved_at: Mapped[datetime | None] = mapped_column(default=None)
+
+    __table_args__ = (UniqueConstraint("campaign_id", "version", name="uq_briefs_campaign_version"),)
+
+
+class NumberAllowlist(IdMixin, TimestampMixin, Base):
+    """Numbers we may state because they come from OUR approved brief/offer, e.g. 'under 2 minutes'."""
+
+    __tablename__ = "number_allowlist"
+    campaign_id: Mapped[str] = mapped_column(ForeignKey("campaigns.id"))
+    brief_id: Mapped[str] = mapped_column(ForeignKey("briefs.id"))
+    value: Mapped[float] = mapped_column(Float)
+    unit: Mapped[str] = mapped_column(String(32), default="")
+    source_field: Mapped[str] = mapped_column(String(32))  # offer | direction | goal | price
+    text: Mapped[str] = mapped_column(String(200), default="")

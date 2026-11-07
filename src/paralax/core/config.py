@@ -1,0 +1,48 @@
+"""Settings loaded from the environment / .env. Secrets live only here, never in code or logs."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    paralax_env: str = "dev"
+    database_url: str = "sqlite:///var/paralax.db"
+    secret_key: SecretStr = SecretStr("dev-only-change-me")
+    suppression_salt: SecretStr = SecretStr("dev-only-salt")
+    admin_email: str = ""
+    admin_password: SecretStr = SecretStr("")
+
+    openai_api_key: SecretStr = SecretStr("")
+    gemini_api_key: SecretStr = SecretStr("")
+    anthropic_api_key: SecretStr = SecretStr("")
+
+    alert_gmail_user: str = ""
+    alert_gmail_app_password: SecretStr = SecretStr("")
+    alert_recipients: str = ""
+
+    # worker / queue tuning
+    job_lease_seconds: int = 300
+    worker_poll_seconds: float = 2.0
+    heartbeat_stale_seconds: int = 120
+
+    blob_dir: str = "var/blobs"
+    default_timezone: str = Field(default="Asia/Dubai")
+
+    @property
+    def alert_recipient_list(self) -> list[str]:
+        return [r.strip() for r in self.alert_recipients.split(",") if r.strip()]
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

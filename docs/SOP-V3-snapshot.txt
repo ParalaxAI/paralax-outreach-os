@@ -1,0 +1,528 @@
+ 
+ P Paralax
+ OUTREACH OS · V3 · 5 NOV 2026
+ Outreach OS · any industry, any market
+ From one direction to a signed client .
+ One person types a direction. Twelve agents turn it into booked meetings, reaching as many companies as the market holds while every message reads as if it was written for one person.
+ The north star
+ Client conversion Signed clients ÷ companies contacted. Every agent owns one KPI that feeds this number. 
+ On this page
+ 00 How it works 
+ BR Direction brief 
+ Research
+ 01 Market Mapper 
+ 02 Qualifier 
+ 03 Buyer Mapper 
+ 04 Proxy Researcher 
+ 05 Report Builder 
+ Reach
+ 06 Channel Strategist 
+ 07 Contact Finder 
+ 08 Person Profiler 
+ 09 Copywriter 
+ 10 Channel Operators 
+ Convert
+ 11 Conversation Manager 
+ 12 Analyst 
+ Reference
+ EX Worked example 
+ 00 · How the Outreach OS works
+ One brief, twelve agents, one number.
+ Manual Direction brief · five lines a founder fills: direction, offer, geography, goal, limits 
+ Research Know the market better than it knows itself 
+ 1 Market Mapper Every industry and company under the direction 
+ 2 Qualifier Size, hard intent, soft intent 
+ 3 Buyer Mapper Everyone who can decide, in waves 
+ 4 Proxy Researcher Private facts, as their customers 
+ 5 Report Builder Industry view and a rank per company 
+ Reach One person, one message 
+ 6 Channel Strategist Highest-ROI channels 
+ 7 Contact Finder Verified details only 
+ 8 Person Profiler A card with 2+ sourced hooks 
+ 9 Copywriter Jab, jab, jab, right hook 
+ 10 Channel Operators Deliver safely, per channel 
+ Convert Reply to signature 
+ 11 Conversation Manager Replies in 15 min, follow-ups, cold rules, auto booking 
+ 12 Analyst Dashboard, timelines, weekly fix 
+ Client conversion Signed clients ÷ companies contacted 
+ 12 Every Friday the Analyst finds the weakest agent, changes one thing, and loops it back to the start. 
+ Each agent hands its work to the next, which checks it before using it.
+ Each agent works like an employee
+ It owns one job and one KPI, and is judged on that number.
+ It is also judged on whether the next agent can use its work. The next agent checks every handover against an acceptance rule and sends back anything that fails; the share sent back is the giving agent's quality score.
+ It never skips its own standards to go faster. A bad handover costs every agent after it.
+ Every agent section reads the same way
+ Job The one thing it is responsible for 
+ Receives What it starts from, and from whom 
+ Hands over What it delivers, and the acceptance rule 
+ KPI The number it is judged on, with a starting target 
+ Standards What must hold, whatever the method 
+ Tools What it uses today 
+ Example How it ran for UAE used-car dealers 
+ First principles
+ Mass in reach, one-to-one in every word
+ No cap on how many we reach; no two messages alike.
+ Proof before pitch
+ Every company sees a fact about itself that it did not know we had.
+ Earn the reply before the ask
+ Give small pieces of value first (jab, jab, jab), then ask for the meeting (right hook).
+ Evidence only
+ Every claim comes from our research. No invented results.
+ One variable at a time
+ Each week we change one thing and keep what converts.
+ Lead states · used by every agent and the dashboard
+ State Means 
+ New Found and qualified, not yet contacted 
+ Contacted At least one message delivered 
+ Engaged Opened, viewed or accepted a connection, but no reply 
+ Replied Answered in any way 
+ Warm Interested but not ready: "later", "send more" 
+ Meeting booked A time is on the calendar 
+ Proposal sent Scope and price are with them 
+ Won Signed 
+ Lost Said no, with a reason 
+ Cold Finished the whole sequence with no engagement 
+ Do not contact Asked us to stop 
+ BR The direction brief
+ The one manual input
+ A campaign starts when a founder fills five lines. Everything after this is run by the agents.
+ Field What to write Example 
+ Direction An industry, a product, or a problem statement "Businesses that lose buyers because they reply to enquiries slowly" 
+ Offer What we will sell and roughly what it costs AI agent that answers every enquiry in seconds, in English and Arabic 
+ Geography Where the targets are UAE 
+ Goal What success is for this campaign, as a number 10 meetings in 30 days 
+ Limits What we will not do No cold calls; no companies we already work with 
+ Acceptance rule · Agent 1 The direction names a problem a buyer would pay to fix, and the goal is a number with a date. If either is missing, the brief goes back to the founder.
+ 1 Market Mapper
+ Research
+ Turn the direction into every industry and every company that falls under it.
+ Receives
+ The direction brief.
+ Hands over
+ Industries, each with a one-line reason it has the problem; companies under each with name, website, location, public phones, a size signal and the source.
+ Acceptance rule · Agent 2 No duplicates, every row has a website or phone, every company sits under one industry.
+ KPI
+ Companies listed per direction, and coverage: the share of a sample of known companies (from a second source) the list already contains.
+ 90% coverage 
+ Standards
+ Start wide, then narrow. List adjacent industries with the same problem before picking one.
+ Each industry gets its own tab so results compare.
+ Duplicates merged by phone and website.
+ Tools Industry directories and marketplaces, Google Maps exported with Scrap.io, Sales Navigator Account search, trade associations and event exhibitor lists.
+ Example · UAE used-car dealers
+ The direction "slow replies to buyer enquiries" mapped to used-car dealers, new-car pre-owned arms, car rental and real estate brokers. Used-car dealers came first: 115 from Dubizzle, DubiCars and Google Maps.
+ 2 Qualifier
+ Research
+ Score every company on whether it is worth reaching and likely to buy, with evidence for each score.
+ Receives
+ The company list from Agent 1.
+ Hands over
+ Each company with three scores and a priority.
+ Acceptance rule · Agents 3 and 4 Every score has a source link or a note on how it was judged.
+ KPI
+ Qualification precision: positive-reply rate of Priority 1 companies against Priority 3. If Priority 1 doesn't convert at least twice as often, the scoring is wrong.
+ 2× or better 
+ Three scores
+ Score Question it answers Evidence that counts 
+ Size Is a win worth it? Headcount, branches, listings, ad spend, revenue estimates 
+ Hard intent Are they trying to fix this right now? Job posts for the role our offer replaces, tenders, a recent new hire in the function, public complaints about the problem, ads for a competitor 
+ Soft intent Would the problem matter to them even if they are not looking? The problem is visible in their public footprint; their model depends on what the problem hurts 
+ Priority 1 = big and hard intent. Priority 2 = big with soft intent, or small with hard intent. Priority 3 = the rest.
+ Standards
+ Hard intent beats size. A small company hiring for the exact role we replace is a better lead than a big one that is not looking.
+ A score without evidence is a guess and counts as zero.
+ Tools Job boards (LinkedIn Jobs, Indeed, Bayt), tender portals, Sales Navigator growth and hiring signals, review sites.
+ Example · UAE used-car dealers
+ A dealer advertising for a "sales coordinator to respond to online enquiries" is hard intent: they are paying a salary to fix the problem our agent fixes.
+ 3 Buyer Mapper
+ Research
+ Find every person at each Priority 1 and 2 company who can approve, influence or champion buying our offer.
+ Receives
+ Qualified companies from Agent 2.
+ Hands over
+ All relevant people per company, each tagged with a buying role and a wave.
+ Acceptance rule · Agent 7 Every person has a name, title, current company matching the target, a profile link and a role.
+ KPI
+ Decision makers found per Priority 1 company, on average.
+ 3+ per company 
+ Buying roles and waves
+ Wave 1
+ Signs
+ Owner, founder, CEO, MD, or the head of the business unit in a large group
+ Wave 1
+ Runs the function
+ GM, head of sales, head of operations
+ Wave 2
+ Feels the pain daily
+ The manager who handles the problem hands-on
+ Wave 3
+ Influences
+ Marketing, finance, IT or a partner who would be asked for an opinion
+ Standards
+ Find everyone; message in waves. Wave 1 starts first, wave 2 three days later, wave 3 only if no one has replied. Reach is unlimited, but no company feels spammed.
+ Titles decide the role, not platform seniority tags, which hide many real owners.
+ Generic company names need a second signal: same website, area or phone.
+ Research is read-only and at human pace: no connection requests or exports.
+ Tools Sales Navigator people search (company name in quotes plus region, no seniority filter), company team pages, Google Maps owner replies, licence records; asking the company's front line who decides.
+ Example · UAE used-car dealers
+ Across 115 dealers, a signing-role person was found with high confidence at 36 and medium at 22; 33 had no one on LinkedIn. At franchise groups, the signer is the national used-car manager, not the group owner.
+ 4 Proxy Researcher
+ Research
+ Collect facts and numbers about each company that are not public, by experiencing the company the way its own customers do.
+ Receives
+ Qualified companies from Agent 2 and the offer from the brief.
+ Hands over
+ For each company: the measured result of every proxy test, the evidence (screenshots, recordings, timestamps), and the archetype that ran it.
+ Acceptance rule · Agent 5 Every Priority 1 and 2 company has at least one measured result with evidence, run the same way as for its peers.
+ KPI
+ Share of Priority 1 and 2 companies with a complete proxy result, before any outreach starts.
+ 100% before outreach 
+ How proxy research works
+ Define the moment The moment our offer improves. Speed-to-lead: the first reply to a buyer. Booking: getting an appointment.
+ Write 2 to 4 archetypes Customers who hit that moment differently: a quick cash buyer, a finance buyer, an Arabic speaker, an after-hours enquiry.
+ Run one script The same script for every company, same hours, same channel, so the numbers rank fairly.
+ Record what happened Time to first human reply, whether they answered, answer quality, follow-up, language handled.
+ Standards
+ Behave as a real customer would and never pretend to be a named real person. Do not take more of the company's time than a genuine enquiry would.
+ Only facts we observed go forward. No estimates presented as measurements.
+ Tools Team WhatsApp numbers and email inboxes, a call recorder, a timestamped log sheet.
+ Example · UAE used-car dealers
+ Ronit, Harman and Ali messaged 115 dealers as buyers. The median first human reply took 126 minutes; 58% took an hour or more, 30% took 8 hours or more, and 3 could not handle an Arabic-speaking buyer.
+ 5 Report Builder
+ Research
+ Turn all research so far into the campaign report: one view of the industry and one page per company showing where it ranks.
+ Receives
+ Scores from Agent 2 and proxy results from Agent 4.
+ Hands over
+ The industry view: how the market performs on the measured moment, the spread from best to worst, and what the top 10% do differently. One page per company: their result, rank, evidence, what the gap costs them in their own terms, and how the best peers compare. This page is the "report" every message offers.
+ Acceptance rule · Agent 9 Every Priority 1 and 2 company has a rank and one headline fact in a single sentence.
+ KPI
+ Share of Priority 1 and 2 companies with a finished one-page report before their first message.
+ 100% before first message 
+ Standards
+ The report is a living document: each new result updates it, and the date of the data is on every page.
+ Ranks are shown against peers, never as a gotcha.
+ No figure appears that the research did not measure.
+ Tools The tracker sheet as the data source; Claude Docs or a branded page for the report.
+ Example · UAE used-car dealers
+ The industry view: median first human reply 126 minutes across 115 dealers. Falcons GT's page: first human reply after 12.5 hours with 395 cars listed.
+ 6 Channel Strategist
+ Reach
+ Choose the channels that will produce the most meetings for the least cost and risk in this campaign, and in what order.
+ Receives
+ The brief, the buyer map from Agent 3 and a first look at which contact details exist.
+ Hands over
+ A channel plan: the primary channel, the support channels, the order of touches, daily volume per sender, and the test split.
+ Acceptance rule · Agent 7 Every channel in the plan names the contact detail it needs.
+ KPI
+ Cost per booked meeting by channel, forecast against actual. The plan is redone after the first 200 sends on each channel.
+ ±25% forecast vs actual 
+ How it decides
+ Channel Wins when Watch out for 
+ Email Buyers live in their inbox; volume matters; B2B and corporate Deliverability; needs warmed domains 
+ LinkedIn Buyers are active there; senior roles; relationship-led sales 20 requests a day per account; slower 
+ WhatsApp Markets where business runs on WhatsApp (UAE, India) Bans for bulk sending; must be one to one 
+ Direct calling High-value deals, owner-run firms, urgent intent Time-heavy; needs a script and a caller 
+ Website forms and live chat The company's own front door; reaches whoever handles enquiries Lands with staff, not deciders 
+ Third-party platforms and tenders Buyers publish a need (tenders, RFPs, marketplaces) Formal rules and deadlines 
+ Standards
+ Pick the channel buyers answer, not the one that is easiest for us.
+ Run at least two channels per person so one silent inbox never ends the chance.
+ Every channel must be legal and within the platform's rules in that market.
+ Example · UAE used-car dealers
+ WhatsApp first (business runs on it), LinkedIn for owners who are active there, email as support for groups with corporate inboxes.
+ 7 Contact Finder
+ Reach
+ Get a verified contact detail for every person, on every channel in the channel plan.
+ Receives
+ The buyer map from Agent 3 and the channel plan from Agent 6.
+ Hands over
+ Per person and per channel: the detail, its source, and Verified or Not verified.
+ Acceptance rule · Agent 10 Only verified details are handed over; nothing unverified is ever sent to.
+ KPI
+ Share of wave 1 people with at least one verified detail on the primary channel.
+ 80% of wave 1 
+ What counts as verified
+ Channel Verified when 
+ Email Passes a bounce check (NeverBounce or ZeroBounce) and is not a catch-all where avoidable 
+ WhatsApp / mobile Live on WhatsApp, and the profile name or photo matches the person 
+ Phone Answered or confirmed by a recorded source, and belongs to the person, not a switchboard 
+ LinkedIn Current company matches and the profile was active in the last 90 days 
+ Standards
+ Test two tools on the same 20 names before buying credits; keep the one with more verified hits.
+ Spend credits in capped batches.
+ Keep only what outreach needs; delete a person's details if they ask.
+ Tools Instantly's lead database and Apollo for emails; SignalHire, ContactOut, Lusha or Kaspr for mobiles; Scrap.io for company-level emails and phones; Clay to chain them; NeverBounce to verify.
+ Example · UAE used-car dealers
+ A verified mobile is a verified WhatsApp. The 112 numbers from the mystery shop reach salespeople, so signers need a finder or a front-line ask.
+ 8 Person Profiler
+ Reach
+ Learn what makes each person different, so two people at the same company never get the same message.
+ Receives
+ Each person's profile link from Agent 3.
+ Hands over
+ A person card for every person.
+ Acceptance rule · Agent 9 At least two hooks, each specific and with a source link. "Passionate about growth" is not a hook.
+ KPI
+ Share of wave 1 people with two or more usable hooks.
+ 70% of wave 1 
+ The person card
+ Field What it captures 
+ Role and tenure New in role (wants quick wins) or 10 years in (protects what works) 
+ Background Came from sales, finance, tech or family business 
+ What they post about Topics, recent posts, opinions, wins they shared 
+ How they write Formal or casual, English or Arabic, emoji or none 
+ Shared ground Mutual connections, same school, same event, same community 
+ Company moment New branch, new hire, award, expansion, a bad review 
+ Their angle One line on why this problem matters to this person in particular 
+ Standards
+ Public information only. Use scrapers that read public profiles without logging in through our own LinkedIn account, which would put it at risk.
+ Nothing personal that would feel intrusive: work, public posts and public company news only.
+ Tools Apify LinkedIn profile and post scrapers, Sales Navigator, company news and social pages.
+ Example · UAE used-car dealers
+ At Falcons GT the owner and the sales manager share a family name. The owner's message is about revenue lost to slow replies; the sales manager's is about the sales team being measured against 115 dealers.
+ 9 Copywriter
+ Reach
+ Write a different message for every person, at any volume, that earns a reply before it asks for anything.
+ Receives
+ The company page from Agent 5, the person card from Agent 8 and the channel plan from Agent 6.
+ Hands over
+ For each person, the full sequence for their channels, every message filled and checked.
+ Acceptance rule · Agent 10 Passes the checklist below; any message that fails goes back.
+ KPI
+ Reply rate per message variant, measured per person on the first message.
+ 15% first message 
+ Two skills combined
+ Runs first
+ Information skill
+ Holds what we know. Reads the company page and the person card and returns the facts this one person should hear.
+ →
+ Then writes
+ Sales copy skill
+ Holds how we write: frameworks, voice, length, banned phrases. Paralax's human-messaging and humanizer skills are its base.
+ Every message is built from facts about this company and this person, so it cannot be sent to anyone else.
+ The sequence · jab, jab, jab, right hook
+ Move What it gives or asks When 
+ Jab 1 · the curiosity gap "We researched <number> <peers>, including <company>. Want to see where you rank?" No link, no attachment First message 
+ Jab 2 · the report Their one-page report, sent because they asked After they reply 
+ Jab 3 · a free insight One thing the top performers do that they can use without us Same day or next 
+ Right hook · the ask A 20-minute call to walk through the fix, with a booking link After jab 2 or 3 lands 
+ The curiosity gap works because we hold a fact about them they cannot get anywhere else, and the only way to see it is to reply.
+ Templates
+ Every <field> comes from the information skill. An empty field means the line is cut, never guessed.
+ Jab 1 · email · plain text, no links Copy 
+ Subject: <company> vs <number> <peers> 
+Hi <first name> ,
+We <proof action> at <number> <peers> across <geography> , <company> included. <one-line personal hook> .
+Your result surprised us. Want me to send where <company> ranks?
+ <sender> 
+ Jab 1 · WhatsApp or LinkedIn Copy 
+ Hi <first name> , <sender> from Paralax :)
+We <proof action> at <number> <peers> in <geography> , <company> included. Would you like to see where you rank?
+ Jab 1 · wave 2 person Copy 
+ Hi <first name> , <sender> from Paralax :)
+We've just finished research on <number> <peers> , <company> included. Since you run <their area> , I thought the result was more useful for you than anyone. Want to see it?
+ Right hook Copy 
+ Glad it was useful, <first name> . The gap is fixable in <timeframe> without new hires. Worth 20 minutes to walk you through how? <booking link> 
+ Checklist before anything is sent
+ Every fact matches the report and the person card.
+ Name, company and title are right.
+ First message: no links, no attachments, no images, no price.
+ Under 60 words for chat, under 80 for email. One question, at the end.
+ Passed the humanizer pass; reads as one person writing to one person.
+ Different from every other message at the same company.
+ Example · jab 1 to the owner of Falcons GT
+ "Hi Feras, Ali from Paralax :) We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you rank?"
+ 10 Channel Operators
+ Reach · one operator and playbook per channel
+ Deliver every message on its channel, on its day, without hurting deliverability or getting an account banned.
+ Receives
+ Approved sequences from Agent 9 and verified contacts from Agent 7.
+ Hands over
+ Delivered messages, logged with time, channel and variant; every reply passed to Agent 11 within minutes.
+ Acceptance rule · Agent 11 Every reply arrives with the person, company, message it answered and full thread.
+ KPI
+ Delivered reply rate per channel, with zero bans. Each playbook adds its own health measure.
+ 0 bans 90%+ placement 
+ What goes out at each stage, on every channel
+ Stage What we send Why 
+ First touch Text only: the curiosity gap No link or file, so it lands and feels human 
+ They say yes Their one-page report plus a 60 to 90 second personal video walking through their page They asked for it, so attachments help instead of hurting 
+ They engage A free insight, then the booking link Value before the ask 
+ They prefer to talk A call at a time they pick Some buyers decide by voice 
+ Playbooks
+ Email in this order 
+ Load leads from Agent 7 into Instantly.
+ Buy 3 or more lookalike domains (a "get" or "hq" version of the brand). Never send cold email from the main domain.
+ Create 2 to 3 inboxes per domain with real names, photos and signatures.
+ Warm up for 2 to 3 weeks. SPF, DKIM and DMARC pass, and an inbox placement test lands 90% or more in primary before the first send.
+ Send at most 30 cold emails per inbox per day , ramped up gradually and spread across the working day.
+ Keep the first email plain text: no links, images, video, attachments or tracking pixel. Open tracking off; judge on replies.
+ Follow up in the same thread with the jab, jab, jab, right hook sequence.
+ Health Bounce rate under 2%, spam complaints under 0.1%, placement above 90%.
+ WhatsApp
+ WhatsApp Business app on team numbers, each with a real name, photo and business description. Never the founder's personal line.
+ Warm each new number for a week with normal conversations before cold messages.
+ 20 to 30 new chats per number per day, one by one at human pace. Never broadcast to people who have not saved our number.
+ First message is text only. The report PDF and video go only after they say yes.
+ A voice note can be jab 3; it lifts trust in markets that use them.
+ Health Zero blocks reported, zero bans.
+ LinkedIn
+ The sender's profile shows who we are and what we found (a headline about the research works).
+ Engage first: a real comment on a recent post counts as a jab.
+ Up to 20 connection requests a day, with a short note or none; never a pitch in the request.
+ Message only after they accept. Sales Navigator InMail for high-value people who do not accept.
+ Health Acceptance rate above 30%.
+ Calling hard intent and high value only 
+ Proof in the first 15 seconds: "We tested <company> as a customer last week; can I share what we found?"
+ Ask permission to continue; if no, offer to send the report.
+ Never pitch on voicemail. Follow every call with "As discussed, here's your report."
+ Health Meetings per 100 dials.
+ Forms, live chat and tenders
+ Forms and live chat reach the front line, so the message asks them to pass the report to the named decision maker.
+ Tenders and RFPs follow their own rules and deadlines; the Copywriter writes a compliant response that leads with our research.
+ Health Forwarded or answered share.
+ Example · UAE used-car dealers
+ WhatsApp from Ali's, Ronit's and Harman's business numbers, Monday to Friday 10:00–12:00 or 16:00–18:00, avoiding Friday 12:00–14:30.
+ 11 Conversation Manager
+ Convert
+ Turn every reply into the right next message within 15 minutes, keep following up when there is no reply, decide when a lead is cold, and get interested people onto the calendar.
+ Receives
+ Every reply and every delivery log from Agent 10.
+ Hands over
+ Booked meetings to the closer with a one-page brief, and every lead in its correct state for Agent 12.
+ Acceptance rule · the closer Every meeting has a brief with the company page, the person card and the full thread.
+ KPI
+ Reply-to-meeting rate, with our median response time under 15 minutes. 80% of meetings attended.
+ 25% positive replies → meetings 
+ When a reply comes
+ Direct message Team business numbers 
+ Email Lookalike sending domains 
+ LinkedIn Sender accounts 
+ →
+ One shared inbox Classified and answered in 15 minutes, working hours. One owner per company 
+ →
+ Yes or a question Jab 2: report and walkthrough video 
+ Wants to talk Booking link or two times offered 
+ Later or referral Warm with a date, or jab 1 to the colleague 
+ Not interested or stop Lost, or Do not contact 
+ Reply Next message State after 
+ "Yes, send it" Jab 2: their report and a personal walkthrough video Replied 
+ A question A two-line answer, then jab 2 Replied 
+ "Let's talk" The booking link, or two times offered directly Meeting booked 
+ "Later" "No problem, when suits you?" and a follow-up set for that date Warm 
+ "Talk to <colleague>" Thanks, then jab 1 to the colleague, naming who referred us Contacted new person 
+ "Not interested" Thanks, and one optional question on why Lost 
+ "Stop" Removal confirmed in one line Do not contact 
+ After jab 2 or 3 lands, the right hook goes out with the booking link. If someone replied once and then goes quiet, they get three nudges (days 2, 5 and 10), each adding something new, then move to Warm with a check-in after 30 days.
+ When no reply comes
+ DAY 
+ 0 1 3 5 8 12 19 
+ LinkedIn Direct Email 
+ Connect One finding 
+ Curiosity gap New angle 
+ Easier yes Close-out 
+ Gap, by email 
+ Pause 60 days, fresh research, restart at Day 1 
+ Seven touches over 19 days per person, each adding something new. Wave 2 people start three days after wave 1. Any reply from anyone at the company pauses everyone there. 
+ When a lead stops being worked
+ Situation Becomes What happens next 
+ 7 touches, no open, view or accept Cold Pause 60 days, run fresh proxy research, restart with the new result 
+ 7 touches, engaged (opened, viewed, accepted) but no reply Warm One more touch at day 30 with a new fact, then Cold 
+ Said no Lost Reason logged in their words; no more touches 
+ Asked to stop Do not contact Never contacted again, on any channel 
+ Booking without back-and-forth
+ The right hook carries a scheduling link (Cal.com or Calendly) that shares the owners' calendars (Ali, Ronit, Harman) and assigns the company's owner.
+ Booking sends a calendar invite, the brief to the owner, and reminders 24 hours and 1 hour before, by email and WhatsApp.
+ A no-show gets a reschedule message within 10 minutes of the missed start.
+ The meeting and close
+ 20 minutes: 5 on their result, 10 on a live demo using the same moment we measured, 5 on a dated next step.
+ Proposal within 24 hours: scope, timeline, price and before-and-after on the measured gap; unmeasured figures labelled estimates.
+ Proposal follow-ups on days 2, 5 and 10, then a clear "go ahead or park it?".
+ Standards
+ One shared inbox for all channels, and one owner per company, so no company hears from two of us.
+ Reply in the language they used. Never argue with a no.
+ A reply on any channel stops the sequence on every channel for everyone at that company.
+ Example · UAE used-car dealers
+ A dealer who answers "yes" to jab 1 gets their one-page rank and a 60-second video of the founder walking through their own WhatsApp chat.
+ 12 Analyst
+ Convert · watches every handover
+ Show exactly what is happening in every campaign, find the weakest agent each week, and prove whether the fix worked.
+ Receives
+ Logs from every agent: lead states, sends, replies, meetings and outcomes.
+ Hands over
+ A live dashboard, and every Friday a one-page review naming the weakest link and one change to test.
+ Acceptance rule · founders Every number on the dashboard can be traced to a log entry.
+ KPI
+ Client conversion, week on week, and the share of weekly changes that improved their target.
+ Half+ of changes improve 
+ What the dashboard shows · by campaign, channel, sender and message variant
+ Group Measures 
+ Volume Companies, people, messages sent, delivered, follow-ups sent 
+ Engagement Opens (email, directional only), views, connection accepts 
+ Replies Replied, positive, not interested, do not contact 
+ Pipeline Warm, cold, meetings booked, meetings attended, proposals, won, lost 
+ Speed Time from our message to their reply; from their reply to our response; first touch to meeting; meeting to close. Median and slowest 10%, per client and per campaign 
+ Each company also has a timeline: every touch, reply and state change in order, so anyone can see where a deal stands in one look.
+ Scoreboard · every agent's KPI · starting targets, reset after week 4 with real data
+ 1 Market Mapper
+ 90% Coverage of the market
+ 2 Qualifier
+ 2× Priority 1 positive-reply rate vs Priority 3
+ 3 Buyer Mapper
+ 3+ Decision makers per Priority 1 company
+ 4 Proxy Researcher
+ 100% Priority 1 and 2 companies with a proxy result
+ 5 Report Builder
+ 100% Companies with a report before first message
+ 6 Channel Strategist
+ ±25% Cost per meeting, forecast vs actual
+ 7 Contact Finder
+ 80% Wave 1 with a verified primary-channel detail
+ 8 Person Profiler
+ 70% Wave 1 with 2+ usable hooks
+ 9 Copywriter
+ 15% First-message reply rate per person
+ 10 Channel Operators
+ 90%+ · 0 Inbox placement; bans
+ 11 Conversation Mgr
+ 25% · 15m Positive replies to meetings; our response time
+ 12 Analyst
+ Half+ Weekly changes that improved their target
+ Weekly review · Friday, 30 minutes
+ Fix only the weakest agent, and change one variable.
+ Each test runs at least 30 sends per version before a winner is picked.
+ Every change and its result is logged, so the next campaign starts from what worked.
+ Tools
+ Instantly analytics for email.
+ The tracker sheet as the single source.
+ A live dashboard page built from it.
+ EX Worked example: UAE used-car dealers
+ The first campaign run through the Outreach OS
+ Use this as the reference for any other direction.
+ Status on 5 Nov 2026
+ Agent What it produced for dealers Status 
+ Brief Direction: slow replies to buyer enquiries. Geography: UAE Done 
+ 1 Market Mapper 115 dealers from Dubizzle, DubiCars, Google Maps; adjacent: car rental, real estate 115 listed; 13 to add 
+ 2 Qualifier Size by listings and showroom; intent from job posts not yet scored Size done; intent not started 
+ 3 Buyer Mapper Signer found: 36 high, 22 medium, 24 low confidence; 33 not on LinkedIn Waves 2 and 3 not searched 
+ 4 Proxy Researcher WhatsApp mystery shop by three team members Done: median 126 minutes 
+ 5 Report Builder Industry view plus a page per dealer Not started 
+ 6 Channel Strategist WhatsApp first, LinkedIn, then email for groups Draft 
+ 7 Contact Finder Finder test on 20 signers Not started 
+ 8 to 12 Profiles, copy, sending, conversations, dashboard Not started 
+ One dealer, two people, two different first messages · Falcons GT Motors · first human reply after 12.5 hours · 395 cars listed
+ Jab 1 · WhatsApp · wave 1 · Feras Nabhan, Owner and Principal Copy 
+ Hi Feras, Ali from Paralax :)
+We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you rank?
+ Jab 1 · WhatsApp · wave 2, 3 days later · Nebras Nabhan, Sales Manager Copy 
+ Hi Nebras, Ali from Paralax :)
+We've just finished research on how fast 115 UAE dealers answer buyers, Falcons GT included. Since you run sales, I thought the result was more useful for you than anyone. Want to see it?
+ Jab 2 · after "yes" Copy 
+ Here it is, Feras: <report link> 
+Short version: your first reply came 12.5 hours after our enquiry. I recorded a 60-second walkthrough of your own chat: <video link> 
+ Right hook · after they engage Copy 
+ The gap is fixable without new hires. Worth 20 minutes to walk you through how? <booking link> 
+ P Paralax
+ PARALAXAI.COM · UNLOCK GENIUS
+ 
