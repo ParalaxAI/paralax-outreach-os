@@ -1,0 +1,36 @@
+{% macro value(v) -%}
+  {%- if v is mapping -%}
+    {%- if v -%}
+    <dl class="kv">
+      {%- for k, item in v.items() -%}
+        <dt>{{ k | humanize }}</dt><dd>{{ value(item) }}</dd>
+      {%- endfor -%}
+    </dl>
+    {%- else -%}<span class="muted">—</span>{%- endif -%}
+  {%- elif v is string -%}
+    {%- if v -%}<span dir="auto" class="pre">{{ v }}</span>{%- else -%}<span class="muted">—</span>{%- endif -%}
+  {%- elif v is sequence -%}
+    {%- if v -%}
+    <ul class="plain">{%- for item in v -%}<li>{{ value(item) }}</li>{%- endfor -%}</ul>
+    {%- else -%}<span class="muted">none</span>{%- endif -%}
+  {%- elif v is none -%}<span class="muted">—</span>
+  {%- else -%}{{ v }}
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro status_tag(s) -%}<span class="status status-{{ s }}">{{ s | humanize }}</span>{%- endmacro %}
+
+{% macro brief_view(b) -%}
+<dl class="kv brief">
+  <dt>Direction</dt><dd dir="auto" class="pre">{{ b.direction or '—' }}</dd>
+  <dt>Offer</dt><dd dir="auto" class="pre">{{ b.offer or '—' }}</dd>
+  <dt>Offer price hint</dt><dd dir="auto">{{ b.offer_price_hint or '—' }}</dd>
+  <dt>Geography</dt><dd dir="auto">{{ b.geography or '—' }}</dd>
+  <dt>Goal</dt><dd dir="auto">{% if b.goal_number is not none %}{{ '%g' % b.goal_number }}{% else %}?{% endif %} {{ b.goal_metric or '' }} by {{ b.goal_date or '?' }}</dd>
+  {% set l = b.limits or {} %}
+  <dt>Budget</dt><dd>{{ l.budget if l.budget is not none else '—' }}</dd>
+  <dt>Channels</dt><dd>{{ (l.channels or []) | join(', ') or 'none' }}</dd>
+  <dt>Languages</dt><dd>{{ (l.languages or []) | join(', ') or '—' }}</dd>
+  <dt>Do not target</dt><dd>{% if l.do_not_target %}<ul class="plain">{% for x in l.do_not_target %}<li dir="auto">{{ x }}</li>{% endfor %}</ul>{% else %}none{% endif %}</dd>
+</dl>
+{%- endmacro %}

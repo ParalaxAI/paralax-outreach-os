@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "macros.html" import value, brief_view, status_tag %}
+{% block title %}Approvals{% endblock %}
+{% block content %}
+<h1>Approvals</h1>
+<nav class="tabs">
+  {% for k in kinds %}
+    <a href="/approvals?kind={{ k }}" class="{% if k == kind %}active{% endif %}">{{ kind_labels[k] }}{% if counts.get(k) %} <span class="count">{{ counts[k] }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+
+{% for item in items %}
+{% set a = item.approval %}
+{% set c = item.campaign %}
+{% set tz = c.timezone if c else default_tz %}
+<section class="card approval" id="approval-{{ a.id }}">
+  <h2>{{ kind_labels[a.kind] }}{% if item.brief %} v{{ item.brief.version }}{% endif %}
+    {% if c %}· <a href="/campaigns/{{ c.id }}" dir="auto">{{ c.name }}</a>{% endif %}</h2>
+  <p class="muted">Requested {{ fmt_time(a.created_at, tz) }} · snapshot <code>{{ a.snapshot_hash[:12] }}</code></p>
+  {% if a.kind == 'brief' %}
+    {{ brief_view(a.snapshot) }}
+  {% else %}
+    {{ value(a.snapshot) }}
+  {% endif %}
+  <form method="post" action="/approvals/{{ a.id }}" class="stack decide">
+    {{ csrf_field }}
+    <label>Notes <textarea name="notes" rows="2" dir="auto" maxlength="5000"></textarea></label>
+    <div class="row">
+      <button type="submit" name="decision" value="approved" class="primary">Approve</button>
+      <button type="submit" name="decision" value="changes_requested">Request changes</button>
+      <button type="submit" name="decision" value="rejected" class="danger">Reject</button>
+    </div>
+  </form>
+</section>
+{% else %}
+<section class="card"><p class="muted">Nothing waiting in {{ kind_labels[kind] | lower }}.</p></section>
+{% endfor %}
+
+{% if recent %}
+<section class="card">
+  <h2>Recently decided</h2>
+  <table class="compact">
+    <tr><th>Status</th><th>When</th><th>Notes</th></tr>
+    {% for r in recent %}
+    <tr><td>{{ status_tag(r.status) }}</td><td>{{ fmt_time(r.decided_at) }}</td><td dir="auto">{{ r.notes or '—' }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

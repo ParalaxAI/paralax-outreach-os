@@ -48,6 +48,8 @@ def test_naive_datetimes_are_rejected(session) -> None:
 
     from paralax.db.models import Event as Ev
 
-    session.add(Ev(occurred_at=datetime(2026, 1, 1), entity_type="x", entity_id="y", type="t", actor_type="system"))  # noqa: DTZ001
+    session.add(
+        Ev(occurred_at=datetime(2026, 1, 1), entity_type="x", entity_id="y", type="t", actor_type="system")
+    )  # noqa: DTZ001
     with pytest.raises(Exception, match="naive"):
         session.flush()

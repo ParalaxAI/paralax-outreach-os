@@ -1,0 +1,168 @@
+"""The one send path: gates → outbox → provider → lead state. Every outbound message goes through here.
+
+Order matters:
+1. All gates run and their result is committed (blocks are recorded as events).
+2. If allowed, the outbox writes the intent, then calls the provider. Inside the provider call the
+   do-not-contact and kill-switch checks run once more, immediately before the network call.
+3. Only after a confirmed send does the lead move (New/Cold → Contacted).
+A send that is blocked only by the country's allowed hours is rescheduled to the next allowed time.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from paralax.adapters.capabilities.email_sender import EmailSender, OutboundEmail
+from paralax.core.clock import Clock
+from paralax.db.events import record_event, transition_lead
+from paralax.db.models import CampaignCompany, Company, ContactPoint, Lead, Message, SendingAccount
+from paralax.domain.lead_states import LeadState
+from paralax.orchestrator.errors import Permanent
+from paralax.orchestrator.handlers import JobContext, handler
+from paralax.orchestrator.outbox import send_via_outbox
+from paralax.orchestrator.queue import enqueue
+
+log = logging.getLogger(__name__)
+
+HOURS_REASON_PREFIX = "compliance:outside_allowed_hours"
+_SENDERS: dict[str, EmailSender] = {}
+
+
+def register_sender(provider: str, sender: EmailSender) -> None:
+    """Bind a provider name (SendingAccount.provider) to a sender implementation."""
+    _SENDERS[provider] = sender
+
+
+def _sender_for(account: SendingAccount) -> EmailSender:
+    if account.provider in _SENDERS:
+        return _SENDERS[account.provider]
+    if account.provider == "fake":
+        from paralax.adapters.impl.email_fake import FakeEmailSender
+
+        return FakeEmailSender()
+    raise Permanent(f"no sender registered for provider {account.provider!r}")
+
+
+def _next_allowed(pack: Any, start: datetime) -> datetime | None:
+    t = start
+    for _ in range(4 * 24 * 8):  # look ahead up to 8 days in 15-minute steps
+        t = t + timedelta(minutes=15)
+        if pack.allowed_now(t):
+            return t
+    return None
+
+
+def run_gates_committed(
+    factory: sessionmaker[Session], message_id: str, clock: Clock
+) -> tuple[bool, list[dict[str, str]]]:
+    from paralax.orchestrator.gates.runner import run_send_gates
+
+    with factory() as s:
+        msg = s.get_one(Message, message_id)
+        report = run_send_gates(s, msg, clock=clock)
+        blocks = [{"gate": b.gate, "reason": b.reason} for b in report.blocks]
+        s.commit()
+        return report.allowed, blocks
+
+
+def _last_second_recheck(factory: sessionmaker[Session], message_id: str, clock: Clock) -> None:
+    """Re-run the gates immediately before the provider call (suppression / kill switch may have changed)."""
+    allowed, blocks = run_gates_committed(factory, message_id, clock)
+    if not allowed:
+        raise Permanent(f"blocked at last-second recheck: {blocks}")
+
+
+@handler("message.send")
+def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore[no-untyped-def]
+    factory = ctx.factory
+    if factory is None:
+        raise Permanent("message.send needs a session factory (outbox commits on its own)")
+    message_id = job.payload["message_id"]
+
+    allowed, blocks = run_gates_committed(factory, message_id, ctx.clock)
+    if not allowed:
+        only_hours = blocks and all(b["reason"].startswith(HOURS_REASON_PREFIX) for b in blocks)
+        if only_hours:
+            from paralax.compliance.base import get_pack, resolve_country
+
+            with factory() as s:
+                msg = s.get_one(Message, message_id)
+                lead = s.get_one(Lead, msg.lead_id)
+                cc = s.get_one(CampaignCompany, lead.campaign_company_id)
+                company = s.get_one(Company, cc.company_id)
+                cp = s.get(ContactPoint, msg.contact_point_id) if msg.contact_point_id else None
+                pack = get_pack(resolve_country(company, cp) or "")
+                msg.status = "scheduled"
+                s.commit()
+            nxt = _next_allowed(pack, ctx.clock.now()) if pack else None
+            if nxt is not None:
+                enqueue(
+                    ctx.session,
+                    kind="message.send",
+                    payload={"message_id": message_id},
+                    idempotency_key=f"message.send:{message_id}:{nxt.isoformat()}",
+                    run_after=nxt,
+                    lead_id=job.lead_id,
+                    campaign_id=job.campaign_id,
+                    company_id=job.company_id,
+                    clock=ctx.clock,
+                )
+                return {"rescheduled_to": nxt.isoformat(), "reason": "outside allowed hours"}
+        return {"blocked": blocks}
+
+    def send_fn(mid: str, key: str) -> dict[str, str]:
+        _last_second_recheck(factory, mid, ctx.clock)
+        with factory() as s:
+            msg = s.get_one(Message, mid)
+            account = s.get_one(SendingAccount, msg.sending_account_id)
+            cp = s.get_one(ContactPoint, msg.contact_point_id)
+            email = OutboundEmail(
+                message_id=mid,
+                idempotency_key=key,
+                from_address=account.address,
+                from_name=account.display_name,
+                to_address=cp.value_normalized,
+                subject=msg.subject,
+                body_text=msg.body,
+            )
+            sender = _sender_for(account)
+        return sender.send(email)
+
+    attempt = send_via_outbox(factory, message_id, send_fn, clock=ctx.clock)
+    if attempt.status != "sent":
+        return {"attempt": attempt.status}
+
+    # Confirmed sent: advance the lead (first touch, or a recycled Cold lead).
+    msg = ctx.session.get_one(Message, message_id)
+    lead = ctx.session.get_one(Lead, msg.lead_id)
+    if lead.state in (LeadState.NEW.value, LeadState.COLD.value):
+        was_cold = lead.state == LeadState.COLD.value
+        transition_lead(
+            ctx.session,
+            lead,
+            LeadState.CONTACTED,
+            actor_type="agent",
+            actor_id="channel_operator",
+            reason="re-engaged after fresh research" if was_cold else "first message delivered",
+            job_id=job.id,
+            clock=ctx.clock,
+        )
+        if was_cold:
+            lead.recycle_count += 1
+    record_event(
+        ctx.session,
+        entity_type="lead",
+        entity_id=lead.id,
+        type="message.sent",
+        actor_type="agent",
+        actor_id="channel_operator",
+        campaign_id=lead.campaign_id,
+        payload={"message_id": message_id, "channel": msg.channel},
+        job_id=job.id,
+        clock=ctx.clock,
+    )
+    return {"sent": True, "attempt": attempt.status}

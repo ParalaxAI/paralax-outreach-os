@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Do not contact{% endblock %}
+{% block content %}
+<h1>Do not contact</h1>
+<p class="muted">Entries apply on every channel and are never removed. Values are stored as salted hashes.</p>
+
+<section class="card">
+  <h2>Add</h2>
+  <form method="post" action="/suppression" class="row">
+    {{ csrf_field }}
+    <label>Type
+      <select name="type">{% for t in types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}</select>
+    </label>
+    <label class="grow">Value <input type="text" name="value" required maxlength="300" dir="auto" placeholder="name@example.com, +9715…, example.com"></label>
+    <label>Reason <input type="text" name="reason" maxlength="64" value="manual"></label>
+    <button type="submit" class="primary">Suppress</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Latest entries</h2>
+  {% if items %}
+  <table>
+    <tr><th>Type</th><th>Value</th><th>Reason</th><th>Source</th><th>Added</th></tr>
+    {% for s in items %}
+    <tr><td>{{ s.type }}</td><td dir="auto">{{ s.value_display or '(erased)' }}</td><td>{{ s.reason }}</td><td>{{ s.source or '—' }}</td><td>{{ fmt_time(s.created_at) }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">The list is empty.</p>{% endif %}
+</section>
+{% endblock %}

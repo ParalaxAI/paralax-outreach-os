@@ -19,6 +19,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "openai>=1.54",
     "playwright>=1.48",
+    "phonenumbers>=9.0.43",
 ]
 
 [dependency-groups]
@@ -52,6 +53,7 @@ addopts = "-m 'not live'"
 line-length = 110
 target-version = "py313"
 src = ["src", "tests"]
+extend-exclude = ["src/paralax/db/migrations/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]

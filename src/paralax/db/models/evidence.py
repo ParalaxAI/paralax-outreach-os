@@ -35,7 +35,9 @@ class Finding(IdMixin, TimestampMixin, Base):
 class Evidence(IdMixin, TimestampMixin, Base):
     __tablename__ = "evidence"
     finding_id: Mapped[str] = mapped_column(ForeignKey("findings.id"))
-    type: Mapped[str] = mapped_column(String(24))  # screenshot | transcript | url_snapshot | review | post | log
+    type: Mapped[str] = mapped_column(
+        String(24)
+    )  # screenshot | transcript | url_snapshot | review | post | log
     blob_key: Mapped[str] = mapped_column(String(500), default="")
     sha256: Mapped[str] = mapped_column(String(64), default="")
     captured_at: Mapped[datetime]

@@ -1,4 +1,7 @@
-"""Users and sending capacity: pools of accounts per channel, adaptive volumes, platform limits (decisions #13/#14)."""
+"""Users and sending capacity.
+
+Pools of accounts per channel, adaptive volumes, platform limits (decisions #13/#14).
+"""
 
 from __future__ import annotations
 
@@ -65,7 +68,9 @@ class SendingAccount(IdMixin, TimestampMixin, Base):
     default_daily_volume: Mapped[int] = mapped_column(Integer, default=25)
     current_daily_volume: Mapped[int] = mapped_column(Integer, default=25)
     approved_raise_decision_id: Mapped[str | None] = mapped_column(String(36), default=None)
-    platform_limit: Mapped[dict[str, Any]] = mapped_column(default=dict)  # e.g. {"daily": 500, "weekly_invites": 100}
+    platform_limit: Mapped[dict[str, Any]] = mapped_column(
+        default=dict
+    )  # e.g. {"daily": 500, "weekly_invites": 100}
     health: Mapped[dict[str, Any]] = mapped_column(default=dict)
     risk_score: Mapped[float] = mapped_column(Float, default=0.0)
     rested_until: Mapped[datetime | None] = mapped_column(default=None)

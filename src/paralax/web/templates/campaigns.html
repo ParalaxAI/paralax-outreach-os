@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag %}
+{% block title %}Campaigns{% endblock %}
+{% block content %}
+<h1>Campaigns</h1>
+
+<section class="card">
+  {% if campaigns %}
+  <table>
+    <tr><th>Name</th><th>Status</th><th>Countries</th><th>Time zone</th><th>Created</th></tr>
+    {% for c in campaigns %}
+    <tr>
+      <td><a href="/campaigns/{{ c.id }}" dir="auto">{{ c.name }}</a></td>
+      <td>{{ status_tag(c.status) }}</td>
+      <td>{{ (c.target_countries or []) | join(', ') }}</td>
+      <td>{{ c.timezone }}</td>
+      <td>{{ fmt_time(c.created_at, c.timezone) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No campaigns yet.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>New campaign</h2>
+  <form method="post" action="/campaigns" class="stack">
+    {{ csrf_field }}
+    <label>Name <input type="text" name="name" required maxlength="200" dir="auto"></label>
+    <div class="row">
+      <label>Time zone
+        <select name="timezone">{% for tz in timezones %}<option value="{{ tz }}">{{ tz }}</option>{% endfor %}</select>
+      </label>
+      <label>Target countries (ISO codes, comma separated) <input type="text" name="target_countries" value="AE" maxlength="100"></label>
+    </div>
+    <button type="submit" class="primary">Create campaign</button>
+  </form>
+</section>
+{% endblock %}

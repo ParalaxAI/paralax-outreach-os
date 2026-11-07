@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Paralax{% endblock %} · Paralax Outreach OS</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+{% if user %}
+<header class="topbar">
+  <a class="brand" href="/">Paralax <span>Outreach OS</span></a>
+  <nav class="nav">
+    {% set links = [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/leads", "Leads"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")] %}
+    {% for href, label in links %}
+      <a href="{{ href }}" class="{% if (href == '/' and path == '/') or (href != '/' and path.startswith(href)) %}active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="who">
+    <span dir="auto">{{ user.name }}</span>{% if user.role == 'admin' %} <span class="tag">admin</span>{% endif %}
+    <form method="post" action="/logout" class="inline">{{ csrf_field }}<button class="link" type="submit">Sign out</button></form>
+  </div>
+</header>
+
+{% if global_kill_engaged %}
+<div class="banner banner-critical" role="alert"><strong>Global kill switch is ENGAGED.</strong> No message will be sent until an admin releases it on <a href="/">Home</a>.</div>
+{% endif %}
+{% if banner_alerts %}
+<div class="banner-stack" role="alert">
+  {% for a in banner_alerts %}
+  <div class="banner banner-{{ a.severity }}">
+    <span class="sev">{{ a.severity }}</span>
+    <strong dir="auto">{{ a.subject }}</strong>
+    {% if a.occurrences and a.occurrences > 1 %}<span class="muted">×{{ a.occurrences }}</span>{% endif %}
+    <span class="muted">last {{ fmt_time(a.last_seen_at) }}</span>
+    <a href="/alerts">Open alerts</a>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<section class="health" aria-label="System health">
+  {% for hb in health %}
+    <span class="hb {% if hb.stale %}stale{% else %}ok{% endif %}" title="{{ hb.process }}">
+      <b>{{ hb.role }}</b> {{ hb.version }} · {{ fmt_time(hb.last_beat_at) }}{% if hb.stale %} · <strong>STALE</strong>{% endif %}
+    </span>
+  {% else %}
+    <span class="hb stale"><b>no heartbeats</b> · worker and scheduler not seen</span>
+  {% endfor %}
+  <span class="queue">queue:
+    {% for status, n in queue.items() if n or status in ('queued', 'running', 'dead') %}
+      <span class="q q-{{ status }}">{{ status }} {{ n }}</span>
+    {% endfor %}
+  </span>
+  <span class="ver muted">web {{ version }}</span>
+</section>
+{% endif %}
+
+<main class="{% if user %}page{% else %}page narrow{% endif %}">
+  {% for f in flashes %}
+    <div class="flash flash-{{ f.category }}" role="status" dir="auto">{{ f.message }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block content %}
+<h1>Alerts</h1>
+<section class="card">
+  <h2>Open</h2>
+  {% if alerts %}
+  <table>
+    <tr><th>Severity</th><th>Alert</th><th>Seen</th><th>Last</th><th>State</th><th></th></tr>
+    {% for a in alerts %}
+    <tr>
+      <td><span class="status status-{{ a.severity }}">{{ a.severity }}</span></td>
+      <td><strong dir="auto">{{ a.subject }}</strong><br><span class="muted">{{ a.kind }}</span>{% if a.message %}<div class="pre" dir="auto">{{ a.message }}</div>{% endif %}</td>
+      <td class="num">{{ a.occurrences }}×</td>
+      <td>{{ fmt_time(a.last_seen_at) }}</td>
+      <td>{% if a.acknowledged_at %}acknowledged {{ fmt_time(a.acknowledged_at) }}{% else %}new{% endif %}</td>
+      <td class="actions">
+        {% if not a.acknowledged_at %}
+        <form method="post" action="/alerts/{{ a.id }}/ack" class="inline">{{ csrf_field }}<button type="submit">Acknowledge</button></form>
+        {% endif %}
+        <form method="post" action="/alerts/{{ a.id }}/resolve" class="inline">{{ csrf_field }}<button type="submit">Resolve</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No open alerts.</p>{% endif %}
+</section>
+
+{% if resolved %}
+<section class="card">
+  <h2>Recently resolved</h2>
+  <table class="compact">
+    {% for a in resolved %}<tr><td>{{ a.severity }}</td><td dir="auto">{{ a.subject }}</td><td>{{ fmt_time(a.resolved_at) }}</td></tr>{% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

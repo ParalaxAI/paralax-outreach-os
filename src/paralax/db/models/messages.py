@@ -45,7 +45,8 @@ class Message(IdMixin, TimestampMixin, Base):
     playbook_version_id: Mapped[str | None] = mapped_column(String(36), default=None)
     batch_id: Mapped[str | None] = mapped_column(ForeignKey("message_batches.id"), default=None)
     is_first_touch: Mapped[bool] = mapped_column(Boolean, default=False)
-    # draft | checked | in_sample | approved | scheduled | sending | sent | delivered | failed | bounced | blocked
+    # draft | checked | in_sample | approved | scheduled | sending | sent | delivered
+    # | failed | bounced | blocked
     status: Mapped[str] = mapped_column(String(16), default="draft")
     gate_results: Mapped[dict[str, Any]] = mapped_column(default=dict)
     applied_decision_ids: Mapped[list[Any]] = mapped_column(default=list)

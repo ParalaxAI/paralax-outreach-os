@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag, value %}
+{% block title %}Lead{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/leads">Leads</a> /{% if campaign %} <a href="/campaigns/{{ campaign.id }}" dir="auto">{{ campaign.name }}</a>{% endif %}</p>
+<h1><span dir="auto">{{ person.full_name or '(company contact)' }}</span> {{ status_tag(lead.state) }}</h1>
+<p class="muted">Times shown in {{ tz or default_tz }} ({{ tz_label(tz or default_tz) }})</p>
+
+<div class="grid">
+  <section class="card">
+    <h2>Person</h2>
+    <dl class="kv">
+      <dt>Name</dt><dd dir="auto">{{ person.full_name or '—' }}</dd>
+      <dt>Title</dt><dd dir="auto">{{ person.title or '—' }}</dd>
+      <dt>Language</dt><dd>{{ person.language_pref }}</dd>
+      <dt>Profile</dt><dd dir="auto">{{ person.profile_url or '—' }}</dd>
+      <dt>Contacts</dt><dd>{% if contacts %}<ul class="plain">{% for cp in contacts %}<li><b>{{ cp.channel }}</b> <span dir="auto">{{ cp.value_normalized }}</span> · {{ cp.verification }}</li>{% endfor %}</ul>{% else %}none{% endif %}</dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Company</h2>
+    {% if company %}
+    <dl class="kv">
+      <dt>Name</dt><dd dir="auto">{{ company.name }}</dd>
+      <dt>Website</dt><dd dir="auto">{{ company.website or '—' }}</dd>
+      <dt>City / country</dt><dd dir="auto">{{ company.city or '—' }} / {{ company.country or '—' }}</dd>
+      <dt>Priority</dt><dd>{{ cc.priority or '—' }}</dd>
+      <dt>Account status</dt><dd>{{ cc.status | humanize }}{% if cc.company_lock_at %} · locked {{ fmt_time(cc.company_lock_at, tz) }}{% endif %}</dd>
+    </dl>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>Lead</h2>
+    <dl class="kv">
+      <dt>State</dt><dd>{{ lead.state | humanize }} since {{ fmt_time(lead.state_changed_at, tz) }}</dd>
+      <dt>Buying role</dt><dd>{{ lead.buying_role or '—' }}</dd>
+      <dt>Wave</dt><dd>W{{ lead.wave }}</dd>
+      <dt>Next action</dt><dd>{{ fmt_time(lead.next_action_at, tz) }}</dd>
+      <dt>Recycled</dt><dd>{{ lead.recycle_count }}×</dd>
+    </dl>
+  </section>
+</div>
+
+{% if messages %}
+<section class="card">
+  <h2>Messages</h2>
+  {% for m in messages %}
+  <div class="msg msg-{{ m.direction }}">
+    <div class="muted">{{ 'Sent' if m.direction == 'out' else 'Received' }} · {{ m.channel }} · {{ m.status }} · {{ fmt_time(m.sent_at or m.received_at or m.created_at, tz) }}</div>
+    {% if m.subject %}<div dir="auto"><b>{{ m.subject }}</b></div>{% endif %}
+    <div class="pre" dir="auto">{{ m.body }}</div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Timeline</h2>
+  {% if timeline %}
+  <ol class="timeline">
+    {% for t in timeline %}
+    <li class="tl-item">
+      <span class="tl-time">{{ fmt_time(t.at, tz) }}</span>
+      <span class="tl-type">{{ t.type }}</span>
+      <span class="muted">{{ t.entity_type }} · {{ t.actor_type }}{% if t.actor_id %}:{{ t.actor_id[:24] }}{% endif %}</span>
+      {% if t.summary %}<div class="tl-summary" dir="auto">{{ t.summary }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="muted">No events yet.</p>{% endif %}
+</section>
+{% endblock %}

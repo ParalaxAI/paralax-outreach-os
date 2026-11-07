@@ -1,0 +1,149 @@
+"""Scheduler: a single active instance (leader lease) that reaps leases, runs the watchdog and plans work.
+
+The leader lease is the ``heartbeats`` row with ``process="scheduler:leader"`` (role ``leader_lock``); its
+``host`` column holds the current holder's id. Another instance takes over only if the lease is stale
+(> 60 s). Sends are NOT planned yet (Day 2): see ``Scheduler.plan_sends``.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy import or_, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
+
+from paralax.adapters.capabilities.notifier import Notifier
+from paralax.core.clock import Clock, SystemClock
+from paralax.core.config import Settings, get_settings
+from paralax.core.version import code_version
+from paralax.db.models import Heartbeat
+from paralax.orchestrator import outbox, queue, watchdog
+from paralax.orchestrator.heartbeat import beat, process_name
+
+log = logging.getLogger(__name__)
+
+LEADER_PROCESS = "scheduler:leader"
+LEADER_ROLE = "leader_lock"
+LEADER_STALE = timedelta(seconds=60)
+TICK_SECONDS = 15.0
+
+
+class Scheduler:
+    def __init__(
+        self,
+        factory: sessionmaker[Session],
+        clock: Clock | None = None,
+        *,
+        settings: Settings | None = None,
+        notifier: Notifier | None = None,
+        holder_id: str | None = None,
+    ) -> None:
+        self.factory = factory
+        self.clock = clock or SystemClock()
+        self.settings = settings or get_settings()
+        self.notifier = notifier
+        self.holder_id = (holder_id or process_name("scheduler"))[:64]
+
+    # ------------------------------------------------------------------ leadership
+
+    def try_acquire_leadership(self) -> bool:
+        """Renew our lease, or take it over if it is stale. Atomic conditional UPDATE; INSERT if missing."""
+        now = self.clock.now()
+        t = Heartbeat.__table__
+        with self.factory() as s:
+            res = s.execute(
+                update(t)
+                .where(
+                    t.c.process == LEADER_PROCESS,
+                    or_(t.c.host == self.holder_id, t.c.last_beat_at < now - LEADER_STALE),
+                )
+                .values(host=self.holder_id, last_beat_at=now, version=code_version())
+            )
+            if res.rowcount == 1:  # type: ignore[attr-defined]
+                s.commit()
+                return True
+            s.rollback()
+        try:
+            with self.factory() as s:
+                s.add(
+                    Heartbeat(
+                        process=LEADER_PROCESS,
+                        role=LEADER_ROLE,
+                        host=self.holder_id,
+                        version=code_version(),
+                        started_at=now,
+                        last_beat_at=now,
+                    )
+                )
+                s.commit()
+            return True
+        except IntegrityError:
+            return False  # someone else holds a fresh lease
+
+    # ------------------------------------------------------------------ hooks
+
+    def plan_sends(self, session: Session) -> int:
+        """Day 2 hook: plan sends per account (adaptive volume, platform limit, send window ∩ allowed
+        hours, jitter; never catch up in a burst). Enqueue send jobs with ``queue.enqueue``.
+        Returns the number of jobs planned.
+        """
+        return 0
+
+    # ------------------------------------------------------------------ tick
+
+    def tick(self) -> dict[str, Any]:
+        with self.factory() as s:
+            beat(s, process=self.holder_id, role="scheduler", clock=self.clock)
+            s.commit()
+
+        summary: dict[str, Any] = {"leader": self.try_acquire_leadership()}
+        if not summary["leader"]:
+            return summary
+
+        with self.factory() as s:
+            summary["reaped"] = queue.reap_expired_leases(s, self.clock)
+            s.commit()
+        with self.factory() as s:
+            summary["stale_intents"] = outbox.mark_stale_intents_unknown(s, self.clock)
+            s.commit()
+        with self.factory() as s:
+            summary["watchdog"] = watchdog.check(s, self.clock, self.settings, notifier=self.notifier)
+            s.commit()
+        with self.factory() as s:
+            summary["planned"] = self.plan_sends(s)
+            s.commit()
+        return summary
+
+    def run_forever(self, stop_event: threading.Event, interval: float = TICK_SECONDS) -> None:
+        log.info("scheduler %s started", self.holder_id)
+        while not stop_event.is_set():
+            try:
+                self.tick()
+            except Exception:
+                log.exception("scheduler tick failed")
+            stop_event.wait(interval)
+        log.info("scheduler %s stopped", self.holder_id)
+
+
+def run_scheduler() -> None:
+    from paralax.core.logging import setup_logging
+    from paralax.db.session import session_factory
+    from paralax.orchestrator.worker import install_stop_signals
+
+    setup_logging()
+    sched = Scheduler(session_factory(), SystemClock(), settings=get_settings())
+    stop = threading.Event()
+    install_stop_signals(stop)
+    try:
+        sched.run_forever(stop)
+    except KeyboardInterrupt:
+        stop.set()
+        log.info("scheduler interrupted; stopped")
+
+
+if __name__ == "__main__":
+    run_scheduler()

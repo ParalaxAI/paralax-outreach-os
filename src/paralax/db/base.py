@@ -1,4 +1,7 @@
-"""Declarative base, UTC datetime type and common mixins. Portable across SQLite (dev) and Postgres (server)."""
+"""Declarative base, UTC datetime type and common mixins.
+
+Portable across SQLite (dev) and Postgres (server).
+"""
 
 from __future__ import annotations
 

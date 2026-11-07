@@ -1,0 +1,150 @@
+"""Gate 4, channel health: an active, non-resting account in an active pool, kill switches off, under its
+adaptive daily volume and (hard) under the platform-reported limit; a banned account's threads are never
+continued from another account."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy import func, select
+
+from paralax.db.models import Message, SendingAccount, SendingDomain, Thread
+from paralax.orchestrator.gates.base import GateBlock, SendContext, blocks
+
+NAME = "health"
+
+SENDABLE_ACCOUNT_STATUSES = frozenset({"active", "warming"})
+# statuses that consumed a send slot today
+COUNTED_STATUSES = ("sending", "sent", "delivered", "bounced")
+KNOWN_KILL_SCOPES = frozenset({"global", "channel", "account", "campaign", "pool"})
+
+
+def day_window_utc(now: datetime, tz_name: str) -> tuple[datetime, datetime]:
+    """[start, end) of the calendar day containing `now` in `tz_name`, as UTC datetimes."""
+    tz = ZoneInfo(tz_name)
+    local = now.astimezone(tz)
+    start = datetime(local.year, local.month, local.day, tzinfo=tz)
+    end = datetime.combine(start.date() + timedelta(days=1), start.time(), tzinfo=tz)
+    return start.astimezone(UTC), end.astimezone(UTC)
+
+
+def sent_count(
+    session,
+    *,
+    start: datetime,
+    end: datetime,
+    account_id: str | None = None,
+    domain_id: str | None = None,
+    exclude_message_id: str | None = None,
+) -> int:
+    q = select(func.count(Message.id)).where(
+        Message.direction == "out",
+        Message.status.in_(COUNTED_STATUSES),
+        Message.sent_at >= start,
+        Message.sent_at < end,
+    )
+    if account_id is not None:
+        q = q.where(Message.sending_account_id == account_id)
+    if domain_id is not None:
+        q = q.join(SendingAccount, SendingAccount.id == Message.sending_account_id).where(
+            SendingAccount.domain_id == domain_id
+        )
+    if exclude_message_id is not None:
+        q = q.where(Message.id != exclude_message_id)
+    return int(session.scalar(q) or 0)
+
+
+def _kill_switch_hits(ctx: SendContext) -> list[str]:
+    msg, sa, camp, pool = ctx.message, ctx.sending_account, ctx.campaign, ctx.pool
+    out: list[str] = []
+    for ks in ctx.kill_switches:
+        if not ks.engaged:
+            continue
+        scope, ref = (ks.scope or "").lower(), ks.scope_ref or ""
+        if scope not in KNOWN_KILL_SCOPES:
+            out.append(f"health:kill_switch:{scope or 'unknown'}")
+        elif (
+            scope == "global"
+            or (scope == "channel" and ref == msg.channel)
+            or (scope == "account" and sa is not None and ref == sa.id)
+            or (scope == "campaign" and camp is not None and ref == camp.id)
+            or (scope == "pool" and pool is not None and ref == pool.id)
+        ):
+            out.append(f"health:kill_switch:{scope}")
+    return out
+
+
+def check(ctx: SendContext) -> list[GateBlock]:
+    r: list[str] = []
+    msg, sa, pool = ctx.message, ctx.sending_account, ctx.pool
+    r += _kill_switch_hits(ctx)
+    if sa is None:
+        return blocks(NAME, [*r, "health:no_sending_account"])
+    if ctx.session is None:
+        return blocks(NAME, [*r, "health:no_session"])
+    s = ctx.session
+    if sa.channel != msg.channel:
+        r.append("health:account_channel_mismatch")
+    if sa.status not in SENDABLE_ACCOUNT_STATUSES:
+        r.append(f"health:account_{sa.status or 'unknown'}")
+    if sa.rested_until is not None and sa.rested_until > ctx.now:
+        r.append("health:account_resting")
+    if (sa.subscription_status or "") != "active":
+        r.append(f"health:subscription_{sa.subscription_status or 'unknown'}")
+    if pool is None:
+        r.append("health:pool_missing")
+    else:
+        if pool.status != "active":
+            r.append(f"health:pool_{pool.status or 'unknown'}")
+        if pool.channel != msg.channel:
+            r.append("health:pool_channel_mismatch")
+
+    # today's volume in the ACCOUNT's time zone (SQL COUNT)
+    try:
+        start, end = day_window_utc(ctx.now, sa.timezone or "")
+    except (ZoneInfoNotFoundError, ValueError):
+        r.append("health:account_timezone_invalid")
+    else:
+        today = sent_count(s, start=start, end=end, account_id=sa.id, exclude_message_id=msg.id)
+        if today >= (sa.current_daily_volume or 0):
+            r.append("health:daily_volume_exhausted")
+        daily_cap = (sa.platform_limit or {}).get("daily")
+        if daily_cap is not None and today >= daily_cap:
+            r.append("health:platform_daily_limit")
+        if sa.domain_id:
+            dom = s.get(SendingDomain, sa.domain_id)
+            if dom is None:
+                r.append("health:domain_missing")
+            else:
+                if dom.status != "active":
+                    r.append(f"health:domain_{dom.status or 'unknown'}")
+                d_today = sent_count(s, start=start, end=end, domain_id=dom.id, exclude_message_id=msg.id)
+                if d_today >= (dom.current_daily_volume or 0):
+                    r.append("health:domain_daily_volume_exhausted")
+
+    # never continue a banned account's threads from another account
+    lead = ctx.lead
+    if lead is not None:
+        banned_threads = s.scalar(
+            select(func.count(Thread.id))
+            .join(SendingAccount, SendingAccount.id == Thread.sending_account_id)
+            .where(
+                Thread.lead_id == lead.id, Thread.channel == msg.channel, SendingAccount.status == "banned"
+            )
+        )
+        banned_msgs = s.scalar(
+            select(func.count(Message.id))
+            .join(SendingAccount, SendingAccount.id == Message.sending_account_id)
+            .where(
+                Message.lead_id == lead.id,
+                Message.channel == msg.channel,
+                Message.id != msg.id,
+                Message.direction == "out",
+                Message.status.in_(COUNTED_STATUSES),
+                SendingAccount.status == "banned",
+            )
+        )
+        if banned_threads or banned_msgs:
+            r.append("health:lead_thread_on_banned_account")
+    return blocks(NAME, r)

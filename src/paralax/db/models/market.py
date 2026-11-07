@@ -40,7 +40,9 @@ class CampaignCompany(IdMixin, TimestampMixin, Base):
     company_id: Mapped[str] = mapped_column(ForeignKey("companies.id"))
     industry_id: Mapped[str | None] = mapped_column(ForeignKey("industries.id"), default=None)
     priority: Mapped[int | None] = mapped_column(Integer, default=None)  # 1..3
-    scores: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"size": {"value":..,"finding_id":..}, ...}
+    scores: Mapped[dict[str, Any]] = mapped_column(
+        default=dict
+    )  # {"size": {"value":..,"finding_id":..}, ...}
     owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
     company_lock_at: Mapped[datetime | None] = mapped_column(default=None)  # any reply pauses everyone here
     status: Mapped[str] = mapped_column(String(24), default="mapped")

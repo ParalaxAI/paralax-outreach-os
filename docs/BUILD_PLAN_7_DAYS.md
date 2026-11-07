@@ -39,7 +39,7 @@ We're building the 12-agent outreach system defined in the SOP (V3) and `PROJECT
    - Buyer Mapper and Contact Finder are day 4, so the MVP campaign writes to **company-level public addresses** (info@, sales@, from the website or Maps) that pass the verifier.
    - "Verified contacts only" is locked, so the **email verifier moves to day 2**.
    - Named decision makers start on day 4.
-5. **Seven days buys a working level, not depth.** Agents get a basic playbook, examples and a KPI. Full test sets, judge calibration, Arabic test sets and bake-offs come after week 1 (the context file's §12 deferred list).
+5. **Every agent is built on research from week 1** (Rev 6). A separate research subagent produces each agent's cited knowledge base the day before that agent is built (the Copywriter on days 1–2), in parallel with the build, so no days are added. What stays deferred is test-set **size** and judge calibration, not the research.
 6. **UAE law.**
    - The compliance pack is our reading of PDPL, the TDRA marketing rules and platform policies, not legal advice.
    - Exact TDRA allowed hours and rules get researched and cited on day 1. Phone numbers will also be checked against the UAE Do-Not-Call Registry once calls are added.
@@ -168,7 +168,7 @@ Each day ends with: the guardrail suite green, an updated runbook, and a demo to
   - **Qualifier:** size and intent signals, with evidence per score.
   - **Proxy Researcher:** Google reviews (themes and response stats) through the **reviews adapter, backed by a reviews scraper** (Apify Google Maps Reviews or Outscraper). Google Places only returns 5 reviews per place, so **Places supplies the company list only**. Plus website and booking-flow checks (reply-channel presence, form response, booking availability). All with stored evidence.
   - **Report Builder:** a one-page HTML report per company, plus an industry view.
-  - **Copywriter:** a basic cited playbook (jab-jab-jab-right-hook, the checklist); messages carry `message_claims`.
+  - **Copywriter:** built on the full research sprint from days 1–2 (cited playbook, human-messaging and humanizer playbooks, examples, test set, all finished before the first real send); messages carry `message_claims`.
   - **Email verifier adapter** (moved up from day 4).
   - **SMTP sender over pre-warmed inboxes** with pool rotation and adaptive volume.
   - **IMAP reply inbox** into threads.
@@ -223,7 +223,7 @@ Each day ends with: the guardrail suite green, an updated runbook, and a demo to
 - **Do:**
   - **Analyst:** KPI cards for all 12 agents, traceable to events; result-triggered reviews (a KPI miss or enough outcomes) that name the weakest agent and propose one change.
   - Decision-quality KPIs.
-  - **Basic training harness:** small test sets for the Copywriter (~15 cases) and the reply classifier (~30 labelled chats, starting from DubiCars), with a pass score. Unqualified agents are blocked from live jobs.
+  - **Training harness:** runs every agent's research-built test set (each research sprint delivers one; the Copywriter's has ≥30 cases, and the reply classifier gets ~30 labelled chats starting from DubiCars), with pass scores. Unqualified agents are blocked from live jobs.
   - **Google Sheets export (values only, existing service-account approach, ported from `gsheet.py`):** tabs for leads, findings and verdicts, pushed on demand and on a schedule; the DB stays the source of truth; you share the sheet with the service account as Editor.
   - **WhatsApp mystery-shop proxy:** archetype scripts; proxy conduct guardrails (no named person; truthful "are you a bot?" then hand over; stop rule; time budget; never pay, book or negotiate); working-hours latency, ported from `analysis.py`.
 - **Done when:** KPIs are visible and traceable, the agents are gated by their test sets, and one mystery-shop run produces findings.
@@ -237,11 +237,21 @@ Each day ends with: the guardrail suite green, an updated runbook, and a demo to
   - the demo
 - **Done when:** it runs 24/7 on the server, the guardrail suite is green, and the laptop isn't needed.
 
+**Research track (Rev 6, runs in parallel with the build; no days added).** Each agent's knowledge base lives in its own versioned folder (`src/paralax/agents/<agent>/playbook/` with `PLAYBOOK.md` (cited, checkable rules), `SOURCES.md`, `CHANGELOG.md`), plus `defaults.yaml`, `examples/` and `testset/`. Numbers are verified from primary sources. Each sprint runs the day before its agent is built:
+
+| Research runs | For agents built on | Agents and topics |
+|---|---|---|
+| Day 1 → before the first real send | Day 2 | **Copywriter (full sprint):** Loewenstein, Cialdini, Challenger, SPIN, Gap Selling, HBR lead response, JOLT, prospect theory, Voss, cold-email reply studies; plus the human-messaging and humanizer playbooks |
+| Day 1 | Day 2 | Market Mapper (market mapping, coverage, Places API, dedupe); Qualifier (ICP, intent scoring, lead-scoring research); Proxy Researcher (mystery-shopping standards, speed-to-lead, review analysis, website/booking audits); Report Builder (benchmark reporting) |
+| Day 2 | Day 3 | Channel Operators (email deliverability and authentication, WhatsApp Business and LinkedIn policies, account-health signals) |
+| Day 3 | Day 4 | Buyer Mapper (buying committees, roles), Contact Finder (verification methods), Person Profiler (personalisation research), Channel Strategist (channel economics) |
+| Day 4 | Day 5 | Conversation Manager (SPIN, Voss, objection handling, reply classification, speed-to-lead) |
+| Day 5 | Day 6 | Analyst (experiment design, small-sample statistics, sequential testing); mystery-shop scripts for the proxy |
+
 **Deferred to after week 1 (depth, not structure):**
-- full per-agent test sets, plus LLM-judge calibration (≥80% agreement)
-- Arabic test sets
+- larger per-agent test sets, plus LLM-judge calibration (≥80% agreement)
+- larger Arabic test sets
 - tool bake-offs
-- the full Copywriter research sprint, and the humanizer playbooks at full depth
 - TOTP, restore drills
 - lawyer review of the UAE pack
 - more proxy methods

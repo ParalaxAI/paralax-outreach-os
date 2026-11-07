@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag, brief_view %}
+{% block title %}{{ campaign.name }}{% endblock %}
+{% block content %}
+{% set tz = campaign.timezone %}
+<p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>
+<h1 dir="auto">{{ campaign.name }} {{ status_tag(campaign.status) }}</h1>
+<p class="muted">Countries {{ (campaign.target_countries or []) | join(', ') }} · times shown in {{ tz }} ({{ tz_label(tz) }}) · <a href="/leads?campaign_id={{ campaign.id }}">Leads</a></p>
+
+{% if brief %}
+<section class="card">
+  <h2>Latest brief: v{{ brief.version }}
+    {% if brief.validation.ok %}
+      {% if campaign.approved_brief_id == brief.id %}<span class="status status-active">approved</span>
+      {% elif pending %}<span class="status status-brief_pending">waiting for approval</span>
+      {% else %}<span class="status status-draft">accepted by Agent 1</span>{% endif %}
+    {% else %}<span class="status status-brief_returned">sent back</span>{% endif %}
+  </h2>
+  <p class="muted">Submitted {{ fmt_time(brief.created_at, tz) }}{% if brief.approved_at %} · approved {{ fmt_time(brief.approved_at, tz) }}{% endif %}</p>
+  {% if not brief.validation.ok %}
+  <div class="reasons" role="alert">
+    <strong>Agent 1 sent this brief back:</strong>
+    <ul>{% for r in brief.validation.reasons %}<li class="reason">{{ r }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% if pending %}<p><a href="/approvals?kind=brief">Review the pending approval</a></p>{% endif %}
+  {{ brief_view(brief) }}
+</section>
+{% endif %}
+
+{% if approved_brief and (not brief or approved_brief.id != brief.id) %}
+<section class="card">
+  <h2>Approved brief in force: v{{ approved_brief.version }}</h2>
+  {{ brief_view(approved_brief) }}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>{% if brief %}Submit a new brief version{% else %}Direction Brief{% endif %}</h2>
+  <p class="muted">Agent 1 sends the brief back if the problem or the dated goal is missing.</p>
+  {% set b = brief %}
+  {% set l = (b.limits if b else {}) or {} %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/brief" class="stack">
+    {{ csrf_field }}
+    <label>Direction: the problem we solve
+      <textarea name="direction" rows="3" dir="auto" placeholder="Dealers lose leads because WhatsApp enquiries wait hours for a reply">{{ b.direction if b else '' }}</textarea>
+    </label>
+    <label>Offer
+      <textarea name="offer" rows="3" dir="auto" placeholder="WhatsApp lead-handling system: instant first reply, inventory lookup, reply suggestions">{{ b.offer if b else '' }}</textarea>
+    </label>
+    <div class="row">
+      <label class="grow">Offer price hint <input type="text" name="offer_price_hint" maxlength="200" dir="auto" value="{{ b.offer_price_hint if b else '' }}"></label>
+      <label class="grow">Geography <input type="text" name="geography" maxlength="200" dir="auto" placeholder="UAE" value="{{ b.geography if b else '' }}"></label>
+    </div>
+    <fieldset>
+      <legend>Goal: a number with a date</legend>
+      <div class="row">
+        <label>Number <input type="text" inputmode="decimal" name="goal_number" size="8" placeholder="10"
+          value="{% if b and b.goal_number is not none %}{{ '%g' % b.goal_number }}{% elif raw.goal_number %}{{ raw.goal_number }}{% endif %}"></label>
+        <label class="grow">Metric <input type="text" name="goal_metric" maxlength="120" placeholder="meetings booked" dir="auto" value="{{ b.goal_metric if b else '' }}"></label>
+        <label>By date <input type="date" name="goal_date" value="{% if b and b.goal_date %}{{ b.goal_date.isoformat() }}{% elif raw.goal_date %}{{ raw.goal_date }}{% endif %}"></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Limits</legend>
+      <div class="row">
+        <label>Budget (USD) <input type="text" inputmode="decimal" name="budget" size="10" value="{{ l.budget if l.budget is not none else '' }}"></label>
+        <div class="checks">Channels allowed
+          {% for ch in channels_all %}
+          <label class="check"><input type="checkbox" name="channels" value="{{ ch }}" {% if not b or ch in (l.channels_allowed or l.channels or []) %}checked{% endif %}> {{ ch }}</label>
+          {% endfor %}
+        </div>
+        <div class="checks">Languages
+          {% for lang in languages_all %}
+          <label class="check"><input type="checkbox" name="languages" value="{{ lang }}" {% if (not b and lang == 'en') or lang in (l.languages or []) %}checked{% endif %}> {{ 'English' if lang == 'en' else 'Arabic' }}</label>
+          {% endfor %}
+        </div>
+      </div>
+      <label>Do not target (one per line: company, domain or person)
+        <textarea name="do_not_target" rows="4" dir="auto">{{ (l.do_not_target or []) | join('\n') }}</textarea>
+      </label>
+    </fieldset>
+    <button type="submit" class="primary">Submit brief</button>
+  </form>
+</section>
+
+{% if briefs | length > 1 %}
+<section class="card">
+  <h2>Brief history</h2>
+  <table class="compact">
+    <tr><th>Version</th><th>Submitted</th><th>Result</th></tr>
+    {% for x in briefs %}
+    <tr><td>v{{ x.version }}</td><td>{{ fmt_time(x.created_at, tz) }}</td>
+      <td>{% if x.validation.ok %}{% if x.approved_at %}approved{% else %}accepted{% endif %}{% else %}sent back ({{ x.validation.reasons | length }} reasons){% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+{% endif %}
+{% endblock %}

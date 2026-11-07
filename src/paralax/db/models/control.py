@@ -1,4 +1,7 @@
-"""Control and audit: events, approvals, agent decisions (Gate 4), policies, human tasks, suppression, alerts."""
+"""Control and audit.
+
+Events, approvals, agent decisions (Gate 4), policies, human tasks, suppression, alerts.
+"""
 
 from __future__ import annotations
 
@@ -28,7 +31,9 @@ class Event(IdMixin, Base):
 
 class Approval(IdMixin, TimestampMixin, Base):
     __tablename__ = "approvals"
-    kind: Mapped[str] = mapped_column(String(24))  # brief | target_list | message_sample | decision | escalation
+    kind: Mapped[str] = mapped_column(
+        String(24)
+    )  # brief | target_list | message_sample | decision | escalation
     campaign_id: Mapped[str | None] = mapped_column(String(36), default=None, index=True)
     subject_type: Mapped[str] = mapped_column(String(32))
     subject_id: Mapped[str] = mapped_column(String(36))
@@ -54,7 +59,9 @@ class DecisionLog(IdMixin, TimestampMixin, Base):
     choice: Mapped[str] = mapped_column(Text, default="")
     reasoning: Mapped[str] = mapped_column(Text, default="")
     confidence: Mapped[float] = mapped_column(Float, default=1.0)
-    kind: Mapped[str] = mapped_column(String(24), default="within_defaults")  # within_defaults | proposal | blocked
+    kind: Mapped[str] = mapped_column(
+        String(24), default="within_defaults"
+    )  # within_defaults | proposal | blocked
     playbook_version_id: Mapped[str | None] = mapped_column(String(36), default=None)
 
 
@@ -97,7 +104,9 @@ class Policy(IdMixin, TimestampMixin, Base):
 
 class HumanTask(IdMixin, TimestampMixin, Base):
     __tablename__ = "human_tasks"
-    kind: Mapped[str] = mapped_column(String(32))  # escalation_reply | record_video | make_call | manual_review
+    kind: Mapped[str] = mapped_column(
+        String(32)
+    )  # escalation_reply | record_video | make_call | manual_review
     campaign_id: Mapped[str | None] = mapped_column(String(36), default=None)
     lead_id: Mapped[str | None] = mapped_column(String(36), default=None)
     reason: Mapped[str] = mapped_column(Text, default="")

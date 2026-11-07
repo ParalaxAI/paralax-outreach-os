@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "paralax-demo",
+      "runtimeExecutable": "C:/Users/Ronit Pahuja/AppData/Roaming/Python/Python314/Scripts/uv.exe",
+      "runtimeArgs": ["run", "paralax", "web", "--port", "8765", "--database-url", "sqlite:///var/demo.db"],
+      "port": 8765
+    }
+  ]
+}

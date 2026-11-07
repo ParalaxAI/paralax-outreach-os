@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person, User
+from paralax.domain.lead_states import LeadState
+from paralax.services.campaigns import lead_timeline
+from paralax.web.auth import require_user
+from paralax.web.deps import get_db
+from paralax.web.render import render
+
+router = APIRouter()
+
+
+@router.get("/leads")
+async def leads_page(
+    request: Request,
+    campaign_id: str = "",
+    state: str = "",
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_user),  # noqa: B008
+):
+    stmt = (
+        select(Lead, Person, Company, Campaign)
+        .join(Person, Person.id == Lead.person_id)
+        .join(CampaignCompany, CampaignCompany.id == Lead.campaign_company_id)
+        .join(Company, Company.id == CampaignCompany.company_id)
+        .join(Campaign, Campaign.id == Lead.campaign_id)
+    )
+    if campaign_id:
+        stmt = stmt.where(Lead.campaign_id == campaign_id)
+    states = [s.value for s in LeadState]
+    if state in states:
+        stmt = stmt.where(Lead.state == state)
+    rows = db.execute(stmt.order_by(Lead.updated_at.desc()).limit(500)).all()
+    campaigns = db.scalars(select(Campaign).order_by(Campaign.name)).all()
+    return render(
+        request,
+        db,
+        "leads.html",
+        {
+            "rows": rows,
+            "campaigns": campaigns,
+            "states": states,
+            "campaign_id": campaign_id,
+            "state": state if state in states else "",
+        },
+    )
+
+
+@router.get("/leads/{lead_id}")
+async def lead_detail(
+    lead_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_user),  # noqa: B008
+):
+    lead = db.get(Lead, lead_id)
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Lead not found.")
+    person = db.get(Person, lead.person_id)
+    cc = db.get(CampaignCompany, lead.campaign_company_id)
+    company = db.get(Company, cc.company_id) if cc else None
+    campaign = db.get(Campaign, lead.campaign_id)
+    contacts = db.scalars(select(ContactPoint).where(ContactPoint.person_id == lead.person_id)).all()
+    messages = db.scalars(
+        select(Message).where(Message.lead_id == lead.id).order_by(Message.created_at)
+    ).all()
+    return render(
+        request,
+        db,
+        "lead_detail.html",
+        {
+            "lead": lead,
+            "person": person,
+            "cc": cc,
+            "company": company,
+            "campaign": campaign,
+            "tz": campaign.timezone if campaign else None,
+            "contacts": contacts,
+            "messages": messages,
+            "timeline": lead_timeline(db, lead.id),
+        },
+    )

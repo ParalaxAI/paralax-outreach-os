@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Home</h1>
+
+<div class="grid">
+  <section class="card">
+    <h2>Approvals waiting</h2>
+    <p class="big"><a href="/approvals">{{ pending_total }}</a></p>
+    <ul class="plain">
+      {% for kind, n in approval_counts.items() %}<li><a href="/approvals?kind={{ kind }}">{{ kind | humanize }}</a>: {{ n }}</li>{% endfor %}
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Queue</h2>
+    <table class="compact">
+      {% for status, n in queue.items() %}<tr><td>{{ status }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Processes</h2>
+    {% if health %}
+    <table class="compact">
+      <tr><th>Role</th><th>Version</th><th>Last beat</th><th></th></tr>
+      {% for hb in health %}
+      <tr><td title="{{ hb.process }}">{{ hb.role }}</td><td>{{ hb.version }}</td><td>{{ fmt_time(hb.last_beat_at) }}</td>
+        <td>{% if hb.stale %}<span class="status status-stale">stale</span>{% else %}<span class="status status-active">ok</span>{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="muted">No worker or scheduler has reported a heartbeat.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Kill switches</h2>
+  {% if kill_switches %}
+  <table>
+    <tr><th>Scope</th><th>Ref</th><th>State</th><th>Reason</th><th>Changed</th></tr>
+    {% for ks in kill_switches %}
+    <tr><td>{{ ks.scope }}</td><td>{{ ks.scope_ref or '—' }}</td>
+      <td>{% if ks.engaged %}<span class="status status-critical">engaged</span>{% else %}<span class="status status-active">off</span>{% endif %}</td>
+      <td dir="auto">{{ ks.reason or '—' }}</td><td>{{ fmt_time(ks.updated_at) }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No kill switches set.</p>{% endif %}
+
+  {% if user.role == 'admin' %}
+  <form method="post" action="/kill-switch/global" class="row">
+    {{ csrf_field }}
+    <label class="grow">Reason <input type="text" name="reason" maxlength="500" placeholder="Why?"></label>
+    {% if global_kill_engaged %}
+      <button type="submit" name="action" value="release">Release global kill switch</button>
+    {% else %}
+      <button type="submit" name="action" value="engage" class="danger">Engage global kill switch (stop all sending)</button>
+    {% endif %}
+  </form>
+  {% else %}
+  <p class="muted">Only an admin can engage or release the global kill switch.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Open alerts</h2>
+  {% if alerts %}
+  <ul class="plain">
+    {% for a in alerts %}<li><span class="status status-{{ a.severity }}">{{ a.severity }}</span> <span dir="auto">{{ a.subject }}</span> <span class="muted">{{ fmt_time(a.last_seen_at) }}</span></li>{% endfor %}
+  </ul>
+  <p><a href="/alerts">Alert centre</a></p>
+  {% else %}<p class="muted">No open alerts.</p>{% endif %}
+</section>
+{% endblock %}
