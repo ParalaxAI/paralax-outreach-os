@@ -34,8 +34,8 @@ def _drain(worker: Worker, clock, n: int = 20) -> None:
 
 
 def test_seed_loop_send_reply_ooo_and_stop(session, factory, clock, seed_root) -> None:
-    import paralax.orchestrator.inbox_poll  # noqa: F401
     import paralax.orchestrator.inbound  # noqa: F401
+    import paralax.orchestrator.inbox_poll  # noqa: F401
     import paralax.orchestrator.sends  # noqa: F401
 
     w = build_world(session, clock, channel="email")
