@@ -183,7 +183,7 @@ def create_campaign(
     if not name:
         raise ValueError("Campaign name is required.")
     ZoneInfo(timezone)  # raises for an unknown time zone
-    countries = [c.strip().upper() for c in (target_countries or ["AE"]) if c and c.strip()] or ["AE"]
+    countries = to_iso_codes(target_countries or ["AE"]) or ["AE"]
     campaign = Campaign(
         name=name, timezone=timezone, target_countries=countries, owner_user_id=owner_user_id, status="draft"
     )
@@ -201,6 +201,54 @@ def create_campaign(
         clock=clock,
     )
     return campaign
+
+
+def to_iso_codes(values: list[str]) -> list[str]:
+    """Country names or codes -> ISO codes, in order, without repeats. Raises ValueError (plain English)."""
+    from paralax.domain.countries import to_iso
+
+    out: list[str] = []
+    for raw in values:
+        if not raw or not str(raw).strip():
+            continue
+        code = to_iso(str(raw))
+        if code is None:
+            raise ValueError(f'"{raw}" is not a country we recognise. Pick the country from the list.')
+        if code not in out:
+            out.append(code)
+    return out
+
+
+def normalize_campaign_countries(
+    session: Session, clock: Clock | None = None
+) -> list[tuple[str, list, list]]:
+    """Repair campaigns whose countries were stored as names (e.g. "UNITED ARAB EMIRATES" -> "AE").
+    Unknown values are left as they are. Returns (campaign name, before, after) for each change."""
+    from paralax.domain.countries import to_iso
+
+    changed = []
+    for c in session.scalars(select(Campaign)):
+        before = list(c.target_countries or [])
+        after: list[str] = []
+        for v in before:
+            code = to_iso(str(v)) or str(v)
+            if code not in after:
+                after.append(code)
+        if after != before:
+            c.target_countries = after
+            record_event(
+                session,
+                entity_type="campaign",
+                entity_id=c.id,
+                type="campaign.countries_normalized",
+                actor_type="system",
+                campaign_id=c.id,
+                payload={"before": before, "after": after},
+                clock=clock,
+            )
+            changed.append((c.name, before, after))
+    session.flush()
+    return changed
 
 
 def latest_brief(session: Session, campaign_id: str) -> Brief | None:
@@ -246,7 +294,7 @@ def submit_brief(
     offer_price_hint: str = "",
     limits: dict[str, Any] | None = None,
     sender_name: str = "",
-    sender_company: str = "Paralax",
+    sender_company: str = "Paralax AI",
     sender_signature: str = "",
     user_id: str | None,
     clock: Clock | None = None,
@@ -288,7 +336,7 @@ def submit_brief(
         goal_date=result.goal_date,
         limits=norm_limits,
         sender_name=(sender_name or "").strip(),
-        sender_company=(sender_company or "").strip() or "Paralax",
+        sender_company=(sender_company or "").strip() or "Paralax AI",
         sender_signature=_clean_signature(sender_signature),
         validation=validation,
         created_by=user_id,

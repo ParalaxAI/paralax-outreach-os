@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% block title %}{{ display_name }} · {{ file }}{% endblock %}
+{% from "macros.html" import page_header %}
+{% block title %}{{ display_name }} · {{ file[:-3] | lower | humanize | capitalize }}{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/agents">Agents</a> /</p>
-<h1>{{ display_name }} <span class="muted h-sub">{{ file }}</span></h1>
+{{ page_header(display_name ~ ": knowledge base", "The written instructions and sources this agent works from. Pick a file to read it.") }}
 <nav class="tabs" aria-label="Playbook files">
   {% for f in files %}
-  <a href="/agents/{{ name }}/playbook?file={{ f }}" class="{% if f == file %}active{% endif %}">{{ f }}</a>
+  <a href="/agents/{{ name }}/playbook?file={{ f }}" class="{% if f == file %}active{% endif %}">{{ f[:-3] | lower | humanize | capitalize }}</a>
   {% endfor %}
 </nav>
 <section class="card">

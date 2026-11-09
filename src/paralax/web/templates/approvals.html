@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "macros.html" import value, brief_view, status_tag %}
+{% from "macros.html" import value, brief_view, status_tag, page_header %}
 {% import "approval_parts.html" as parts %}
 {% block title %}Approvals{% endblock %}
 {% block content %}
-<h1>Approvals</h1>
+{{ page_header("Approvals", "Things the agents need your yes or no on before they can go ahead.") }}
 <nav class="tabs">
   {% for k in kinds %}
     <a href="/approvals?kind={{ k }}" class="{% if k == kind %}active{% endif %}">{{ kind_labels[k] }}{% if counts.get(k) %} <span class="count">{{ counts[k] }}</span>{% endif %}</a>
@@ -16,7 +16,7 @@
 {% set v = item.view %}
 {% set tz = c.timezone if c else default_tz %}
 <section class="card approval" id="approval-{{ a.id }}">
-  <h2>{{ kind_labels[a.kind] }}{% if item.brief %} v{{ item.brief.version }}{% endif %}
+  <h2>{{ kind_labels[a.kind] }}{% if item.brief %} (version {{ item.brief.version }}){% endif %}
     {% if c %}· <a href="/campaigns/{{ c.id }}" dir="auto">{{ c.name }}</a>{% endif %}</h2>
   <p class="muted">Requested {{ fmt_time(a.created_at, tz) }} by <span dir="auto">{{ v.requested_by }}</span></p>
   {% if a.kind == 'brief' %}
@@ -39,7 +39,7 @@
   {{ parts.raw_details(v.raw, tz) }}
   <form method="post" action="/approvals/{{ a.id }}" class="stack decide">
     {{ csrf_field }}
-    <label>Notes <textarea name="notes" rows="2" dir="auto" maxlength="5000"></textarea></label>
+    <label>Notes (optional; say what to change if you send it back) <textarea name="notes" rows="2" dir="auto" maxlength="5000"></textarea></label>
     <div class="row">
       <button type="submit" name="decision" value="approved" class="primary">Approve</button>
       <button type="submit" name="decision" value="changes_requested">Request changes</button>
@@ -54,12 +54,14 @@
 {% if recent %}
 <section class="card">
   <h2>Recently decided</h2>
+  <div class="table-wrap">
   <table class="compact">
-    <tr><th>Status</th><th>When</th><th>Notes</th></tr>
+    <tr><th>Decision</th><th>When</th><th>Notes</th></tr>
     {% for r in recent %}
-    <tr><td>{{ status_tag(r.status) }}</td><td>{{ fmt_time(r.decided_at) }}</td><td dir="auto">{{ r.notes or '—' }}</td></tr>
+    <tr><td>{{ status_tag(r.status) }}</td><td class="small">{{ fmt_time(r.decided_at) if r.decided_at else '—' }}</td><td dir="auto">{{ r.notes or '—' }}</td></tr>
     {% endfor %}
   </table>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

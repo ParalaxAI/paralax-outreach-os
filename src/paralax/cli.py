@@ -51,6 +51,25 @@ def _cmd_migrate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fix_countries(args: argparse.Namespace) -> int:
+    import os
+
+    if args.database_url:
+        os.environ["DATABASE_URL"] = args.database_url
+        from paralax.core.config import get_settings
+
+        get_settings.cache_clear()
+    from paralax.db.session import session_scope
+    from paralax.services.campaigns import normalize_campaign_countries
+
+    with session_scope() as session:
+        changed = normalize_campaign_countries(session)
+    for name, before, after in changed:
+        print(f"{name}: {before} -> {after}")
+    print(f"{len(changed)} campaign(s) fixed")
+    return 0
+
+
 def _cmd_seed_admin(args: argparse.Namespace) -> int:
     from paralax.core.config import get_settings
     from paralax.db.session import session_scope
@@ -103,6 +122,9 @@ def build_parser() -> argparse.ArgumentParser:
         func=_cmd_seed_admin
     )
     sub.add_parser("version", help="print the running code version").set_defaults(func=_cmd_version)
+    fc = sub.add_parser("fix-countries", help="store campaign countries as ISO codes (names -> codes)")
+    fc.add_argument("--database-url", default=None, help="override DATABASE_URL (e.g. the demo DB)")
+    fc.set_defaults(func=_cmd_fix_countries)
     demo = sub.add_parser(
         "demo-seed", help="build a separate demo DB (var/demo.db) with the full Day-1 story"
     )

@@ -122,7 +122,7 @@ def test_message_sample_block_in_plain_words(member_client, factory, clock) -> N
     s.commit()
     s.close()
     text = visible_text(member_client.get("/approvals?kind=message_sample").text)
-    assert "dnc: channel not allowed by the brief" in text
+    assert "Do-not-contact check: channel not allowed by the brief" in text
     assert "All 9 send gates pass" not in text
 
 
@@ -301,7 +301,7 @@ def test_timeline_sentences_and_collapsed_duplicates(member_client, factory, clo
     page = member_client.get(f"/leads/{lead_id}").text
     text = visible_text(page)
     merged = "Market Mapper merged 1 duplicate map listing into Acme Motors LLC"
-    merged += " (same Google Maps place, rule MM-016)"
+    merged += " (same Google Maps place)"  # the rule code stays behind Details
     assert text.count(merged) == 1 and "×64" in text
     assert "Proxy Researcher saved 13 new findings for Acme Motors LLC" in text
     assert "Qualifier scored Acme Motors LLC P1 (size 2/3: 126 minutes)" in text
@@ -320,7 +320,8 @@ def test_timeline_sentences_and_collapsed_duplicates(member_client, factory, clo
         < text.index("Reply received")
     )
     assert_no_ids(page)
-    assert "show details" in page and "market_mapper.merged" in page  # raw type behind the disclosure
+    # raw type behind the disclosure
+    assert "<summary>Details</summary>" in page and "market_mapper.merged" in page
 
 
 def test_humanizer_collapses_only_identical_neighbours(factory, clock) -> None:

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="card login">
   <h1>Paralax Outreach OS</h1>
-  <p class="muted">Sign in to the internal dashboard.</p>
+  <p class="muted">Sign in to see and run your outreach campaigns.</p>
   {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
   <form method="post" action="/login">
     {{ csrf_field }}

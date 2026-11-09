@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_tag %}
+{% from "macros.html" import status_tag, page_header %}
 {% block title %}Research · {{ campaign.name }}{% endblock %}
 {% block content %}
 {% set tz = campaign.timezone %}
 <p class="crumbs"><a href="/research">Research</a> / <a href="/campaigns/{{ campaign.id }}" dir="auto">{{ campaign.name }}</a> /</p>
-<h1>Research <span class="muted h-sub" dir="auto">{{ campaign.name }}</span></h1>
-<p class="links-row"><a href="/campaigns/{{ campaign.id }}/pipeline">Pipeline</a> · <a href="/leads?campaign_id={{ campaign.id }}">Leads</a> · <a href="/campaigns/{{ campaign.id }}">Campaign and brief</a></p>
+{{ page_header(campaign.name ~ ": research", "Every company in this campaign, how it scored and whether it has a one-page report.") }}
+<p class="links-row"><a href="/campaigns/{{ campaign.id }}/pipeline">Pipeline</a> · <a href="/leads?campaign_id={{ campaign.id }}">People (leads)</a> · <a href="/campaigns/{{ campaign.id }}">Campaign and brief</a></p>
 
 <nav class="tabs" aria-label="Filter companies">
   {% for key, label in filters.items() %}
@@ -14,13 +14,14 @@
 </nav>
 
 <section class="card">
-  <p class="muted">{{ rows | length }} of {{ total }} companies. Sorted by priority, then the Qualifier's rank inside the priority.</p>
+  <p class="muted">Showing {{ rows | length }} of {{ total }} companies, best first: Priority 1 (contact first), then 2, then 3, and by the Qualifier's ranking inside each priority. Scores run from 0 to 3. Click a company for the full story.</p>
   {% if rows %}
+  <div class="table-wrap">
   <table>
     <tr>
       <th>Company</th><th>Priority</th>
       {% for k, label in score_labels.items() %}<th class="num">{{ label }}</th>{% endfor %}
-      <th class="num">Findings</th><th>Report</th>
+      <th class="num">Facts found</th><th>Report</th>
     </tr>
     {% for r in rows %}
     <tr>
@@ -29,20 +30,21 @@
         <div class="muted small">{{ r.company.city or '' }}{% if r.company.city and r.industry %} · {% endif %}{{ r.industry | humanize }}</div>
       </td>
       <td>
-        {% if r.cc.priority %}<span class="prio prio-{{ r.cc.priority }}">P{{ r.cc.priority }}</span>{% if r.cc.scores and r.cc.scores.rank %} <span class="muted small">#{{ r.cc.scores.rank }}</span>{% endif %}
+        {% if r.cc.priority %}<span class="prio prio-{{ r.cc.priority }}">P{{ r.cc.priority }}</span>{% if r.cc.scores and r.cc.scores.rank %} <span class="muted small">ranked {{ r.cc.scores.rank }}</span>{% endif %}
         {% else %}{{ status_tag(r.cc.status) }}{% endif %}
       </td>
       {% for k in score_labels %}<td class="num">{{ r.scores[k] if r.scores[k] is not none else '—' }}</td>{% endfor %}
       <td class="num">{{ r.findings }}{% if r.research_findings %} <span class="muted small">({{ r.research_findings }} from research)</span>{% endif %}</td>
       <td>
         {% if r.report %}
-          <a href="/campaigns/{{ campaign.id }}/research/{{ r.cc.id }}#report">v{{ r.report.version }}</a>
+          <a href="/campaigns/{{ campaign.id }}/research/{{ r.cc.id }}#report">Version {{ r.report.version }}</a>
           <span class="small" dir="auto">{{ r.report.headline }}</span>
-        {% else %}<span class="muted">no report</span>{% endif %}
+        {% else %}<span class="muted">not yet</span>{% endif %}
       </td>
     </tr>
     {% endfor %}
   </table>
+  </div>
   {% else %}
   <p class="muted">No companies at this step.</p>
   {% endif %}

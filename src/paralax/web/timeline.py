@@ -358,9 +358,8 @@ def _merged(it: Any, lk: Lookups) -> str:
     noun = "listing" if n == 1 else "listings"
     text = f"Market Mapper merged {n} duplicate map {noun} into {lk.company_name(company_id=it.entity_id)}"
     why = _merge_reason(p.get("keys") or [])
-    rule = p.get("rule")
-    if why or rule:
-        text += " (" + ", ".join(x for x in (why, f"rule {rule}" if rule else "") if x) + ")"
+    if why:  # the rule code itself stays behind "Details"
+        text += f" ({why})"
     return text
 
 
@@ -374,7 +373,7 @@ def _gate_blocked(it: Any, lk: Lookups) -> str:
     from paralax.web.approval_views import gate_reason_text
 
     p = it.payload
-    return f"Send blocked by the {words(p.get('gate'))} gate: {gate_reason_text(str(p.get('reason') or ''))}"
+    return f"Send blocked. {gate_reason_text(str(p.get('reason') or p.get('gate') or ''))}"
 
 
 def _handover(it: Any, lk: Lookups) -> str:

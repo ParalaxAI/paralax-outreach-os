@@ -1,0 +1,21 @@
+/* Page-level tidy-ups for the dashboard pages (leads, approvals, research, pipeline, agents, alerts ...). */
+
+/* Wide tables scroll inside their card, never the whole page. */
+.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap > table { min-width: 100%; }
+.table-wrap td, .table-wrap th { overflow-wrap: anywhere; }
+.table-wrap td.num, .table-wrap th.num, .table-wrap td.actions { overflow-wrap: normal; }
+
+/* Page header: title plus one line on what the page is for. */
+.page-head { margin: 0 0 1rem; }
+.page-head h1 { margin: 0 0 0.25rem; }
+.page-head .purpose { margin: 0; color: var(--muted); max-width: 70ch; }
+
+/* Long URLs and file names never push the page sideways. */
+.card .src, .crumbs a, dl.kv dd { overflow-wrap: anywhere; }
+
+/* The "Details" disclosure under a whole page sits apart from the last card. */
+main > details.tech, .content > details.tech { margin: 1rem 0; }
+
+/* Playbook text wraps instead of scrolling the page. */
+pre.playbook { white-space: pre-wrap; overflow-wrap: anywhere; }

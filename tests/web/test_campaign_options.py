@@ -18,7 +18,7 @@ def _campaign(factory, users) -> str:  # type: ignore[no-untyped-def]
 def test_admin_turns_a_switch_off_and_it_is_recorded(admin_client, factory, users) -> None:
     cid = _campaign(factory, users)
     page = admin_client.get(f"/campaigns/{cid}").text
-    assert "Owner switches" in page and "Save switches" in page
+    assert "Accepted-risk switches" in page and "Save switches" in page
     # Unchecked boxes are not submitted: leave everything on except LinkedIn.
     data = {"whatsapp_cold_first_touch": "on", "review_scraping": "on", "arabic_auto_send": "on"}
     r = post(admin_client, f"/campaigns/{cid}/options", data, page=f"/campaigns/{cid}")

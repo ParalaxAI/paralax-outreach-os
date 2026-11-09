@@ -98,7 +98,7 @@ def test_suppression_add_and_no_delete_route(member_client, factory, app) -> Non
     )
     assert r.status_code == 303
     page = member_client.get("/suppression").text
-    assert "ceo@acme.ae" in page and "opt_out" in page
+    assert "ceo@acme.ae" in page and "opt out" in page  # the reason in plain words
     with factory() as s:
         sup = s.scalars(select(Suppression)).one()
         assert (sup.type, sup.reason, sup.source) == ("email", "opt_out", "dashboard")
@@ -182,8 +182,12 @@ def test_health_strip_shows_heartbeats_and_queue(member_client, factory, clock) 
         s.commit()
     page = member_client.get("/").text
     assert "0.1.0+abc" in page
-    assert page.count("STALE") == 1  # only the scheduler (10 min > 120 s)
-    assert "queued 1" in page and "dead 1" in page
+    assert page.count("Not responding") == 1  # only the scheduler (10 min > 120 s)
+    assert "1 background process not responding" in page  # the one-line status on every page
+    import re
+
+    queue = {m[0]: int(m[1]) for m in re.findall(r'<td>([A-Za-z ]+)</td><td class="num">(\d+)</td>', page)}
+    assert queue.get("Queued") == 1 and queue.get("Dead") == 1
 
 
 def test_admin_engages_global_kill_switch(admin_client, factory, users) -> None:
@@ -193,7 +197,7 @@ def test_admin_engages_global_kill_switch(admin_client, factory, users) -> None:
         ks = s.scalars(select(KillSwitch).where(KillSwitch.scope == "global")).one()
         assert ks.engaged and ks.reason == "test stop" and ks.set_by == users["admin"].id
         assert s.scalars(select(Event).where(Event.type == "kill_switch.engaged")).one()
-    assert "Global kill switch is ENGAGED" in admin_client.get("/campaigns").text
+    assert "The emergency stop is on." in admin_client.get("/campaigns").text
     r = post(admin_client, "/kill-switch/global", {"action": "release"})
     with factory() as s:
         assert s.scalars(select(KillSwitch)).one().engaged is False

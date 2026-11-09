@@ -1,43 +1,47 @@
 {% extends "base.html" %}
+{% from "macros.html" import page_header, details %}
 {% block title %}Agents{% endblock %}
 {% block content %}
-<h1>Agents</h1>
-<p class="muted">Every agent with a knowledge base (playbook folder). Read from the files at page load, so playbook edits show up immediately.
-Sources are counted from each agent's <code>playbook/SOURCES.md</code> on the four-level scale of the sources overview; the overview's hand-reviewed totals can differ by a source or two where a label needed judgement.</p>
+{{ page_header("Agents", "The AI workers that run your campaigns: what each one knows, how well-sourced it is and how it did in its last test.") }}
+<p class="muted">Each agent works from a written knowledge base (its "playbook"). Click an agent to read it. Changes to a playbook show up here straight away.
+The source columns count where each agent's know-how comes from, from strongest (primary) to weakest (not verified).</p>
 
 <section class="card">
+  <div class="table-wrap">
   <table class="agents-table">
     <tr>
-      <th>Agent</th><th>Built?</th><th>Playbook</th>
-      {% for s in statuses %}<th class="num">{{ s }}</th>{% endfor %}<th class="num">Sources</th>
-      <th>Tests</th><th>Last eval</th>
+      <th>Agent</th><th>Ready?</th><th>Playbook</th>
+      {% for s in statuses %}<th class="num">{{ s | capitalize }}</th>{% endfor %}<th class="num">All sources</th>
+      <th>Test cases</th><th>Last test</th>
     </tr>
     {% for c in cards %}
     <tr>
       <td>
         <a href="/agents/{{ c.name }}/playbook"><strong>{{ c.display_name }}</strong></a>
         {% if c.title %}<div class="muted small" dir="auto">{{ c.title }}</div>{% endif %}
-        {% if c.error %}<div class="reasons small">Could not read all files: {{ c.error }}</div>{% endif %}
+        {% if c.error %}<div class="reasons small">Some of this agent's files could not be read.</div>{% call details() %}<code>{{ c.error }}</code>{% endcall %}{% endif %}
       </td>
-      <td>{% if c.built %}<span class="status status-active">built</span>{% else %}<span class="status">research only</span>{% endif %}
-        <div class="muted small">{{ c.built_reason }}</div></td>
+      <td>{% if c.built %}<span class="status status-active">built</span>
+        <div class="muted small">runs in the system</div>
+        {% else %}<span class="status">research only</span>
+        <div class="muted small">knowledge base written, no working code yet</div>{% endif %}</td>
       <td>
         {{ c.version }}
-        {% if c.active_version and c.active_version != c.version %}<div class="muted small">active in DB: {{ c.active_version }}</div>{% elif c.active_version %}<div class="muted small">active in DB</div>{% endif %}
+        {% if c.active_version and c.active_version != c.version %}<div class="muted small">in use: {{ c.active_version }}</div>{% elif c.active_version %}<div class="muted small">in use</div>{% endif %}
         <div class="small">{% for f in c.playbook_files %}<a href="/agents/{{ c.name }}/playbook?file={{ f }}">{{ f[:-3] | lower | humanize }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</div>
       </td>
       {% for s in statuses %}<td class="num src-{{ s | replace(' ', '-') }}">{{ c.sources.get(s, 0) }}</td>{% endfor %}
-      <td class="num"><strong>{{ c.sources.get('total', 0) }}</strong>{% if c.sources.get(no_status) %}<div class="muted small">{{ c.sources.get(no_status) }} without a status line</div>{% endif %}</td>
+      <td class="num"><strong>{{ c.sources.get('total', 0) }}</strong>{% if c.sources.get(no_status) %}<div class="muted small">{{ c.sources.get(no_status) }} not labelled</div>{% endif %}</td>
       <td class="small">{{ c.test_cases }} case{{ '' if c.test_cases == 1 else 's' }}</td>
       <td class="small">
         {% set e = c.last_eval %}
         {% if e %}
           <span class="status {{ 'status-active' if e.passed else 'status-rejected' }}">{{ 'passed' if e.passed else 'failed' }}</span>
           {% if e.pass_rate is not none %}{{ e.cases_passed }}/{{ e.cases }} cases ({{ '%.0f' % (e.pass_rate * 100) }}%){% endif %}
-          {% if e.hard_pass_rate is not none %}<br>hard checks {{ '%.0f' % (e.hard_pass_rate * 100) }}%{% endif %}
-          {% if e.partial %}<br><span class="muted">partial run</span>{% endif %}
-          <br><span class="muted">{{ fmt_time(e.run_at) }}{% if e.playbook_version %} · {{ e.playbook_version }}{% endif %}</span>
-        {% else %}<span class="muted">never run</span>{% endif %}
+          {% if e.hard_pass_rate is not none %}<br>must-pass checks {{ '%.0f' % (e.hard_pass_rate * 100) }}%{% endif %}
+          {% if e.partial %}<br><span class="muted">only part of the test ran</span>{% endif %}
+          <br><span class="muted">{{ fmt_time(e.run_at) }}{% if e.playbook_version %} · playbook {{ e.playbook_version }}{% endif %}</span>
+        {% else %}<span class="muted">never tested</span>{% endif %}
       </td>
     </tr>
     {% endfor %}
@@ -47,6 +51,7 @@ Sources are counted from each agent's <code>playbook/SOURCES.md</code> on the fo
       <td class="num"><strong>{{ totals.total }}</strong></td><td></td><td></td>
     </tr>
   </table>
+  </div>
 </section>
-<p class="muted small">"Built" means agent code is registered (or its <code>agent.py</code> registers it); "research only" means the knowledge base exists but no agent code runs yet. The eval column is the newest row in the eval runs table for that agent.</p>
+<p class="muted small">"Built" means the agent has working code in the system; "research only" means its knowledge base exists but nothing runs it yet. "Last test" is the most recent time the agent was checked against its test cases.</p>
 {% endblock %}

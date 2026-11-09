@@ -4,38 +4,60 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from paralax.agents.market_mapper.brief_validation import ALLOWED_CHANNELS, ALLOWED_LANGUAGES
 from paralax.db.models import Approval, Brief, Campaign, User
+from paralax.domain import countries as country_list
 from paralax.services.campaign_options import DEFAULT_OPTIONS, LABELS, campaign_options, set_options
-from paralax.services.campaigns import create_campaign, latest_brief, submit_brief
+from paralax.services.campaign_progress import campaign_progress
+from paralax.services.campaigns import campaign_today, create_campaign, latest_brief, submit_brief
+from paralax.web import forms
 from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
 from paralax.web.render import flash, redirect, render
 
 router = APIRouter()
 
-TIMEZONES = ("Asia/Dubai", "Asia/Riyadh", "Asia/Qatar", "Asia/Kuwait", "Asia/Bahrain", "Asia/Muscat", "UTC")
+
+def _timezones() -> list[str]:
+    zones = {tz for c in country_list.all_countries() for tz in c.timezones}
+    return sorted(zones | {"UTC"})
+
+
+def _campaign_form_ctx(values: dict | None = None, errors: dict | None = None) -> dict:
+    return {
+        "countries_all": country_list.all_countries(),
+        "timezones": _timezones(),
+        "values": values or {"countries": ["AE"], "timezone": "Asia/Dubai", "name": ""},
+        "errors": errors or {},
+    }
+
+
+def _campaign_rows(db: Session) -> list:
+    campaigns = db.scalars(select(Campaign).order_by(Campaign.created_at.desc())).all()
+    return [(c, campaign_progress(db, c)) for c in campaigns]
 
 
 @router.get("/campaigns")
 async def list_campaigns(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
-    campaigns = db.scalars(select(Campaign).order_by(Campaign.created_at.desc())).all()
-    return render(request, db, "campaigns.html", {"campaigns": campaigns, "timezones": TIMEZONES})
+    return render(request, db, "campaigns.html", {"rows": _campaign_rows(db), **_campaign_form_ctx()})
 
 
 @router.post("/campaigns")
 async def new_campaign(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
     form = await request.form()
-    countries = [c for c in str(form.get("target_countries", "AE")).replace(";", ",").split(",") if c.strip()]
-    tz = str(form.get("timezone", "Asia/Dubai"))
-    if tz not in TIMEZONES:
-        tz = "Asia/Dubai"
+    result = forms.check_campaign(form)
+    if not result.ok:
+        ctx = {
+            "rows": _campaign_rows(db),
+            **_campaign_form_ctx(result.values, result.errors),
+            "form_open": True,
+        }
+        return render(request, db, "campaigns.html", ctx, status_code=422)
     try:
         campaign = create_campaign(
             db,
-            name=str(form.get("name", "")),
-            timezone=tz,
-            target_countries=countries or ["AE"],
+            name=result.values["name"],
+            timezone=result.values["timezone"],
+            target_countries=result.values["countries"],
             owner_user_id=user.id,
             clock=request.app.state.clock,
         )
@@ -43,7 +65,7 @@ async def new_campaign(request: Request, db: Session = Depends(get_db), user: Us
         flash(request, str(exc), "error")
         return redirect("/campaigns")
     db.commit()
-    flash(request, f"Campaign '{campaign.name}' created. Now fill in the Direction Brief.", "info")
+    flash(request, f'Campaign "{campaign.name}" created. Next: fill in the brief below.', "info")
     return redirect(f"/campaigns/{campaign.id}")
 
 
@@ -54,14 +76,55 @@ def _get_campaign(db: Session, campaign_id: str) -> Campaign:
     return campaign
 
 
-@router.get("/campaigns/{campaign_id}")
-async def campaign_detail(
-    campaign_id: str,
-    request: Request,
-    db: Session = Depends(get_db),  # noqa: B008
-    user: User = Depends(require_user),  # noqa: B008
-):
-    campaign = _get_campaign(db, campaign_id)
+def _brief_form_values(campaign: Campaign, brief: Brief | None) -> dict:
+    """Pre-fill: the latest brief's answers, or sensible defaults for a first brief."""
+    if brief is None:
+        return {
+            "direction": "",
+            "offer": "",
+            "offer_price_hint": "",
+            "geography": ", ".join(country_list.name_of(c) for c in (campaign.target_countries or [])),
+            "sender_name": "",
+            "sender_company": forms.DEFAULT_COMPANY,
+            "sender_signature": "",
+            "goal_number_choice": "",
+            "goal_number_custom": "",
+            "goal_metric_choice": "",
+            "goal_metric_custom": "",
+            "goal_date": "",
+            "channels": list(forms.DEFAULT_CHANNELS),
+            "languages": list(forms.DEFAULT_LANGUAGES),
+            "budget": "",
+            "do_not_target": "",
+        }
+    lim = brief.limits or {}
+    num = None
+    if brief.goal_number is not None and float(brief.goal_number).is_integer():
+        num = int(brief.goal_number)
+    metric = brief.goal_metric or ""
+    return {
+        "direction": brief.direction or "",
+        "offer": brief.offer or "",
+        "offer_price_hint": brief.offer_price_hint or "",
+        "geography": brief.geography or "",
+        "sender_name": brief.sender_name or "",
+        "sender_company": brief.sender_company or forms.DEFAULT_COMPANY,
+        "sender_signature": brief.sender_signature or "",
+        "goal_number_choice": str(num) if num in forms.GOAL_NUMBERS else (forms.CUSTOM if num else ""),
+        "goal_number_custom": str(num) if num and num not in forms.GOAL_NUMBERS else "",
+        "goal_metric_choice": metric if metric in forms.GOAL_METRICS else (forms.CUSTOM if metric else ""),
+        "goal_metric_custom": metric if metric and metric not in forms.GOAL_METRICS else "",
+        "goal_date": brief.goal_date.isoformat() if brief.goal_date else "",
+        "channels": list(lim.get("channels_allowed") or []),
+        "languages": list(lim.get("languages") or []),
+        "budget": "" if lim.get("budget") in (None, "") else str(lim.get("budget")),
+        "do_not_target": "\n".join(lim.get("do_not_target") or []),
+    }
+
+
+def _detail_ctx(
+    db: Session, campaign: Campaign, clock, *, values: dict | None = None, errors: dict | None = None
+) -> dict:
     brief = latest_brief(db, campaign.id)
     briefs = db.scalars(
         select(Brief).where(Brief.campaign_id == campaign.id).order_by(Brief.version.desc())
@@ -76,24 +139,35 @@ async def campaign_detail(
             )
         ).first()
     approved_brief = db.get(Brief, campaign.approved_brief_id) if campaign.approved_brief_id else None
-    raw = (brief.validation or {}).get("raw", {}) if brief else {}
-    return render(
-        request,
-        db,
-        "campaign_detail.html",
-        {
-            "campaign": campaign,
-            "brief": brief,
-            "briefs": briefs,
-            "pending": pending,
-            "approved_brief": approved_brief,
-            "raw": raw,
-            "channels_all": ALLOWED_CHANNELS,
-            "languages_all": ALLOWED_LANGUAGES,
-            "options": campaign_options(campaign),
-            "option_labels": LABELS,
-        },
-    )
+    return {
+        "campaign": campaign,
+        "brief": brief,
+        "briefs": briefs,
+        "pending": pending,
+        "approved_brief": approved_brief,
+        "progress": campaign_progress(db, campaign),
+        "values": values or _brief_form_values(campaign, brief),
+        "errors": errors or {},
+        "form_open": bool(errors) or brief is None,
+        "today": campaign_today(campaign, clock).isoformat(),
+        "goal_numbers": forms.GOAL_NUMBERS,
+        "goal_metrics": forms.GOAL_METRICS,
+        "channels_all": forms.CHANNELS,
+        "languages_all": forms.LANGUAGES,
+        "options": campaign_options(campaign),
+        "option_labels": LABELS,
+    }
+
+
+@router.get("/campaigns/{campaign_id}")
+async def campaign_detail(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_user),  # noqa: B008
+):
+    campaign = _get_campaign(db, campaign_id)
+    return render(request, db, "campaign_detail.html", _detail_ctx(db, campaign, request.app.state.clock))
 
 
 @router.post("/campaigns/{campaign_id}/options")
@@ -122,32 +196,34 @@ async def campaign_brief(
 ):
     campaign = _get_campaign(db, campaign_id)
     form = await request.form()
-
-    def field(name: str) -> str:
-        return str(form.get(name, "")).strip()
-
+    clock = request.app.state.clock
+    result = forms.check_brief(form, today=campaign_today(campaign, clock))
+    if not result.ok:
+        ctx = _detail_ctx(db, campaign, clock, values=result.values, errors=result.errors)
+        return render(request, db, "campaign_detail.html", ctx, status_code=422)
+    v = result.values
     try:
         brief = submit_brief(
             db,
             campaign,
-            direction=field("direction"),
-            offer=field("offer"),
-            offer_price_hint=field("offer_price_hint"),
-            sender_name=field("sender_name"),
-            sender_company=field("sender_company") or "Paralax",
-            sender_signature=str(form.get("sender_signature", "")).strip(),
-            geography=field("geography"),
-            goal_number=field("goal_number"),
-            goal_metric=field("goal_metric"),
-            goal_date=field("goal_date"),
+            direction=v["direction"],
+            offer=v["offer"],
+            offer_price_hint=v["offer_price_hint"],
+            sender_name=v["sender_name"],
+            sender_company=v["sender_company"],
+            sender_signature=v["sender_signature"],
+            geography=v["geography"],
+            goal_number=str(v["goal_number"]),
+            goal_metric=v["goal_metric"],
+            goal_date=v["goal_date"],
             limits={
-                "budget": field("budget"),
-                "channels_allowed": [str(c) for c in form.getlist("channels")],
-                "languages": [str(x) for x in form.getlist("languages")],
-                "do_not_target": str(form.get("do_not_target", "")),
+                "budget": v["budget"],
+                "channels_allowed": v["channels"],
+                "languages": v["languages"],
+                "do_not_target": v["do_not_target"],
             },
             user_id=user.id,
-            clock=request.app.state.clock,
+            clock=clock,
         )
     except ValueError as exc:
         db.rollback()
@@ -155,7 +231,11 @@ async def campaign_brief(
         return redirect(f"/campaigns/{campaign.id}")
     db.commit()
     if brief.validation.get("ok"):
-        flash(request, f"Brief v{brief.version} accepted by Agent 1 and sent for approval.", "info")
+        flash(
+            request,
+            f"Brief version {brief.version} passed the checks and is waiting for your approval.",
+            "info",
+        )
     else:
-        flash(request, f"Brief v{brief.version} was sent back. See the reasons below.", "error")
+        flash(request, f"Brief version {brief.version} needs changes. The reasons are shown below.", "error")
     return redirect(f"/campaigns/{campaign.id}")

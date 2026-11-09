@@ -1,41 +1,44 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_tag %}
+{% from "macros.html" import status_tag, page_header %}
 {% block title %}Leads{% endblock %}
 {% block content %}
-<h1>Leads</h1>
+{{ page_header("Leads", "Every person in your campaigns and where each one stands.") }}
 <form method="get" action="/leads" class="row filters">
   <label>Campaign
     <select name="campaign_id">
-      <option value="">All</option>
+      <option value="">All campaigns</option>
       {% for c in campaigns %}<option value="{{ c.id }}" {% if c.id == campaign_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
     </select>
   </label>
-  <label>State
+  <label>Status
     <select name="state">
-      <option value="">All</option>
-      {% for s in states %}<option value="{{ s }}" {% if s == state %}selected{% endif %}>{{ s | humanize }}</option>{% endfor %}
+      <option value="">Any status</option>
+      {% for s in states %}<option value="{{ s }}" {% if s == state %}selected{% endif %}>{{ s | humanize | capitalize }}</option>{% endfor %}
     </select>
   </label>
-  <button type="submit">Filter</button>
+  <button type="submit" class="primary">Show</button>
 </form>
 
 <section class="card">
   {% if rows %}
+  <p class="muted small">{{ rows | length }} {{ 'person' if rows | length == 1 else 'people' }}, most recently updated first. Click a name to see their messages and history.</p>
+  <div class="table-wrap">
   <table>
-    <tr><th>Person</th><th>Company</th><th>Campaign</th><th>Role</th><th>Wave</th><th>State</th><th>Since</th><th>Next action</th></tr>
+    <tr><th>Person</th><th>Company</th><th>Campaign</th><th>Role in buying</th><th>Wave</th><th>Status</th><th>Since</th><th>Next step due</th></tr>
     {% for lead, person, company, campaign in rows %}
     <tr>
       <td><a href="/leads/{{ lead.id }}" dir="auto">{{ person.full_name or '(company contact)' }}</a>{% if person.title %}<br><span class="muted" dir="auto">{{ person.title }}</span>{% endif %}</td>
       <td dir="auto">{{ company.name }}</td>
       <td dir="auto">{{ campaign.name }}</td>
-      <td>{{ lead.buying_role or '—' }}</td>
-      <td>W{{ lead.wave }}</td>
+      <td>{{ (lead.buying_role | humanize | capitalize) if lead.buying_role else '—' }}</td>
+      <td>{{ lead.wave }}</td>
       <td>{{ status_tag(lead.state) }}</td>
-      <td>{{ fmt_time(lead.state_changed_at, campaign.timezone) }}</td>
-      <td>{{ fmt_time(lead.next_action_at, campaign.timezone) }}</td>
+      <td class="small">{{ fmt_time(lead.state_changed_at, campaign.timezone) }}</td>
+      <td class="small">{{ fmt_time(lead.next_action_at, campaign.timezone) if lead.next_action_at else '—' }}</td>
     </tr>
     {% endfor %}
   </table>
-  {% else %}<p class="muted">No leads match.</p>{% endif %}
+  </div>
+  {% else %}<p class="muted">No one matches these filters.</p>{% endif %}
 </section>
 {% endblock %}

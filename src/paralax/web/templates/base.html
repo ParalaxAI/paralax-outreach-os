@@ -6,6 +6,8 @@
   <title>{% block title %}Paralax{% endblock %} · Paralax Outreach OS</title>
   <link rel="stylesheet" href="/static/app.css">
   <link rel="stylesheet" href="/static/research.css">
+  <link rel="stylesheet" href="/static/pages.css">
+  <link rel="stylesheet" href="/static/ui.css">
 </head>
 <body>
 {% if user %}
@@ -27,13 +29,13 @@
 </header>
 
 {% if global_kill_engaged %}
-<div class="banner banner-critical" role="alert"><strong>Global kill switch is ENGAGED.</strong> No message will be sent until an admin releases it on <a href="/">Home</a>.</div>
+<div class="banner banner-critical" role="alert"><strong>The emergency stop is on.</strong> No message will be sent until an admin turns it off under <a href="/#system-health">System health</a>.</div>
 {% endif %}
 {% if banner_alerts %}
 <div class="banner-stack" role="alert">
   {% for a in banner_alerts %}
   <div class="banner banner-{{ a.severity }}">
-    <span class="sev">{{ a.severity }}</span>
+    <span class="sev">{{ "Urgent" if a.severity == "critical" else "Warning" }}</span>
     <strong dir="auto">{{ a.subject }}</strong>
     {% if a.occurrences and a.occurrences > 1 %}<span class="muted">×{{ a.occurrences }}</span>{% endif %}
     <span class="muted">last {{ fmt_time(a.last_seen_at) }}</span>
@@ -43,32 +45,21 @@
 </div>
 {% endif %}
 
-<section class="health" aria-label="System health">
-  {% for hb in health %}
-    {% if hb.stale and demo_mode %}
-    <span class="hb demo" title="Demo database: no {{ hb.role }} process runs for it. Last seen {{ fmt_time(hb.last_beat_at) }}.">
-      <b>{{ hb.role }}</b> not running (demo)
-    </span>
-    {% else %}
-    <span class="hb {% if hb.stale %}stale{% else %}ok{% endif %}" title="{{ hb.process }}">
-      <b>{{ hb.role }}</b> {{ hb.version }} · {{ fmt_time(hb.last_beat_at) }}{% if hb.stale %} · <strong>STALE</strong>{% endif %}
-    </span>
-    {% endif %}
+{% set stale = health | selectattr('stale') | list %}
+{% set dead = queue.get('dead', 0) if queue else 0 %}
+<div class="health-line">
+  {% if demo_mode %}
+    <a class="hl hl-demo" href="/#system-health">Demo data · background processes not running</a>
+  {% elif not health %}
+    <a class="hl hl-bad" href="/#system-health">Background processes haven't started</a>
+  {% elif stale %}
+    <a class="hl hl-bad" href="/#system-health">{{ stale | length }} background process{{ 'es' if stale|length > 1 }} not responding</a>
+  {% elif dead %}
+    <a class="hl hl-warn" href="/#system-health">{{ dead }} job{{ 's' if dead > 1 }} failed and need a look</a>
   {% else %}
-    {% if demo_mode %}
-    <span class="hb demo"><b>worker</b> not running (demo)</span>
-    {% else %}
-    <span class="hb stale"><b>no heartbeats</b> · worker and scheduler not seen</span>
-    {% endif %}
-  {% endfor %}
-  {% if demo_mode %}<span class="tag-demo">demo data</span>{% endif %}
-  <span class="queue">queue:
-    {% for status, n in queue.items() if n or status in ('queued', 'running', 'dead') %}
-      <span class="q q-{{ status }}">{{ status }} {{ n }}</span>
-    {% endfor %}
-  </span>
-  <span class="ver muted">web {{ version }}</span>
-</section>
+    <a class="hl hl-ok" href="/#system-health">System running normally</a>
+  {% endif %}
+</div>
 {% endif %}
 
 <main class="{% if user %}page{% else %}page narrow{% endif %}">

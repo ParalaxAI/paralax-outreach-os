@@ -36,9 +36,9 @@
         {% endfor %}
       </ul>
       {% else %}<p class="muted small">Not scored by the Qualifier yet.</p>{% endif %}
-      {% if c.flags %}<p class="small warn-text">Flags: {{ c.flags | join(', ') }}</p>{% endif %}
+      {% if c.flags %}<p class="small warn-text">Watch out: {{ c.flags | join(', ') | humanize }}</p>{% endif %}
       <details class="tech">
-        <summary>details</summary>
+        <summary>Details</summary>
         <dl class="kv tech-kv">
           <dt>Campaign company id</dt><dd><code>{{ c.ids.campaign_company or '—' }}</code></dd>
           <dt>Company id</dt><dd><code>{{ c.ids.company or '—' }}</code></dd>
@@ -99,7 +99,7 @@
   {% else %}<p class="muted small">No claims recorded for this message.</p>{% endif %}
   {{ gate_summary(m.gates) }}
   <details class="tech">
-    <summary>details</summary>
+    <summary>Details</summary>
     <dl class="kv tech-kv">
       <dt>Message id</dt><dd><code>{{ m.ids.message or '—' }}</code></dd>
       <dt>Lead id</dt><dd><code>{{ m.ids.lead or '—' }}</code></dd>
@@ -112,10 +112,10 @@
 
 {% macro value_block(v) -%}
 {% if v.type == 'table' %}
-<table class="compact">
+<div class="table-wrap"><table class="compact">
   <tr>{% for c in v.cols %}<th>{{ c }}</th>{% endfor %}</tr>
   {% for row in v.rows %}<tr>{% for cell in row %}<td dir="auto">{{ cell }}</td>{% endfor %}</tr>{% endfor %}
-</table>
+</table></div>
 {% elif v.type == 'list' %}
 <ul>{% for x in v.items %}<li dir="auto">{{ x }}</li>{% endfor %}</ul>
 {% elif v.type == 'kv' %}
@@ -141,7 +141,7 @@
 
 {% macro raw_details(r, tz) -%}
 <details class="tech">
-  <summary>details</summary>
+  <summary>Details</summary>
   <dl class="kv tech-kv">
     <dt>Approval id</dt><dd><code>{{ r.approval_id }}</code></dd>
     <dt>Subject</dt><dd><code>{{ r.subject }}</code></dd>

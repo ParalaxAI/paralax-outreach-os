@@ -1,37 +1,47 @@
 {% extends "base.html" %}
+{% from "macros.html" import page_header, details %}
 {% block title %}Alerts{% endblock %}
 {% block content %}
-<h1>Alerts</h1>
+{% set severity_labels = {"critical": "Urgent", "warning": "Needs a look", "info": "For your information"} %}
+{{ page_header("Alerts", "Problems the system noticed that need a person to look at them.") }}
 <section class="card">
   <h2>Open</h2>
   {% if alerts %}
+  <p class="muted small">"Mark as seen" tells the team someone is on it; "Mark fixed" closes the alert. Neither changes anything else.</p>
+  <div class="table-wrap">
   <table>
-    <tr><th>Severity</th><th>Alert</th><th>Seen</th><th>Last</th><th>State</th><th></th></tr>
+    <tr><th>How urgent</th><th>What happened</th><th class="num">Times</th><th>Last seen</th><th>Handled?</th><th></th></tr>
     {% for a in alerts %}
     <tr>
-      <td><span class="status status-{{ a.severity }}">{{ a.severity }}</span></td>
-      <td><strong dir="auto">{{ a.subject }}</strong><br><span class="muted">{{ a.kind }}</span>{% if a.message %}<div class="pre" dir="auto">{{ a.message }}</div>{% endif %}</td>
-      <td class="num">{{ a.occurrences }}×</td>
-      <td>{{ fmt_time(a.last_seen_at) }}</td>
-      <td>{% if a.acknowledged_at %}acknowledged {{ fmt_time(a.acknowledged_at) }}{% else %}new{% endif %}</td>
+      <td><span class="status status-{{ a.severity }}">{{ severity_labels.get(a.severity, a.severity | humanize | capitalize) }}</span></td>
+      <td><strong dir="auto">{{ a.subject }}</strong>{% if a.message %}<div class="pre" dir="auto">{{ a.message }}</div>{% endif %}
+        {% call details() %}<dl class="kv tech-kv"><dt>Kind</dt><dd><code>{{ a.kind }}</code></dd><dt>Alert id</dt><dd><code>{{ a.id }}</code></dd></dl>{% endcall %}
+      </td>
+      <td class="num">{{ a.occurrences }}</td>
+      <td class="small">{{ fmt_time(a.last_seen_at) }}</td>
+      <td class="small">{% if a.acknowledged_at %}Seen {{ fmt_time(a.acknowledged_at) }}{% else %}Not yet{% endif %}</td>
       <td class="actions">
         {% if not a.acknowledged_at %}
-        <form method="post" action="/alerts/{{ a.id }}/ack" class="inline">{{ csrf_field }}<button type="submit">Acknowledge</button></form>
+        <form method="post" action="/alerts/{{ a.id }}/ack" class="inline">{{ csrf_field }}<button type="submit">Mark as seen</button></form>
         {% endif %}
-        <form method="post" action="/alerts/{{ a.id }}/resolve" class="inline">{{ csrf_field }}<button type="submit">Resolve</button></form>
+        <form method="post" action="/alerts/{{ a.id }}/resolve" class="inline">{{ csrf_field }}<button type="submit" class="primary">Mark fixed</button></form>
       </td>
     </tr>
     {% endfor %}
   </table>
-  {% else %}<p class="muted">No open alerts.</p>{% endif %}
+  </div>
+  {% else %}<p class="muted">Nothing needs attention right now.</p>{% endif %}
 </section>
 
 {% if resolved %}
 <section class="card">
-  <h2>Recently resolved</h2>
+  <h2>Recently fixed</h2>
+  <div class="table-wrap">
   <table class="compact">
-    {% for a in resolved %}<tr><td>{{ a.severity }}</td><td dir="auto">{{ a.subject }}</td><td>{{ fmt_time(a.resolved_at) }}</td></tr>{% endfor %}
+    <tr><th>How urgent</th><th>What happened</th><th>Fixed</th></tr>
+    {% for a in resolved %}<tr><td>{{ severity_labels.get(a.severity, a.severity | humanize | capitalize) }}</td><td dir="auto">{{ a.subject }}</td><td class="small">{{ fmt_time(a.resolved_at) }}</td></tr>{% endfor %}
   </table>
+  </div>
 </section>
 {% endif %}
 {% endblock %}

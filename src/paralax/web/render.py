@@ -52,7 +52,12 @@ def make_time_formatter(clock: Clock, default_tz: str):  # type: ignore[no-untyp
     return fmt_time
 
 
-def fmt_date(d: date | None) -> str:
+def fmt_date(d: date | str | None) -> str:
+    if isinstance(d, str):
+        try:
+            d = date.fromisoformat(d)
+        except ValueError:
+            return d or "—"
     return f"{d.day} {d.strftime('%b %Y')}" if d else "—"
 
 
@@ -85,6 +90,9 @@ def make_templates(clock: Clock, default_tz: str) -> Jinja2Templates:
     env.filters["fmt_date"] = fmt_date
     env.filters["humanize"] = humanize
     env.filters["http_url"] = http_url
+    from paralax.domain.countries import name_of
+
+    env.filters["country_names"] = lambda codes: ", ".join(name_of(c) for c in (codes or []))
     return templates
 
 

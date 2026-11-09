@@ -1,38 +1,64 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_tag %}
+{% from "macros.html" import page_header, field_error %}
 {% block title %}Campaigns{% endblock %}
 {% block content %}
-<h1>Campaigns</h1>
+{{ page_header("Campaigns", "Each campaign is one direction, one target market and one goal. Open one to see where it stands.") }}
 
 <section class="card">
-  {% if campaigns %}
+  {% if rows %}
+  <div class="table-wrap">
   <table>
-    <tr><th>Name</th><th>Status</th><th>Countries</th><th>Time zone</th><th>Created</th></tr>
-    {% for c in campaigns %}
+    <thead><tr><th>Campaign</th><th>Countries</th><th>Current step</th><th>Waiting on you</th><th>Created</th></tr></thead>
+    <tbody>
+    {% for c, prog in rows %}
+    {% set cur = prog.current %}
     <tr>
-      <td><a href="/campaigns/{{ c.id }}" dir="auto">{{ c.name }}</a></td>
-      <td>{{ status_tag(c.status) }}</td>
-      <td>{{ (c.target_countries or []) | join(', ') }}</td>
-      <td>{{ c.timezone }}</td>
-      <td>{{ fmt_time(c.created_at, c.timezone) }}</td>
+      <td><a href="/campaigns/{{ c.id }}" dir="auto"><strong>{{ c.name }}</strong></a></td>
+      <td>{{ c.target_countries | country_names }}</td>
+      <td>{% if cur %}{{ cur.label }}{% else %}All steps done{% endif %} <span class="muted small">({{ prog.done_count }} of {{ prog.steps | length }})</span></td>
+      <td>{% if prog.waiting %}{% for w in prog.waiting %}<a class="pill pill-warn" href="{{ w.href }}">{{ w.label }}{% if w.count > 1 %} ({{ w.count }}){% endif %}</a> {% endfor %}{% else %}<span class="muted">Nothing</span>{% endif %}</td>
+      <td class="nowrap">{{ fmt_time(c.created_at, c.timezone) }}</td>
     </tr>
     {% endfor %}
+    </tbody>
   </table>
-  {% else %}<p class="muted">No campaigns yet.</p>{% endif %}
+  </div>
+  {% else %}<p class="muted">No campaigns yet. Create the first one below.</p>{% endif %}
 </section>
 
-<section class="card">
+<section class="card" id="new-campaign">
   <h2>New campaign</h2>
-  <form method="post" action="/campaigns" class="stack">
+  <p class="muted">Name it, pick where the companies are, and we'll set the time zone for you. You fill in the brief on the next page.</p>
+  {% if errors %}<div class="form-errors" role="alert"><strong>Please fix {{ 'this' if errors|length == 1 else 'these ' ~ errors|length ~ ' things' }}:</strong><ul>{% for k, m in errors.items() %}<li><a href="#f-{{ k }}">{{ m }}</a></li>{% endfor %}</ul></div>{% endif %}
+  <form method="post" action="/campaigns" class="form" novalidate>
     {{ csrf_field }}
-    <label>Name <input type="text" name="name" required maxlength="200" dir="auto"></label>
-    <div class="row">
-      <label>Time zone
-        <select name="timezone">{% for tz in timezones %}<option value="{{ tz }}">{{ tz }}</option>{% endfor %}</select>
-      </label>
-      <label>Target countries (ISO codes, comma separated) <input type="text" name="target_countries" value="AE" maxlength="100"></label>
+    <div class="field {% if errors.name %}has-error{% endif %}">
+      <label for="f-name">Campaign name</label>
+      <input type="text" id="f-name" name="name" maxlength="200" dir="auto" value="{{ values.name }}" aria-describedby="h-name">
+      <p class="hint" id="h-name">A short name you'll recognise, for example "Dubai used-car dealers, December".</p>
+      {{ field_error(errors.name) }}
     </div>
-    <button type="submit" class="primary">Create campaign</button>
+
+    <div class="field {% if errors.countries %}has-error{% endif %}">
+      <label for="f-countries">Countries</label>
+      <select id="f-countries" name="countries" multiple size="6" class="country-select" aria-describedby="h-countries">
+        {% for c in countries_all %}<option value="{{ c.code }}" data-tz="{{ c.default_timezone }}" {% if c.code in values.countries %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+      </select>
+      <p class="hint" id="h-countries">Where the companies you want to reach are. Type to search; you can pick more than one. Example: United Arab Emirates.</p>
+      {{ field_error(errors.countries) }}
+    </div>
+
+    <div class="field {% if errors.timezone %}has-error{% endif %}">
+      <label for="f-timezone">Time zone</label>
+      <select id="f-timezone" name="timezone" aria-describedby="h-timezone">
+        {% for tz in timezones %}<option value="{{ tz }}" {% if tz == values.timezone %}selected{% endif %}>{{ tz | replace('_', ' ') }}</option>{% endfor %}
+      </select>
+      <p class="hint" id="h-timezone">Set from the first country you pick (United Arab Emirates → Asia/Dubai). Sending hours and dates use it. Change it only if you need to.</p>
+      {{ field_error(errors.timezone) }}
+    </div>
+
+    <div class="actions"><button type="submit" class="primary">Create campaign</button></div>
   </form>
 </section>
+<script src="/static/forms.js" defer></script>
 {% endblock %}

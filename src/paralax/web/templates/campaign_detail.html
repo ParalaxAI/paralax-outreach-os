@@ -1,122 +1,252 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_tag, brief_view %}
+{% from "macros.html" import page_header, brief_view, field_error %}
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block content %}
 {% set tz = campaign.timezone %}
+{% set v = values %}
 <p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>
-<h1 dir="auto">{{ campaign.name }} {{ status_tag(campaign.status) }}</h1>
-<p class="muted">Countries {{ (campaign.target_countries or []) | join(', ') }} · times shown in {{ tz }} ({{ tz_label(tz) }}) · <a href="/leads?campaign_id={{ campaign.id }}">Leads</a></p>
-<p class="links-row"><a href="/campaigns/{{ campaign.id }}/research">Research: companies, findings, reports</a> · <a href="/campaigns/{{ campaign.id }}/pipeline">Pipeline counts</a></p>
+{{ page_header(campaign.name, "Where this campaign stands, what is waiting on you, and its brief.") }}
+<p class="meta muted">{{ campaign.target_countries | country_names }} · times in {{ tz | replace('_', ' ') }} ·
+  <a href="/leads?campaign_id={{ campaign.id }}">People</a> ·
+  <a href="/campaigns/{{ campaign.id }}/research">Research and reports</a> ·
+  <a href="/campaigns/{{ campaign.id }}/pipeline">Numbers at each step</a></p>
 
+{# ---------------------------------------------------------------- progress tracker #}
+<section class="card tracker-card" aria-labelledby="progress-h">
+  <h2 id="progress-h">Progress</h2>
+  <ol class="ptrack">
+    {% for s in progress.steps %}
+    <li class="pt pt-{{ s.state }}" {% if s.state in ('current', 'waiting') %}aria-current="step"{% endif %}>
+      <span class="dot" aria-hidden="true">{% if s.state == 'done' %}✓{% else %}{{ loop.index }}{% endif %}</span>
+      <span class="pt-label">{{ s.label }}</span>
+      <span class="pt-note">{{ s.note }}</span>
+    </li>
+    {% endfor %}
+  </ol>
+  <div class="waiting">
+    {% if progress.waiting %}
+      <h3>Waiting on you</h3>
+      <ul class="plain waiting-list">
+        {% for w in progress.waiting %}
+        <li><a class="button primary" href="{{ w.href }}">{{ w.label }}{% if w.count > 1 %} ({{ w.count }}){% endif %}</a></li>
+        {% endfor %}
+      </ul>
+    {% elif not brief %}
+      <p><strong>Next step:</strong> fill in the brief below. Nothing starts until you approve it.</p>
+    {% elif brief and not brief.validation.ok %}
+      <p><strong>Next step:</strong> the brief needs changes (reasons below). Edit it and submit again.</p>
+    {% else %}
+      <p class="muted">Nothing is waiting on you right now. The agents are working on the current step.</p>
+    {% endif %}
+  </div>
+</section>
+
+{# ---------------------------------------------------------------- current brief #}
 {% if brief %}
 <section class="card">
-  <h2>Latest brief: v{{ brief.version }}
+  <h2>Brief, version {{ brief.version }}
     {% if brief.validation.ok %}
-      {% if campaign.approved_brief_id == brief.id %}<span class="status status-active">approved</span>
-      {% elif pending %}<span class="status status-brief_pending">waiting for approval</span>
-      {% else %}<span class="status status-draft">accepted by Agent 1</span>{% endif %}
-    {% else %}<span class="status status-brief_returned">sent back</span>{% endif %}
+      {% if campaign.approved_brief_id == brief.id %}<span class="status status-active">Approved</span>
+      {% elif pending %}<span class="status status-pending">Waiting for your approval</span>
+      {% else %}<span class="status status-draft">Passed the checks</span>{% endif %}
+    {% else %}<span class="status status-brief_returned">Needs changes</span>{% endif %}
   </h2>
-  <p class="muted">Submitted {{ fmt_time(brief.created_at, tz) }}{% if brief.approved_at %} · approved {{ fmt_time(brief.approved_at, tz) }}{% endif %}</p>
+  <p class="muted small">Submitted {{ fmt_time(brief.created_at, tz) }}{% if brief.approved_at %} · approved {{ fmt_time(brief.approved_at, tz) }}{% endif %}</p>
   {% if not brief.validation.ok %}
   <div class="reasons" role="alert">
-    <strong>Agent 1 sent this brief back:</strong>
+    <strong>What to change:</strong>
     <ul>{% for r in brief.validation.reasons %}<li class="reason">{{ r }}</li>{% endfor %}</ul>
   </div>
   {% endif %}
-  {% if pending %}<p><a href="/approvals?kind=brief">Review the pending approval</a></p>{% endif %}
   {{ brief_view(brief) }}
 </section>
 {% endif %}
 
 {% if approved_brief and (not brief or approved_brief.id != brief.id) %}
 <section class="card">
-  <h2>Approved brief in force: v{{ approved_brief.version }}</h2>
+  <h2>Brief in force: version {{ approved_brief.version }}</h2>
+  <p class="muted small">This approved version keeps running until you approve the newer one.</p>
   {{ brief_view(approved_brief) }}
 </section>
 {% endif %}
 
-<section class="card">
-  <h2>{% if brief %}Submit a new brief version{% else %}Direction Brief{% endif %}</h2>
-  <p class="muted">Agent 1 sends the brief back if the problem or the dated goal is missing.</p>
-  {% set b = brief %}
-  {% set l = (b.limits if b else {}) or {} %}
-  <form method="post" action="/campaigns/{{ campaign.id }}/brief" class="stack">
+{# ---------------------------------------------------------------- brief form #}
+<section class="card" id="brief-form">
+<details class="form-toggle" {% if form_open %}open{% endif %}>
+  <summary><h2>{% if brief %}Edit the brief (creates a new version){% else %}Fill in the brief{% endif %}</h2></summary>
+  <p class="muted">The brief tells the agents what problem we solve, for whom, and what counts as success. After you submit, it's checked automatically and then waits for your approval.</p>
+  {% if errors %}<div class="form-errors" role="alert"><strong>Please fix {{ 'this' if errors|length == 1 else 'these ' ~ errors|length ~ ' things' }}:</strong><ul>{% for k, m in errors.items() %}<li><a href="#f-{{ k }}">{{ m }}</a></li>{% endfor %}</ul></div>{% endif %}
+
+  <form method="post" action="/campaigns/{{ campaign.id }}/brief" class="form" novalidate>
     {{ csrf_field }}
-    <label>Direction: the problem we solve
-      <textarea name="direction" rows="3" dir="auto" placeholder="Dealers lose leads because WhatsApp enquiries wait hours for a reply">{{ b.direction if b else '' }}</textarea>
-    </label>
-    <label>Offer
-      <textarea name="offer" rows="3" dir="auto" placeholder="WhatsApp lead-handling system: instant first reply, inventory lookup, reply suggestions">{{ b.offer if b else '' }}</textarea>
-    </label>
-    <div class="row">
-      <label class="grow">Offer price hint <input type="text" name="offer_price_hint" maxlength="200" dir="auto" value="{{ b.offer_price_hint if b else '' }}"></label>
-      <label class="grow">Geography <input type="text" name="geography" maxlength="200" dir="auto" placeholder="UAE" value="{{ b.geography if b else '' }}"></label>
-    </div>
+
     <fieldset>
-      <legend>Sender: who the messages come from</legend>
-      <div class="row">
-        <label class="grow">Sender name <input type="text" name="sender_name" maxlength="120" dir="auto" placeholder="Ali" value="{{ b.sender_name if b else '' }}"></label>
-        <label class="grow">Company <input type="text" name="sender_company" maxlength="120" dir="auto" value="{{ b.sender_company if b else 'Paralax' }}"></label>
+      <legend>What we're offering</legend>
+      <div class="field {% if errors.direction %}has-error{% endif %}">
+        <label for="f-direction">The problem we solve</label>
+        <textarea id="f-direction" name="direction" rows="3" dir="auto" aria-describedby="h-direction">{{ v.direction }}</textarea>
+        <p class="hint" id="h-direction">The problem these companies have, in their terms. Example: dealers lose leads because WhatsApp enquiries wait hours for a reply.</p>
+        {{ field_error(errors.direction) }}
       </div>
-      <label>Signature (plain text, no links)
-        <textarea name="sender_signature" rows="2" dir="auto" placeholder="Ali Khan&#10;Partner, Paralax">{{ b.sender_signature if b else '' }}</textarea>
-      </label>
+      <div class="field {% if errors.offer %}has-error{% endif %}">
+        <label for="f-offer">Our offer</label>
+        <textarea id="f-offer" name="offer" rows="3" dir="auto" aria-describedby="h-offer">{{ v.offer }}</textarea>
+        <p class="hint" id="h-offer">What we provide, and any numbers we're happy to claim. Example: a WhatsApp system that replies to every enquiry in under 2 minutes.</p>
+        {{ field_error(errors.offer) }}
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="f-price">Price guide <span class="optional">optional</span></label>
+          <input type="text" id="f-price" name="offer_price_hint" maxlength="200" dir="auto" value="{{ v.offer_price_hint }}" aria-describedby="h-price">
+          <p class="hint" id="h-price">Only if we may mention it. Example: from USD 500 a month.</p>
+        </div>
+        <div class="field">
+          <label for="f-geo">Area within the countries <span class="optional">optional</span></label>
+          <input type="text" id="f-geo" name="geography" maxlength="200" dir="auto" value="{{ v.geography }}" aria-describedby="h-geo">
+          <p class="hint" id="h-geo">Narrow it down if you want. Example: Dubai and Sharjah.</p>
+        </div>
+      </div>
     </fieldset>
+
     <fieldset>
-      <legend>Goal: a number with a date</legend>
-      <div class="row">
-        <label>Number <input type="text" inputmode="decimal" name="goal_number" size="8" placeholder="10"
-          value="{% if b and b.goal_number is not none %}{{ '%g' % b.goal_number }}{% elif raw.goal_number %}{{ raw.goal_number }}{% endif %}"></label>
-        <label class="grow">Metric <input type="text" name="goal_metric" maxlength="120" placeholder="meetings booked" dir="auto" value="{{ b.goal_metric if b else '' }}"></label>
-        <label>By date <input type="date" name="goal_date" value="{% if b and b.goal_date %}{{ b.goal_date.isoformat() }}{% elif raw.goal_date %}{{ raw.goal_date }}{% endif %}"></label>
+      <legend>Who the messages come from</legend>
+      <div class="grid-2">
+        <div class="field {% if errors.sender_name %}has-error{% endif %}">
+          <label for="f-sender">Sender name</label>
+          <input type="text" id="f-sender" name="sender_name" maxlength="120" dir="auto" value="{{ v.sender_name }}" aria-describedby="h-sender" autocomplete="name">
+          <p class="hint" id="h-sender">The real person the messages are sent as. Use your full name or first name.</p>
+          {{ field_error(errors.sender_name) }}
+        </div>
+        <div class="field">
+          <label for="f-company">Company</label>
+          <input type="text" id="f-company" name="sender_company" maxlength="120" dir="auto" value="{{ v.sender_company }}" aria-describedby="h-company">
+          <p class="hint" id="h-company">Shown with the sender's name.</p>
+        </div>
+      </div>
+      <div class="field {% if errors.sender_signature %}has-error{% endif %}">
+        <label for="f-signature">Email signature</label>
+        <textarea id="f-signature" name="sender_signature" rows="2" dir="auto" aria-describedby="h-signature" data-autofill="{{ 'off' if v.sender_signature else 'on' }}">{{ v.sender_signature }}</textarea>
+        <p class="hint" id="h-signature">Plain text, no links. Filled in as "name, company" once you type the name; change it if you like.</p>
+        {{ field_error(errors.sender_signature) }}
       </div>
     </fieldset>
+
+    <fieldset>
+      <legend>Goal</legend>
+      <div class="grid-3">
+        <div class="field {% if errors.goal_number %}has-error{% endif %}">
+          <label for="f-goal_number">Number</label>
+          <select id="f-goal_number" name="goal_number_choice" data-custom="f-goal_number_custom" aria-describedby="h-goal_number">
+            <option value="" {% if not v.goal_number_choice %}selected{% endif %}>Choose…</option>
+            {% for n in goal_numbers %}<option value="{{ n }}" {% if v.goal_number_choice == n|string %}selected{% endif %}>{{ n }}</option>{% endfor %}
+            <option value="custom" {% if v.goal_number_choice == 'custom' %}selected{% endif %}>Custom…</option>
+          </select>
+          <input type="text" inputmode="numeric" id="f-goal_number_custom" name="goal_number_custom" value="{{ v.goal_number_custom }}" class="custom-input" placeholder="Type a number" aria-label="Custom goal number" {% if v.goal_number_choice != 'custom' %}hidden{% endif %}>
+          <p class="hint" id="h-goal_number">How many. Example: 10.</p>
+          {{ field_error(errors.goal_number) }}
+        </div>
+        <div class="field {% if errors.goal_metric %}has-error{% endif %}">
+          <label for="f-goal_metric">What counts</label>
+          <select id="f-goal_metric" name="goal_metric_choice" data-custom="f-goal_metric_custom" aria-describedby="h-goal_metric">
+            <option value="" {% if not v.goal_metric_choice %}selected{% endif %}>Choose…</option>
+            {% for m in goal_metrics %}<option value="{{ m }}" {% if v.goal_metric_choice == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
+            <option value="custom" {% if v.goal_metric_choice == 'custom' %}selected{% endif %}>Custom…</option>
+          </select>
+          <input type="text" id="f-goal_metric_custom" name="goal_metric_custom" maxlength="120" dir="auto" value="{{ v.goal_metric_custom }}" class="custom-input" placeholder="Describe what counts" aria-label="Custom goal" {% if v.goal_metric_choice != 'custom' %}hidden{% endif %}>
+          <p class="hint" id="h-goal_metric">What we count towards the goal. Example: Meetings booked.</p>
+          {{ field_error(errors.goal_metric) }}
+        </div>
+        <div class="field {% if errors.goal_date %}has-error{% endif %}">
+          <label for="f-goal_date">By date</label>
+          <input type="date" id="f-goal_date" name="goal_date" value="{{ v.goal_date }}" min="{{ today }}" aria-describedby="h-goal_date">
+          <p class="hint" id="h-goal_date">The date you want to reach it by. Example: 31 December.</p>
+          {{ field_error(errors.goal_date) }}
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Channels and languages</legend>
+      <div class="grid-2">
+        <div class="field {% if errors.channels %}has-error{% endif %}">
+          <span class="label" id="l-channels">Channels we may use</span>
+          <div class="toggles" role="group" aria-labelledby="l-channels" id="f-channels">
+            {% for key, label in channels_all %}
+            <label class="toggle"><input type="checkbox" name="channels" value="{{ key }}" {% if key in v.channels %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+          </div>
+          <p class="hint">Only ticked channels are ever used. Email is on to start; WhatsApp and LinkedIn arrive with Day 3.</p>
+          {{ field_error(errors.channels) }}
+        </div>
+        <div class="field {% if errors.languages %}has-error{% endif %}">
+          <span class="label" id="l-languages">Languages</span>
+          <div class="toggles" role="group" aria-labelledby="l-languages" id="f-languages">
+            {% for key, label in languages_all %}
+            <label class="toggle"><input type="checkbox" name="languages" value="{{ key }}" {% if key in v.languages %}checked{% endif %}> {{ label }}</label>
+            {% endfor %}
+          </div>
+          <p class="hint">Languages the messages may be written in. Example: English, plus Arabic for Arabic-speaking companies.</p>
+          {{ field_error(errors.languages) }}
+        </div>
+      </div>
+    </fieldset>
+
     <fieldset>
       <legend>Limits</legend>
-      <div class="row">
-        <label>Budget (USD) <input type="text" inputmode="decimal" name="budget" size="10" value="{{ l.budget if l.budget is not none else '' }}"></label>
-        <div class="checks">Channels allowed
-          {% for ch in channels_all %}
-          <label class="check"><input type="checkbox" name="channels" value="{{ ch }}" {% if not b or ch in (l.channels_allowed or l.channels or []) %}checked{% endif %}> {{ ch }}</label>
-          {% endfor %}
+      <div class="grid-2">
+        <div class="field {% if errors.budget %}has-error{% endif %}">
+          <label for="f-budget">Budget in US dollars <span class="optional">optional</span></label>
+          <input type="text" inputmode="decimal" id="f-budget" name="budget" value="{{ v.budget }}" aria-describedby="h-budget">
+          <p class="hint" id="h-budget">The most this campaign may spend on paid tools. Example: 500.</p>
+          {{ field_error(errors.budget) }}
         </div>
-        <div class="checks">Languages
-          {% for lang in languages_all %}
-          <label class="check"><input type="checkbox" name="languages" value="{{ lang }}" {% if (not b and lang == 'en') or lang in (l.languages or []) %}checked{% endif %}> {{ 'English' if lang == 'en' else 'Arabic' }}</label>
-          {% endfor %}
+        <div class="field">
+          <label for="f-dnt">Never contact <span class="optional">optional</span></label>
+          <textarea id="f-dnt" name="do_not_target" rows="3" dir="auto" aria-describedby="h-dnt">{{ v.do_not_target }}</textarea>
+          <p class="hint" id="h-dnt">One per line: a company name, website or person. Example: an existing client's company.</p>
         </div>
       </div>
-      <label>Do not target (one per line: company, domain or person)
-        <textarea name="do_not_target" rows="4" dir="auto">{{ (l.do_not_target or []) | join('\n') }}</textarea>
-      </label>
     </fieldset>
-    <button type="submit" class="primary">Submit brief</button>
+
+    <div class="actions"><button type="submit" class="primary">Submit the brief</button></div>
   </form>
+</details>
 </section>
 
+{# ---------------------------------------------------------------- owner switches #}
 <section class="card">
-  <h2>Owner switches (accepted risks)</h2>
-  <p class="muted">Decision record 2026-11-09. Hard guardrails (opt-out line, STOP/do-not-contact, channel-health throttling, auto-rest, complaint-spike pause, no continuing a banned account's threads) stay on whatever these say.</p>
-  <form method="post" action="/campaigns/{{ campaign.id }}/options">
+<details>
+  <summary><h2>Accepted-risk switches</h2></summary>
+  <p class="muted">Each switch is a risk you accepted on 9 November. Turn one off to stop that activity for this campaign only. The hard safety rules (opt-out line, STOP everywhere, health limits, resting accounts) stay on whatever these say.</p>
+  <form method="post" action="/campaigns/{{ campaign.id }}/options" class="form">
     {{ csrf_field }}
+    <div class="toggles stacked">
     {% for key, label in option_labels.items() %}
-    <label class="check"><input type="checkbox" name="{{ key }}" {% if options[key] %}checked{% endif %} {% if user.role != 'admin' %}disabled{% endif %}> {{ label }}</label><br>
+    <label class="toggle"><input type="checkbox" name="{{ key }}" {% if options[key] %}checked{% endif %} {% if user.role != 'admin' %}disabled{% endif %}> {{ label }}</label>
     {% endfor %}
-    {% if user.role == 'admin' %}<button type="submit">Save switches</button>{% else %}<p class="muted">Only an admin can change these.</p>{% endif %}
+    </div>
+    {% if user.role == 'admin' %}<div class="actions"><button type="submit">Save switches</button></div>{% else %}<p class="muted">Only an admin can change these.</p>{% endif %}
   </form>
+</details>
 </section>
 
 {% if briefs | length > 1 %}
 <section class="card">
-  <h2>Brief history</h2>
+<details>
+  <summary><h2>Earlier versions of the brief</h2></summary>
+  <div class="table-wrap">
   <table class="compact">
-    <tr><th>Version</th><th>Submitted</th><th>Result</th></tr>
+    <thead><tr><th>Version</th><th>Submitted</th><th>Result</th></tr></thead>
+    <tbody>
     {% for x in briefs %}
-    <tr><td>v{{ x.version }}</td><td>{{ fmt_time(x.created_at, tz) }}</td>
-      <td>{% if x.validation.ok %}{% if x.approved_at %}approved{% else %}accepted{% endif %}{% else %}sent back ({{ x.validation.reasons | length }} reasons){% endif %}</td></tr>
+    <tr><td>{{ x.version }}</td><td>{{ fmt_time(x.created_at, tz) }}</td>
+      <td>{% if x.validation.ok %}{% if x.approved_at %}Approved{% else %}Passed the checks{% endif %}{% else %}Needed changes ({{ x.validation.reasons | length }}){% endif %}</td></tr>
     {% endfor %}
+    </tbody>
   </table>
+  </div>
+</details>
 </section>
 {% endif %}
+<script src="/static/forms.js" defer></script>
 {% endblock %}

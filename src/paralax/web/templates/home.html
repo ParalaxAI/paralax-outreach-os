@@ -1,74 +1,121 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_tag %}
+{% from "macros.html" import page_header %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<h1>Home</h1>
+{{ page_header("Home", "What needs your attention today, and how each campaign is doing.") }}
 
-<div class="grid">
-  <section class="card">
-    <h2>Approvals waiting</h2>
-    <p class="big"><a href="/approvals">{{ pending_total }}</a></p>
-    <ul class="plain">
-      {% for kind, n in approval_counts.items() %}<li><a href="/approvals?kind={{ kind }}">{{ kind | humanize }}</a>: {{ n }}</li>{% endfor %}
-    </ul>
-  </section>
-
-  <section class="card">
-    <h2>Queue</h2>
-    <table class="compact">
-      {% for status, n in queue.items() %}<tr><td>{{ status }}</td><td class="num">{{ n }}</td></tr>{% endfor %}
-    </table>
-  </section>
-
-  <section class="card">
-    <h2>Processes</h2>
-    {% if health %}
-    <table class="compact">
-      <tr><th>Role</th><th>Version</th><th>Last beat</th><th></th></tr>
-      {% for hb in health %}
-      <tr><td title="{{ hb.process }}">{{ hb.role }}</td><td>{{ hb.version }}</td><td>{{ fmt_time(hb.last_beat_at) }}</td>
-        <td>{% if hb.stale %}<span class="status status-stale">stale</span>{% else %}<span class="status status-active">ok</span>{% endif %}</td></tr>
-      {% endfor %}
-    </table>
-    {% else %}<p class="muted">No worker or scheduler has reported a heartbeat.</p>{% endif %}
-  </section>
-</div>
-
-<section class="card">
-  <h2>Kill switches</h2>
-  {% if kill_switches %}
-  <table>
-    <tr><th>Scope</th><th>Ref</th><th>State</th><th>Reason</th><th>Changed</th></tr>
-    {% for ks in kill_switches %}
-    <tr><td>{{ ks.scope }}</td><td>{{ ks.scope_ref or '—' }}</td>
-      <td>{% if ks.engaged %}<span class="status status-critical">engaged</span>{% else %}<span class="status status-active">off</span>{% endif %}</td>
-      <td dir="auto">{{ ks.reason or '—' }}</td><td>{{ fmt_time(ks.updated_at) }}</td></tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="muted">No kill switches set.</p>{% endif %}
-
-  {% if user.role == 'admin' %}
-  <form method="post" action="/kill-switch/global" class="row">
-    {{ csrf_field }}
-    <label class="grow">Reason <input type="text" name="reason" maxlength="500" placeholder="Why?"></label>
-    {% if global_kill_engaged %}
-      <button type="submit" name="action" value="release">Release global kill switch</button>
-    {% else %}
-      <button type="submit" name="action" value="engage" class="danger">Engage global kill switch (stop all sending)</button>
-    {% endif %}
-  </form>
+{% set attention = pending_total + (alerts | length) + (takeovers | length) %}
+<section class="card attention" aria-labelledby="attn-h">
+  <h2 id="attn-h">What needs your attention {% if attention %}<span class="count">{{ attention }}</span>{% endif %}</h2>
+  {% if not attention %}
+    <p class="all-clear">Nothing needs you right now. No approvals waiting, no alerts, no conversations to take over.</p>
   {% else %}
-  <p class="muted">Only an admin can engage or release the global kill switch.</p>
+  <div class="attn-grid">
+    <div class="attn-col">
+      <h3>Approvals waiting</h3>
+      {% if approvals %}
+      <ul class="plain attn-list">
+        {% for label, href, n in approvals %}<li><a class="button primary" href="{{ href }}">{{ label }}{% if n > 1 %} ({{ n }}){% endif %}</a></li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted">None.</p>{% endif %}
+    </div>
+    <div class="attn-col">
+      <h3>Alerts</h3>
+      {% if alerts %}
+      <ul class="plain attn-list">
+        {% for a in alerts[:5] %}<li><span class="status status-{{ a.severity }}">{{ 'Urgent' if a.severity == 'critical' else 'Warning' }}</span> <span dir="auto">{{ a.subject }}</span> <span class="muted small">{{ fmt_time(a.last_seen_at) }}</span></li>{% endfor %}
+      </ul>
+      <p><a href="/alerts">All alerts</a></p>
+      {% else %}<p class="muted">None.</p>{% endif %}
+    </div>
+    <div class="attn-col">
+      <h3>Replies to take over</h3>
+      {% if takeovers %}
+      <ul class="plain attn-list">
+        {% for t in takeovers[:5] %}<li><a href="{{ t.href }}" dir="auto"><strong>{{ t.who }}</strong></a>: <span dir="auto">{{ t.why }}</span></li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted">None.</p>{% endif %}
+    </div>
+  </div>
   {% endif %}
 </section>
 
-<section class="card">
-  <h2>Open alerts</h2>
-  {% if alerts %}
-  <ul class="plain">
-    {% for a in alerts %}<li><span class="status status-{{ a.severity }}">{{ a.severity }}</span> <span dir="auto">{{ a.subject }}</span> <span class="muted">{{ fmt_time(a.last_seen_at) }}</span></li>{% endfor %}
+<section class="card" aria-labelledby="camp-h">
+  <h2 id="camp-h">Campaigns</h2>
+  {% if campaign_rows %}
+  <ul class="plain campaign-cards">
+    {% for c, prog in campaign_rows %}
+    {% set cur = prog.current %}
+    <li class="campaign-card">
+      <div class="cc-head">
+        <a href="/campaigns/{{ c.id }}" dir="auto"><strong>{{ c.name }}</strong></a>
+        <span class="muted small">{{ c.target_countries | country_names }}</span>
+      </div>
+      <div class="mini-track" aria-label="{{ prog.done_count }} of {{ prog.steps | length }} steps done">
+        {% for s in prog.steps %}<span class="seg seg-{{ s.state }}" title="{{ s.label }}: {{ s.note }}"></span>{% endfor %}
+      </div>
+      <p class="small">{% if cur %}Now: <strong>{{ cur.label }}</strong> · {{ cur.note }}{% else %}All steps done{% endif %}</p>
+      {% if prog.waiting %}<p class="small">{% for w in prog.waiting %}<a class="pill pill-warn" href="{{ w.href }}">{{ w.label }}</a> {% endfor %}</p>{% endif %}
+    </li>
+    {% endfor %}
   </ul>
-  <p><a href="/alerts">Alert centre</a></p>
-  {% else %}<p class="muted">No open alerts.</p>{% endif %}
+  {% else %}
+  <p class="muted">No campaigns yet. <a href="/campaigns#new-campaign">Create the first one.</a></p>
+  {% endif %}
+</section>
+
+<section class="card" id="system-health">
+<details>
+  <summary><h2>System health</h2></summary>
+  <p class="muted">The background processes, the job queue and the emergency stop. You normally don't need this.</p>
+  <div class="grid">
+    <div>
+      <h3>Background processes</h3>
+      {% if system_health %}
+      <div class="table-wrap"><table class="compact">
+        <thead><tr><th>Process</th><th>Version</th><th>Last seen</th><th>State</th></tr></thead>
+        <tbody>
+        {% for hb in system_health %}
+        <tr><td>{{ hb.role | capitalize }}</td><td>{{ hb.version }}</td><td>{{ fmt_time(hb.last_beat_at) }}</td>
+          <td>{% if hb.stale and demo_mode %}<span class="status">Not running (demo)</span>{% elif hb.stale %}<span class="status status-stale">Not responding</span>{% else %}<span class="status status-active">Running</span>{% endif %}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      {% else %}<p class="muted">No background process has checked in yet.</p>{% endif %}
+      <p class="muted small">Web version {{ version }}</p>
+    </div>
+    <div>
+      <h3>Job queue</h3>
+      <div class="table-wrap"><table class="compact">
+        <tbody>{% for status, n in queue.items() %}<tr><td>{{ status | humanize | capitalize }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+
+  <h3>Emergency stop</h3>
+  {% set engaged = kill_switches | selectattr('engaged') | list %}
+  {% if engaged %}
+  <ul class="plain">{% for ks in engaged %}<li><span class="status status-critical">On</span> Stops {{ 'all sending' if ks.scope == 'global' else ks.scope | humanize ~ ' sending' }}{% if ks.reason %}: <span dir="auto">{{ ks.reason }}</span>{% endif %} <span class="muted small">{{ fmt_time(ks.updated_at) }}</span></li>{% endfor %}</ul>
+  {% else %}<p class="muted">Off. Sending runs normally.</p>{% endif %}
+  {% if user.role == 'admin' %}
+  <form method="post" action="/kill-switch/global" class="form inline-form">
+    {{ csrf_field }}
+    <div class="field grow">
+      <label for="f-ks-reason">Reason</label>
+      <input type="text" id="f-ks-reason" name="reason" maxlength="500">
+      <p class="hint">Say why, so the log explains it later. Example: checking a complaint.</p>
+    </div>
+    <div class="actions">
+    {% if global_kill_engaged %}
+      <button type="submit" name="action" value="release">Turn the emergency stop off</button>
+    {% else %}
+      <button type="submit" name="action" value="engage" class="danger">Stop all sending now</button>
+    {% endif %}
+    </div>
+  </form>
+  {% else %}
+  <p class="muted">Only an admin can turn the emergency stop on or off.</p>
+  {% endif %}
+</details>
 </section>
 {% endblock %}

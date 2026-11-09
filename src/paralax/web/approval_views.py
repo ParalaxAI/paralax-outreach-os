@@ -146,19 +146,37 @@ GATE_REASON_TEXT = {
 }
 
 
+GATE_NAMES = {
+    "approvals": "Approvals check",
+    "campaign_options": "Campaign settings check",
+    "compliance": "Sending rules check",
+    "content": "Message content check",
+    "decisions": "Agent decisions check",
+    "dnc": "Do-not-contact check",
+    "evidence": "Evidence check",
+    "health": "Sending account check",
+    "target": "Recipient check",
+}
+
+
+def gate_label(gate: str) -> str:
+    """'dnc' -> 'Do-not-contact check' (unknown gates: their name in plain words plus 'check')."""
+    return GATE_NAMES.get(str(gate or ""), f"{words(gate).capitalize()} check".strip())
+
+
 def gate_reason_text(code: str) -> str:
-    """'dnc:channel_not_allowed' -> 'dnc: channel not allowed by the brief'. Ids are dropped."""
+    """'dnc:channel_not_allowed' -> 'Do-not-contact check: channel not allowed by the brief' (no ids)."""
     parts = [p for p in str(code or "").split(":") if p]
     if not parts:
         return "unknown reason"
     if parts[0] == "gate" and len(parts) >= 3 and parts[-1] == "error":
-        return f"{words(parts[1])}: the check itself failed (counted as a block)"
+        return f"{gate_label(parts[1])}: the check itself failed (counted as a block)"
     gate, key, params = parts[0], parts[1] if len(parts) > 1 else "", parts[2:]
     text = GATE_REASON_TEXT.get(f"{gate}:{key}") or words(key) or "blocked"
     params = [words(p) for p in params if not UUID_RE.fullmatch(p)]
     if params:
         text += f" ({', '.join(params)})"
-    return f"{words(gate)}: {text}"
+    return f"{gate_label(gate)}: {text}"
 
 
 @dataclass

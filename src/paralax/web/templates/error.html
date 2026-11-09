@@ -1,9 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ status }}{% endblock %}
+{% set headings = {400: "Something in that request was not right", 401: "Please sign in", 403: "You are not allowed to do that", 404: "Page not found", 405: "That action is not available here", 409: "That changed while you were looking", 422: "Something in that form was not right", 429: "Too many tries, please wait a moment", 500: "Something went wrong on our side"} %}
+{% block title %}{{ headings.get(status, "Something went wrong") }}{% endblock %}
 {% block content %}
 <div class="card">
-  <h1>{{ status }}</h1>
+  <h1>{{ headings.get(status, "Something went wrong") }}</h1>
   <p>{{ detail }}</p>
+  <p class="muted small">Error code {{ status }}</p>
   <p><a href="/">Back to home</a></p>
 </div>
 {% endblock %}

@@ -88,7 +88,7 @@ def test_submit_brief_stores_the_sender_and_hashes_it(session, owner, clock) -> 
     )
     assert (b1.sender_name, b1.sender_company, b1.sender_signature) == (
         "Ali",
-        "Paralax",
+        "Paralax AI",  # the default company since 10 Nov
         "Ali Khan\nPartner, Paralax",
     )
     b2 = submit_brief(session, camp, **GOOD, sender_name="Sara", user_id=owner.id, clock=clock)

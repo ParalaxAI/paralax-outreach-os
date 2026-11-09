@@ -40,7 +40,7 @@ class Brief(IdMixin, TimestampMixin, Base):
     limits: Mapped[dict[str, Any]] = mapped_column(default=dict)
     # Who the messages come from (owner note 2026-11-09): the Copywriter signs with these, no placeholder.
     sender_name: Mapped[str] = mapped_column(String(120), default="")
-    sender_company: Mapped[str] = mapped_column(String(120), default="Paralax")
+    sender_company: Mapped[str] = mapped_column(String(120), default="Paralax AI")
     sender_signature: Mapped[str] = mapped_column(Text, default="")  # plain text, no links (message 1 rule)
     validation: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"ok": bool, "reasons": [...]}
     content_hash: Mapped[str] = mapped_column(String(64), default="")

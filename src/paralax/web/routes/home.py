@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from paralax.db.models import User
+from paralax.db.models import Campaign, HumanTask, Lead, Person, User
 from paralax.services import ops
+from paralax.services.campaign_progress import APPROVAL_LABELS, campaign_progress
 from paralax.services.campaigns import pending_approval_counts
 from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
@@ -16,15 +18,40 @@ router = APIRouter()
 @router.get("/")
 async def home(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
     counts = pending_approval_counts(db)
+    approvals = [
+        (APPROVAL_LABELS.get(kind, kind), f"/approvals?kind={kind}", n) for kind, n in sorted(counts.items())
+    ]
+    takeovers = []
+    for task in db.scalars(
+        select(HumanTask).where(HumanTask.status == "open").order_by(HumanTask.created_at)
+    ):
+        lead = db.get(Lead, task.lead_id) if task.lead_id else None
+        person = db.get(Person, lead.person_id) if lead else None
+        takeovers.append(
+            {
+                "who": (person.full_name if person and person.full_name else "A contact"),
+                "why": task.reason or "Needs a person to reply",
+                "href": f"/leads/{lead.id}" if lead else "/leads",
+                "at": task.created_at,
+            }
+        )
+    campaigns = db.scalars(select(Campaign).order_by(Campaign.created_at.desc())).all()
+    settings = request.app.state.settings
+    health = ops.heartbeats(
+        db, stale_after_seconds=settings.heartbeat_stale_seconds, clock=request.app.state.clock
+    )
     return render(
         request,
         db,
         "home.html",
         {
-            "alerts": ops.safe_open_alerts(db, min_severity="info"),
-            "approval_counts": counts,
+            "alerts": ops.safe_open_alerts(db, min_severity="warning"),
+            "approvals": approvals,
             "pending_total": sum(counts.values()),
+            "takeovers": takeovers,
+            "campaign_rows": [(c, campaign_progress(db, c)) for c in campaigns],
             "kill_switches": ops.kill_switches(db),
+            "system_health": health,
         },
     )
 

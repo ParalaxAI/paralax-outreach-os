@@ -1,13 +1,14 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_tag %}
+{% from "macros.html" import status_tag, page_header %}
 {% block title %}Research{% endblock %}
 {% block content %}
-<h1>Research</h1>
-<p class="muted">What the agents found for each campaign: companies, findings with their sources, Qualifier scores, one-page reports and the peers each company was compared with.</p>
+{{ page_header("Research", "What the agents found out about the companies in each campaign, with the source for every fact.") }}
+<p class="muted">Open a campaign to see its companies, how each one was scored, its one-page report and the similar companies it was compared with.</p>
 <section class="card">
   {% if campaigns %}
+  <div class="table-wrap">
   <table>
-    <tr><th>Campaign</th><th>Status</th><th class="num">Companies</th><th class="num">Findings</th><th class="num">Reports</th><th></th></tr>
+    <tr><th>Campaign</th><th>Status</th><th class="num">Companies</th><th class="num">Facts found</th><th class="num">Reports</th><th>Open</th></tr>
     {% for c in campaigns %}
     <tr>
       <td dir="auto"><a href="/campaigns/{{ c.id }}/research">{{ c.name }}</a></td>
@@ -19,6 +20,7 @@
     </tr>
     {% endfor %}
   </table>
+  </div>
   {% else %}
   <p class="muted">No campaigns yet.</p>
   {% endif %}

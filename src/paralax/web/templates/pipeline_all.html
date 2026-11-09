@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% from "macros.html" import status_tag %}
+{% from "macros.html" import status_tag, page_header %}
 {% block title %}Pipeline{% endblock %}
 {% block content %}
-<h1>Pipeline</h1>
-<p class="muted">Per campaign: listings found → companies merged → scored → researched → reported → messages written → approved → sent → leads replied / STOP. Click a campaign for the notes behind each number.</p>
+{{ page_header("Pipeline", "How far each campaign has got, from companies found to people who replied.") }}
+<p class="muted">Each row reads left to right: listings found, companies left after removing duplicates ("Merged"), scored, researched and given a one-page report; then messages written, approved and sent; then people who replied or said STOP. Click a campaign to see what is behind each number.</p>
 <section class="card">
   {% if rows %}
+  <div class="table-wrap">
   <table class="compact pipeline-table">
     <tr><th>Campaign</th>{% for h in headers %}<th class="num">{{ h }}</th>{% endfor %}</tr>
     {% for c, steps in rows %}
@@ -17,6 +18,7 @@
     </tr>
     {% endfor %}
   </table>
+  </div>
   {% else %}
   <p class="muted">No campaigns yet.</p>
   {% endif %}

@@ -21,17 +21,39 @@
 {% macro status_tag(s) -%}<span class="status status-{{ s }}">{{ s | humanize }}</span>{%- endmacro %}
 
 {% macro brief_view(b) -%}
+{% set l = b.limits or {} %}
+{% set ch_names = {'email': 'Email', 'whatsapp': 'WhatsApp', 'linkedin': 'LinkedIn'} %}
+{% set lang_names = {'en': 'English', 'ar': 'Arabic'} %}
 <dl class="kv brief">
-  <dt>Direction</dt><dd dir="auto" class="pre">{{ b.direction or '—' }}</dd>
-  <dt>Offer</dt><dd dir="auto" class="pre">{{ b.offer or '—' }}</dd>
-  <dt>Offer price hint</dt><dd dir="auto">{{ b.offer_price_hint or '—' }}</dd>
-  <dt>Geography</dt><dd dir="auto">{{ b.geography or '—' }}</dd>
-  <dt>Goal</dt><dd dir="auto">{% if b.goal_number is not none %}{{ '%g' % b.goal_number }}{% else %}?{% endif %} {{ b.goal_metric or '' }} by {{ b.goal_date or '?' }}</dd>
-  {% set l = b.limits or {} %}
-  <dt>Budget</dt><dd>{{ l.budget if l.budget is not none else '—' }}</dd>
+  <dt>The problem we solve</dt><dd dir="auto" class="pre">{{ b.direction or '—' }}</dd>
+  <dt>Our offer</dt><dd dir="auto" class="pre">{{ b.offer or '—' }}</dd>
+  {% if b.offer_price_hint %}<dt>Price guide</dt><dd dir="auto">{{ b.offer_price_hint }}</dd>{% endif %}
+  <dt>Area</dt><dd dir="auto">{{ b.geography or '—' }}</dd>
+  <dt>Goal</dt><dd dir="auto">{% if b.goal_number is not none %}{{ '%g' % b.goal_number }}{% else %}?{% endif %} {{ b.goal_metric or '' }} by {% if b.goal_date %}{{ b.goal_date | fmt_date }}{% else %}?{% endif %}</dd>
+  <dt>Sender</dt><dd dir="auto">{{ b.sender_name or '—' }}{% if b.sender_company %}, {{ b.sender_company }}{% endif %}</dd>
+  {% if b.sender_signature %}<dt>Signature</dt><dd dir="auto" class="pre brief-sender">{{ b.sender_signature }}</dd>{% endif %}
   {# the brief stores channels_allowed (the send gate reads the same key); "channels" is never stored #}
-  <dt>Channels allowed</dt><dd>{{ (l.channels_allowed or []) | join(', ') or 'none (every send is blocked)' }}</dd>
-  <dt>Languages</dt><dd>{{ (l.languages or []) | join(', ') or '—' }}</dd>
-  <dt>Do not target</dt><dd>{% if l.do_not_target %}<ul class="plain">{% for x in l.do_not_target %}<li dir="auto">{{ x }}</li>{% endfor %}</ul>{% else %}none{% endif %}</dd>
+  <dt>Channels</dt><dd>{% if l.channels_allowed %}{% for c in l.channels_allowed %}{{ ch_names.get(c, c) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}None (nothing can be sent){% endif %}</dd>
+  <dt>Languages</dt><dd>{% if l.languages %}{% for x in l.languages %}{{ lang_names.get(x, x) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}—{% endif %}</dd>
+  <dt>Budget</dt><dd>{% if l.get('budget') not in (none, '') %}USD {{ '%g' % (l.get('budget') | float) }}{% else %}—{% endif %}</dd>
+  <dt>Never contact</dt><dd>{% if l.do_not_target %}<ul class="plain">{% for x in l.do_not_target %}<li dir="auto">{{ x }}</li>{% endfor %}</ul>{% else %}No one listed{% endif %}</dd>
 </dl>
+{%- endmacro %}
+
+{# Every page opens with this: a clear title and one line saying what the page is for. #}
+{% macro page_header(title, purpose, extra='') -%}
+<header class="page-head">
+  <h1 dir="auto">{{ title }}{{ extra }}</h1>
+  <p class="purpose">{{ purpose }}</p>
+</header>
+{%- endmacro %}
+
+{# Technical detail (ids, job names, rule codes) only behind a click. #}
+{% macro details(label='Details') -%}
+<details class="tech"><summary>{{ label }}</summary>{{ caller() }}</details>
+{%- endmacro %}
+
+{# A field's error, in plain English, right under the field. #}
+{% macro field_error(msg) -%}
+{% if msg %}<p class="error-text" role="alert">{{ msg }}</p>{% endif %}
 {%- endmacro %}

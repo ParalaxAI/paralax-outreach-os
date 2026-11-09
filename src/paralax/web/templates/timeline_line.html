@@ -7,7 +7,7 @@
   {%- if not line.actor_in_sentence %} <span class="muted tl-actor">· {{ line.actor }}</span>{% endif %}
   {%- if line.count > 1 and line.last_at != line.at %} <span class="muted">· last {{ fmt_time(line.last_at, tz) }}</span>{% endif %}
   <details class="tech">
-    <summary>show details</summary>
+    <summary>Details</summary>
     {% for d in line.details() %}
     <dl class="kv tech-kv">
       <dt>Event type</dt><dd><code>{{ d.type }}</code></dd>

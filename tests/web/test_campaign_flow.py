@@ -19,6 +19,7 @@ GOOD_FORM = {
     "channels": ["email", "whatsapp"],
     "languages": ["en", "ar"],
     "do_not_target": "Acme Motors\nfoo.ae",
+    "sender_name": "Sam Rivers",
 }
 
 
@@ -38,16 +39,24 @@ def test_create_campaign_and_invalid_brief_shows_reasons(member_client, factory)
     page = member_client.get(f"/campaigns/{cid}")
     assert page.status_code == 200 and "Dealers UAE" in page.text
 
-    bad = {**GOOD_FORM, "direction": "Car dealers", "goal_number": "ten", "goal_date": ""}
+    # 1. form mistakes are caught on the form: plain message per field, typed values kept, nothing stored
+    bad = {**GOOD_FORM, "goal_number": "custom", "goal_number_custom": "ten", "goal_date": ""}
     r = post(member_client, f"/campaigns/{cid}/brief", bad, page=f"/campaigns/{cid}")
+    assert r.status_code == 422
+    text = html.unescape(r.text)
+    assert "Enter the goal as a whole number above zero, for example 10." in text
+    assert "Pick the date you want to reach the goal by." in text
+    assert 'value="ten"' in r.text  # raw input kept for correction
+    with factory() as s:
+        assert s.scalars(select(Brief)).all() == []
+
+    # 2. a well-formed but vague brief still goes to Agent 1, which sends it back with reasons
+    vague = {**GOOD_FORM, "direction": "Car dealers"}
+    r = post(member_client, f"/campaigns/{cid}/brief", vague, page=f"/campaigns/{cid}")
     assert r.status_code == 303
-    page = member_client.get(f"/campaigns/{cid}").text
-    text = html.unescape(page)
-    assert "sent back" in text
+    text = html.unescape(member_client.get(f"/campaigns/{cid}").text)
+    assert "Needs changes" in text
     assert "Direction does not name a problem" in text
-    assert "Goal number 'ten' is not a number" in text
-    assert "Goal date is missing" in text
-    assert 'value="ten"' in page  # raw input kept for correction
     with factory() as s:
         assert s.get(Campaign, cid).status == "brief_returned"
         assert s.scalars(select(Approval)).all() == []

@@ -453,15 +453,15 @@ def test_demo_mode_hides_stale(factory, clock, tmp_path, users, fakes) -> None:
     _stale_heartbeat(factory, clock)
     with _client(factory, clock, tmp_path, users, demo_mode=True) as c:
         page = c.get("/").text
-    assert "STALE" not in page
-    assert "not running (demo)" in page and 'class="hb demo"' in page
+    assert "Not responding" not in page and "not responding" not in page
+    assert "Not running (demo)" in page and "hl-demo" in page
 
 
 def test_outside_demo_mode_stale_is_still_shown(factory, clock, tmp_path, users, fakes) -> None:
     _stale_heartbeat(factory, clock)
     with _client(factory, clock, tmp_path, users) as c:
         page = c.get("/").text
-    assert "STALE" in page and "not running (demo)" not in page
+    assert "Not responding" in page and "Not running (demo)" not in page
 
 
 def test_demo_mode_detected_from_demo_database_file() -> None:
