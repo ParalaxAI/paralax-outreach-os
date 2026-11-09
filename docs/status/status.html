@@ -133,7 +133,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 
 <header class="top">
   <span class="eyebrow">Project status · Paralax Outreach OS</span>
-  <h1>Build status: Day 2 of 7 done, Day 3 waiting for your go-ahead</h1>
+  <h1>Build status: Day 3 of 7 in progress</h1>
   <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 9 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
 </header>
 
@@ -141,11 +141,11 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <section aria-labelledby="s1">
   <div class="sec-head"><span class="sec-num">1</span><h2 id="s1">Summary</h2></div>
   <div class="ledger">
-    <div><span class="k">Build day</span><span class="v">2 of 7</span><span class="n">Day 2 finished on test data. Day 3 not started.</span></div>
+    <div><span class="k">Build day</span><span class="v">3 of 7</span><span class="n">Days 1–2 done on test data. Dashboard rework done; Day 3 (WhatsApp and LinkedIn) under way.</span></div>
     <div><span class="k">Overall complete</span><span class="v">≈ 30%</span><div class="bar" aria-hidden="true"><i style="width:30%"></i></div><span class="n">Estimate, explained below</span></div>
     <div><span class="k">Agents built</span><span class="v">5 of 12</span><span class="n">On test data. 10 of 12 have research done.</span></div>
-    <div><span class="k">Tests passing</span><span class="v">1,012</span><span class="n">187 of them are guardrail tests. 0 failing.</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">9 Nov 2026</span><span class="n">22:10 Dubai time</span></div>
+    <div><span class="k">Tests passing</span><span class="v">1,044</span><span class="n">187 of them are guardrail tests. 0 failing.</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">9 Nov 2026</span><span class="n">22:58 Dubai time</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
@@ -210,7 +210,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>8. Compliance (UAE)</td><td><span class="chip warn">Done, legal review pending</span></td><td>Opt-out line, allowed hours (Mon–Fri 09:00–18:00 Dubai, provisional), STOP in English and Arabic, WhatsApp and LinkedIn rules.</td></tr>
       <tr><td>Owner switches (added 9 Nov)</td><td><span class="chip ok">Done</span></td><td>Per-campaign on/off for each accepted risk.</td></tr>
       <tr class="group"><td colspan="3">Dashboard pages</td></tr>
-      <tr><td>Sign-in, home, campaigns and brief, approvals, leads and timelines, research, pipeline, agents, alerts, suppression list</td><td><span class="chip ok">Done</span></td><td>Approval pages, timelines and research pages were rewritten in plain English on 9 Nov.</td></tr>
+      <tr><td>Sign-in, home, campaigns and brief, approvals, leads and timelines, research, pipeline, agents, alerts, suppression list</td><td><span class="chip ok">Done</span></td><td>Reworked before Day 3: a guided campaign form (countries by name, time zone set for you, goal dropdowns, a hint and plain-English error on every field), a progress tracker on each campaign, a home page that leads with what needs you, and plain English on every page with technical details tucked away.</td></tr>
       <tr><td>Reply inbox, sending accounts page</td><td><span class="chip none">Not started</span></td><td>Replies currently show on each lead's timeline. Accounts page comes with Day 3.</td></tr>
       <tr><td>Results (KPI) cards</td><td><span class="chip none">Not started</span></td><td>Day 6, with the Analyst.</td></tr>
       <tr class="group"><td colspan="3">Connectors</td></tr>
@@ -253,7 +253,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       </div>
     </div>
     <div class="day">
-      <div class="when"><b>Day 3</b><span class="small muted">Next</span><span class="chip none">Not started</span></div>
+      <div class="when"><b>Day 3</b><span class="small muted">Started</span><span class="chip warn">In progress</span></div>
       <div class="cols">
         <div><h3>Planned</h3><ul><li>WhatsApp and LinkedIn sending through Unipile</li><li>Account pools on every channel, health checks, resting</li><li>Replies from both channels; ignore the DubiCars chats</li></ul></div>
         <div><h3>Already done ahead</h3><ul><li>Unipile client and the DubiCars-chat filter</li><li>LinkedIn daily budget, 50-a-day read cap and InMail rules, with tests</li><li>Channel Operators research</li></ul></div>
@@ -312,7 +312,6 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td><b>Server and a domain</b> (Hetzner or DigitalOcean, about $10–25 a month)</td><td>Running 24/7 without the laptop, with HTTPS and Postgres. You'll provide them before Day 7; reminder at the end of Day 6.</td><td class="num">8 Nov</td><td><span class="chip none">Day 7</span></td></tr>
       <tr><td><b>Docker Desktop</b> (optional)</td><td>Postgres on the laptop. SQLite works until the server.</td><td class="num">8 Nov</td><td><span class="chip none">Optional</span></td></tr>
       <tr class="group"><td colspan="4">Decisions and approvals</td></tr>
-      <tr><td><b>Go-ahead for Day 3</b></td><td>Starting the WhatsApp and LinkedIn build.</td><td class="num">9 Nov</td><td><span class="chip warn">Needed for Day 3</span></td></tr>
       <tr><td><b>A real campaign brief</b> (offer, the numbers you're happy to claim, sender name and signature)</td><td>The first real campaign. So far only the demo brief exists.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Time for approvals</b>: the target list and the message sample</td><td>Nothing goes to a real company without both.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Lawyer review</b> of the UAE rules (sending hours, the 2024 marketing resolution and WhatsApp)</td><td>Scaling volume safely. Recommended before volume grows, not before the first small batch.</td><td class="num">8 Nov</td><td><span class="chip none">Before scaling</span></td></tr>
@@ -422,7 +421,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 </section>
 
 <footer>
-  <span>Checked against the repository on 9 Nov 2026, 22:10 Dubai time: code, the test suite (1,012 passing), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
+  <span>Checked against the repository on 9 Nov 2026, 22:58 Dubai time: code, the test suite (1,044 passing), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
   <span>Contains no keys, passwords or contact details.</span>
 </footer>
 
