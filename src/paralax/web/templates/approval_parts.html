@@ -1,0 +1,154 @@
+{# Readable approval bodies (built by web.approval_views). No ids here: they live in the "details" disclosure. #}
+
+{% macro source_line(f) -%}
+<span class="src muted">
+  {%- if f.method %}{{ f.method }}{% endif -%}
+  {%- if f.observed_at %}{% if f.method %} · {% endif %}observed {{ f.observed_at | fmt_date }}{% endif -%}
+  {%- if f.source_url %} · <a href="{{ f.source_url }}" rel="noopener noreferrer nofollow" target="_blank" dir="ltr">source</a>{% else %} · <span class="warn-text">no source link</span>{% endif -%}
+</span>
+{%- endmacro %}
+
+{% macro target_list(groups) -%}
+{% if not groups %}<p class="muted">The target list is empty.</p>{% endif %}
+{% for g in groups %}
+<section class="prio-group">
+  <h3><span class="prio prio-{{ g.label | lower }}">{{ g.label }}</span> <span class="muted">{{ g.hint }} · {{ g.companies | length }} {{ 'company' if g.companies | length == 1 else 'companies' }}</span></h3>
+  <ul class="plain company-list">
+    {% for c in g.companies %}
+    <li class="company">
+      <div class="company-head">
+        <strong dir="auto">{{ c.name }}</strong>
+        <span class="muted" dir="auto">{{ c.city }}{% if c.city and c.country %}, {% endif %}{{ c.country }}{% if c.rank %} · rank {{ c.rank }}{% endif %}</span>
+        {% if c.website %}<a href="{{ c.website }}" rel="noopener noreferrer nofollow" target="_blank" dir="ltr">website</a>{% endif %}
+      </div>
+      {% if c.reasons %}
+      <ul class="reasons-list">
+        {% for r in c.reasons %}
+        <li>
+          <span class="score score-{{ r.value or 0 }}">{{ r.label }}: {{ r.value if r.value is not none else '?' }}/3</span>
+          {% if r.findings %}
+          <ul class="findings">
+            {% for f in r.findings %}<li><span dir="auto">{{ f.text or '(no text)' }}</span> {{ source_line(f) }}</li>{% endfor %}
+          </ul>
+          {% elif r.value %}<span class="warn-text">no finding recorded for this score</span>
+          {% else %}<span class="muted">no evidence found</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted small">Not scored by the Qualifier yet.</p>{% endif %}
+      {% if c.flags %}<p class="small warn-text">Flags: {{ c.flags | join(', ') }}</p>{% endif %}
+      <details class="tech">
+        <summary>details</summary>
+        <dl class="kv tech-kv">
+          <dt>Campaign company id</dt><dd><code>{{ c.ids.campaign_company or '—' }}</code></dd>
+          <dt>Company id</dt><dd><code>{{ c.ids.company or '—' }}</code></dd>
+          {% for r in c.reasons %}{% if r.how or r.finding_ids %}
+          <dt>{{ r.label }}</dt><dd>{% if r.how %}<span dir="auto">how judged: {{ r.how }}</span>{% endif %}{% for fid in r.finding_ids %}<br><code>finding {{ fid }}</code>{% endfor %}</dd>
+          {% endif %}{% endfor %}
+        </dl>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endfor %}
+{%- endmacro %}
+
+{% macro gate_summary(g) -%}
+<div class="gates">
+  {% if g is none %}<p class="warn-text">Send gates not checked: the message no longer exists.</p>
+  {% elif g.error %}<p class="gate-block">Send gates: {{ g.error }}</p>
+  {% else %}
+    {% if g.passes %}<p class="gate-pass">✓ All {{ g.checked }} send gates pass{% if g.at_send_time %} (some checks are settled at send time){% endif %}.</p>
+    {% else %}
+      <p class="gate-block">✗ Blocked by {{ g.blocks | length }} send-gate {{ 'check' if g.blocks | length == 1 else 'checks' }}:</p>
+      <ul class="gate-blocks">{% for b in g.blocks %}<li>{{ b }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if g.at_send_time %}<p class="muted small">Settled at send time: {{ g.at_send_time | join('; ') }}.</p>{% endif %}
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{% macro message_sample(messages, batch_size) -%}
+<p class="muted">{{ messages | length }} sample message{{ '' if messages | length == 1 else 's' }}{% if batch_size %} from a batch of {{ batch_size }}{% endif %}. Approving releases the whole batch.</p>
+{% for m in messages %}
+<article class="sample">
+  <div class="muted small">{{ m.channel | humanize | capitalize }} to <span dir="auto">{{ m.to_name or 'the company contact' }}</span>{% if m.to_address %} <span dir="ltr">&lt;{{ m.to_address }}&gt;</span>{% else %} <span class="warn-text">(no verified address yet)</span>{% endif %}{% if m.company %} at <span dir="auto">{{ m.company }}</span>{% endif %}</div>
+  {% if m.missing %}<p class="warn-text">This message no longer exists.</p>{% endif %}
+  {% if m.edited %}<p class="warn-text">The message was edited after this sample was requested; approving will be refused as stale.</p>{% endif %}
+  <div class="mail">
+    {% if m.subject %}<div class="mail-subject" dir="auto"><span class="muted">Subject:</span> {{ m.subject }}</div>{% endif %}
+    <div class="mail-body pre" dir="auto">{{ m.body }}</div>
+  </div>
+  <h4>Evidence behind each claim</h4>
+  {% if m.claims %}
+  <ul class="claims">
+    {% for c in m.claims %}
+    <li>
+      <q dir="auto">{{ c.claim }}</q>
+      {% if c.offer %}
+        <div class="small">from the approved offer{% if c.allow %}: <span dir="auto">{{ c.allow }}</span>{% endif %}</div>
+      {% elif c.finding and c.finding.found %}
+        <div class="small"><span dir="auto">Finding: {{ c.finding.text or '(no text)' }}</span> {{ source_line(c.finding) }}</div>
+      {% else %}
+        <div class="small warn-text">no finding behind this claim</div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted small">No claims recorded for this message.</p>{% endif %}
+  {{ gate_summary(m.gates) }}
+  <details class="tech">
+    <summary>details</summary>
+    <dl class="kv tech-kv">
+      <dt>Message id</dt><dd><code>{{ m.ids.message or '—' }}</code></dd>
+      <dt>Lead id</dt><dd><code>{{ m.ids.lead or '—' }}</code></dd>
+      {% if m.gates and m.gates.codes %}<dt>Gate codes</dt><dd>{% for c in m.gates.codes %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+    </dl>
+  </details>
+</article>
+{% endfor %}
+{%- endmacro %}
+
+{% macro value_block(v) -%}
+{% if v.type == 'table' %}
+<table class="compact">
+  <tr>{% for c in v.cols %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for row in v.rows %}<tr>{% for cell in row %}<td dir="auto">{{ cell }}</td>{% endfor %}</tr>{% endfor %}
+</table>
+{% elif v.type == 'list' %}
+<ul>{% for x in v.items %}<li dir="auto">{{ x }}</li>{% endfor %}</ul>
+{% elif v.type == 'kv' %}
+<dl class="kv">{% for k, x in v.items %}<dt>{{ k }}</dt><dd dir="auto">{{ x }}</dd>{% endfor %}</dl>
+{% elif v.type == 'text' %}<span dir="auto">{{ v.text }}</span>
+{% else %}<span class="muted">none (no default set)</span>{% endif %}
+{%- endmacro %}
+
+{% macro decision(d) -%}
+<p class="lead-q"><strong>{{ d.agent }}</strong> proposes a change to: <strong>{{ d.key_text }}</strong> <span class="muted">· applies to {{ d.scope }}</span></p>
+<dl class="kv">
+  <dt>Proposed</dt><dd>{{ value_block(d.proposed) }}</dd>
+  <dt>Today's default</dt><dd>{{ value_block(d.current) }}</dd>
+  <dt>Why</dt><dd dir="auto" class="pre">{{ d.reasoning or '—' }}</dd>
+  {% if d.options %}<dt>Options considered</dt><dd><ul class="plain">{% for o in d.options %}<li dir="auto">{{ o }}</li>{% endfor %}</ul></dd>{% endif %}
+  {% if d.expected_effect %}<dt>Expected effect</dt><dd dir="auto">{{ d.expected_effect }}</dd>{% endif %}
+  {% if d.cost %}<dt>Cost</dt><dd dir="auto">{{ d.cost }}</dd>{% endif %}
+  <dt>Risk</dt><dd dir="auto">{{ d.risk or '—' }}</dd>
+  <dt>Confidence</dt><dd>{{ d.confidence }}</dd>
+  {% if d.findings %}<dt>Evidence</dt><dd><ul class="plain findings">{% for f in d.findings %}<li><span dir="auto">{{ f.text }}</span> {{ source_line(f) }}</li>{% endfor %}</ul></dd>{% endif %}
+</dl>
+{%- endmacro %}
+
+{% macro raw_details(r, tz) -%}
+<details class="tech">
+  <summary>details</summary>
+  <dl class="kv tech-kv">
+    <dt>Approval id</dt><dd><code>{{ r.approval_id }}</code></dd>
+    <dt>Subject</dt><dd><code>{{ r.subject }}</code></dd>
+    <dt>Campaign id</dt><dd><code>{{ r.campaign_id }}</code></dd>
+    <dt>Requested by</dt><dd><code>{{ r.requested_by }}</code></dd>
+    <dt>Snapshot hash</dt><dd><code>{{ r.snapshot_hash }}</code></dd>
+    <dt>Snapshot</dt><dd><pre class="json">{{ r.snapshot }}</pre></dd>
+  </dl>
+</details>
+{%- endmacro %}

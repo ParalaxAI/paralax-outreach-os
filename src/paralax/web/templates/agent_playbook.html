@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ display_name }} · {{ file }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/agents">Agents</a> /</p>
+<h1>{{ display_name }} <span class="muted h-sub">{{ file }}</span></h1>
+<nav class="tabs" aria-label="Playbook files">
+  {% for f in files %}
+  <a href="/agents/{{ name }}/playbook?file={{ f }}" class="{% if f == file %}active{% endif %}">{{ f }}</a>
+  {% endfor %}
+</nav>
+<section class="card">
+  <pre class="playbook" dir="auto">{{ text }}</pre>
+</section>
+{% endblock %}

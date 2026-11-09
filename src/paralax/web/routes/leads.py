@@ -10,6 +10,7 @@ from paralax.services.campaigns import lead_timeline
 from paralax.web.auth import require_user
 from paralax.web.deps import get_db
 from paralax.web.render import render
+from paralax.web.timeline import humanize_timeline
 
 router = APIRouter()
 
@@ -81,6 +82,6 @@ async def lead_detail(
             "tz": campaign.timezone if campaign else None,
             "contacts": contacts,
             "messages": messages,
-            "timeline": lead_timeline(db, lead.id),
+            "timeline": humanize_timeline(db, lead_timeline(db, lead.id)),
         },
     )

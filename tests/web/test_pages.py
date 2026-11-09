@@ -69,9 +69,9 @@ def test_leads_list_and_timeline_in_order(member_client, factory, clock) -> None
     assert "Feras Haddad" not in member_client.get("/leads?state=won").text
 
     text = html.unescape(member_client.get(f"/leads/{lead_id}").text)
-    i_mapped = text.index("company.mapped")
-    i_contacted = text.index("new → contacted")
-    i_replied = text.index("contacted → replied (asked for price)")
+    i_mapped = text.index("Company mapped")  # an unknown event type, in plain words
+    i_contacted = text.index("Status changed from new to contacted")
+    i_replied = text.index("Status changed from contacted to replied (asked for price)")
     assert i_mapped < i_contacted < i_replied
     # 08:00 UTC + 4 min = 12:04 Dubai
     assert "12:04 (Dubai)" in text

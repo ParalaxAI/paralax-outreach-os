@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag %}
+{% block title %}{{ company.name }} · Research{% endblock %}
+{% block content %}
+{% set tz = campaign.timezone %}
+<p class="crumbs"><a href="/research">Research</a> / <a href="/campaigns/{{ campaign.id }}/research" dir="auto">{{ campaign.name }}</a> /</p>
+<h1><span dir="auto">{{ company.name }}</span>
+  {% if cc.priority %}<span class="prio prio-{{ cc.priority }}">Priority {{ cc.priority }}</span>{% else %}{{ status_tag(cc.status) }}{% endif %}
+</h1>
+<p class="muted">
+  {{ industry | humanize or 'no industry' }}{% if company.city %} · {{ company.city }}{% endif %}{% if company.country %} · {{ company.country }}{% endif %}
+  {% if company.website | http_url %} · <a href="{{ company.website | http_url }}" rel="noopener noreferrer" target="_blank">website</a>{% endif %}
+  · <a href="/leads?campaign_id={{ campaign.id }}">leads in this campaign</a>
+</p>
+<p class="links-row">
+  <a href="#qualifier">Qualifier</a> · <a href="#report">Report</a> · <a href="#peers">Peers</a> · <a href="#findings">Findings ({{ findings | length }})</a>
+</p>
+
+<section class="card" id="qualifier">
+  <h2>Qualifier: scores and priority</h2>
+  {% if scores.excluded %}
+    <div class="reasons"><strong>Excluded by the Qualifier.</strong>
+      <dl class="kv">{% for k, v in scores.excluded.items() %}<dt>{{ k | humanize }}</dt><dd dir="auto">{{ v }}</dd>{% endfor %}</dl>
+    </div>
+  {% elif not scores %}
+    <p class="muted">Not scored yet.</p>
+  {% else %}
+  <p>
+    {% if cc.priority %}<strong>Priority {{ cc.priority }}</strong>{% endif %}
+    {% if scores.rank %} · rank {{ scores.rank }} inside priority {{ cc.priority }}{% endif %}
+    {% set d = scores.derived or {} %}
+    {% if d %} · <span class="muted">big: {{ 'yes' if d.big else 'no' }}, hard intent: {{ 'yes' if d.hard else 'no' }}, soft intent: {{ 'yes' if d.soft else 'no' }}</span>{% endif %}
+  </p>
+  <table class="compact">
+    <tr><th>Score</th><th class="num">Value</th><th>How it was judged</th><th>Evidence</th></tr>
+    {% for k in score_keys %}{% set s = scores.get(k) or {} %}
+    <tr>
+      <td>{{ score_labels[k] }}</td>
+      <td class="num"><strong>{{ s.value if s.value is not none else '—' }}</strong></td>
+      <td dir="auto">{{ s.how_judged or '—' }}</td>
+      <td>
+        {% for fid in s.finding_ids or [] %}
+          {% if fid in finding_labels %}<a href="#f-{{ fid }}">{{ finding_labels[fid] }}</a>{% else %}<span class="muted">a finding not stored for this campaign</span>{% endif %}{% if not loop.last %}, {% endif %}
+        {% else %}<span class="muted">none</span>{% endfor %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if scores.flags %}<p><strong>Flags:</strong> {{ scores.flags | join(', ') | humanize }}</p>{% endif %}
+  {% if scores.evidence_not_counted %}<p class="muted">Evidence not counted: {{ scores.evidence_not_counted | length }} item(s).</p>{% endif %}
+  {% endif %}
+  {% if reasons %}
+  <details class="reasons-log">
+    <summary>Why: the Qualifier's logged reasoning ({{ reasons | length }})</summary>
+    <ol class="plain-list">
+      {% for r in reasons %}
+      <li><strong dir="auto">{{ r.choice }}</strong><br><span class="muted" dir="auto">{{ r.reasoning }}</span></li>
+      {% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+</section>
+
+<section class="card" id="report">
+  <h2>One-page report</h2>
+  {% if report %}
+  <p>
+    <strong>v{{ report.version }}</strong> · data as of {{ report.data_as_of | fmt_date }}
+    · {% if report.rank %}rank {{ report.rank }} of {{ report.peers }}{% elif report.peers %}{{ report.peers }} peers, no ordinal rank shown{% else %}no rank yet{% endif %}
+    · <a href="/reports/{{ report.id }}/page" target="_blank" rel="noopener">open on its own</a>
+  </p>
+  <p dir="auto"><em>{{ report.headline }}</em></p>
+  <iframe class="report-frame" src="/reports/{{ report.id }}/page" sandbox="" title="Report for {{ company.name }}" loading="lazy"></iframe>
+  {% if reports | length > 1 %}
+  <h3>Earlier versions</h3>
+  <ul class="plain">
+    {% for r in reports[1:] %}
+    <li><a href="/reports/{{ r.id }}/page" target="_blank" rel="noopener">v{{ r.version }}</a> · {{ fmt_time(r.created_at, tz) }} · <span dir="auto">{{ r.headline }}</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% else %}
+  <p class="muted">No report for this company yet (the Report Builder writes one for researched P1/P2 companies with a comparable measured result).</p>
+  {% endif %}
+</section>
+
+<section class="card" id="peers">
+  <h2>Peers it was compared with</h2>
+  {% if peers.metric %}
+  <p>
+    Metric: <strong>{{ peers.metric_plain }}</strong> <span class="muted">({{ peers.metric | humanize }}, {{ 'higher is better' if peers.direction == 'higher_better' else 'lower is better' }})</span>.
+    Peer group: {{ peers.industry | humanize }} companies in this campaign ({{ peers.group_size }}); {{ peers.rows | length }} had a comparable measurement.
+  </p>
+  <table class="compact">
+    <tr><th>#</th><th>Company</th><th class="num">Value</th><th>Measured</th></tr>
+    {% for p in peers.rows %}
+    <tr class="{% if p.is_self %}self-row{% endif %}">
+      <td class="num">{{ loop.index }}</td>
+      <td dir="auto">{% if p.is_self %}<strong>{{ p.name }}</strong> <span class="muted">(this company)</span>{% else %}<a href="/campaigns/{{ campaign.id }}/research/{{ p.campaign_company_id }}">{{ p.name }}</a>{% endif %}</td>
+      <td class="num">{{ p.value_display }}{% if p.censored %} <span class="muted">(no reply in window)</span>{% endif %}</td>
+      <td>{{ fmt_time(p.observed_at, tz) if p.observed_at else '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% if peers.excluded %}<p class="muted">Not comparable (different method, script or channel, or marked not rankable): <span dir="auto">{{ peers.excluded | join(', ') }}</span>.</p>{% endif %}
+  <p class="muted small">Rebuilt from the stored findings the way the Report Builder picks its comparable set. Peer names are shown here only; prospect pages never name peers.</p>
+  {% else %}
+  <p class="muted">{{ peers.note or 'No peer set.' }}</p>
+  {% endif %}
+</section>
+
+<section class="card" id="findings">
+  <h2>Findings ({{ findings | length }})</h2>
+  {% if findings %}
+  <table class="compact findings">
+    <tr><th>What</th><th>Value</th><th>Finding</th><th>Source and evidence</th><th>Observed</th></tr>
+    {% for fr in findings %}{% set f = fr.finding %}
+    <tr id="f-{{ f.id }}">
+      <td>
+        <span class="kind kind-{{ f.kind }}">{{ f.kind | humanize }}</span>
+        <div class="small">{{ (f.metric_key or '—') | replace('qualifier.', '') | humanize }}</div>
+        <div class="muted small">{{ f.method | humanize }} · {{ f.captured_by | humanize }}</div>
+      </td>
+      <td class="num">{{ fr.value_display or '—' }}</td>
+      <td dir="auto" class="pre">{{ f.text or '—' }}</td>
+      <td class="small">
+        {% if f.source_url | http_url %}<a href="{{ f.source_url | http_url }}" rel="noopener noreferrer" target="_blank" class="src">{{ (f.source_url | http_url)[:60] }}</a>{% elif f.source_url %}<span class="muted">internal: {{ f.source_url.split(':')[0] | humanize }}</span>{% else %}<span class="muted">no source URL</span>{% endif %}
+        {% for e in fr.evidence %}<br><a href="/evidence/{{ e.id }}" target="_blank" rel="noopener">evidence: {{ e.type | humanize }}</a> <span class="muted">{{ fmt_time(e.captured_at, tz) }}</span>{% endfor %}
+      </td>
+      <td class="small">{{ fmt_time(f.observed_at, tz) }}{% if f.confidence is not none and f.confidence < 1 %}<br><span class="muted">confidence {{ '%.0f' % (f.confidence * 100) }}%</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No findings stored for this company in this campaign.</p>
+  {% endif %}
+</section>
+
+<details class="ids">
+  <summary>Technical IDs</summary>
+  <dl class="kv">
+    <dt>Campaign company</dt><dd><code>{{ cc.id }}</code></dd>
+    <dt>Company</dt><dd><code>{{ company.id }}</code></dd>
+    <dt>Campaign</dt><dd><code>{{ campaign.id }}</code></dd>
+    {% if report %}<dt>Latest report</dt><dd><code>{{ report.id }}</code>{% if report.blob_key %} · blob <code>{{ report.blob_key }}</code>{% endif %}</dd>{% endif %}
+  </dl>
+</details>
+{% endblock %}

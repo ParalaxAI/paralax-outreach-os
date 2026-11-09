@@ -8,7 +8,7 @@ input:
   company: {id: co-alnoor-jlt, name: "Al Noor Family Clinic", phones: ["+97140000111"], emirate: Dubai, area: JLT, priority: 2}
   observations:
     - {id: P1, name: "Dr Hassan Qureshi", title: "Owner, Al Noor Clinic", sources: [{type: marketplace_profile, url: "https://clinics.example/al-noor-jlt", phone: "+97140000111"}]}
-    - {id: P2, name: "Mariam Yousef", title: "Clinic Manager at Al Noor Clinic", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-mariam", company_link: false, location: "Abu Dhabi"}]}
+    - {id: P2, name: "Mariam Yousef", title: "Clinic Manager at Al Noor Clinic", sources: [{type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-mariam", company_link: false, location: "Abu Dhabi"}]}
 expect:
   people:
     P1: {buying_role: signer, wave: 1, confidence: low, company_match_keys_include: [phone]}

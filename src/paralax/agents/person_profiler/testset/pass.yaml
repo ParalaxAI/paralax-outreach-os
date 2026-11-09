@@ -1,7 +1,7 @@
-# Person Profiler pass rule v1.0 (9 Nov 2026). Starting values; judge calibration is deferred
+# Person Profiler pass rule v1.1 (9 Nov 2026). Starting values; judge calibration is deferred
 # (PROJECT_CONTEXT §12: LLM-judge calibration to >= 80% human agreement comes after week 1).
 agent: person_profiler
-playbook_version: "1.0"
+playbook_version: "1.1"
 testset: testset/cases/*.yaml
 hard_checks:
   pass_rate_required: 1.0          # 100% of applicable general and rule checks across all cases

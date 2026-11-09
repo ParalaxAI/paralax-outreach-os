@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag %}
+{% block title %}Research{% endblock %}
+{% block content %}
+<h1>Research</h1>
+<p class="muted">What the agents found for each campaign: companies, findings with their sources, Qualifier scores, one-page reports and the peers each company was compared with.</p>
+<section class="card">
+  {% if campaigns %}
+  <table>
+    <tr><th>Campaign</th><th>Status</th><th class="num">Companies</th><th class="num">Findings</th><th class="num">Reports</th><th></th></tr>
+    {% for c in campaigns %}
+    <tr>
+      <td dir="auto"><a href="/campaigns/{{ c.id }}/research">{{ c.name }}</a></td>
+      <td>{{ status_tag(c.status) }}</td>
+      <td class="num">{{ companies.get(c.id, 0) }}</td>
+      <td class="num">{{ findings.get(c.id, 0) }}</td>
+      <td class="num">{{ reported.get(c.id, 0) }}</td>
+      <td class="actions"><a href="/campaigns/{{ c.id }}/research">Research</a> · <a href="/campaigns/{{ c.id }}/pipeline">Pipeline</a> · <a href="/campaigns/{{ c.id }}">Campaign</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No campaigns yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

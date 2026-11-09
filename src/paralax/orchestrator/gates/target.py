@@ -52,6 +52,9 @@ def check(ctx: SendContext) -> list[GateBlock]:
             r.append(f"target:contact_point_{cp.verification or 'unverified'}")
         if cp.erased_at is not None:
             r.append("target:contact_point_erased")
+        # Decision D3: every contact records where it came from and when; unknown provenance is never used.
+        if not (cp.source or "").strip() or getattr(cp, "collected_at", None) is None:
+            r.append("target:contact_point_no_source")
         if not (cp.value_normalized or "").strip():
             r.append("target:contact_point_empty")
         if cp.channel != msg.channel:

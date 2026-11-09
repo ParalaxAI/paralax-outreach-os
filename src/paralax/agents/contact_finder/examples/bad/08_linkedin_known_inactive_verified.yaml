@@ -1,0 +1,8 @@
+id: cf-bad-08
+industry: used_car_dealers
+summary: WRONG. LinkedIn was verified as active although the newest dated post is 200 days old and nothing newer shows.
+input: {today: 2026-11-09, li_profile: {current_positions: [{company: "Sahara Cars", company_id_match: true}], last_post_at: 2026-04-23, job_started: 2019-03-01}}
+output_given: {verification: verified, activity: active}
+output_expected: {verification: risky, activity: inactive, reason: inactive_over_90_days}
+why: [CF-029]
+explanation: D5 makes only unknown activity harmless. Here the newest dated activity is known and older than 90 days, with no job start in the window, so the profile is risky.

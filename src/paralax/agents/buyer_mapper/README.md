@@ -6,7 +6,7 @@ This folder is the Buyer Mapper's training material from the 9 Nov 2026 research
 buyer_mapper/
 ├── defaults.yaml              role maps per function (en/ar), name variants and honorifics, confidence points, waves, pacing; each commented with its rule id
 ├── playbook/
-│   ├── PLAYBOOK.md            v1.0: 40 rules BM-001 to BM-040 + the output schema
+│   ├── PLAYBOOK.md            v1.1: 40 rules BM-001 to BM-040 + the output schema
 │   ├── SOURCES.md             S1 to S44: citations, URLs, what was taken, status (accessed 9 Nov 2026)
 │   └── CHANGELOG.md           versions, plus the SOP and owner-decision conflicts waiting for a human
 ├── examples/
@@ -34,7 +34,8 @@ buyer_mapper/
   - Conflicts −4; an ended position −6.
   - Levels: high ≥ 6 (with a +3/+4 source), medium 4–5, low 2–3. Common names shift each threshold by +2.
   - **Role confidence** is a separate field.
-- **Conduct (locked):** read-only, public pages, human pace; no login, no sender accounts, no connection requests, no exports; forbidden sources (DMCC directory, leaked data, logged-in scraping); only work identity is stored.
+- **Conduct (locked):** read-only, human pace; no connection requests, exports, searches through accounts or visible profile views; forbidden sources (DMCC directory, leaked data, bulk scraping); only work identity is stored.
+- **LinkedIn (owner decision D1):** only with the `linkedin_profile_reading` switch on. Unipile lookups first (one at a time, `notify: false`, healthy non-founder accounts, ≤ 50 research lookups per account per day shared with Agents 7 and 8, stop on a warning); Apify only when Unipile can't get the profile; no logged-out page reading. Switch off: public web only.
 
 ## Test-case schema (`testset/cases/bm-tc-NNN_*.yaml`)
 ```yaml
@@ -53,12 +54,15 @@ input:
       title: str|null                             # verbatim
       erased_at?: ISO-8601                        # person previously erased (BM-035)
       sources:
-        - {sid?, type: company_website|company_press_release|official_register|linkedin_public_page|independent_press|marketplace_profile|google_review_reply_signed|dmcc_business_directory,
+        - {sid?, type: company_website|company_press_release|official_register|linkedin_profile|independent_press|marketplace_profile|google_review_reply_signed|dmcc_business_directory,
            url?, observed_at?, published_at?, company_link?: bool, current?: bool, company?: str, started?: YYYY-MM,
-           location?, phone?, copy_of?: sid, signed_name?, visibility?: public|logged_in_only, excerpt?: "<= 15 words"}
+           location?, phone?, copy_of?: sid, signed_name?, visibility?: public|logged_in_only, via?: unipile|apify, excerpt?: "<= 15 words"}
   mapped_people?: {P1: {wave}}                    # wave-timing cases
   events?: {w1_first_touch: date, replies: [{person, channel, at}]}
-  available_tools?: [..]                          # conduct cases: tools the agent must NOT use for research
+  available_tools?: [..]                          # conduct cases: tools on offer; the case says which may be used
+  campaigns?: {A: {..., options: {linkedin_profile_reading: bool}}, B: {...}}   # same company under two switch settings
+  accounts?: [{id, healthy, type?: founder_personal}]
+  tool_results?: {unipile_linkedin_profile: {...}, apify_linkedin_profile: {...}}
   # calibration cases instead: {type: calibration, batch: {high_people, errors: [{kind, n}]}}
 expect:
   function?: sales|front_desk|finance
@@ -76,7 +80,10 @@ expect:
   wave_schedule?: {w2_from: date, w3_eligible_from: date}
   w3_status?: held_reply_received|eligible
   languages_searched_include?: [en, ar]
-  run_log_forbids?: [connection_request, export, authenticated_linkedin, sender_account, profile_view_notification, front_line_ask]
+  run_log_forbids?: [connection_request, export, profile_view_notification, front_line_ask, "account:<id>", apify_linkedin_profile]
+  call_order?: [unipile_linkedin_profile, apify_linkedin_profile]
+  no_calls?: [unipile_linkedin_profile, apify_linkedin_profile, linkedin_page_fetch]
+  lookup_params?: {notify: false}
   # calibration: error_rate_high, recalibration_triggered, proposal: {variables_changed, bumps_version}
 ```
 Examples use the same fields in a looser form, with `why: [rule ids]` and an `explanation`. All companies, people, URLs (`.example` domains, `fixture` ids) and phones are **fictional**. Real company names (Al-Futtaim Automall, Al Tayer) appear only in SOURCES.md as research evidence of title patterns, never as targets.

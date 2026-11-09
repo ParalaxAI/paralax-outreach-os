@@ -1,5 +1,5 @@
 id: cf-tc-009
-title: Vendor mobile; Unipile returns an Arabic profile name that matches the person's Arabic name → verified
+title: Vendor mobile (a tied source) is live; the Arabic profile name matches the person's Arabic name → verified at confidence 0.9
 tags: [used_car_dealers, whatsapp, arabic]
 rules: [CF-019, CF-020, CF-022, CF-023, CF-043]
 input:
@@ -10,5 +10,5 @@ input:
     - {id: C1, channel: whatsapp, value: "050 123 0004", source: {type: vendor, vendor: signalhire}, wa_lookup: {via: unipile, result: found, name: "محمد السيد", is_business: false}}
 expect:
   contact_points:
-    C1: {value_normalized: "+971501230004", verification: verified, publicly_listed: false, made_public_by_subject: false}
+    C1: {value_normalized: "+971501230004", verification: verified, confidence: 0.9, publicly_listed: false, made_public_by_subject: false}
   handed_over: [C1]

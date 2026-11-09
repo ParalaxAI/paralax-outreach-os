@@ -4,7 +4,7 @@ summary: Two spellings of the same owner (LinkedIn and the Arabic page) merge by
 input:
   company: {id: co-sahara, name: "Sahara Cars", website: "https://saharacars.example", emirate: Ajman, priority: 2, function: sales}
   observations:
-    - {id: P1, name: "Mohamed El Sayed", title: "Owner", sources: [{type: linkedin_public_page, company_link: true, current: true}]}
+    - {id: P1, name: "Mohamed El Sayed", title: "Owner", sources: [{type: linkedin_profile, company_link: true, current: true}]}
     - {id: P2, name_ar: "محمد السيد", name: "Muhammad Al-Sayed", title: "المالك", sources: [{type: company_website, url: "https://saharacars.example/ar/about"}]}
 output:
   people:

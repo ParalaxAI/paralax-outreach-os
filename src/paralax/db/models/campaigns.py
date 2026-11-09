@@ -38,6 +38,10 @@ class Brief(IdMixin, TimestampMixin, Base):
     goal_metric: Mapped[str] = mapped_column(String(120), default="")
     goal_date: Mapped[date | None] = mapped_column(Date, default=None)
     limits: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # Who the messages come from (owner note 2026-11-09): the Copywriter signs with these, no placeholder.
+    sender_name: Mapped[str] = mapped_column(String(120), default="")
+    sender_company: Mapped[str] = mapped_column(String(120), default="Paralax")
+    sender_signature: Mapped[str] = mapped_column(Text, default="")  # plain text, no links (message 1 rule)
     validation: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"ok": bool, "reasons": [...]}
     content_hash: Mapped[str] = mapped_column(String(64), default="")
     created_by: Mapped[str | None] = mapped_column(String(36), default=None)

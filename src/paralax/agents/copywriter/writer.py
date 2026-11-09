@@ -69,9 +69,9 @@ STEP_GUIDE = {
 
 CHANNEL_GUIDE = {
     "email": (
-        "Email (CW-052): plain text, greeting line, 2-4 short paragraphs, sign-off '{sender}, "
-        "Paralax' on its "
-        "own line, no HTML. Subject (CW-026) like '{company} vs {peers}', under the subject limit, "
+        "Email (CW-052): plain text, greeting line, 2-4 short paragraphs, then the sign-off on its own "
+        "line(s): sender.signature exactly as given when there is one, else '{sender}, Paralax'; "
+        "no HTML. Subject (CW-026) like '{company} vs {peers}', under the subject limit, "
         "no '?', no "
         "emoji, no 'Re:'. In jab 1 no link anywhere, not even in the signature."
     ),
@@ -215,7 +215,11 @@ def brief_payload(brief: CopyBrief) -> dict[str, Any]:
         "channel": brief.channel,
         "language": brief.language,
         "is_first_touch": brief.is_first_touch,
-        "sender": {"name": brief.sender_name or None, "company": brief.sender_company},
+        "sender": {
+            "name": brief.sender_name or None,
+            "company": brief.sender_company,
+            "signature": brief.sender_signature or None,
+        },
         "company": {
             "name": brief.company_name,
             "city": brief.city or None,
@@ -339,7 +343,8 @@ def resolve_claims(draft: MessageDraft, brief: CopyBrief, body: str) -> list[dic
         for n in extract_numbers(body):
             if number_matches(n, brief.peers.value, ""):
                 s, e = n.span
-                m = re.match(r"\s*[\w؀-ۿ-]+", body[e:])
+                # the noun phrase after the count, up to 3 words ("6 UAE used-car dealers"), not just "6 UAE"
+                m = re.match(r"(?:[ \t]+[\w؀-ۿ-]+){1,3}", body[e:])
                 text = body[s : e + (m.end() if m else 0)].strip()
                 out.append(
                     {
@@ -356,10 +361,30 @@ def resolve_claims(draft: MessageDraft, brief: CopyBrief, body: str) -> list[dic
     return out
 
 
+def apply_signature(body: str, brief: CopyBrief) -> str:
+    """Email ends with the brief's signature, verbatim (owner note 2026-11-09: sender and signature come from
+    the brief). A short sign-off line the writer added ('Ali, Paralax') is replaced, never doubled."""
+    sig = (brief.sender_signature or "").strip()
+    if brief.channel != "email" or not sig:
+        return body
+    if " ".join(sig.split()) in " ".join(body.split()):
+        return body
+    lines = body.rstrip().split("\n")
+    last = lines[-1].strip() if lines else ""
+    name = (brief.sender_name or "").strip()
+    if (
+        last
+        and len(last.split()) <= 6
+        and ((name and name.casefold() in last.casefold()) or (brief.sender_company or "Paralax") in last)
+    ):
+        lines = lines[:-1]
+    return "\n".join(lines).rstrip() + "\n\n" + sig
+
+
 def assemble(
     *, body: str, subject: str, draft: MessageDraft, brief: CopyBrief, claims: list[dict[str, Any]]
 ) -> dict[str, Any]:
-    clean = strip_opt_out(body).rstrip()
+    clean = apply_signature(strip_opt_out(body).rstrip(), brief)
     language = draft.language or brief.language
     full = f"{clean}\n{opt_out_block(brief, language)}"
     return {

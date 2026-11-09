@@ -11,6 +11,12 @@ from sqlalchemy.orm import Mapped, mapped_column
 from paralax.db.base import Base, IdMixin, TimestampMixin
 
 
+def _utcnow() -> datetime:
+    from datetime import UTC
+
+    return datetime.now(UTC)
+
+
 class Industry(IdMixin, TimestampMixin, Base):
     __tablename__ = "industries"
     campaign_id: Mapped[str] = mapped_column(ForeignKey("campaigns.id"))
@@ -89,7 +95,8 @@ class ContactPoint(IdMixin, TimestampMixin, Base):
     company_id: Mapped[str | None] = mapped_column(ForeignKey("companies.id"), default=None)
     channel: Mapped[str] = mapped_column(String(16))  # email | whatsapp | phone | linkedin
     value_normalized: Mapped[str] = mapped_column(String(300))
-    source: Mapped[str] = mapped_column(String(500), default="")
+    source: Mapped[str] = mapped_column(String(500), default="")  # required (decision D3): where it came from
+    collected_at: Mapped[datetime] = mapped_column(default=_utcnow)  # when we got it (decision D3)
     # unverified | verified | failed | risky
     verification: Mapped[str] = mapped_column(String(16), default="unverified")
     verified_at: Mapped[datetime | None] = mapped_column(default=None)

@@ -2,6 +2,33 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (BM-014, BM-031).
 
+## v1.1 · 9 Nov 2026 · owner decision D1 applied (LinkedIn profile reading)
+
+**Trigger.** Owner decision D1 of 9 Nov 2026 ([S3 D1]): reading LinkedIn profiles is an accepted risk, same as B2. Prefer Unipile profile lookups through our own accounts at a modest pace; Apify scrapers only as a fallback; per-campaign switch `linkedin_profile_reading` (default on; off = public web only). No live data yet; rules change only to match the decision.
+
+**Rules changed**
+- BM-015 (locked): research still never writes, exports or triggers a visible view, but a quiet Unipile profile lookup through a pool account is now allowed: one profile at a time, `notify: false`, healthy accounts only, never the founder's personal account, within the shared daily cap, stop at the first account warning, no searches or exports through any account. Was: never log in through a sender account. Check `B15_read_only` reworded.
+- BM-016 (locked): the LinkedIn bullet now follows D1. Switch on: Unipile first, Apify only when Unipile can't get the profile; a full cap means wait, not Apify. Switch off: no LinkedIn reading at all; a published LinkedIn URL may be kept as an unread link. Check `B16_source_allowed` reworded.
+- **Logged-out page reading removed.** v1.0 read single LinkedIn public pages logged out. v1.1 drops it as a third reader because D1 names only Unipile and Apify, in that order; a plain fetch of linkedin.com would bypass the adapter registry's switch check; it carries the same terms risk; and logged-out visitors often can't see the full profile [S34].
+- BM-017, BM-018, BM-028, BM-033: wording only ("LinkedIn public profile" → "LinkedIn profile", read under BM-016). Points and thresholds unchanged.
+- BM-038 and the output schema: version stamp `"1.1"`.
+
+**Other files**
+- `defaults.yaml`: `playbook_version` 1.1; source type `linkedin_public_page` renamed `linkedin_profile`; forbidden list replaces `logged_in_scraping` and `sender_account_lookups` with `bulk_scraping_through_any_account`, `linkedin_search_or_export_via_accounts` and `direct_linkedin_page_fetch`; new `linkedin_profile_reading` block (switch, reader order, account protections, 50 research lookups per account per day shared with the Person Profiler and Contact Finder); `pacing.no_login` → `no_login_except_d1_profile_lookups`; `max_linkedin_public_pages_per_hour` → `max_linkedin_profile_reads_per_hour` (still 20); confidence keys `linkedin_public_*` → `linkedin_profile_*` (same points).
+- Examples and test cases: source type renamed in 26 places (no expectation changed). Bad example 05 now expects a quiet Unipile lookup instead of a logged-out read. bm-tc-015 rewritten for both switch settings (on: Unipile lookup, `high`, LinkedIn as profile link; off: no LinkedIn calls, `medium`, team page as profile link).
+- Rubric and `pass.yaml`: v1.1. README conduct and schema updated.
+- SOURCES: [S3] extended with part 2 of the same decisions file (D1). No new source ids.
+
+**v1.0 open points resolved**
+- 6 (LinkedIn public pages and the User Agreement): resolved by D1. The owner accepted the risk; the readers and their order are set by D1.
+
+**Still open**
+- 1 (Sales Navigator people search): only partly addressed. D1 allows profile lookups through our accounts, not searches; v1.1 still does no LinkedIn searches through any account.
+- 2, 3, 4, 5, 7, 8 are unchanged.
+- The shared 50-a-day research cap across the Buyer Mapper, Person Profiler and Contact Finder is a playbook rule, not yet enforced in code. Channel Operator CO-057 still says sender accounts are for sending only; it needs the same D1 update.
+
+**Next review trigger:** unchanged from v1.0.
+
 ## v1.0 · 9 Nov 2026 · first cited version (research sprint)
 
 **Added**

@@ -14,6 +14,7 @@ from paralax.services.campaigns import (
     pending_approval_counts,
     pending_approvals,
 )
+from paralax.web.approval_views import build_view
 from paralax.web.auth import require_user
 from paralax.web.deps import get_db
 from paralax.web.render import flash, redirect, render
@@ -44,10 +45,12 @@ async def approvals_page(
     if kind not in APPROVAL_KINDS:
         kind = "brief"
     items = []
+    clock = request.app.state.clock
     for approval in pending_approvals(db, kind):
         campaign = db.get(Campaign, approval.campaign_id) if approval.campaign_id else None
         brief = db.get(Brief, approval.subject_id) if approval.subject_type == "brief" else None
-        items.append({"approval": approval, "campaign": campaign, "brief": brief})
+        view = build_view(db, approval, clock=clock)  # read only: a GET writes nothing
+        items.append({"approval": approval, "campaign": campaign, "brief": brief, "view": view})
     recent = db.scalars(
         select(Approval)
         .where(Approval.kind == kind, Approval.status != "pending")

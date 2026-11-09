@@ -1,0 +1,24 @@
+{# One plain-English timeline line (web.timeline.TimelineLine). Ids and payloads only inside <details>. #}
+{% macro timeline_line(line, tz) -%}
+<li class="tl-item {{ line.css }}">
+  <span class="tl-time">{{ fmt_time(line.at, tz) }}</span>
+  <span class="tl-sentence" dir="auto">{{ line.sentence }}</span>
+  {%- if line.count > 1 %} <span class="tl-count" title="{{ line.count }} identical events">×{{ line.count }}</span>{% endif %}
+  {%- if not line.actor_in_sentence %} <span class="muted tl-actor">· {{ line.actor }}</span>{% endif %}
+  {%- if line.count > 1 and line.last_at != line.at %} <span class="muted">· last {{ fmt_time(line.last_at, tz) }}</span>{% endif %}
+  <details class="tech">
+    <summary>show details</summary>
+    {% for d in line.details() %}
+    <dl class="kv tech-kv">
+      <dt>Event type</dt><dd><code>{{ d.type }}</code></dd>
+      <dt>When</dt><dd>{{ fmt_time(d.at, tz) }}</dd>
+      <dt>Entity</dt><dd><code>{{ d.entity }}</code></dd>
+      <dt>Actor</dt><dd><code>{{ d.actor }}</code></dd>
+      <dt>Event id{% if d.event_ids | length > 1 %}s ({{ d.event_ids | length }}){% endif %}</dt>
+      <dd>{% for eid in d.event_ids %}<code>{{ eid }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      <dt>Payload</dt><dd><pre class="json">{{ d.payload }}</pre></dd>
+    </dl>
+    {% endfor %}
+  </details>
+</li>
+{%- endmacro %}

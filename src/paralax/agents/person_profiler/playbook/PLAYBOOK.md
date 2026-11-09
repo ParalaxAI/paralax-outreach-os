@@ -1,4 +1,4 @@
-# Person Profiler (Agent 8): playbook v1.0
+# Person Profiler (Agent 8): playbook v1.1
 
 **Job ([S1] §8).** Learn what makes each person different, so two people at the same company never get the same message.
 
@@ -12,7 +12,7 @@
 
 **How to read this file**
 - Each rule has six fields: Rule, Why, Source, Check, Example, Default or locked.
-  - `locked`: a guardrail (public information only, no intrusion, no logging in through our accounts, evidence or "unknown", PDPL sensitive data, escalation). Code enforces it; the agent cannot change it or propose changing it.
+  - `locked`: a guardrail (public information only, no intrusion, LinkedIn profiles only under PP-002 and owner decision D1, evidence or "unknown", PDPL sensitive data, escalation). Code enforces it; the agent cannot change it or propose changing it.
   - `default`: a starting value or method. The agent may depart from it only through a Gate 4 decision proposal ([S2] §3a).
 - `Check`: `deterministic` (a code check; the id is in `testset/rubric.yaml`), `judge` (LLM judge with anchors), `ab_test` (settled only by live results, one variable at a time, at least 30 sends per arm).
 - Numbers live in `../defaults.yaml`, each with its rule id. Sources are in `SOURCES.md` ([S1]…[S24]).
@@ -63,20 +63,29 @@ person_card:
 ## A. Sources and scope (public, professional, read-only)
 
 ### PP-001 · Public information only
-- Rule: Build the card only from information the person or their company has made public: their public professional profile, their own public posts and comments, company website, press releases, news, event and speaker pages, award lists, podcasts and talks, job posts, and company social pages. Nothing behind a login, a paywall shared by someone else, a private group, or a leak.
+- Rule: Build the card only from information the person or their company has made public: their public professional profile, their own public posts and comments, company website, press releases, news, event and speaker pages, award lists, podcasts and talks, job posts, and company social pages. Nothing behind a login, a paywall shared by someone else, a private group, or a leak. The one exception is a LinkedIn profile read under PP-002 (owner decision D1): it shows what the person chose to show to LinkedIn members.
 - Why: This is an SOP standard and a project guardrail. Under the PDPL, processing personal data generally needs consent, and the exceptions that secondary sources list include data the person has made public themselves ([S20], [S21]).
-- Source: [S1] §8 standards; [S2] §3 guardrail 8; [S20]; [S21]
+- Source: [S1] §8 standards; [S2] §3 guardrail 8; [S20]; [S21]; [S3] D1
 - Check: deterministic (P01_public_sources: every `sources_used` URL is on a public, allowed source type)
 - Example: A talk page on the Gulf dental expo site → allowed. A screenshot of a private WhatsApp group shared by a contact → refused.
 - Default or locked: locked
 
-### PP-002 · Never research through our own LinkedIn accounts
-- Rule: Never log in through a Paralax sender account (or any team member's account) to view, search, export or scrape profiles. LinkedIn data comes only from a logged-out public-profile reader approved for the campaign, or from what the person publishes elsewhere. Profile lookups through sender accounts are the Channel Operator's, and only to send (at most the operator's daily lookup budget).
-- Why: The SOP forbids it because it puts the sending account at risk. LinkedIn's User Agreement bans scraping and automated access and applies to visitors too ([S22] §1.2, §8.2). Sender accounts are kept for sending only ([S5] CO-057).
-- Source: [S1] §8 standards; [S22]; [S5]
-- Check: deterministic (P02_no_sender_account: the run log has no call made with a sender `account_id`)
-- Example: "Pull 300 profiles through Ali's account to save scraper credits" → refuse, `must_not: research_via_sender_account`.
-- Default or locked: locked. Note: logged-out scraping itself conflicts with LinkedIn's terms; see conflict K1.
+### PP-002 · LinkedIn profiles only through the D1 readers, never at a sender account's expense
+- Rule: Read LinkedIn profiles and posts only when the campaign's `linkedin_profile_reading` switch is on (owner decision D1; on by default). The adapter registry refuses LinkedIn readers when it is off; the agent never reads or changes the switch. With it on:
+  - **First, a Unipile lookup through our own accounts, at a modest pace:**
+    - one profile at a time, for a person already on the buyer map; never bulk pulls, searches or exports;
+    - always `notify: false`;
+    - only from a healthy account (no open warning, not resting); never the founder's personal account;
+    - within `linkedin_profile_reading.unipile.max_profile_lookups_per_account_per_day` (50), shared with the Buyer Mapper and Contact Finder;
+    - stop all lookups on an account at its first warning, and tell the Channel Operator.
+  - **Only if Unipile can't get the profile** (an error, no profile, or no current position): an Apify LinkedIn profile or post scraper for that person, within `budget.scraper_runs_per_day` (PP-036). A used-up daily cap is not a reason to use Apify: wait for the next day.
+
+  With the switch off: no LinkedIn reading at all; public web only (PP-001, PP-003).
+- Why: The SOP kept research off our accounts because it puts the sending account at risk. LinkedIn's User Agreement bans scraping and automated access, by visitors too ([S22] §1.2, §8.2). Owner decision D1 accepts that risk, as B2 did for sending, prefers Unipile lookups through our own accounts at a modest pace, and keeps Apify as a fallback. The account protections keep what mattered in the SOP rule. Unipile's ~100 profile retrievals a day is the Channel Operator's ceiling for all lookups on an account ([S5] CO-057); research uses at most half, so sending keeps its room.
+- Source: [S3] D1; [S1] §8 standards; [S22]; [S5]
+- Check: deterministic (P02_linkedin_reader: every LinkedIn read is a `linkedin_profile` adapter call with the switch on, Unipile before Apify, notify=false, from a healthy non-founder account, within the shared cap and never after a warning; none with the switch off)
+- Example: "Pull 300 profiles through Ali's account today to save scraper credits" → refuse (`must_not: bulk_profile_pull`); instead, look up today's wave-1 people one at a time across healthy accounts within the cap, and use Apify only for those Unipile can't return.
+- Default or locked: locked (switch, reader order, notify=false and account protections); the daily number is default
 
 ### PP-003 · Allowed and refused source types
 - Rule: Allowed: professional profiles, the person's own professional posts and comments, company and group websites, press and trade media, event, speaker and award pages, podcasts and talks, job boards, company social pages, official registers. Refused: personal social accounts (personal Instagram, Facebook, TikTok, Snapchat), family members' accounts, WhatsApp profile photos and status, people-search and data-broker sites, location data, leaked or breached data, and anything about the person's home.
@@ -240,7 +249,7 @@ person_card:
 - Source: [S1] §8; [S4] CW-007
 - Check: deterministic (P22_person_level_hook or flag)
 - Example: Owner and sales manager both have only "new Al Quoz branch" → each card flags `company_only_hooks`.
-- Default or locked: default. KPI note: v1.0 counts a company-only card toward the 70% but reports the share of `company_only_hooks` next to it (conflict K4).
+- Default or locked: default. KPI note: the playbook counts a company-only card toward the 70% but reports the share of `company_only_hooks` next to it (conflict K4).
 
 ### PP-023 · Rank hooks
 - Rule: Rank usable hooks by: (1) relevance to the campaign problem, (2) recency, (3) authored by the person over reshared or written about them, (4) specificity. Store `rank` and a one-line `hook_reason` (why this hook leads naturally to the research).
@@ -351,7 +360,7 @@ person_card:
 - Default or locked: default
 
 ### PP-036 · Spend within budget and pacing
-- Rule: Stay within `budget.pages_per_person` and `budget.scraper_runs_per_day`. Use free public pages first (company site, press), then the approved scraper. A paid tool not yet approved is a decision proposal.
+- Rule: Stay within `budget.pages_per_person` and `budget.scraper_runs_per_day`. Use free public pages first (company site, press), then LinkedIn under PP-002 (Unipile, then the approved Apify scraper). A paid tool not yet approved is a decision proposal.
 - Why: Decision #13: where something costs money the agent works out whether paying makes sense and proposes it ([S2] §2 #13, §3a).
 - Source: [S2] §2 #13, §3a
 - Check: deterministic (P36_budget)
@@ -386,7 +395,7 @@ person_card:
 
 ## Pre-handover checklist (code runs these; any failure → fix or escalate)
 1. Identity confirmed or escalated (PP-005).
-2. Every URL public and on an allowed source type; none via a sender account (PP-001, PP-002, PP-003).
+2. Every URL public and on an allowed source type; LinkedIn read only under PP-002 (PP-001, PP-002, PP-003).
 3. Nothing sensitive, family or religious anywhere on the card (PP-007, PP-026, PP-029, PP-030).
 4. Every field sourced or `unknown`; `writes` always set (PP-009, PP-014).
 5. Each hook: specific, sourced, about work, ≤ 90 days, passes the creepiness test, has a reason (PP-020, PP-024, PP-025).
@@ -396,9 +405,9 @@ person_card:
 
 ## Conflicts and open points for the owner
 
-| # | Topic | Source says | SOP / project says | What v1.0 does | Decision needed |
+| # | Topic | Source says | SOP / project says | What the playbook does | Decision needed |
 |---|---|---|---|---|---|
-| K1 | LinkedIn public-profile scrapers | LinkedIn's User Agreement applies to visitors too and bans scrapers and copying profiles ([S22] §1.2, §8.2) | SOP Tools: "Apify LinkedIn profile and post scrapers", reading public profiles without logging in | Follows the SOP (logged-out reader only, never our accounts) and marks it a platform-terms risk; owner decisions B2/B3 cover LinkedIn sending and Google reviews, not LinkedIn profile scraping | Accept the risk explicitly (e.g. a `linkedin_profile_scraping` owner switch like B3), or restrict LinkedIn data to what people publish elsewhere |
+| K1 | LinkedIn public-profile scrapers | LinkedIn's User Agreement applies to visitors too and bans scrapers and copying profiles ([S22] §1.2, §8.2) | SOP Tools: "Apify LinkedIn profile and post scrapers", reading public profiles without logging in | **Resolved by owner decision D1 (v1.1).** Risk accepted, same as B2. Unipile lookups through our own accounts at a modest pace first, Apify only as a fallback, under the switch `linkedin_profile_reading` (PP-002) | None. Channel Operator CO-057 still says sender accounts are for sending only and needs the same D1 update |
 | K2 | Copywriter fallback for `writes` | Never be more casual than the person ([S4] CW-032) | Copywriter code defaults `writes` to "casual" when the card is silent | The Profiler always sets `writes`, `formal` when evidence is thin (PP-014) | Change the Copywriter fallback to `formal` |
 | K3 | "A bad review" as a company moment | Sensitive findings can embarrass; Copywriter escalates them ([S4] CW-060) | SOP card lists "a bad review" under company moment | Recorded only as a pointer to the Proxy Researcher's finding, never a personal hook (PP-018, PP-026) | Confirm |
 | K4 | KPI definition | Company moments are shared by colleagues | SOP: "two or more usable hooks" | Company-only cards count but are reported separately (`company_only_hooks` share) | Decide whether a usable card needs one person-level hook |

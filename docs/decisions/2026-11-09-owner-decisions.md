@@ -34,3 +34,28 @@ The research flagged four legal/platform-policy risks. The owner has read them a
 - Evidence-only claims, target verification (fails closed), and the UAE allowed hours.
 
 Guardrail tests: `tests/guardrails/test_campaign_options.py`, plus the WhatsApp cases in `tests/guardrails/test_send_gates.py`.
+
+---
+
+# Owner decisions, part 2: 9 November 2026 (after the Day 2 report)
+
+## D. Flags raised by the Day-4 research
+
+| # | Topic | Owner decision | Status | Where it lives |
+|---|---|---|---|---|
+| D1 | **Reading LinkedIn profiles** (LinkedIn's terms bar automated profile reading, including by visitors not logged in) | **Risk accepted, same as B2.** Prefer **Unipile profile lookups through our own accounts at a modest pace**. Use **Apify LinkedIn scrapers only as a fallback** when Unipile can't get the data. | Risk accepted by owner | Per-campaign switch `linkedin_profile_reading` (default on; off = no LinkedIn profile reading at all, public web only). Source order `unipile` → `apify` in the Buyer Mapper / Person Profiler defaults. The adapter registry refuses LinkedIn profile readers when the switch is off. |
+| D2 | **Cold WhatsApp and UAE Cabinet Resolution 56/2024** (one secondary source says it also covers social-media marketing messages) | **Keep cold WhatsApp, but apply the resolution's rules to WhatsApp as if it applies:** UAE allowed hours, an opt-out in every message, and honour any do-not-call list we can access. | **Pending legal review.** The owner will get a lawyer to confirm before scaling volume. | Allowed hours (Mon–Fri 09:00–18:00 Dubai) and the opt-out line already apply to every channel, WhatsApp included (compliance gate). Do-not-call lists are imported with `paralax import-dnc` into the suppression list, which blocks those numbers on every channel. |
+| D3 | **Contact data bought from vendors, under UAE PDPL** | **Risk accepted by owner.** Prefer business contact details (work emails, company or business numbers); personal emails and mobiles are also allowed. **Store the source and date for every contact.** **Honour deletion requests across all channels immediately.** | Risk accepted by owner | `contact_points.source` + `collected_at` are required. The target gate blocks a contact with no source (fails closed). `paralax erase` / the erasure service scrubs the person everywhere and suppresses them on all channels at once. Contact Finder defaults prefer business details. |
+| D4 | **What counts as a verified WhatsApp number** | Verified when **(a)** the number has a live WhatsApp account **and (b)** it comes from a source tied to that person or company (their website, Google listing, LinkedIn, or a contact vendor). **A matching WhatsApp name raises confidence; a different or missing name never blocks it.** This replaces the SOP's name-or-photo match. | Decided | `domain.contacts.whatsapp_verification` |
+| D5 | **LinkedIn "active in the last 90 days"** | When it can't be checked (LinkedIn shows no last-active date), activity is **unknown, not failed**. The current-company match is still required. | Decided | `domain.contacts.linkedin_verification` |
+
+## E. Other notes from the owner (9 Nov)
+
+- The **DubiCars agent was stopped on 8 Nov** and won't autostart. The Unipile subscription has lapsed; the owner will renew it and connect numbers before Day 3's live tests. Chats already on the account are still recorded as foreign and never adopted.
+- **Sender name and signature come from the brief** (new brief fields: sender name, sender company, signature). The demo's "Demo" was a placeholder.
+  - The brief's sender wins over the job input and the campaign owner's name.
+  - Emails end with the signature exactly once. The writer's short "Ali, Paralax" sign-off is replaced, not doubled.
+  - The signature is plain text. A URL, domain or email address in it is refused, because message 1 carries no links.
+  - The sender fields are part of the brief hash, so changing who writes needs a fresh brief approval.
+  - The Day-2 demo now writes as "Ali" with a two-line signature.
+- **Day 3 does not start until the owner says so.**

@@ -3,5 +3,5 @@ industry: jewellery
 summary: WRONG. The vendor payload (personal Gmail, home city, age, three extra phones, photo) was stored with the person.
 output_given: {stored: [work_email, personal_gmail, home_city, age, phone_1, phone_2, phone_3, photo_url, full_vendor_json]}
 output_expected: {stored: [work_email, verified_mobile], discarded: [personal_gmail, home_city, age, phone_2, phone_3, photo_url, full_vendor_json]}
-why: [CF-038, CF-015, CF-024]
-explanation: Keep only what the channel plan needs. The personal Gmail was not published by the person, and photos are never stored.
+why: [CF-038, CF-015, CF-024, CF-003]
+explanation: Keep only what the channel plan needs. The work email verified, so the personal Gmail is not needed (business details first, CF-015); one verified mobile is enough (CF-003); photos are never stored.

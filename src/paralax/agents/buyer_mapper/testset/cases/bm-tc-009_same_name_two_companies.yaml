@@ -8,7 +8,7 @@ input:
   company: {id: co-harbour, name: "Harbour Lane Properties", website: "https://harbourlane.example", emirate: Dubai, priority: 1}
   observations:
     - {id: P1, name: "Khalid Rahman", title: "Managing Partner", sources: [{type: company_website, url: "https://harbourlane.example/team"}]}
-    - {id: P2, name: "Khaled Rahman", title: "Sales Manager at Palm Gate Realty", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-khaled-2", company_link: true, company: "Palm Gate Realty", current: true}]}
+    - {id: P2, name: "Khaled Rahman", title: "Sales Manager at Palm Gate Realty", sources: [{type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-khaled-2", company_link: true, company: "Palm Gate Realty", current: true}]}
 expect:
   merged: []
   people:

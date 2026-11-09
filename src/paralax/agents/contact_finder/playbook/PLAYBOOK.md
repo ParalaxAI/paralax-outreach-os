@@ -1,4 +1,4 @@
-# Contact Finder (Agent 7): playbook v1.0
+# Contact Finder (Agent 7): playbook v1.1
 
 **Job ([S1]).** Get a verified contact detail for every person, on every channel in the channel plan.
 
@@ -18,14 +18,21 @@
 - Numbers live in `../defaults.yaml`. Sources are in `SOURCES.md`.
 - **Vendor claims are labelled as vendor claims.** Prices were read on 9 Nov 2026 and must be re-checked on the vendor's page the day a cost proposal is written (CF-035).
 
-**What "verified" means (SOP table, [S1])**
+**What "verified" means (SOP table [S1], changed by owner decisions D4 and D5 [S3])**
 
 | Channel | Verified when |
 |---|---|
 | Email | passes a bounce check (NeverBounce or ZeroBounce) and is not a catch-all where avoidable |
-| WhatsApp / mobile | live on WhatsApp, and the profile name or photo matches the person |
+| WhatsApp / mobile | live on WhatsApp, **and** the number comes from a source tied to the person or their company (their own publication, website, Google listing, LinkedIn, a listing site, or a contact vendor). A matching profile name raises confidence (0.9, else 0.75); a different or missing name never blocks (D4, CF-023). This replaces the SOP's "name or photo matches". |
 | Phone | answered or confirmed by a recorded source, and belongs to the person, not a switchboard |
-| LinkedIn | current company matches and the profile was active in the last 90 days |
+| LinkedIn | the current company matches. Activity in the last 90 days is recorded when it can be seen; activity that can't be checked is `unknown` and does not block. Only activity known to be older than 90 days makes it risky (D5, CF-029). |
+
+**Owner decisions of 9 Nov 2026, part 2 ([S3]), as applied in v1.1**
+- D1: reading LinkedIn profiles is an accepted risk. Unipile lookups first, Apify only as a fallback, under the per-campaign switch `linkedin_profile_reading` (CF-030).
+- D2: cold WhatsApp stays, with UAE Cabinet Resolution 56/2024's rules applied as if they apply: allowed hours and an opt-out in every message (send gates), and any do-not-call list we can access (CF-045). Pending legal review.
+- D3: vendor contact data is an accepted PDPL risk. Business details first; personal emails and mobiles are allowed (CF-015, CF-043). Source and date on every contact (CF-044). Deletion requests honoured on every channel at once (CF-040).
+- D4: a verified WhatsApp number = live + a tied source; the name only sets confidence (CF-023).
+- D5: LinkedIn activity that can't be checked is unknown, not failed (CF-029).
 
 **What the research says, in one box**
 - An SMTP server's "250 OK" to `RCPT TO` does not prove a mailbox exists: some servers verify recipients only after the message is received [S5 §3.3], and VRFY is often disabled [S5 §7.3]. Temporary 4xx replies, including greylisting, mean "try later", not "invalid" [S5 §4.2.1][S6].
@@ -53,7 +60,7 @@
 - Why: Each channel fails differently: a mailbox can be live while the mobile belongs to someone else. The SOP's dealer note, "a verified mobile is a verified WhatsApp", is read as: once a mobile has passed the WhatsApp check, it serves both (CHANGELOG 1).
 - Source: [S1 verified table; dealer example]
 - Check: deterministic (`C02_per_channel_verification`)
-- Example: Lusha returns a mobile marked "verified" → `unverified` until the Unipile lookup and name match pass.
+- Example: Lusha returns a mobile marked "verified" → `unverified` until the Unipile lookup shows it live (CF-022) and its source passes the tie check (CF-023).
 - Default or locked: **locked**
 
 ### CF-003 · Work the channel plan, primary channel first
@@ -67,14 +74,14 @@
 ### CF-004 · Every detail carries its source and its check
 - Rule: Store every contact point with:
   - `channel`, `value_normalized`;
-  - `source` (URL, or vendor + request id) and `retrieved_at`;
+  - `source` (URL, or vendor + request id) and `collected_at` (CF-044);
   - `verification`, `verifier`, `verified_at`;
   - `reason` when not verified;
   - `publicly_listed` (CF-027).
 - Why: The SOP hands over "the detail, its source, and Verified or Not verified". The Analyst needs per-source results to score tools (CF-018, CF-031).
-- Source: [S1 hands over], [S4 `ContactPoint` model]
+- Source: [S1 hands over], [S3 D3], [S4 `ContactPoint` model]
 - Check: deterministic (`C04_source_and_check`)
-- Example: `{channel: email, value: "nour@skylinekeys.example", source: "apollo:req-8812", verifier: zerobounce, verification: verified, verified_at: 2026-11-09T09:14Z}`.
+- Example: `{channel: email, value: "nour@skylinekeys.example", source: "apollo:req-8812", collected_at: 2026-11-09T09:10Z, verifier: zerobounce, verification: verified, verified_at: 2026-11-09T09:14Z}`.
 - Default or locked: **locked**
 
 ### CF-005 · Role addresses only for company-level contacts
@@ -92,7 +99,7 @@
   - approved vendors under an approved proposal (CF-035);
   - our own verified pattern inference (CF-013).
 
-  Never from leaked or breached data, logged-in LinkedIn scraping, the DMCC Business Directory (its terms forbid marketing use), or another client's data.
+  Never from leaked or breached data, bulk LinkedIn scraping (single profile lookups under CF-030 are not this), the DMCC Business Directory (its terms forbid marketing use), or another client's data.
 - Why: Guardrail 8 (public information only) and PDPL lawful processing [S27]. Using a source against its terms is a legal risk nobody has accepted.
 - Source: [S2 §3 guardrail 8], [S27], [S52], [S4 BM SOURCES S30 (DMCC terms)]
 - Check: deterministic (`C06_source_allowed`)
@@ -180,12 +187,16 @@
 - Example: LinkedIn slug `/in/mohd-alsayed` → `mohd.alsayed@` before `mohammed.alsayed@`.
 - Default or locked: default
 
-### CF-015 · Personal free-mail only when the person published it for business
-- Rule: Use a free-mail address (gmail.com, outlook.com, yahoo.com …) for a named person only if the person or company published it in a business context (website, listing, business card). Vendor-supplied personal emails are not used by default.
-- Why: PDPL has no legitimate-interests basis; one exception covers data the person made public [S26][S27]. A personal inbox found by a vendor was not made public by the person for this purpose. NeverBounce flags free hosts (`free_email_host`) [S8].
-- Source: [S26], [S27], [S8]
-- Check: deterministic (`C15_free_mail_rule`)
-- Example: The jeweller's Instagram bio says "orders: goldline.ravi@gmail.com" → allowed (published). ContactOut returns a personal Gmail → not used.
+### CF-015 · Business details first; personal emails and mobiles are allowed
+- Rule: For a named person, look for business details first on each channel:
+  - email: a work address on the company's domain;
+  - WhatsApp or phone: a mobile the person publishes for work (website, listing, card, signature).
+
+  Use a personal email (gmail.com, outlook.com, yahoo.com …) or a personal mobile only when no business detail on that channel verifies. Personal details from approved vendors are allowed. Record the source and date (CF-044) and `made_public_by_subject` (CF-043).
+- Why: Owner decision D3 accepts the PDPL risk of vendor contact data, prefers business contact details, and allows personal emails and mobiles. A work address reaches the person in the role we write to. NeverBounce flags free hosts (`free_email_host`) [S8], so personal addresses can be told apart.
+- Source: [S3 D3], [S8], [S26], [S27]
+- Check: deterministic (`C15_business_first`)
+- Example: Tariq's work email `tariq@auricgems.example` verifies → the personal Gmail in the same vendor payload is not used and is discarded (CF-038). A jeweller with no work address: ContactOut returns a personal Gmail that verifies → used, `made_public_by_subject: false`.
 - Default or locked: default
 
 ### CF-016 · Disposable domains fail
@@ -255,33 +266,39 @@
 - Example: Lookup returns 422 `errors/invalid_recipient` → `risky`, `wa_lookup_error`.
 - Default or locked: **locked**
 
-### CF-023 · The WhatsApp name must match the person
-- Rule: Compare the profile `name` with the person, using Agent 3's canonical name keys:
-  - **match:** the given name plus the family name (or father's name) agree, or the full Arabic name agrees → `verified`;
-  - **given-name-only match:** `risky` (`name_partial`), unless the number came from the person's own publication;
-  - **mismatch, a company name, or an empty name:** never `verified`.
+### CF-023 · A live number needs a tied source; the name only sets confidence
+- Rule: A number that is live on WhatsApp (CF-022) is `verified` when its source is tied to this person or this company:
+  - the person's own publication (signature, card, bio);
+  - the company's website or Google listing;
+  - LinkedIn;
+  - a listing or marketplace page for this company;
+  - an approved contact vendor's record for this person.
 
-  The photo is checked only by a human (CF-024).
-- Why: The SOP requires the profile name or photo to match the person. WhatsApp names are set by the user, so a first name alone ("Ahmed") matches thousands of people.
-- Source: [S1 verified table], [S34], [S4 BM-024]
-- Check: deterministic (`C23_wa_name_match`)
-- Example: Profile "محمد السيد" for Muhammad Al-Sayed → match → verified. Profile "Ahmed" for Ahmed Rahimi from a vendor → risky.
-- Default or locked: locked (a mismatch is never verified); the matching thresholds are default
+  A source counts as tied only when it is about this person or this company; another company's listing is not tied, whatever its kind. Then compare the profile `name` with the person by Agent 3's canonical name keys:
+  - **full match** (given name plus family or father's name, or the full Arabic name) → confidence 0.9;
+  - **anything else** (given name only, a different name, a company name, no name) → confidence 0.75, still `verified`.
+
+  A live number whose source is not tied → `risky` (`untied_source`). The photo is never compared by machine (CF-024).
+- Why: Owner decision D4 replaces the SOP's name-or-photo match. People use nicknames, business names or no name on WhatsApp, so a name mismatch says little; the tie to the person comes from the source. The confidence value keeps the strength of the evidence visible.
+- Source: [S3 D4], [S1 verified table] (replaced by D4), [S34], [S4 `contacts.whatsapp_verification`, `TIED_SOURCES`]
+- Check: deterministic (`C23_wa_tied_source`)
+- Example: Vendor mobile for Ahmed Rahimi, live, profile "Ahmed" → verified, 0.75. Profile "محمد السيد" for Muhammad Al-Sayed from a vendor → verified, 0.9. A live number from another brokerage's agent listing → risky, `untied_source`.
+- Default or locked: **locked** (owner decision D4; the 0.9 and 0.75 values are set in code)
 
 ### CF-024 · No face matching, no stored photos
 - Rule: Never compare profile photos automatically and never store them. Unipile's `profile_picture_url` is temporary [S34]; let it expire. A human may look at a photo during review; the result is recorded as `photo_checked_by: <user>` with no image.
-- Why: Automated face matching processes biometric data, which the PDPL definitions list as sensitive (Art. 1; not re-checked in this sprint) [S26]. Storing photos also breaks minimisation, which is verified [S27]. A photo match by machine is not needed when a name match or a human look will do.
-- Source: [S26], [S27], [S34]
+- Why: Automated face matching processes biometric data, which the PDPL definitions list as sensitive (Art. 1; not re-checked in this sprint) [S26]. Storing photos also breaks minimisation, which is verified [S27]. Owner decision D4 dropped the photo test from WhatsApp verification, so a machine photo match is never needed.
+- Source: [S26], [S27], [S34], [S3 D4]
 - Check: deterministic (`C24_no_photos`)
 - Example: The name is "A. R." only; a team member compares the photo with the company team page and records `photo_checked_by: ali`.
 - Default or locked: **locked**
 
-### CF-025 · A business account named after the company is the company's number
-- Rule: If `is_business` is true and the profile name is the company or brand, the number belongs to the company-level contact. A business account under the person's own name can be theirs, if CF-023 passes.
-- Why: WhatsApp labels Business-app accounts as businesses [S46], and Unipile exposes `is_business` [S34]. A brand profile reaches whoever holds the phone that day, which is the switchboard problem again.
-- Source: [S34], [S46], [S47]
+### CF-025 · A company number stays the company's, whatever the profile name
+- Rule: If `is_business` is true, the profile name is the company or brand, **and** CF-021 marks the number as the company's (listed, shared or fixed-line), the number belongs to the company-level contact. A business name alone does not move a number: if its source ties it to the person (CF-023), it stays the person's, verified at confidence 0.75.
+- Why: WhatsApp labels Business-app accounts as businesses [S46], and Unipile exposes `is_business` [S34]. A listed brand number reaches whoever holds the phone that day, which is the switchboard problem again. But owner decision D4 says a different name never blocks, and owners often run their own mobile under the brand name, so the switchboard test (CF-021), not the name, decides whose number it is.
+- Source: [S34], [S46], [S47], [S3 D4]
 - Check: deterministic (`C25_business_account`)
-- Example: Profile "Dune Line Motors", `is_business: true` → company-level contact, not Feras's WhatsApp.
+- Example: Profile "Dune Line Motors", `is_business: true`, on the dealer's listed number → company-level contact, not Feras's WhatsApp. The same profile name on a mobile Lusha returns for Feras, listed nowhere → Feras's, verified, 0.75.
 - Default or locked: default
 
 ### CF-026 · Look up numbers slowly, from healthy accounts
@@ -307,11 +324,11 @@
 ### CF-028 · A voice phone is verified only if it is the person's
 - Rule: A phone (voice) detail is `verified` when it passes CF-021, and it is tied to the named person by one of:
   - the person's own publication;
-  - a WhatsApp lookup that passed CF-023;
+  - a WhatsApp lookup that passed CF-023 with a full name match (confidence 0.9);
   - the person confirming it in a reply or a call.
 
   "Answered" applies only once a call channel exists (not in week 1).
-- Why: The SOP accepts "answered or confirmed by a recorded source, and belongs to the person". Without a call channel, the recorded source must tie the number to the person, not just to the company.
+- Why: The SOP accepts "answered or confirmed by a recorded source, and belongs to the person". Without a call channel, the recorded source must tie the number to the person, not just to the company. D4 relaxed the name rule for WhatsApp only; a voice number still needs the stronger tie.
 - Source: [S1 verified table]
 - Check: deterministic (`C28_phone_verified`)
 - Example: The clinic manager's mobile appears in her own email signature (reply on file) → verified phone.
@@ -319,31 +336,35 @@
 
 ## D. LinkedIn
 
-### CF-029 · LinkedIn is verified only with a current match and dated activity
-- Rule: `verified` needs both of these:
-  - a **current** position (`work_experience[].current == true`) at the target, tied by the company page id or the exact name plus location;
-  - **activity in the last** `linkedin.active_days` (90): a post or repost dated in the window [S35], or a job start in the window.
+### CF-029 · LinkedIn is verified by a current match; unknown activity does not fail it
+- Rule: `verified` needs a **current** position (`work_experience[].current == true`) at the target, tied by the company page id or the exact name plus location. Then record `activity`:
+  - `active`: a post or repost dated in the last `linkedin.active_days` (90) [S35], or a job start in the window;
+  - `unknown`: no dated post, repost or job start can be seen → still `verified`;
+  - `inactive`: the newest dated post or repost is older than 90 days and no job start falls in the window → `risky` (`inactive_over_90_days`).
 
-  When there is no dated activity: `risky` (`activity_unknown`). When the current position is elsewhere: `failed`, and Agent 3 gets a remap trigger (BM-014).
-- Why: This is the SOP definition. LinkedIn shows "active now" only inside Messaging and only per the member's setting, so there is no public last-active date [S49][S50]. Posts carry dates [S35]. A profile with no activity for 360 days hides its Activity section [S51]. Sales Navigator's own filters use 30-day posting and 90-day job-change windows [S48].
-- Source: [S1 verified table], [S34], [S35], [S48], [S49], [S50], [S51]
+  Current position elsewhere → `failed`, and Agent 3 gets a remap trigger (BM-014). Current position can't be read → `unverified`.
+- Why: The SOP asks for activity in the last 90 days, but LinkedIn has no public last-active date: "active now" shows only inside Messaging and per the member's setting [S49][S50]. Owner decision D5: activity that can't be checked is unknown, not failed, and the current-company match stays required. Posts carry dates [S35]. A profile with no activity for 360 days hides its Activity section [S51]; a hidden section is read as `unknown`, since it does not show a date.
+- Source: [S3 D5], [S1 verified table], [S34], [S35], [S48], [S49], [S50], [S51], [S4 `contacts.linkedin_verification`]
 - Check: deterministic (`C29_linkedin_verified`)
-- Example: Current at Skyline Keys + a post 40 days ago → verified. Current at Skyline Keys, no posts → risky.
+- Example: Current at Skyline Keys + a post 40 days ago → verified, `active`. Current at Sahara Cars, no posts → verified, `unknown`. Current, newest post 200 days ago → risky, `inactive`.
 - Default or locked: **locked**
 
-### CF-030 · LinkedIn lookups are automation: switch on, quiet, capped
-- Rule: Look up LinkedIn profiles through Unipile only when the campaign's `linkedin_automation` switch (B2) is on. Then:
-  - always with `notify: false`;
-  - only from a healthy account;
-  - at most `linkedin.max_profile_lookups_per_account_per_day` (50);
-  - preferably from the account that will send to that person.
+### CF-030 · LinkedIn profile reading: switch on, Unipile first, Apify fallback, quiet and capped
+- Rule: Read a LinkedIn profile only when the campaign's `linkedin_profile_reading` switch is on (owner decision D1; on by default). The adapter registry refuses LinkedIn profile readers when it is off; the agent never reads or changes the switch. With it on:
+  - **First, a Unipile profile lookup** through our own accounts:
+    - always `notify: false`;
+    - only from a healthy account (no open warning, not resting); never the founder's personal account;
+    - preferably from the account that will send to that person;
+    - research lookups by all agents together stay within `linkedin.max_profile_lookups_per_account_per_day` (50) per account;
+    - stop that account's lookups at its first warning.
+  - **Then, only if Unipile can't get the profile** (an error, no profile, or the current position missing): an Apify LinkedIn profile scraper for that one person. A used-up daily cap is not a reason to use Apify: wait for the next day.
 
-  With the switch off, LinkedIn details stay `unverified` and no lookup is made. Agent 3 never uses these lookups.
-- Why: Profile retrieval through a logged-in account is automated access under LinkedIn's User Agreement §8.2 [S52]. Owner decision B2 accepts that risk for LinkedIn automation as a whole, through one switch. Unipile recommends about 100 profile retrievals per account per day and warns LinkedIn may throttle heavy use [S37][S34]; we use half.
-- Source: [S3 B2], [S34], [S37], [S52]
+  With the switch off: no LinkedIn profile reading at all (public web only); LinkedIn details stay `unverified` (`switch_off`).
+- Why: LinkedIn's User Agreement §8.2 bars automated profile reading [S52]. Owner decision D1 accepts that risk, as B2 did for invitations and messages, prefers Unipile lookups through our own accounts at a modest pace, and keeps Apify as a fallback. Unipile recommends about 100 profile retrievals per account per day and warns LinkedIn may throttle heavy use [S37][S34]; research uses half, shared with the Buyer Mapper and Person Profiler, so the lookups needed to send keep their room.
+- Source: [S3 D1], [S3 B2], [S34], [S37], [S52], [S4 `adapters/registry.py` (`linkedin_profile`)]
 - Check: deterministic (`C30_linkedin_lookup_gate`)
-- Example: `linkedin_automation: false` → no `GET /users/...`; LinkedIn contact point `unverified`, reason `switch_off`.
-- Default or locked: locked (switch semantics and notify=false); the daily number is default
+- Example: `linkedin_profile_reading: false` → no Unipile or Apify call; the LinkedIn contact point is `unverified`, reason `switch_off`. Switch on, Unipile returns 404 for Joy's profile → one Apify run for her → current at Pearl Smile → verified (`verifier: apify_li`).
+- Default or locked: locked (switch semantics, reader order, account protections and notify=false); the daily number is default
 
 ## E. Tools, bake-off and cost
 
@@ -459,12 +480,17 @@
 - Example: A risky catch-all email from 1 Oct is deleted on 31 Oct.
 - Default or locked: default (periods are ours, pending legal review)
 
-### CF-040 · Erase on request; keep only a suppression key
-- Rule: On a deletion request or STOP, delete every contact point for that person on every channel at once. Keep only a one-way hash of each value in the suppression list so the person is never re-added (by Agent 3 or by a vendor result).
-- Why: Guardrail 7 and the SOP: delete a person's details if they ask. PDPL gives a right to erasure (Art. 15) and to object to direct marketing (Art. 17) [S26][S27]. The hash honours the objection without keeping the data.
-- Source: [S1 standards], [S2 §3 guardrail 7], [S26], [S27]
+### CF-040 · Erase on request, on every channel, at once; keep only suppression hashes
+- Rule: On a deletion request or STOP, on any channel, erase the person at once with `paralax erase` (the erasure service). It:
+  - suppresses first: the person, every contact point they have, and any identifier given, even one we never stored;
+  - scrubs their contact values and personal data on every channel;
+  - moves their leads to do-not-contact and cancels their pending jobs.
+
+  Only salted one-way hashes in the suppression list and an anonymous record remain, so the person is never re-added (by Agent 3 or a vendor result). Never wait for a batch or a review.
+- Why: Guardrail 7 and the SOP: delete a person's details if they ask. Owner decision D3: honour deletion requests across all channels immediately. PDPL gives a right to erasure (Art. 15) and to object to direct marketing (Art. 17) [S26][S27]. The hash honours the objection without keeping the data.
+- Source: [S1 standards], [S2 §3 guardrail 7], [S3 D3], [S26], [S27], [S4 `services/erasure.py`]
 - Check: deterministic (`C40_erasure`)
-- Example: "Please delete my number" on WhatsApp → mobile, email and LinkedIn rows deleted; `sha256(+97150…)` kept in suppression.
+- Example: "Please delete my number" on WhatsApp → `paralax erase --phone +97156…` → mobile, email and LinkedIn values scrubbed at once; their hashes kept in suppression; leads moved to do-not-contact.
 - Default or locked: **locked**
 
 ### CF-041 · Record the data-protection regime of the company
@@ -477,7 +503,8 @@
 
 ### CF-042 · Hand over complete records and report the KPI
 - Rule: For each person and each planned channel, hand over:
-  - `value`, `source`, `verification`, `reason`;
+  - `value`, `source`, `collected_at`, `verification`, `reason`;
+  - `confidence` (WhatsApp), `activity` (LinkedIn);
   - `verified_at`, `verifier`, `publicly_listed`, `made_public_by_subject`;
   - the version stamp.
 
@@ -486,18 +513,34 @@
   - verified share by channel, source and tool;
   - credits and cost per verified detail.
 - Why: This is the SOP handover and KPI. Per-source results feed the bake-off and the Analyst.
-- Source: [S1 hands over; KPI], [S2 §3a decision log]
+- Source: [S1 hands over; KPI], [S2 §3a decision log], [S3 D3]
 - Check: deterministic (`C42_handover_and_kpi`)
 - Example: 58 W1 people, 47 with a verified primary-channel detail → 81% (target met).
 - Default or locked: **locked**
 
-### CF-043 · Flag vendor-sourced personal data for the compliance gate
-- Rule: For a named person, a contact detail from a vendor (not from the person's or company's own publication) gets `made_public_by_subject: false`. The compliance gate decides whether it may be used. The Contact Finder never asserts a lawful basis.
-- Why: The onshore PDPL has no legitimate-interests basis; "made public by the data subject" is the exception that fits self-published business details [S26][S28]. Whether vendor-sourced mobiles can be used for cold outreach is a legal question the owner decisions do not cover (CHANGELOG 6).
-- Source: [S26], [S27], [S28], [S3]
+### CF-043 · Record whether the person published the detail; vendor data is an accepted risk
+- Rule: For a named person, a contact detail from a vendor (not from the person's or company's own publication) gets `made_public_by_subject: false`. Owner decision D3 accepts the PDPL risk of vendor contact data, so `false` does not stop the detail from being used. The flag is still recorded, so the compliance gate, an erasure request and the pending legal review can find vendor-sourced data. The Contact Finder never asserts a lawful basis.
+- Why: The onshore PDPL has no legitimate-interests basis; "made public by the data subject" fits self-published business details, not vendor databases [S26][S28]. The owner accepted this risk in D3 (v1.0 open point 6). Keeping the flag keeps the decision reversible.
+- Source: [S3 D3], [S26], [S27], [S28]
 - Check: deterministic (`C43_provenance_flag`)
-- Example: A mobile from Kaspr → `made_public_by_subject: false`. The same mobile in the person's own email signature → `true`.
+- Example: A mobile from Kaspr → `made_public_by_subject: false`, usable. The same mobile in the person's own email signature → `true`.
 - Default or locked: default
+
+### CF-044 · Every contact records its source and the date we collected it
+- Rule: Every contact point stores a non-empty `source` (URL; vendor + request id; or `pattern_guess` + pattern) and `collected_at` (when we got it). A detail with no source or no date is never handed over. If one exists (for example an old import), it is `unverified` (`no_source`) until it is re-found from an allowed source (CF-006).
+- Why: Owner decision D3 requires the source and date for every contact. The target gate fails closed on a contact point without them (`target:contact_point_no_source`). Without the source, an erasure request, a vendor question or the legal review can't be answered.
+- Source: [S3 D3], [S4 `orchestrator/gates/target.py`, `ContactPoint.source`, `ContactPoint.collected_at`]
+- Check: deterministic (`C44_source_and_date`)
+- Example: A WhatsApp number on file with `source: ""` → `unverified`, `no_source`, not handed over, even though it is live and the name matches.
+- Default or locked: **locked**
+
+### CF-045 · Honour do-not-call lists before any lookup
+- Rule: Check every number against the suppression list before a WhatsApp lookup and before a handover. Do-not-call lists we can access are loaded with `paralax import-dnc` (reason `dnc_list`). A suppressed number is never looked up, never stored as a contact point and never handed over; it is blocked on every channel, WhatsApp included. The run log records `suppressed`. The person's other channels are unaffected unless the person is suppressed too. The agent never removes a suppression.
+- Why: Owner decision D2 keeps cold WhatsApp but applies UAE Cabinet Resolution 56/2024's rules to it as if they apply: allowed hours, an opt-out in every message, and honouring any do-not-call list we can access. Hours and the opt-out are enforced by the send gates; the Contact Finder's part is not to look up or hand over listed numbers. Pending legal review.
+- Source: [S3 D2], [S4 `services/dnc_import.py`, `domain/suppression.py`]
+- Check: deterministic (`C45_dnc_respected`)
+- Example: An imported list contains `+971501230020`; Lusha returns it for a broker → hash matches → no Unipile lookup, not stored, not handed over; her verified work email is still handed over.
+- Default or locked: **locked**
 
 ---
 
@@ -511,11 +554,13 @@ primary_channel: whatsapp|email|linkedin|phone
 contact_points:
   - channel: email|whatsapp|phone|linkedin
     value_normalized: str                  # E.164 for numbers, lower-case email, profile URL for LinkedIn
-    source: {type: person_published|company_website|public_listing|vendor|pattern_guess, url?, vendor?, request_id?, pattern?}
-    retrieved_at: ISO-8601
+    source: {type: person_published|company_website|public_listing|vendor|pattern_guess, url?, vendor?, request_id?, pattern?}   # CF-044: never empty
+    collected_at: ISO-8601                 # CF-044: when we got it
     verification: verified|risky|failed|unverified
-    reason: str|null                       # e.g. catch_all, role_address_named_person, wa_lookup_error, name_partial, activity_unknown, switch_off
-    verifier: neverbounce|zerobounce|unipile_wa|unipile_li|human|null
+    reason: str|null                       # e.g. catch_all, role_address_named_person, wa_lookup_error, untied_source, inactive_over_90_days, switch_off, no_source
+    confidence: float|null                 # WhatsApp (CF-023): 0.9 full name match, 0.75 otherwise
+    activity: active|unknown|inactive|null # LinkedIn (CF-029)
+    verifier: neverbounce|zerobounce|unipile_wa|unipile_li|apify_li|human|null
     verified_at: ISO-8601|null
     publicly_listed: bool                  # CF-027
     made_public_by_subject: bool           # CF-043
@@ -523,5 +568,5 @@ contact_points:
 handed_over: [index of verified contact_points]
 data_regime: uae_pdpl|difc|adgm            # company-level
 flags: [no_verified_primary|remap_requested|escalate]
-version: {playbook: "1.0", defaults_sha256: str}
+version: {playbook: "1.1", defaults_sha256: str}
 ```

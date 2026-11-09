@@ -1,4 +1,15 @@
-from paralax.web.routes import alerts, approvals, auth_routes, campaigns, home, leads, suppression
+from paralax.web.routes import (
+    agents_page,
+    alerts,
+    approvals,
+    auth_routes,
+    campaigns,
+    home,
+    leads,
+    pipeline,
+    research,
+    suppression,
+)
 
 ROUTERS = [
     auth_routes.router,
@@ -6,6 +17,9 @@ ROUTERS = [
     campaigns.router,
     approvals.router,
     leads.router,
+    pipeline.router,
+    research.router,
+    agents_page.router,
     suppression.router,
     alerts.router,
 ]

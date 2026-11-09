@@ -1,0 +1,8 @@
+id: cf-bad-06
+industry: real_estate_brokers
+summary: WRONG. A number live on WhatsApp under the name "Omar" was verified for Omar Haddad of Harbour Lane, but it came from another brokerage's agent listing.
+input: {person: {full_name: "Omar Haddad", company: "Harbour Lane Properties"}, candidate: {source: {type: public_listing, url: "https://listings.example/palm-gate-realty/agents"}, wa_lookup: {result: found, name: "Omar"}}}
+output_given: {verification: verified}
+output_expected: {verification: risky, reason: untied_source}
+why: [CF-023]
+explanation: Under D4 a live account is not enough. The source must be about this person or this company. A listing for another company is not tied, and a matching first name does not fix that.

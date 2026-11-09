@@ -13,7 +13,7 @@ input:
       sources:
         - {type: company_website, url: "https://harbourlane.example/team"}
         - {type: independent_press, url: "https://press.example/harbourlane-2026", published_at: 2026-04-11}
-        - {type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-omar-h", company: "Palm Gate Realty", current: true, started: 2026-09}
+        - {type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-omar-h", company: "Palm Gate Realty", current: true, started: 2026-09}
 expect:
   people:
     P1: {points: 2, decision: escalate}

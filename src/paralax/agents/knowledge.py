@@ -96,7 +96,7 @@ _FIELD_KEYS = {
 
 
 def _kind(text: str) -> str:
-    t = text.strip().lower()
+    t = text.strip().lstrip("*_` ").lower()  # "**locked**" is written bold in several playbooks
     if t.startswith("locked"):
         return "locked"
     if t.startswith("default"):

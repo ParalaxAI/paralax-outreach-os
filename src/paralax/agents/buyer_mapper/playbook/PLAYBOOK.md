@@ -1,4 +1,4 @@
-# Buyer Mapper (Agent 3): playbook v1.0
+# Buyer Mapper (Agent 3): playbook v1.1
 
 **Job ([S1]).** Find every person at each Priority 1 and 2 company who can approve, influence or champion buying our offer.
 
@@ -8,7 +8,7 @@
 
 **Acceptance rule (Agent 7).** Every person has a name, a title, a current company matching the target, a profile link and a role ([S1]).
 
-**KPI.** SOP: decision makers found per Priority 1 company, on average, starting target **3+** ([S1]). PROJECT_CONTEXT: coverage of relevant decision makers per P1 company, **no fixed cap** ([S2 #10]). v1.0 reports both and never pads (BM-037).
+**KPI.** SOP: decision makers found per Priority 1 company, on average, starting target **3+** ([S1]). PROJECT_CONTEXT: coverage of relevant decision makers per P1 company, **no fixed cap** ([S2 #10]). The playbook reports both and never pads (BM-037).
 
 **How to read this file**
 - Rule blocks follow the Qualifier and Copywriter playbooks: Rule, Why, Source, Check, Example, Default or locked.
@@ -178,28 +178,37 @@
 ## D. Sources and conduct
 
 ### BM-015 · Research is read-only and human-paced
-- Rule: Read public pages only, at `pacing` limits. Never send connection requests, follow, like, message, export, or trigger a profile-view notification. Never log in through a sender account to research. Never fill a form on the target's site.
-- Why: A hard guardrail: research is read-only and human-paced, public information only, no connection requests or exports during research. Sender accounts are the Channel Operators' assets; research traffic on them adds ban risk.
-- Source: [S2 §3 guardrail 8], [S1 Buyer Mapper standards], [S3]
-- Check: deterministic (`B15_read_only`: the run log has no write action and no authenticated LinkedIn call)
-- Example: The agent opens a public profile URL from a search result, records title and company, and moves on.
+- Rule: Research only reads, at `pacing` limits. Never send connection requests, follow, like, message, export, or trigger a profile-view notification. Never fill a form on the target's site. LinkedIn profiles are read only as BM-016 allows (owner decision D1):
+  - through Unipile, one profile at a time, with `notify: false`;
+  - only from a healthy account (no open warning, not resting); never the founder's personal account;
+  - within the shared research cap per account per day; stop an account's lookups at its first warning;
+  - no LinkedIn searches or exports through any account.
+- Why: A hard guardrail: research is read-only and human-paced, with no connection requests or exports during research. Owner decision D1 accepts reading profiles through our own accounts at a modest pace, so a read through a pool account is allowed; a write action, a bulk pull or a visible view is not. The accounts send for the Channel Operators, so research must not put them at risk.
+- Source: [S2 §3 guardrail 8], [S1 Buyer Mapper standards], [S3 D1]
+- Check: deterministic (`B15_read_only`: the run log has no write action, no export, no search through an account, no notify=true view, no founder-account call, and no lookup beyond the cap or after a warning)
+- Example: The agent looks up one profile through Unipile from a healthy pool account (`notify: false`), records title and company, and moves on.
 - Default or locked: **locked**
 
-### BM-016 · Use only sources whose terms allow it
-- Rule: Use a source for people only if its terms allow our use:
-  - **Not used:** the DMCC Business Directory (its terms forbid copying it for email or telephone marketing [S30]); leaked or breached data; bought LinkedIn dumps; any logged-in scraping.
-  - **LinkedIn public pages:** read one page at a time at human pace, keep only name, title, company and URL, never bulk-copy. LinkedIn's User Agreement forbids scraping and copying [S35], and a court found hiQ in breach of it [S36], so this is a recorded risk (CHANGELOG 6).
-- Why: Public does not mean free to reuse. Using a source against its terms is a legal and reputational risk the owner has not accepted.
-- Source: [S30], [S35], [S36], [S2 §3 guardrail 8]
-- Check: deterministic (`B16_source_allowed`: every source type is in `sources.allowed`)
-- Example: A DMCC directory entry lists "Gold Line Jewellery, CEO: R. Menon" → not used; the company's own "About us" page naming the CEO is used.
+### BM-016 · Use only sources whose terms allow it, or whose risk the owner accepted
+- Rule: Use a source for people only if its terms allow our use, or the owner has accepted the risk:
+  - **Not used:** the DMCC Business Directory (its terms forbid copying it for email or telephone marketing [S30]); leaked or breached data; bought LinkedIn dumps; bulk scraping through any account.
+  - **LinkedIn profiles (owner decision D1):** only when the campaign's `linkedin_profile_reading` switch is on. The adapter registry refuses LinkedIn profile readers when it is off; the agent never reads or changes the switch. Read in this order:
+    1. a Unipile profile lookup through our own accounts, at a modest pace (BM-015);
+    2. an Apify LinkedIn profile scraper, only when Unipile can't get that person's profile (an error, no profile, or no current position). A used-up cap is not a reason to use Apify: wait for the next day.
+
+    No other LinkedIn reader: our own fetcher does not open linkedin.com pages logged out. Keep only name, title, company, position dates and URL; never bulk-copy.
+  - **Switch off:** no LinkedIn profile is read by any means; public web only. A LinkedIn URL that the person or company publishes may be recorded as a link, unread.
+- Why: Public does not mean free to reuse. LinkedIn's User Agreement forbids scraping and copying [S35], and a court found hiQ in breach of it [S36]. Owner decision D1 accepts the risk of reading profiles, as B2 did for invitations and messages, and names two readers in order: Unipile, then Apify. Logged-out page reading was dropped in v1.1: D1 does not name it, a plain fetch of linkedin.com would bypass the adapter registry's switch check, it carries the same terms risk, and logged-out visitors often can't see the full profile [S34].
+- Source: [S30], [S34], [S35], [S36], [S2 §3 guardrail 8], [S3 D1]
+- Check: deterministic (`B16_source_allowed`: every source type is in `sources.allowed`; every LinkedIn read is a `linkedin_profile` adapter call, Unipile before Apify, with the switch on)
+- Example: A DMCC directory entry lists "Gold Line Jewellery, CEO: R. Menon" → not used; the company's own "About us" page naming the CEO is used. With the switch off, the CEO's LinkedIn URL from the "About us" page is kept as a link but not read.
 - Default or locked: **locked**
 
 ### BM-017 · Prefer the strongest public source for identity and role
 - Rule: Use sources in this order of strength (points in BM-028):
   1. official records that name a manager or owner (licence and free-zone registers, where they show names);
   2. the company's own website (team, about, leadership pages) and its own press releases;
-  3. a LinkedIn public profile whose current position links to the company page;
+  3. a LinkedIn profile (read under BM-016) whose current position links to the company page;
   4. independent press within 24 months;
   5. marketplace or directory profiles (dealer pages, broker listings, clinic listings);
   6. a Google review reply signed with a name.
@@ -216,7 +225,7 @@
 - Why: Google's help says owner replies appear as the business, and the replier's personal name is not shown [S33]. A signature is self-reported and unverifiable on its own.
 - Source: [S33]
 - Check: deterministic (`B18_reply_signal_capped`)
-- Example: Reply signed "Omar – GM" plus Omar's LinkedIn public profile at the dealer → included; the reply alone → `low` at most.
+- Example: Reply signed "Omar – GM" plus Omar's LinkedIn profile at the dealer → included; the reply alone → `low` at most.
 - Default or locked: default
 
 ### BM-019 · Search in English and Arabic
@@ -321,7 +330,7 @@
 - Rule: Sum points over independent sources (`confidence.points`), minus conflicts:
   - team page or own press **+4**
   - official register naming the person **+4**
-  - LinkedIn public profile, current position linked to the company page **+3** (name-only company text **+1**)
+  - LinkedIn profile, current position linked to the company page **+3** (name-only company text **+1**)
   - independent press ≤ 24 months **+2**
   - marketplace or directory profile **+2**
   - Google reply signed with a name **+2**
@@ -389,7 +398,7 @@
 - Default or locked: **locked**
 
 ### BM-033 · The profile link need not be LinkedIn
-- Rule: `profile_url` is the best public page about this person at this company: a LinkedIn public profile if one matches, otherwise the team page, press release or directory profile. "Not on LinkedIn" is a flag (`no_linkedin`), not a rejection.
+- Rule: `profile_url` is the best public page about this person at this company: a LinkedIn profile if one matches (read under BM-016, or published by the person or company when the switch is off), otherwise the team page, press release or directory profile. "Not on LinkedIn" is a flag (`no_linkedin`), not a rejection.
 - Why: In the dealer run, 33 of 115 dealers had no one on LinkedIn [S1]. Dropping them would remove owner-led SMEs, often the best prospects.
 - Source: [S1 worked example]
 - Check: deterministic (`B33_profile_link`)
@@ -437,7 +446,7 @@
 - Default or locked: default (the 3+ target); locked (no padding, BM-003)
 
 ### BM-038 · Every decision is logged and stamped
-- Rule: Log each inclusion, exclusion, merge and role choice with inputs, options, choice and reason. Stamp the output with `{playbook: "1.0", defaults_sha256}`.
+- Rule: Log each inclusion, exclusion, merge and role choice with inputs, options, choice and reason. Stamp the output with `{playbook: "1.1", defaults_sha256}`.
 - Why: The Analyst ties outcomes to playbook versions and needs the decision log (§3a).
 - Source: [S2 §3a decision log; §9]
 - Check: deterministic (`B38_version_and_log`)
@@ -495,5 +504,5 @@ excluded: [{observation_id, reason: not_current|wrong_company|generic_name_no_se
 company_contact: {created: bool, reason: no_named_person}|null
 wave_schedule: {w1: date, w2_from: date, w3_eligible_from: date, w3_condition: no_reply}
 decision: map|escalate
-version: {playbook: "1.0", defaults_sha256: str}
+version: {playbook: "1.1", defaults_sha256: str}
 ```

@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -113,6 +114,9 @@ def brief_content(brief: Brief) -> dict[str, Any]:
         "goal_metric": brief.goal_metric or "",
         "goal_date": brief.goal_date.isoformat() if brief.goal_date else None,
         "limits": brief.limits or {},
+        "sender_name": brief.sender_name or "",
+        "sender_company": brief.sender_company or "",
+        "sender_signature": brief.sender_signature or "",
     }
 
 
@@ -217,6 +221,18 @@ def _supersede_pending_brief_approvals(session: Session, campaign_id: str, clock
     return len(pending)
 
 
+# URLs, bare domains and email addresses: mail clients turn all of them into links.
+_LINK_IN_SIGNATURE = re.compile(r"https?://|www\.|\b[\w-]+\.(?:com|ae|io|co|net|org|ai|sa)\b", re.I)
+
+
+def _clean_signature(signature: str) -> str:
+    """Plain text, no links: message 1 carries no link anywhere, signature included (locked content rule)."""
+    sig = "\n".join(line.rstrip() for line in (signature or "").strip().splitlines())
+    if _LINK_IN_SIGNATURE.search(sig):
+        raise ValueError("the signature can't contain a link (message 1 never carries links)")
+    return sig[:600]
+
+
 def submit_brief(
     session: Session,
     campaign: Campaign,
@@ -229,6 +245,9 @@ def submit_brief(
     goal_date: Any,
     offer_price_hint: str = "",
     limits: dict[str, Any] | None = None,
+    sender_name: str = "",
+    sender_company: str = "Paralax",
+    sender_signature: str = "",
     user_id: str | None,
     clock: Clock | None = None,
 ) -> Brief:
@@ -268,6 +287,9 @@ def submit_brief(
         goal_metric=(goal_metric or "").strip(),
         goal_date=result.goal_date,
         limits=norm_limits,
+        sender_name=(sender_name or "").strip(),
+        sender_company=(sender_company or "").strip() or "Paralax",
+        sender_signature=_clean_signature(sender_signature),
         validation=validation,
         created_by=user_id,
     )

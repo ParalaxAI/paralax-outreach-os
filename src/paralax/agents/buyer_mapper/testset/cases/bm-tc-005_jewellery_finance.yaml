@@ -8,9 +8,9 @@ input:
   company: {id: co-goldline, name: "Gold Line Jewellery", website: "https://goldline.example", emirate: Dubai, priority: 1}
   observations:
     - {id: P1, name: "Ravi Menon", title: "Managing Director", sources: [{type: company_website, url: "https://goldline.example/our-story"}]}
-    - {id: P2, name: "Fatima Zahra", title: "Finance Manager", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-fatima"}, {type: independent_press, url: "https://press.example/goldline-results", published_at: 2026-03-02}]}
-    - {id: P3, name: "Joseph Mathew", title: "Chief Accountant", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-joseph"}]}
-    - {id: P4, name: "Aisha Rahman", title: "Marketing Manager", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-aisha"}]}
+    - {id: P2, name: "Fatima Zahra", title: "Finance Manager", sources: [{type: linkedin_profile, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-fatima"}, {type: independent_press, url: "https://press.example/goldline-results", published_at: 2026-03-02}]}
+    - {id: P3, name: "Joseph Mathew", title: "Chief Accountant", sources: [{type: linkedin_profile, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-joseph"}]}
+    - {id: P4, name: "Aisha Rahman", title: "Marketing Manager", sources: [{type: linkedin_profile, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-aisha"}]}
 expect:
   people:
     P1: {buying_role: signer, wave: 1, profile_url: "https://goldline.example/our-story", flags_include: [no_linkedin]}

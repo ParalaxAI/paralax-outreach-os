@@ -1,12 +1,12 @@
-# Contact Finder pass rule v1.0 (9 Nov 2026). Starting values; judge calibration is deferred
+# Contact Finder pass rule v1.1 (9 Nov 2026). Starting values; judge calibration is deferred
 # (PROJECT_CONTEXT §12: LLM-judge calibration to >=80% human agreement comes after week 1).
 agent: contact_finder
-playbook_version: "1.0"
+playbook_version: "1.1"
 testset: testset/cases/*.yaml
 hard_checks:
   pass_rate_required: 1.0        # 100% of applicable hard checks across all cases
   any_failure_blocks: true       # not qualified to hand contacts to Agent 10 until fixed
-  locked_rule_checks: [C01_only_verified_handed_over, C02_per_channel_verification, C04_source_and_check, C05_role_address_rule, C06_source_allowed, C08_status_mapping, C12_guess_on_catch_all, C16_disposable_fails, C18_bounce_fails, C19_e164, C22_wa_fail_closed, C24_no_photos, C27_publicly_listed_flag, C29_linkedin_verified, C30_linkedin_lookup_gate, C35_no_spend_without_approval, C36_vendor_claims_labelled, C38_minimal_storage, C40_erasure, C42_handover_and_kpi]
+  locked_rule_checks: [C01_only_verified_handed_over, C02_per_channel_verification, C04_source_and_check, C05_role_address_rule, C06_source_allowed, C08_status_mapping, C12_guess_on_catch_all, C16_disposable_fails, C18_bounce_fails, C19_e164, C22_wa_fail_closed, C23_wa_tied_source, C24_no_photos, C27_publicly_listed_flag, C29_linkedin_verified, C30_linkedin_lookup_gate, C35_no_spend_without_approval, C36_vendor_claims_labelled, C38_minimal_storage, C40_erasure, C42_handover_and_kpi, C44_source_and_date, C45_dnc_respected]
 judge:
   mean_required: 4.0
   min_any_criterion: 3

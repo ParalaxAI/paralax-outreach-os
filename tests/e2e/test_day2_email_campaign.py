@@ -163,10 +163,25 @@ def test_day2_email_campaign(factory, seed_root, fakes) -> None:
     with factory() as s:
         drafts = s.scalars(select(Message).where(Message.direction == "out")).all()
         assert len(drafts) == 6, [(m.lead_id, m.status) for m in drafts]
+        skeletons = set()
         for m in drafts:
             claims = s.scalars(select(MessageClaim).where(MessageClaim.message_id == m.id)).all()
             assert claims and all(c.finding_id for c in claims), m.body
             assert m.status in ("draft", "in_sample") and m.is_first_touch
+            # owner report 9 Nov: every draft is built on ITS company's findings, and is not one template
+            # with the name swapped
+            lead = s.get_one(Lead, m.lead_id)
+            company_id = s.get_one(CampaignCompany, lead.campaign_company_id).company_id
+            company = s.get_one(Company, company_id)
+            own = [
+                c
+                for c in claims
+                if (f := s.get(Finding, c.finding_id)) is not None and f.company_id == company_id
+            ]
+            assert len(own) >= 2, m.body
+            assert all(c.claim_text in m.body for c in own)
+            skeletons.add(m.body.replace(company.name, "<co>"))
+        assert len(skeletons) >= 3, skeletons
         sample = s.scalars(select(Approval).where(Approval.kind == "message_sample")).one()
         assert sample.status == "pending" and sample.snapshot["batch_size"] == 6
         # Nothing has been sent before the human approves the sample.

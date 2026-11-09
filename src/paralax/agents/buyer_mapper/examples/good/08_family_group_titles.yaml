@@ -6,7 +6,7 @@ input:
   observations:
     - {id: P1, name: "Obaid Al Falasi", title: "Chairman", sources: [{type: company_website}]}
     - {id: P2, name: "Saeed Al Falasi", title: "Managing Director", sources: [{type: company_website}, {type: independent_press, published_at: 2026-05-10}]}
-    - {id: P3, name: "Vikram Rao", title: "General Manager", sources: [{type: linkedin_public_page, company_link: true, current: true}]}
+    - {id: P3, name: "Vikram Rao", title: "General Manager", sources: [{type: linkedin_profile, company_link: true, current: true}]}
     - {id: P4, name: "Hamad Al Falasi", title: null, sources: [{type: independent_press, excerpt: "the founder's son attended the launch"}]}
 output:
   people:

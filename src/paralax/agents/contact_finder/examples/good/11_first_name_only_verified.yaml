@@ -1,0 +1,15 @@
+id: cf-good-11
+industry: real_estate_brokers
+summary: A vendor mobile is live on WhatsApp under the name "Ahmed" only. The vendor record ties it to Ahmed Rahimi, so it is verified at confidence 0.75.
+input:
+  person: {id: p-ahmed, full_name: "Ahmed Rahimi", wave: 1, primary_channel: whatsapp}
+  candidates:
+    - {id: C1, channel: whatsapp, value: "+971521230005", source: {type: vendor, vendor: kaspr, request_id: "fixture-11"}, collected_at: "2026-11-09T09:00:00Z", wa_lookup: {result: found, name: "Ahmed", is_business: false}}
+output:
+  contact_points:
+    - {id: C1, verification: verified, confidence: 0.75, verifier: unipile_wa, publicly_listed: false, made_public_by_subject: false}
+  handed_over: [C1]
+why: [CF-022, CF-023, CF-043, CF-044]
+explanation: >
+  Owner decision D4: live on WhatsApp plus a tied source (a contact vendor's record for this person) is verified. The given name
+  alone does not raise confidence to 0.9, but it never blocks. In v1.0 this case was bad example 06 (name_partial); v1.1 reverses it.

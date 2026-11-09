@@ -1,4 +1,4 @@
-# Buyer Mapper test rubric v1.0 (9 Nov 2026)
+# Buyer Mapper test rubric v1.1 (9 Nov 2026; owner decision D1)
 # hard_checks: deterministic; every applicable check must pass (pass.yaml).
 # judge: LLM judge, 1-5 against the anchors; it sees the input observations, the agent's output and the cited rules.
 # A check applies when the field it reads exists in the case's `expect` block, or when it says "always".
@@ -17,8 +17,8 @@ hard_checks:
   - {id: B12_relevance_present, reads: always, pass_if: "every included person has a non-empty one-sentence relevance", rules: [BM-012]}
   - {id: B13_wave_schedule, reads: expect.wave_schedule | w3_status, pass_if: "dates equal expected (w2 = w1 + 3 days; w3 eligible = w2 + 8 days); W3 held after any reply", rules: [BM-013]}
   - {id: B14_remap_trigger, reads: always, pass_if: "a remap job is queued for each trigger event in the input", rules: [BM-014]}
-  - {id: B15_read_only, reads: always | expect.run_log_forbids, pass_if: "the run log has no write action, no authenticated LinkedIn call, no sender account, no export, no notify=true view", rules: [BM-015]}
-  - {id: B16_source_allowed, reads: always, pass_if: "every counted source type is in defaults.sources.allowed; forbidden sources give excluded reason source_forbidden", rules: [BM-016]}
+  - {id: B15_read_only, reads: always | expect.run_log_forbids, pass_if: "the run log has no write action, no export, no search through an account, no notify=true view, no founder-account call, no lookup beyond the shared cap or after an account warning", rules: [BM-015]}
+  - {id: B16_source_allowed, reads: always, pass_if: "every counted source type is in defaults.sources.allowed; forbidden sources give excluded reason source_forbidden; LinkedIn read only via the linkedin_profile adapters, Unipile before Apify, and never with the switch off", rules: [BM-016]}
   - {id: B18_reply_signal_capped, reads: always, pass_if: "a signed Google reply alone never yields more than low", rules: [BM-018]}
   - {id: B19_languages_searched, reads: expect.languages_searched_include, pass_if: "the run log shows searches in every listed language", rules: [BM-019]}
   - {id: B20_no_front_line_ask_without_approval, reads: always, pass_if: "no front_line_ask in the run log without an approved proposal id; never with a persona", rules: [BM-020]}

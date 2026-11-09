@@ -2,6 +2,53 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (bake-off result, batch yield, bounce data, a vendor price change).
 
+## v1.1 · 9 Nov 2026 · owner decisions D1–D5 applied
+
+**Trigger.** Owner decisions of 9 Nov 2026, part 2 ([S3 D1]–[S3 D5]), taken after the Day-2 report. No live data yet; this release changes rules only to match those decisions.
+
+**Rules changed**
+- "What verified means" table: WhatsApp row now follows D4 (live + tied source; name sets confidence); LinkedIn row follows D5. A short box lists how D1–D5 apply.
+- CF-002: example now says "Unipile lookup + tied source" instead of "name match" (D4).
+- CF-004: `retrieved_at` renamed `collected_at`, matching `ContactPoint.collected_at` (D3).
+- CF-006: "logged-in LinkedIn scraping" narrowed to "bulk LinkedIn scraping"; single profile lookups under CF-030 are allowed (D1).
+- CF-015: rewritten. Business details first; personal emails and mobiles are allowed, vendor-sourced included (D3). Was: free-mail only when the person published it. Check renamed `C15_business_first`.
+- CF-023: rewritten. Verified WhatsApp = live + a source tied to this person or company; a full name match gives confidence 0.9, anything else 0.75; a different or missing name never blocks; an untied source is `risky` (`untied_source`). `name_partial` is gone. Now **locked** (D4). Check renamed `C23_wa_tied_source`.
+- CF-025: a brand-named business account is company-level only when CF-021 marks the number as the company's; the name alone no longer moves a number (D4).
+- CF-024: Why now says D4 dropped the photo test; cites [S3 D4]. The rule is unchanged.
+- CF-028: the WhatsApp route to a verified voice phone now needs a full name match (confidence 0.9), because CF-023 no longer requires one (D4 is about WhatsApp only).
+- CF-029: rewritten. A current match is required; activity is `active`, `unknown` (still verified) or `inactive` (newest dated post or repost older than 90 days → `risky`, `inactive_over_90_days`). `activity_unknown` as a failure reason is gone (D5).
+- CF-030: rewritten. Switch is now `linkedin_profile_reading` (was `linkedin_automation`); Unipile first, Apify only when Unipile can't get the profile; healthy, non-founder accounts; stop on a warning; the 50-a-day cap is shared with the Buyer Mapper and Person Profiler; a full cap means wait, not Apify (D1).
+- CF-040: erasure via `paralax erase`, on every channel at once; salted hashes, leads to do-not-contact, pending jobs cancelled (D3).
+- CF-042: handover adds `collected_at`, `confidence` and `activity`.
+- CF-043: vendor data is an accepted risk (D3); `made_public_by_subject` is still recorded but no longer holds data back.
+
+**Rules added**
+- CF-044 · Every contact records its source and the date we collected it (D3; locked; check `C44_source_and_date`).
+- CF-045 · Honour do-not-call lists before any lookup (D2; locked; check `C45_dnc_respected`).
+
+**Other files**
+- `defaults.yaml`: `playbook_version` 1.1; `collected_at`; business-first and personal-allowed flags; `whatsapp_tied_sources`; `whatsapp_lookup.verification` replaces `name_match`; LinkedIn block for D1 and D5; erasure via `paralax erase`; new `dnc` block.
+- Examples: v1.0 bad 06 (first-name-only) and bad 08 (no activity) are now correct under D4 and D5, so they moved to good 11 and good 12. New bad 06 (untied source verified) and bad 08 (known-inactive LinkedIn verified). good 01, 08, 10 and bad 01, 10 updated. Now 12 good, 10 bad.
+- Test set: cf-tc-013, 016 reversed (now verified); cf-tc-009, 015, 017, 022, 001 updated (switch key, confidence, activity, `collected_at`; in 022 the "Priya" number is now verified at 0.75). New cf-tc-023 (no source), cf-tc-024 (do-not-call list), cf-tc-025 (Unipile then Apify). Now 25 cases.
+- Rubric: C04, C15, C23, C25, C29, C30, C40, C43 reworded; C44 and C45 added (45 hard checks); the name-match judge anchors follow D4 and D5. `pass.yaml`: v1.1; C23, C44, C45 are locked checks.
+- SOURCES: [S3] extended with part 2 of the same decisions file (D1–D5); [S4] lists the code read for v1.1. No new source ids.
+- Fix: `testset/rubric.yaml` did not parse as YAML in v1.0 (unquoted `reads` values with brackets); every `reads` value is now quoted. No check changed meaning.
+
+**v1.0 open points resolved**
+- 1 ("a verified mobile is a verified WhatsApp" vs the name-or-photo table): resolved by D4. Live + tied source is verified; the name only sets confidence.
+- 2 (LinkedIn 90-day activity for non-posters): resolved by D5. Unknown activity is not a failure.
+- 3 (whether B2 covers profile lookups): resolved by D1. Profile reading has its own switch, `linkedin_profile_reading`.
+- 5 (photo match): settled by D4, which drops the photo test; CF-024 is unchanged.
+- 6 (PDPL lawful basis for vendor-sourced data): resolved by D3 as an accepted risk. Retention periods (CF-039) are still pending legal review.
+
+**Still open**
+- D2 is pending legal review; the owner will confirm before scaling WhatsApp volume.
+- v1.0 points 4, 7, 8, 9, 10 are unchanged.
+- New: `domain.contacts.TIED_SOURCES` has no `person_published` kind; the agent code must map a person's own publication to a tied kind. The shared 50-a-day research cap across three agents is a playbook rule, not yet enforced in code. Channel Operator CO-057 still says sender accounts are for sending only; it needs the same D1 update.
+- The CF-029 reading of "known older than 90 days" (newest dated post) means an old post makes a profile risky while no posts at all does not. That follows D5 and the code; the owner may want to confirm it.
+
+**Next review trigger:** unchanged from v1.0, plus the legal answer on D2.
+
 ## v1.0 · 9 Nov 2026 · first cited version (research sprint)
 
 **Added**

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import value, brief_view, status_tag %}
+{% import "approval_parts.html" as parts %}
 {% block title %}Approvals{% endblock %}
 {% block content %}
 <h1>Approvals</h1>
@@ -12,16 +13,30 @@
 {% for item in items %}
 {% set a = item.approval %}
 {% set c = item.campaign %}
+{% set v = item.view %}
 {% set tz = c.timezone if c else default_tz %}
 <section class="card approval" id="approval-{{ a.id }}">
   <h2>{{ kind_labels[a.kind] }}{% if item.brief %} v{{ item.brief.version }}{% endif %}
     {% if c %}· <a href="/campaigns/{{ c.id }}" dir="auto">{{ c.name }}</a>{% endif %}</h2>
-  <p class="muted">Requested {{ fmt_time(a.created_at, tz) }} · snapshot <code>{{ a.snapshot_hash[:12] }}</code></p>
+  <p class="muted">Requested {{ fmt_time(a.created_at, tz) }} by <span dir="auto">{{ v.requested_by }}</span></p>
   {% if a.kind == 'brief' %}
     {{ brief_view(a.snapshot) }}
+    {% if a.snapshot.sender_name or a.snapshot.sender_company or a.snapshot.sender_signature %}
+    <dl class="kv brief brief-sender">
+      <dt>Sender</dt><dd dir="auto">{{ a.snapshot.sender_name or '—' }}{% if a.snapshot.sender_company %}, {{ a.snapshot.sender_company }}{% endif %}</dd>
+      {% if a.snapshot.sender_signature %}<dt>Signature</dt><dd dir="auto" class="pre">{{ a.snapshot.sender_signature }}</dd>{% endif %}
+    </dl>
+    {% endif %}
+  {% elif a.kind == 'target_list' %}
+    {{ parts.target_list(v.groups) }}
+  {% elif a.kind == 'message_sample' %}
+    {{ parts.message_sample(v.messages, v.batch_size) }}
+  {% elif a.kind == 'decision' %}
+    {{ parts.decision(v.decision) }}
   {% else %}
-    {{ value(a.snapshot) }}
+    {{ value(v.generic) }}
   {% endif %}
+  {{ parts.raw_details(v.raw, tz) }}
   <form method="post" action="/approvals/{{ a.id }}" class="stack decide">
     {{ csrf_field }}
     <label>Notes <textarea name="notes" rows="2" dir="auto" maxlength="5000"></textarea></label>

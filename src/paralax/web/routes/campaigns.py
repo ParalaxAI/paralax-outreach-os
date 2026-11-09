@@ -126,25 +126,33 @@ async def campaign_brief(
     def field(name: str) -> str:
         return str(form.get(name, "")).strip()
 
-    brief = submit_brief(
-        db,
-        campaign,
-        direction=field("direction"),
-        offer=field("offer"),
-        offer_price_hint=field("offer_price_hint"),
-        geography=field("geography"),
-        goal_number=field("goal_number"),
-        goal_metric=field("goal_metric"),
-        goal_date=field("goal_date"),
-        limits={
-            "budget": field("budget"),
-            "channels_allowed": [str(c) for c in form.getlist("channels")],
-            "languages": [str(x) for x in form.getlist("languages")],
-            "do_not_target": str(form.get("do_not_target", "")),
-        },
-        user_id=user.id,
-        clock=request.app.state.clock,
-    )
+    try:
+        brief = submit_brief(
+            db,
+            campaign,
+            direction=field("direction"),
+            offer=field("offer"),
+            offer_price_hint=field("offer_price_hint"),
+            sender_name=field("sender_name"),
+            sender_company=field("sender_company") or "Paralax",
+            sender_signature=str(form.get("sender_signature", "")).strip(),
+            geography=field("geography"),
+            goal_number=field("goal_number"),
+            goal_metric=field("goal_metric"),
+            goal_date=field("goal_date"),
+            limits={
+                "budget": field("budget"),
+                "channels_allowed": [str(c) for c in form.getlist("channels")],
+                "languages": [str(x) for x in form.getlist("languages")],
+                "do_not_target": str(form.get("do_not_target", "")),
+            },
+            user_id=user.id,
+            clock=request.app.state.clock,
+        )
+    except ValueError as exc:
+        db.rollback()
+        flash(request, str(exc), "error")
+        return redirect(f"/campaigns/{campaign.id}")
     db.commit()
     if brief.validation.get("ok"):
         flash(request, f"Brief v{brief.version} accepted by Agent 1 and sent for approval.", "info")

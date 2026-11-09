@@ -4,11 +4,11 @@ tags: [real_estate_brokers, linkedin]
 rules: [CF-029, CF-030]
 input:
   today: 2026-11-09
-  campaign: {options: {linkedin_automation: true}}
+  campaign: {options: {linkedin_profile_reading: true}}
   person: {id: p-rashid, full_name: "Rashid Al Mansoori", wave: 1, is_company_contact: false, primary_channel: linkedin}
   candidates:
     - {id: C1, channel: linkedin, value: "https://www.linkedin.com/in/fixture-rashid", source: {type: company_website, url: "https://skylinekeys.example/team"}, li_profile: {current_positions: [{company: "Skyline Keys Real Estate", company_id_match: true}], last_post_at: 2026-09-30}}
 expect:
   contact_points:
-    C1: {verification: verified, verifier: unipile_li}
+    C1: {verification: verified, activity: active, verifier: unipile_li}
   lookup_params: {notify: false}

@@ -51,3 +51,43 @@ def test_zerobounce_role_based_catch_all_is_never_verified() -> None:
     assert status == "catch_all"
     assert contact_verification("info@acme.ae", status, is_company_contact=True) == "risky"
     assert map_status("do_not_mail", "role_based") == "role"
+
+
+def test_whatsapp_verified_without_a_name_match() -> None:
+    from paralax.domain.contacts import whatsapp_verification
+
+    assert (
+        whatsapp_verification(live_on_whatsapp=True, source_kind="company_website", name_matches=None)[0]
+        == "verified"
+    )
+    assert (
+        whatsapp_verification(live_on_whatsapp=True, source_kind="google_listing", name_matches=False)[0]
+        == "verified"
+    )
+    hi = whatsapp_verification(live_on_whatsapp=True, source_kind="contact_vendor", name_matches=True)
+    lo = whatsapp_verification(live_on_whatsapp=True, source_kind="contact_vendor", name_matches=False)
+    assert hi[0] == lo[0] == "verified" and hi[1] > lo[1]  # a name match only raises confidence
+
+
+def test_whatsapp_needs_live_account_and_tied_source() -> None:
+    from paralax.domain.contacts import whatsapp_verification
+
+    assert whatsapp_verification(live_on_whatsapp=False, source_kind="company_website")[0] == "failed"
+    assert whatsapp_verification(live_on_whatsapp=None, source_kind="company_website")[0] == "unverified"
+    assert whatsapp_verification(live_on_whatsapp=True, source_kind="")[0] != "verified"
+    assert whatsapp_verification(live_on_whatsapp=True, source_kind="random_forum")[0] != "verified"
+
+
+def test_linkedin_unknown_activity_is_not_a_failure() -> None:
+    from paralax.domain.contacts import linkedin_verification
+
+    assert linkedin_verification(company_matches=True, last_active_days=None) == ("verified", "unknown")
+    assert linkedin_verification(company_matches=True, last_active_days=30) == ("verified", "active")
+    assert linkedin_verification(company_matches=True, last_active_days=200)[0] == "risky"
+    assert linkedin_verification(company_matches=False, last_active_days=None)[0] == "failed"
+
+
+def test_a_number_the_person_published_themselves_is_a_tied_source() -> None:
+    from paralax.domain.contacts import whatsapp_verification
+
+    assert whatsapp_verification(live_on_whatsapp=True, source_kind="person_published")[0] == "verified"

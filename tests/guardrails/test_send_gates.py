@@ -772,3 +772,17 @@ def test_prospect_and_offer_claim_texts_are_in_the_body():
 def test_brief_without_channels_allowed_blocks(w):
     w.brief.limits = {k: v for k, v in w.brief.limits.items() if k != "channels_allowed"}
     assert_blocked(w.run(), "dnc", "dnc:channel_not_allowed")
+
+
+def test_brief_with_empty_channels_allowed_blocks(w):
+    # owner report 9 Nov: a brief page showed "Channels: none" while emails went out. That was the page
+    # reading the wrong key; the gate must block when the allow-list really is empty.
+    w.brief.limits = {**w.brief.limits, "channels_allowed": []}
+    assert_blocked(w.run(), "dnc", "dnc:channel_not_allowed")
+
+
+def test_legacy_channels_key_does_not_allow_sends(w):
+    # only channels_allowed counts; a "channels" key (never written by the brief form) is ignored, fail closed
+    limits = {k: v for k, v in w.brief.limits.items() if k != "channels_allowed"}
+    w.brief.limits = {**limits, "channels": ["email", "whatsapp", "linkedin"]}
+    assert_blocked(w.run(), "dnc", "dnc:channel_not_allowed")

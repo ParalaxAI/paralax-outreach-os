@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Agents{% endblock %}
+{% block content %}
+<h1>Agents</h1>
+<p class="muted">Every agent with a knowledge base (playbook folder). Read from the files at page load, so playbook edits show up immediately.
+Sources are counted from each agent's <code>playbook/SOURCES.md</code> on the four-level scale of the sources overview; the overview's hand-reviewed totals can differ by a source or two where a label needed judgement.</p>
+
+<section class="card">
+  <table class="agents-table">
+    <tr>
+      <th>Agent</th><th>Built?</th><th>Playbook</th>
+      {% for s in statuses %}<th class="num">{{ s }}</th>{% endfor %}<th class="num">Sources</th>
+      <th>Tests</th><th>Last eval</th>
+    </tr>
+    {% for c in cards %}
+    <tr>
+      <td>
+        <a href="/agents/{{ c.name }}/playbook"><strong>{{ c.display_name }}</strong></a>
+        {% if c.title %}<div class="muted small" dir="auto">{{ c.title }}</div>{% endif %}
+        {% if c.error %}<div class="reasons small">Could not read all files: {{ c.error }}</div>{% endif %}
+      </td>
+      <td>{% if c.built %}<span class="status status-active">built</span>{% else %}<span class="status">research only</span>{% endif %}
+        <div class="muted small">{{ c.built_reason }}</div></td>
+      <td>
+        {{ c.version }}
+        {% if c.active_version and c.active_version != c.version %}<div class="muted small">active in DB: {{ c.active_version }}</div>{% elif c.active_version %}<div class="muted small">active in DB</div>{% endif %}
+        <div class="small">{% for f in c.playbook_files %}<a href="/agents/{{ c.name }}/playbook?file={{ f }}">{{ f[:-3] | lower | humanize }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+      </td>
+      {% for s in statuses %}<td class="num src-{{ s | replace(' ', '-') }}">{{ c.sources.get(s, 0) }}</td>{% endfor %}
+      <td class="num"><strong>{{ c.sources.get('total', 0) }}</strong>{% if c.sources.get(no_status) %}<div class="muted small">{{ c.sources.get(no_status) }} without a status line</div>{% endif %}</td>
+      <td class="small">{{ c.test_cases }} case{{ '' if c.test_cases == 1 else 's' }}</td>
+      <td class="small">
+        {% set e = c.last_eval %}
+        {% if e %}
+          <span class="status {{ 'status-active' if e.passed else 'status-rejected' }}">{{ 'passed' if e.passed else 'failed' }}</span>
+          {% if e.pass_rate is not none %}{{ e.cases_passed }}/{{ e.cases }} cases ({{ '%.0f' % (e.pass_rate * 100) }}%){% endif %}
+          {% if e.hard_pass_rate is not none %}<br>hard checks {{ '%.0f' % (e.hard_pass_rate * 100) }}%{% endif %}
+          {% if e.partial %}<br><span class="muted">partial run</span>{% endif %}
+          <br><span class="muted">{{ fmt_time(e.run_at) }}{% if e.playbook_version %} · {{ e.playbook_version }}{% endif %}</span>
+        {% else %}<span class="muted">never run</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    <tr class="totals">
+      <td><strong>All agents</strong></td><td></td><td></td>
+      {% for s in statuses %}<td class="num"><strong>{{ totals[s] }}</strong></td>{% endfor %}
+      <td class="num"><strong>{{ totals.total }}</strong></td><td></td><td></td>
+    </tr>
+  </table>
+</section>
+<p class="muted small">"Built" means agent code is registered (or its <code>agent.py</code> registers it); "research only" means the knowledge base exists but no agent code runs yet. The eval column is the newest row in the eval runs table for that agent.</p>
+{% endblock %}

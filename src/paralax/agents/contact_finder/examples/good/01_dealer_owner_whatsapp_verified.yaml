@@ -1,15 +1,15 @@
 id: cf-good-01
 industry: used_car_dealers
-summary: Dealer owner's mobile from a vendor passes the Unipile lookup and an Arabic-aware name match; it is verified but not publicly listed.
+summary: Dealer owner's mobile from a vendor is live on WhatsApp and the vendor is a tied source; the full name matches, so confidence is 0.9. It is verified but not publicly listed.
 input:
   person: {id: p-feras, full_name: "Feras Haddad", wave: 1, primary_channel: whatsapp, company: {name: "Dune Line Motors", listed_phones: ["+97165550100"]}}
   candidates:
-    - {id: C1, channel: whatsapp, value: "+971501230001", source: {type: vendor, vendor: lusha, request_id: "fixture-1"}, wa_lookup: {result: found, name: "Feras Haddad", is_business: false}}
+    - {id: C1, channel: whatsapp, value: "+971501230001", source: {type: vendor, vendor: lusha, request_id: "fixture-1"}, collected_at: "2026-11-09T09:00:00Z", wa_lookup: {result: found, name: "Feras Haddad", is_business: false}}
 output:
   contact_points:
-    - {id: C1, verification: verified, verifier: unipile_wa, publicly_listed: false, made_public_by_subject: false}
+    - {id: C1, verification: verified, confidence: 0.9, verifier: unipile_wa, publicly_listed: false, made_public_by_subject: false}
   handed_over: [C1]
-why: [CF-019, CF-020, CF-022, CF-023, CF-027, CF-043]
+why: [CF-019, CF-020, CF-022, CF-023, CF-027, CF-043, CF-044]
 explanation: >
-  Mobile type, live on WhatsApp, full name matches. It came from a vendor, so it is not publicly listed (B1 switch matters) and is
-  flagged made_public_by_subject false for the compliance gate.
+  Mobile type, live on WhatsApp, from a tied source (D4); the full name match raises confidence to 0.9. It came from a vendor, so it is
+  not publicly listed (B1 switch matters) and is flagged made_public_by_subject false (vendor data is an accepted risk under D3).

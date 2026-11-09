@@ -147,6 +147,37 @@ def _upsert_company(session: Session, index: _CompanyIndex, row: Mapping[str, An
     return c, created
 
 
+def _merge_summary(
+    row: Mapping[str, Any], merges_by_ref: Mapping[str, list[dict[str, Any]]]
+) -> dict[str, Any] | None:
+    """ONE event per company describing how its listings were merged.
+
+    A place returned by several searches gets the same listing ref each time, so the raw merge list repeats
+    the same merge many times over; it is de-duplicated here. Repeat hits of the very same listing are
+    counted, not listed as merges."""
+    refs = list(dict.fromkeys(str(r) for r in (row.get("refs") or []) + [row.get("ref")] if r))
+    seen: set[int] = set()
+    merges: list[dict[str, Any]] = []
+    for ref in refs:
+        for m in merges_by_ref.get(ref, []):
+            if id(m) not in seen:
+                seen.add(id(m))
+                merges.append(m)
+    if not merges:
+        return None
+    kept = str(row.get("ref") or merges[0].get("kept"))
+    others = sorted({str(x) for m in merges for x in (m.get("merged") or []) if str(x) != kept})
+    repeats = sum(1 for m in merges for x in (m.get("merged") or []) if str(x) == kept)
+    return {
+        "kept": kept,
+        "merged": others,
+        "repeat_hits": repeats,
+        "rules": sorted({str(m.get("rule")) for m in merges if m.get("rule")}),
+        "keys": sorted({str(k) for m in merges for k in (m.get("keys") or [])}),
+        "similarity": max((m["similarity"] for m in merges if m.get("similarity") is not None), default=None),
+    }
+
+
 def _company_contact(session: Session, company: Company, language: str) -> Person:
     p = session.scalars(
         select(Person).where(Person.company_id == company.id, Person.is_company_contact.is_(True)).limit(1)
@@ -224,12 +255,8 @@ def persist(
             session.add(cc)
             session.flush()
             created["campaign_companies"] += 1
-            for m in merges_by_ref.get(str(row.get("ref")), []) + [
-                m
-                for ref in row.get("refs") or []
-                if ref != row.get("ref")
-                for m in merges_by_ref.get(str(ref), [])
-            ]:
+            merge_event = _merge_summary(row, merges_by_ref)
+            if merge_event is not None:
                 record_event(
                     session,
                     entity_type="company",
@@ -238,7 +265,7 @@ def persist(
                     actor_type="agent",
                     actor_id=AGENT,
                     campaign_id=campaign_id,
-                    payload={k: m.get(k) for k in ("kept", "merged", "rule", "keys", "similarity")},
+                    payload=merge_event,
                     clock=clock,
                 )
             if row.get("review_with"):

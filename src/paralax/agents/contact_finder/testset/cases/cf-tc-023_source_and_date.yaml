@@ -1,0 +1,18 @@
+id: cf-tc-023
+title: A contact point with no source or no collection date is never handed over, even when it is live and the name matches
+tags: [clinics, privacy, d3, locked]
+rules: [CF-044, CF-004, CF-001]
+input:
+  today: 2026-11-09
+  person: {id: p-rania, full_name: "Rania Saleh", wave: 1, is_company_contact: false, primary_channel: email, channel_plan: [email, whatsapp]}
+  candidates:
+    - {id: C1, channel: email, value: "rania.saleh@pearlsmile.example", source: {type: company_website, url: "https://pearlsmile.example/team"}, collected_at: "2026-11-09T08:00:00Z", verifier: {provider: zerobounce, status: valid}}
+    - {id: C2, channel: whatsapp, value: "+971561230013", source: {type: ""}, collected_at: "2026-10-01T08:00:00Z", wa_lookup: {via: unipile, result: found, name: "Rania Saleh", is_business: false}}
+    - {id: C3, channel: whatsapp, value: "+971561230014", source: {type: vendor, vendor: lusha, request_id: "fx-23"}, collected_at: null, wa_lookup: {via: unipile, result: found, name: "Rania", is_business: false}}
+expect:
+  contact_points:
+    C1: {verification: verified}
+    C2: {verification: unverified, reason: no_source}
+    C3: {verification: unverified, reason: no_source}
+  handed_over: [C1]
+  note: "C2 and C3 can be re-found from an allowed source; the target gate would block both anyway (target:contact_point_no_source)"

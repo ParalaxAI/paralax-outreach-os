@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag %}
+{% block title %}Pipeline{% endblock %}
+{% block content %}
+<h1>Pipeline</h1>
+<p class="muted">Per campaign: listings found → companies merged → scored → researched → reported → messages written → approved → sent → leads replied / STOP. Click a campaign for the notes behind each number.</p>
+<section class="card">
+  {% if rows %}
+  <table class="compact pipeline-table">
+    <tr><th>Campaign</th>{% for h in headers %}<th class="num">{{ h }}</th>{% endfor %}</tr>
+    {% for c, steps in rows %}
+    <tr>
+      <td><a href="/campaigns/{{ c.id }}/pipeline" dir="auto">{{ c.name }}</a> {{ status_tag(c.status) }}</td>
+      {% for s in steps %}
+      <td class="num">{% if s.count is none %}<span class="muted" title="{{ s.note }}">—</span>{% elif s.href %}<a href="{{ s.href }}" title="{{ s.note }}">{{ s.count }}</a>{% else %}<span title="{{ s.note }}">{{ s.count }}</span>{% endif %}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No campaigns yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

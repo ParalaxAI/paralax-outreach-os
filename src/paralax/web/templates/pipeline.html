@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag %}
+{% block title %}Pipeline · {{ campaign.name }}{% endblock %}
+{% block content %}
+{% set tz = campaign.timezone %}
+<p class="crumbs"><a href="/pipeline">Pipeline</a> / <a href="/campaigns/{{ campaign.id }}" dir="auto">{{ campaign.name }}</a> /</p>
+<h1>Pipeline <span class="muted h-sub" dir="auto">{{ campaign.name }}</span> {{ status_tag(campaign.status) }}</h1>
+<p class="links-row"><a href="/campaigns/{{ campaign.id }}/research">Research</a> · <a href="/leads?campaign_id={{ campaign.id }}">Leads</a> · <a href="/campaigns/{{ campaign.id }}">Campaign and brief</a></p>
+
+<ol class="funnel" aria-label="Pipeline steps">
+  {% for s in steps %}
+  <li class="step step-{{ s.key }}">
+    <span class="step-label">{{ s.label }}</span>
+    {% if s.count is none %}
+      <span class="step-count none" title="Not derivable">—</span>
+    {% elif s.href %}
+      <a class="step-count" href="{{ s.href }}">{{ s.count }}</a>
+    {% else %}
+      <span class="step-count">{{ s.count }}</span>
+    {% endif %}
+    {% if s.detail %}<span class="step-detail">{{ s.detail }}</span>{% endif %}
+    <span class="step-note">{{ s.note }}</span>
+  </li>
+  {% endfor %}
+</ol>
+<p class="muted small">Steps 1 to 5 count companies; Written, Approved and Sent count outbound messages; Replied and STOP count leads. Every number comes from the database at page load.</p>
+
+<section class="card">
+  <h2>Approvals in this campaign</h2>
+  {% if approvals %}
+  <table class="compact">
+    <tr><th>What</th><th>Status</th><th>Requested</th><th>Decided</th></tr>
+    {% for a in approvals %}
+    <tr>
+      <td>{{ a.kind | humanize }}</td>
+      <td>{{ status_tag(a.status) }}</td>
+      <td>{{ fmt_time(a.created_at, tz) }}</td>
+      <td>{{ fmt_time(a.decided_at, tz) if a.decided_at else '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p><a href="/approvals">Open approvals</a></p>
+  {% else %}
+  <p class="muted">No approvals requested yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

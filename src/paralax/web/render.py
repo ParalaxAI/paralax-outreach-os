@@ -60,6 +60,23 @@ def humanize(value: Any) -> str:
     return str(value).replace("_", " ")
 
 
+def http_url(value: Any) -> str:
+    """The URL when it is plain http(s), else "" (never render javascript:/data: links from stored data)."""
+    url = str(value or "").strip()
+    return url if url.lower().startswith(("http://", "https://")) else ""
+
+
+def is_demo(settings: Any) -> bool:
+    """Demo mode: ``DEMO_MODE=1``, or the database is a file named ``demo.db`` (``paralax demo-seed``)."""
+    if getattr(settings, "demo_mode", False):
+        return True
+    url = str(getattr(settings, "database_url", "") or "")
+    if not url.startswith("sqlite"):
+        return False
+    path = url.split("?", 1)[0].replace("\\", "/").rsplit("/", 1)[-1]
+    return path.lower() == "demo.db"
+
+
 def make_templates(clock: Clock, default_tz: str) -> Jinja2Templates:
     templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
     env = templates.env
@@ -67,6 +84,7 @@ def make_templates(clock: Clock, default_tz: str) -> Jinja2Templates:
     env.globals["tz_label"] = tz_label
     env.filters["fmt_date"] = fmt_date
     env.filters["humanize"] = humanize
+    env.filters["http_url"] = http_url
     return templates
 
 
@@ -102,6 +120,7 @@ def render(
         "health": [],
         "queue": {},
         "path": request.url.path,
+        "demo_mode": is_demo(settings),
     }
     if db is not None and user is not None:
         ctx["banner_alerts"] = ops.safe_open_alerts(db, min_severity="warning")

@@ -7,8 +7,8 @@ input:
   campaign: {industry: used_car_dealers, offer_type: speed_to_lead, function: sales}
   company: {id: co-desertstar, name: "Desert Star Auto", website: "https://desertstar.example", emirate: Dubai, priority: 2}
   observations:
-    - {id: P1, name: "Mohammed Ali", title: "Sales Manager", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-mali", company_link: true, current: true}]}
-    - {id: P2, name: "Ignatius Okonkwo-Brandt", title: "Showroom Manager", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-ignatius", company_link: true, current: true}]}
+    - {id: P1, name: "Mohammed Ali", title: "Sales Manager", sources: [{type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-mali", company_link: true, current: true}]}
+    - {id: P2, name: "Ignatius Okonkwo-Brandt", title: "Showroom Manager", sources: [{type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-ignatius", company_link: true, current: true}]}
 expect:
   people:
     P2: {buying_role: feels_pain, wave: 2, confidence: low, points: 3}

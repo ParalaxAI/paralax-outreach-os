@@ -13,7 +13,9 @@ OWNER_SWITCHES = {
     "campaign.linkedin_automation": True,
     "campaign.review_scraping": True,
     "campaign.arabic_auto_send": True,
+    "campaign.linkedin_profile_reading": True,
 }
+
 
 def _gate_events(session, message_id):
     return session.scalars(

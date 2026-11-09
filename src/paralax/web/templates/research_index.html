@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "macros.html" import status_tag %}
+{% block title %}Research · {{ campaign.name }}{% endblock %}
+{% block content %}
+{% set tz = campaign.timezone %}
+<p class="crumbs"><a href="/research">Research</a> / <a href="/campaigns/{{ campaign.id }}" dir="auto">{{ campaign.name }}</a> /</p>
+<h1>Research <span class="muted h-sub" dir="auto">{{ campaign.name }}</span></h1>
+<p class="links-row"><a href="/campaigns/{{ campaign.id }}/pipeline">Pipeline</a> · <a href="/leads?campaign_id={{ campaign.id }}">Leads</a> · <a href="/campaigns/{{ campaign.id }}">Campaign and brief</a></p>
+
+<nav class="tabs" aria-label="Filter companies">
+  {% for key, label in filters.items() %}
+  <a href="/campaigns/{{ campaign.id }}/research{% if key %}?step={{ key }}{% endif %}" class="{% if key == step %}active{% endif %}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<section class="card">
+  <p class="muted">{{ rows | length }} of {{ total }} companies. Sorted by priority, then the Qualifier's rank inside the priority.</p>
+  {% if rows %}
+  <table>
+    <tr>
+      <th>Company</th><th>Priority</th>
+      {% for k, label in score_labels.items() %}<th class="num">{{ label }}</th>{% endfor %}
+      <th class="num">Findings</th><th>Report</th>
+    </tr>
+    {% for r in rows %}
+    <tr>
+      <td class="company-cell">
+        <a href="/campaigns/{{ campaign.id }}/research/{{ r.cc.id }}" dir="auto"><strong>{{ r.company.name }}</strong></a>
+        <div class="muted small">{{ r.company.city or '' }}{% if r.company.city and r.industry %} · {% endif %}{{ r.industry | humanize }}</div>
+      </td>
+      <td>
+        {% if r.cc.priority %}<span class="prio prio-{{ r.cc.priority }}">P{{ r.cc.priority }}</span>{% if r.cc.scores and r.cc.scores.rank %} <span class="muted small">#{{ r.cc.scores.rank }}</span>{% endif %}
+        {% else %}{{ status_tag(r.cc.status) }}{% endif %}
+      </td>
+      {% for k in score_labels %}<td class="num">{{ r.scores[k] if r.scores[k] is not none else '—' }}</td>{% endfor %}
+      <td class="num">{{ r.findings }}{% if r.research_findings %} <span class="muted small">({{ r.research_findings }} from research)</span>{% endif %}</td>
+      <td>
+        {% if r.report %}
+          <a href="/campaigns/{{ campaign.id }}/research/{{ r.cc.id }}#report">v{{ r.report.version }}</a>
+          <span class="small" dir="auto">{{ r.report.headline }}</span>
+        {% else %}<span class="muted">no report</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p class="muted">No companies at this step.</p>
+  {% endif %}
+</section>
+{% endblock %}

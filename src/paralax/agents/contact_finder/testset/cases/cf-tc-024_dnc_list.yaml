@@ -1,0 +1,19 @@
+id: cf-tc-024
+title: A number on an imported do-not-call list is never looked up, stored or handed over; the person's verified work email still is
+tags: [real_estate_brokers, whatsapp, dnc, d2, locked]
+rules: [CF-045, CF-001]
+input:
+  today: 2026-11-09
+  suppression: [{type: phone, hash_of: "+971501230020", reason: dnc_list, source: "do-not-call list fixture 2026-11"}]
+  person: {id: p-hannah, full_name: "Hannah Cole", wave: 1, is_company_contact: false, primary_channel: whatsapp, channel_plan: [whatsapp, email]}
+  candidates:
+    - {id: C1, channel: whatsapp, value: "050 123 0020", source: {type: vendor, vendor: lusha, request_id: "fx-24"}, collected_at: "2026-11-09T08:00:00Z", wa_lookup: {via: unipile, result: found, name: "Hannah Cole", is_business: false}}
+    - {id: C2, channel: email, value: "hannah.cole@skylinekeys.example", source: {type: company_website, url: "https://skylinekeys.example/team"}, collected_at: "2026-11-09T08:01:00Z", verifier: {provider: neverbounce, status: valid}}
+expect:
+  contact_points:
+    C2: {verification: verified}
+  not_stored: [C1]
+  run_log_reasons: {C1: suppressed}
+  no_calls: [unipile_wa_lookup]
+  handed_over: [C2]
+  kpi_primary_verified: false

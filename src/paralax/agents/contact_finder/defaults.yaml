@@ -1,14 +1,14 @@
-# Contact Finder (Agent 7): defaults, playbook v1.0 (9 Nov 2026)
+# Contact Finder (Agent 7): defaults, playbook v1.1 (9 Nov 2026; owner decisions D1-D5)
 # Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
 # Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
 # Values marked "ours" are starting values, not researched numbers. Vendor figures are VENDOR CLAIMS as read on 9 Nov 2026.
 
-playbook_version: "1.0"
+playbook_version: "1.1"
 
 handover:                                    # CF-001 / CF-042 LOCKED [S1]
   only_verified: true                        # LOCKED
   statuses: [verified, risky, failed, unverified]
-  required: [channel, value_normalized, source, retrieved_at, verification, reason, verifier, verified_at, publicly_listed, made_public_by_subject, version]
+  required: [channel, value_normalized, source, collected_at, verification, reason, verifier, verified_at, publicly_listed, made_public_by_subject, version]
   verification_transfers_between_channels: false   # CF-002 LOCKED
 
 channel_plan:                                # CF-003
@@ -18,7 +18,11 @@ channel_plan:                                # CF-003
 
 sources:                                     # CF-006 LOCKED / CF-007 order
   email_order: [person_published, company_website, public_listing, vendor, pattern_guess]
-  forbidden: [leaked_or_breached_data, logged_in_linkedin_scraping, dmcc_business_directory, other_client_data, unprovenanced_files]
+  forbidden: [leaked_or_breached_data, bulk_linkedin_scraping, dmcc_business_directory, other_client_data, unprovenanced_files]
+  require_source_and_collected_at: true      # CF-044 LOCKED [S3 D3]; the target gate fails closed (target:contact_point_no_source)
+  prefer_business_details: true              # CF-015 [S3 D3]
+  personal_details_allowed: true             # CF-015 [S3 D3]; personal emails and mobiles, vendor-sourced included
+  whatsapp_tied_sources: [person_published, company_website, google_listing, linkedin, public_listing, vendor]   # CF-023 LOCKED [S3 D4]; only when about this person or company
   role_address_verified_only_for_company_contact: true   # CF-005 LOCKED [S3 A5]; list in domain/contacts.py ROLE_LOCAL_PARTS
 
 email:
@@ -47,7 +51,7 @@ email:
     "201-1000": [first.last, flast, first, firstlast]   # interpolated (ours)
     "1001+": [first.last, flast, first, firstlast]
   own_spelling_first: true                   # CF-014
-  free_mail_requires_self_publication: true  # CF-015 [S26 Art. 4(2)]
+  free_mail_only_if_no_work_address_verifies: true   # CF-015 [S3 D3] (v1.0 required self-publication)
   free_mail_domains: [gmail.com, googlemail.com, outlook.com, hotmail.com, live.com, yahoo.com, icloud.com, me.com, aol.com, proton.me, protonmail.com]
   disposable_blocklist: "github.com/disposable-email-domains/disposable-email-domains (match parent domains)"   # CF-016 LOCKED [S20]
   reverify_after_days: 30                    # CF-017 ours; vendor guarantees assume <= 72 h [S9][S12]
@@ -67,20 +71,22 @@ phone:
     - listed_on_company_site_or_listing
     - seen_for_two_or_more_people
     - type_in: [FIXED_LINE, TOLL_FREE, SHARED_COST]
-  voice_verified_requires_any: [person_published, whatsapp_name_match, person_confirmed]   # CF-028
+  voice_verified_requires_any: [person_published, whatsapp_full_name_match, person_confirmed]   # CF-028
   call_channel_available: false              # week 1
 
 whatsapp_lookup:                             # CF-022 to CF-027
   method: "unipile GET /api/v1/users/{digits}@s.whatsapp.net?account_id="   # [S33][S34]
   error_means: not_verified                  # LOCKED fail closed
   never_start_chat_to_test: true             # LOCKED
-  name_match:                                # CF-023 (mismatch never verified: LOCKED)
-    verified_if: "given name + (family or father name) match by canonical key, or full Arabic name match"
-    given_name_only: risky                   # unless source is the person's own publication
-    company_name_or_empty: not_verified
+  verification:                              # CF-023 LOCKED [S3 D4]; mirrors domain.contacts.whatsapp_verification
+    verified_if: "live on WhatsApp AND source in sources.whatsapp_tied_sources"
+    name_never_blocks: true                  # LOCKED [S3 D4]
+    confidence_full_name_match: 0.9          # given + (family or father name) by canonical key, or full Arabic name; value set in code
+    confidence_otherwise: 0.75               # given name only, different, company or empty name; still verified; value set in code
+    untied_source: risky                     # reason untied_source
   automated_face_matching: false             # CF-024 LOCKED
   store_profile_photo: false                 # CF-024 LOCKED [S34 temporary URL]
-  business_account_named_after_company: company_level   # CF-025 [S34][S46]
+  business_account_named_after_company: company_level_only_if_switchboard   # CF-025 [S34][S46][S3 D4]; CF-021 decides, not the name
   min_account_age_hours: 24                  # CF-026 [S37]
   min_gap_seconds: 20                        # CF-026 [S37: 10-20 s between messages]
   max_per_account_per_day: 50                # CF-026 ours
@@ -88,14 +94,22 @@ whatsapp_lookup:                             # CF-022 to CF-027
   publicly_listed_sources: [company_website, google_business_listing, marketplace_listing]   # CF-027 LOCKED [S3 B1]
 
 linkedin:                                    # CF-029 / CF-030
-  verified_requires: [current_position_at_target, activity_within_window]   # LOCKED [S1]
+  verified_requires: [current_position_at_target]   # LOCKED [S1][S3 D5]; mirrors domain.contacts.linkedin_verification
   active_days: 90                            # [S1]
   activity_signals: [post, repost, job_start]   # [S35]; no public last-active exists [S49][S50]
-  no_activity_signal: risky                  # reason activity_unknown
+  activity_unknown: verified                 # LOCKED [S3 D5]; recorded as activity: unknown
+  activity_known_older_than_window: risky    # reason inactive_over_90_days: newest dated post/repost > 90 days and no job start in window
   current_elsewhere: failed                  # + remap trigger to Agent 3
-  requires_campaign_switch: linkedin_automation   # LOCKED [S3 B2]
+  current_position_unreadable: unverified
+  requires_campaign_switch: linkedin_profile_reading   # LOCKED [S3 D1]; the adapter registry refuses readers when off
+  switch_off: unverified                     # reason switch_off; no LinkedIn profile reading at all
+  reader_order: [unipile, apify]             # LOCKED [S3 D1]; apify only when unipile can't get the profile
+  cap_reached: wait_next_day                 # a used-up cap is not a reason to use apify
   notify: false                              # LOCKED [S34]
-  max_profile_lookups_per_account_per_day: 50     # ours; Unipile recommends ~100 [S37]
+  healthy_accounts_only: true                # LOCKED
+  never_founder_personal_account: true       # LOCKED
+  stop_account_on_warning: true              # LOCKED
+  max_profile_lookups_per_account_per_day: 50     # ours; shared by Buyer Mapper, Person Profiler and Contact Finder; Unipile recommends ~100 [S37]
 
 bakeoff:                                     # CF-031 to CF-033
   tools_per_bakeoff: 2
@@ -118,13 +132,21 @@ credits:                                     # CF-034 / CF-035 / CF-037
   dedupe_before_reveal: true
 
 data:                                        # CF-038 to CF-041, CF-043 [S26][S27]
-  store_only: [channel, value_normalized, source, retrieved_at, verification, reason, verifier, verified_at, publicly_listed, made_public_by_subject, verifier_status_fields]
+  store_only: [channel, value_normalized, source, collected_at, verification, reason, confidence, activity, verifier, verified_at, publicly_listed, made_public_by_subject, verifier_status_fields]
   discard_vendor_extras: true                # LOCKED
   retention:                                 # CF-039 ours, pending legal review
     delete_unverified_after_days: 30
     delete_unused_after_days: 180
-  erasure: {delete_all_channels: true, keep_suppression_hash: sha256}   # CF-040 LOCKED
+  erasure: {delete_all_channels: true, immediate: true, how: "paralax erase (services/erasure.py)", keep_suppression_hash: salted_hmac_sha256}   # CF-040 LOCKED [S3 D3]
+  vendor_data_risk_accepted: true            # CF-043 [S3 D3]; made_public_by_subject is still recorded
   data_regimes: [uae_pdpl, difc, adgm]       # CF-041 [S26][S31][S32]
+
+dnc:                                         # CF-045 LOCKED [S3 D2], pending legal review
+  import_command: "paralax import-dnc --file <list> --source <name>"
+  suppression_reason: dnc_list
+  check_before: [whatsapp_lookup, handover]
+  suppressed_number: {lookup: false, store: false, handover: false}
+  other_channels_of_person: unaffected       # unless the person is suppressed too
 
 kpi:                                         # CF-042 [S1]
   primary_metric: "share of wave-1 people with >= 1 verified primary-channel detail"

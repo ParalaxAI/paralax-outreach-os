@@ -365,10 +365,13 @@ def dedupe(listings: Sequence[Listing], cfg: DedupeConfig) -> DedupeResult:
         moved = members.pop(gone)
         if keep != ra and keep != rb:  # pragma: no cover - union keeps one of the two roots
             raise AssertionError
+        # the kept record is the surviving group's earliest listing, chosen BEFORE the merge, so a listing
+        # never appears to merge into itself
+        kept_ref = listings[min(members[keep])].ref
         members[keep].extend(moved)
         merges.append(
             {
-                "kept": listings[min(members[keep])].ref,
+                "kept": kept_ref,
                 "merged": [listings[j].ref for j in sorted(moved)],
                 "pair": [listings[a].ref, listings[b].ref],
                 "rule": rule,

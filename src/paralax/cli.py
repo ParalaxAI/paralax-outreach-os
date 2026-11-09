@@ -124,6 +124,17 @@ def build_parser() -> argparse.ArgumentParser:
     sr.add_argument("--text", required=True)
     sr.add_argument("--auto", action="store_true", help="mark as an out-of-office auto-reply")
     sr.set_defaults(func=_cmd_seed_reply)
+    er = sub.add_parser("erase", help="erase a person's data on request and suppress them on every channel")
+    er.add_argument("--email")
+    er.add_argument("--phone")
+    er.add_argument("--linkedin")
+    er.add_argument("--person", help="person id")
+    er.add_argument("--by", default="admin", help="who requested/processed it")
+    er.set_defaults(func=_cmd_erase)
+    dn = sub.add_parser("import-dnc", help="import a do-not-call list (CSV/TXT) into the suppression list")
+    dn.add_argument("--file", required=True)
+    dn.add_argument("--source", required=True, help='e.g. "TDRA DNCR extract 2026-11"')
+    dn.set_defaults(func=_cmd_import_dnc)
     sc = sub.add_parser("safety-check", help="automated part of the half-day safety check before real sends")
     sc.add_argument("--no-tests", action="store_true", help="skip running the guardrail suite")
     sc.set_defaults(func=_cmd_safety_check)
@@ -185,6 +196,40 @@ def _cmd_seed_reply(args: argparse.Namespace) -> int:
             auto_reply=args.auto,
         )
     print(f"Reply written to {path}. The next inbox poll picks it up.")
+    return 0
+
+
+def _cmd_erase(args: argparse.Namespace) -> int:
+    from paralax.db.session import session_scope
+    from paralax.services.erasure import erase
+
+    if not (args.email or args.phone or args.linkedin or args.person):
+        print("Give --email, --phone, --linkedin or --person.")
+        return 2
+    with session_scope() as s:
+        res = erase(
+            s,
+            email=args.email,
+            phone=args.phone,
+            linkedin=args.linkedin,
+            person_id=args.person,
+            requested_by=args.by,
+        )
+    print(
+        f"Erased: {len(res.people)} person(s), {res.contact_points} contact(s), {res.messages} message(s); "
+        f"{res.leads_to_dnc} lead(s) moved to Do-not-contact; suppressed on every channel. "
+        f"Request id {res.request_id}."
+    )
+    return 0
+
+
+def _cmd_import_dnc(args: argparse.Namespace) -> int:
+    from paralax.db.session import session_scope
+    from paralax.services.dnc_import import import_dnc_file
+
+    with session_scope() as s:
+        res = import_dnc_file(s, args.file, source=args.source, created_by="cli")
+    print(f"Read {res.read} numbers: {res.suppressed} suppressed on every channel, {res.invalid} invalid.")
     return 0
 
 

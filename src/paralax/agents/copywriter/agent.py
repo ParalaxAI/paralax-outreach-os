@@ -187,7 +187,13 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
 
     card = dict(person.card or {})
     first = str(card.get("first_name") or (person.full_name or "").split(" ")[0]).strip()
+    # Sender and signature come from the approved brief first (owner note 2026-11-09), never a placeholder.
     sender = dict(inp.get("sender") or {})
+    if brief is not None and (brief.sender_name or "").strip():
+        sender["name"] = brief.sender_name.strip()
+        sender["company"] = (brief.sender_company or "").strip() or sender.get("company") or "Paralax"
+    if brief is not None and (brief.sender_signature or "").strip():
+        sender["signature"] = brief.sender_signature.strip()
     if not sender.get("name") and campaign.owner_user_id:
         owner = s.get(User, campaign.owner_user_id)
         if owner is not None and (owner.name or "").strip():
@@ -208,7 +214,11 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
         "batch_id": inp.get("batch_id"),
         "variant_id": inp.get("variant_id"),
         "is_first_touch": inp.get("is_first_touch", (inp.get("step") or "jab1") == "jab1"),
-        "sender": {"name": sender.get("name") or "", "company": sender.get("company") or "Paralax"},
+        "sender": {
+            "name": sender.get("name") or "",
+            "company": sender.get("company") or "Paralax",
+            "signature": sender.get("signature") or "",
+        },
         "company": {
             "id": company.id,
             "name": company.name,

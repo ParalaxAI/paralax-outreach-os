@@ -81,7 +81,12 @@ def test_dry_run_maps_dedupes_enriches_and_persists_idempotently(session, clock,
     assert out["brief"]["accepted"] is True and out["chosen_first"] == "used_car_dealers"
     assert [i["id"] for i in out["industries"] if i["status"] == "mapped"] == ["used_car_dealers"]
     assert {q["language"] for q in out["queries"]} == {"en", "ar"}
-    assert res["would_apply"]["proposed_decisions"][0]["default_key"] == "industries.adjacent"
+    adj = res["would_apply"]["proposed_decisions"][0]
+    assert adj["default_key"] == "industries.adjacent"
+    # the brief's own industry is not in the list, and the reasoning says which rank it took
+    chosen_rank = next(i["rank"] for i in out["industries"] if i["id"] == "used_car_dealers")
+    assert chosen_rank not in {x["rank"] for x in adj["proposed_value"]}
+    assert f"Rank {chosen_rank}," in adj["reasoning"] and "brief's own industry" in adj["reasoning"]
     assert out["cost"]["projected_cost_usd"] == 0.0  # the fake Places adapter is not billed
 
     rejected = {(r["fixture_id"].split("#")[0], r["reason"]) for r in out["rejected"]}
@@ -129,7 +134,11 @@ def test_dry_run_maps_dedupes_enriches_and_persists_idempotently(session, clock,
     assert cp.verification == "verified" and cp.verifier == "fake" and cp.verified_at is not None
     company = session.get(Company, first["company_ids"][0])
     assert company.normalized_domain and company.external_ids["google_place_ids"]
-    assert session.scalars(select(Event).where(Event.type == "market_mapper.merged")).all()
+    merged = session.scalars(select(Event).where(Event.type == "market_mapper.merged")).all()
+    assert merged
+    # one summary event per company, never a listing "merged into itself", never repeated per search hit
+    assert len({e.entity_id for e in merged}) == len(merged)
+    assert all(e.payload["kept"] not in e.payload["merged"] for e in merged)
 
     second = persist(session, out, campaign_id=camp.id, clock=clock)
     assert _counts(session) == counts

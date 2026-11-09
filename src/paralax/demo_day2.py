@@ -704,29 +704,92 @@ def judge_signals(*, system: str, user: str, schema: Any) -> dict[str, Any]:
     return {"items": items}
 
 
+def _measured_what(text: str) -> str:
+    """What the headline finding measured, in words, WITHOUT its result (CW jab-1 rule: tease, don't tell)."""
+    low = text.lower()
+    if "complain" in low or "slow or no response" in low:
+        return "how many of their Google reviews mention slow or missing replies"
+    if "last 3 months" in low or "recent" in low:
+        return "how often the owner has answered Google reviews lately"
+    if "1-2 star" in low:
+        return "whether the owner answers the unhappy 1 and 2 star reviews"
+    if "replied publicly" in low:
+        return "how often the owner replies to Google reviews"
+    return "how quickly buyers get an answer"
+
+
+_SITE_CHECKS = (
+    ("live-chat widget", "live chat"),
+    ("whatsapp click-to-chat", "a WhatsApp button"),
+    ("contact form", "a contact form"),
+    ("online booking", "online booking"),
+)
+
+
+def _site_observation(facts: list[dict[str, Any]], company: str) -> tuple[str, str] | None:
+    """One NON-numeric, company-specific observation from our own website check, with its fact id."""
+    have: list[tuple[str, str]] = []
+    missing: list[tuple[str, str]] = []
+    for f in facts:
+        low = str(f.get("text") or "").lower()
+        if not low.startswith("our check of"):
+            continue
+        for key, label in _SITE_CHECKS:
+            if key in low:
+                (missing if "did not find" in low else have).append((label, str(f["id"])))
+    poss = f"{company}'" if company.endswith("s") else f"{company}'s"
+    if have and missing:
+        (h, hid), (m, _) = have[0], missing[0]
+        return f"On {poss} website, buyers find {h} but no {m}.", hid
+    if have:
+        h, hid = have[0]
+        return f"On {poss} website, buyers can reach you through {h}.", hid
+    if missing:
+        m, mid = missing[0]
+        return f"We couldn't find {m} on {poss} website.", mid
+    return None
+
+
+_QUESTIONS = (
+    "Could you pass this to whoever looks after online enquiries, in case they'd like to see where {c} "
+    "stands?",
+    "Would it help if I sent the person who handles enquiries a one-page view of where {c} sits?",
+    "Who at {c} would want to see how the showroom compares?",
+)
+
+
 def first_touch(*, system: str, user: str, schema: Any) -> dict[str, Any]:
-    """Email jab 1 to a company inbox (CW-008): greet the team, one sourced fact, no number we cannot trace,
-    no link, ask for a forward. The fact is the report's headline finding (the review research)."""
+    """Email jab 1 to a company inbox (CW-008), written from THIS company's findings: what we measured for
+    them (their headline finding, without its result, per the jab-1 curiosity-gap rule), among how many
+    peers, and one non-numeric observation from our check of their own website. No link; one question."""
     p = json.loads(user)
     company = p["company"]["name"]
-    sender = (p.get("sender") or {}).get("name") or "Ronit"
-    fact_id = p.get("headline_fact_id") or p.get("proof_fact_id")
-    if not fact_id and p.get("facts"):
-        fact_id = p["facts"][0]["id"]
-    claim = (
-        "We read the public Google reviews of UAE used-car dealers and checked how often each owner "
-        f"replies, {company} included."
+    sender = (p.get("sender") or {}).get("name") or DEMO_SENDER_NAME
+    signature = (p.get("sender") or {}).get("signature") or f"{sender}, Paralax"
+    facts = list(p.get("facts") or [])
+    by_id = {str(f.get("id")): f for f in facts}
+    fact_id = p.get("headline_fact_id") or p.get("proof_fact_id") or (facts[0]["id"] if facts else None)
+    headline = by_id.get(str(fact_id), {})
+    peers = next((f for f in facts if f.get("kind") == "peer_count"), None)
+    among = (
+        f"{int(peers['value'])} UAE used-car dealers"
+        if peers and peers.get("value")
+        else "UAE used-car dealers"
     )
-    body = (
-        f"Hello {company} team,\n\nThis is {sender} from Paralax. {claim}\n\n"
-        "Could you pass this to whoever looks after online enquiries, in case they'd like to see where "
-        f"the showroom stands?\n\n{sender}, Paralax"
-    )
+    claim = f"We compared {among} on {_measured_what(str(headline.get('text') or ''))}, {company} included."
+    claims = [{"claim_text": claim, "about": "prospect", "fact_id": fact_id}]
+    obs = _site_observation(facts, company)
+    para = claim
+    if obs is not None:
+        para = f"{claim} {obs[0]}"
+        claims.append({"claim_text": obs[0], "about": "prospect", "fact_id": obs[1]})
+    question = _QUESTIONS[sum(map(ord, company)) % len(_QUESTIONS)].format(c=company)
+    body = f"Hello {company} team,\n\nThis is {sender} from Paralax. {para}\n\n{question}\n\n{signature}"
     return {
-        "subject": f"{company} and other UAE dealers",
+        "subject": f"{company} vs other UAE dealers",
         "body": body,
         "language": "en",
-        "claims": [{"claim_text": claim, "about": "prospect", "fact_id": fact_id}],
+        "claims": claims,
         "rule_ids": ["CW-008", "CW-011"],
         "hook_used": None,
         "angle": "rank",
@@ -806,6 +869,11 @@ def seed_account(session: Session, *, address: str = SEED_ADDRESS) -> Any:
     return account
 
 
+# The brief says who writes (owner note 2026-11-09); the seed account's display name matches.
+DEMO_SENDER_NAME = "Ali"
+DEMO_SIGNATURE = "Ali\nParalax | UAE customer-response research"
+
+
 def submit_and_approve_brief(session: Session, *, name: str, geography: str, admin: Any, clock: Clock) -> Any:
     """Create a campaign, submit the dealers brief (allow-listed offer numbers) and approve it."""
     from sqlalchemy import select
@@ -824,6 +892,9 @@ def submit_and_approve_brief(session: Session, *, name: str, geography: str, adm
         goal_metric="meetings",
         goal_date=GOAL_DATE,
         limits={"channels_allowed": ["email"], "languages": ["en", "ar"], "do_not_target": []},
+        sender_name=DEMO_SENDER_NAME,
+        sender_company="Paralax",
+        sender_signature=DEMO_SIGNATURE,
         user_id=admin.id,
         clock=clock,
     )

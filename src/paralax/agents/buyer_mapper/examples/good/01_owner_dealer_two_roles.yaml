@@ -4,8 +4,8 @@ summary: Owner-led dealer. The owner signs and also runs sales; the sales manage
 input:
   company: {id: co-duneline, name: "Dune Line Motors", website: "https://duneline.example", emirate: Sharjah, priority: 1, function: sales}
   observations:
-    - {id: P1, name: "Feras Haddad", title: "Owner & General Manager", sources: [{type: company_website, url: "https://duneline.example/about"}, {type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-feras", company_link: true, current: true}]}
-    - {id: P2, name: "Nebras Haddad", title: "Sales Manager", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-nebras", company_link: true, current: true}]}
+    - {id: P1, name: "Feras Haddad", title: "Owner & General Manager", sources: [{type: company_website, url: "https://duneline.example/about"}, {type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-feras", company_link: true, current: true}]}
+    - {id: P2, name: "Nebras Haddad", title: "Sales Manager", sources: [{type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-nebras", company_link: true, current: true}]}
     - {id: P3, name: "Sameer K.", title: "Sales Executive", sources: [{type: marketplace_profile, url: "https://www.dubicars.com/dealers/duneline-fixture"}]}
 output:
   people:

@@ -120,6 +120,8 @@ def test_approval_tabs_render_generic_snapshot(member_client, factory) -> None:
         )
         s.commit()
     page = member_client.get("/approvals?kind=decision").text
-    assert "proposed value" in page and "wave2_delay_days" in page and "hot lead" in page
+    # readable: the key in plain words, the proposed value and the reasoning; the raw key stays in <details>
+    assert "Days to wait before contacting the second wave" in page and "Proposed" in page
+    assert "hot lead" in page and "wave2_delay_days" in page
     for kind in ("brief", "target_list", "message_sample", "escalation", "bogus"):
         assert member_client.get(f"/approvals?kind={kind}").status_code == 200

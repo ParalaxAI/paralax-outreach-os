@@ -12,11 +12,11 @@ input:
       title: "Owner & General Manager"
       sources:
         - {sid: s1, type: company_website, url: "https://duneline.example/about", observed_at: "2026-11-09T08:00:00Z"}
-        - {sid: s2, type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-feras", company_link: true, current: true, observed_at: "2026-11-09T08:02:00Z"}
+        - {sid: s2, type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-feras", company_link: true, current: true, observed_at: "2026-11-09T08:02:00Z"}
     - id: P2
       name: "Nebras Haddad"
       title: "Sales Manager"
-      sources: [{sid: s3, type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-nebras", company_link: true, current: true, observed_at: "2026-11-09T08:04:00Z"}]
+      sources: [{sid: s3, type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-nebras", company_link: true, current: true, observed_at: "2026-11-09T08:04:00Z"}]
     - id: P3
       name: "Sameer K."
       title: "Sales Executive"

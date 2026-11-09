@@ -1,0 +1,15 @@
+id: cf-good-12
+industry: used_car_dealers
+summary: LinkedIn shows a current position at the dealer but no dated posts. Activity is unknown, so the profile is verified.
+input:
+  campaign: {options: {linkedin_profile_reading: true}}
+  person: {id: p-mohd, full_name: "Muhammad Al-Sayed", wave: 1, primary_channel: linkedin}
+  candidates:
+    - {id: C1, channel: linkedin, value: "https://www.linkedin.com/in/fixture-mohamed", source: {type: company_website, url: "https://saharacars.example/team"}, collected_at: "2026-11-09T09:00:00Z", li_profile: {via: unipile, current_positions: [{company: "Sahara Cars", company_id_match: true}], posts: []}, lookup: {notify: false}}
+output:
+  contact_points: [{id: C1, verification: verified, activity: unknown, verifier: unipile_li}]
+  handed_over: [C1]
+why: [CF-029, CF-030]
+explanation: >
+  Owner decision D5: LinkedIn shows no public last-active date, so missing activity is unknown, not failed. The current-company
+  match by company id is still required, and it holds. In v1.0 this case was bad example 08 (activity_unknown); v1.1 reverses it.

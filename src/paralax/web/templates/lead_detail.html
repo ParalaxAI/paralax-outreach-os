@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import status_tag, value %}
+{% from "timeline_line.html" import timeline_line %}
 {% block title %}Lead{% endblock %}
 {% block content %}
 <p class="crumbs"><a href="/leads">Leads</a> /{% if campaign %} <a href="/campaigns/{{ campaign.id }}" dir="auto">{{ campaign.name }}</a>{% endif %}</p>
@@ -58,14 +59,7 @@
   <h2>Timeline</h2>
   {% if timeline %}
   <ol class="timeline">
-    {% for t in timeline %}
-    <li class="tl-item">
-      <span class="tl-time">{{ fmt_time(t.at, tz) }}</span>
-      <span class="tl-type">{{ t.type }}</span>
-      <span class="muted">{{ t.entity_type }} · {{ t.actor_type }}{% if t.actor_id %}:{{ t.actor_id[:24] }}{% endif %}</span>
-      {% if t.summary %}<div class="tl-summary" dir="auto">{{ t.summary }}</div>{% endif %}
-    </li>
-    {% endfor %}
+    {% for line in timeline %}{{ timeline_line(line, tz) }}{% endfor %}
   </ol>
   {% else %}<p class="muted">No events yet.</p>{% endif %}
 </section>

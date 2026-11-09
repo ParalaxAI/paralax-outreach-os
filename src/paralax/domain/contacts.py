@@ -61,3 +61,61 @@ def contact_verification(
     if status == "catch_all":
         return "verified" if accept_catch_all else "risky"
     return "risky"
+
+
+# ------------------------------------------------------------------- WhatsApp and LinkedIn (decisions D4, D5)
+
+# Sources tied to the person or their company (decision D4).
+# An unsourced or unrelated number is never verified.
+TIED_SOURCES = frozenset(
+    {
+        "company_website",
+        "website",
+        "person_published",  # the person's own publication (email signature, bio, card)
+        "company_published",
+        "google_listing",
+        "google_maps",
+        "linkedin",
+        "contact_vendor",
+        "vendor",
+        "listing_site",
+        "marketplace",
+    }
+)
+
+
+def whatsapp_verification(
+    *, live_on_whatsapp: bool | None, source_kind: str, name_matches: bool | None = None
+) -> tuple[str, float]:
+    """(verification, confidence) for a WhatsApp number.
+
+    Verified = a live WhatsApp account AND a source tied to that person or company. The WhatsApp profile name
+    only adjusts confidence: a match raises it; a different or missing name NEVER blocks (people use
+    nicknames, business names or no name).
+    """
+    if live_on_whatsapp is None:
+        return "unverified", 0.0
+    if not live_on_whatsapp:
+        return "failed", 0.0
+    if (source_kind or "").lower() not in TIED_SOURCES:
+        return "risky", 0.3
+    return "verified", 0.9 if name_matches else 0.75
+
+
+def linkedin_verification(
+    *, company_matches: bool | None, last_active_days: int | None, max_inactive_days: int = 90
+) -> tuple[str, str]:
+    """(verification, activity) for a LinkedIn profile.
+
+    The current-company match is required. Activity that can't be checked is "unknown", which does NOT fail
+    the profile (decision D5); activity known to be older than the limit makes it "risky".
+    """
+    if company_matches is None:
+        return "unverified", "unknown"
+    if not company_matches:
+        return "failed", "unknown" if last_active_days is None else "known"
+    if last_active_days is None:
+        return "verified", "unknown"
+    if last_active_days > max_inactive_days:
+        return "risky", "inactive"
+    return "verified", "active"

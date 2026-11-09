@@ -7,7 +7,7 @@ input:
   campaign: {industry: used_car_dealers, offer_type: speed_to_lead, function: sales}
   company: {id: co-sahara, name: "Sahara Cars", website: "https://saharacars.example", emirate: Ajman, priority: 2}
   observations:
-    - {id: P1, name: "Mohamed El Sayed", title: "Owner", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-mohamed", company_link: true, current: true}]}
+    - {id: P1, name: "Mohamed El Sayed", title: "Owner", sources: [{type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-mohamed", company_link: true, current: true}]}
     - {id: P2, name: "Muhammad Al-Sayed", name_ar: "محمد السيد", title: "المالك", sources: [{type: company_website, url: "https://saharacars.example/ar/about"}]}
 expect:
   merged: [[P1, P2]]

@@ -29,7 +29,8 @@
   <dt>Goal</dt><dd dir="auto">{% if b.goal_number is not none %}{{ '%g' % b.goal_number }}{% else %}?{% endif %} {{ b.goal_metric or '' }} by {{ b.goal_date or '?' }}</dd>
   {% set l = b.limits or {} %}
   <dt>Budget</dt><dd>{{ l.budget if l.budget is not none else '—' }}</dd>
-  <dt>Channels</dt><dd>{{ (l.channels or []) | join(', ') or 'none' }}</dd>
+  {# the brief stores channels_allowed (the send gate reads the same key); "channels" is never stored #}
+  <dt>Channels allowed</dt><dd>{{ (l.channels_allowed or []) | join(', ') or 'none (every send is blocked)' }}</dd>
   <dt>Languages</dt><dd>{{ (l.languages or []) | join(', ') or '—' }}</dd>
   <dt>Do not target</dt><dd>{% if l.do_not_target %}<ul class="plain">{% for x in l.do_not_target %}<li dir="auto">{{ x }}</li>{% endfor %}</ul>{% else %}none{% endif %}</dd>
 </dl>

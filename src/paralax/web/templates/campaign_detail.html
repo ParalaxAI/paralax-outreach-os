@@ -6,6 +6,7 @@
 <p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>
 <h1 dir="auto">{{ campaign.name }} {{ status_tag(campaign.status) }}</h1>
 <p class="muted">Countries {{ (campaign.target_countries or []) | join(', ') }} · times shown in {{ tz }} ({{ tz_label(tz) }}) · <a href="/leads?campaign_id={{ campaign.id }}">Leads</a></p>
+<p class="links-row"><a href="/campaigns/{{ campaign.id }}/research">Research: companies, findings, reports</a> · <a href="/campaigns/{{ campaign.id }}/pipeline">Pipeline counts</a></p>
 
 {% if brief %}
 <section class="card">
@@ -52,6 +53,16 @@
       <label class="grow">Offer price hint <input type="text" name="offer_price_hint" maxlength="200" dir="auto" value="{{ b.offer_price_hint if b else '' }}"></label>
       <label class="grow">Geography <input type="text" name="geography" maxlength="200" dir="auto" placeholder="UAE" value="{{ b.geography if b else '' }}"></label>
     </div>
+    <fieldset>
+      <legend>Sender: who the messages come from</legend>
+      <div class="row">
+        <label class="grow">Sender name <input type="text" name="sender_name" maxlength="120" dir="auto" placeholder="Ali" value="{{ b.sender_name if b else '' }}"></label>
+        <label class="grow">Company <input type="text" name="sender_company" maxlength="120" dir="auto" value="{{ b.sender_company if b else 'Paralax' }}"></label>
+      </div>
+      <label>Signature (plain text, no links)
+        <textarea name="sender_signature" rows="2" dir="auto" placeholder="Ali Khan&#10;Partner, Paralax">{{ b.sender_signature if b else '' }}</textarea>
+      </label>
+    </fieldset>
     <fieldset>
       <legend>Goal: a number with a date</legend>
       <div class="row">

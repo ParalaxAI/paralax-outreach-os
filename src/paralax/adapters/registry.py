@@ -156,7 +156,23 @@ def candidates(
 REVIEW_SCRAPERS = frozenset({"apify", "outscraper"})
 
 
+# LinkedIn profile readers (Day 4: "unipile" lookups first, "apify" scrapers as fallback) obey decision D1.
+LINKEDIN_PROFILE_CAPABILITY = "linkedin_profile"
+
+
 def _owner_switch_blocks(capability: str, name: str, *, campaign_id: str | None, session: Any) -> str | None:
+    if capability == LINKEDIN_PROFILE_CAPABILITY:
+        if not campaign_id:
+            return None
+        if session is None:
+            return "linkedin_profile_reading switch can't be checked without a session (fail closed)"
+        from paralax.db.models import Campaign
+        from paralax.services.campaign_options import option
+
+        campaign = session.get(Campaign, campaign_id)
+        if campaign is None or not option(campaign, "linkedin_profile_reading"):
+            return "linkedin_profile_reading is off for this campaign"
+        return None
     if capability != "reviews" or name not in REVIEW_SCRAPERS or not campaign_id:
         return None
     if session is None:

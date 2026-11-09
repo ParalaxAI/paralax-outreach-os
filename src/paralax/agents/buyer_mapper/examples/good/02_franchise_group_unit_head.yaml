@@ -6,7 +6,7 @@ input:
   observations:
     - {id: P1, name: "Daniel Ortiz", title: "Managing Director, AutoNova Pre-Owned", sources: [{sid: S-a, type: company_press_release, url: "https://autonova.example/news/new-site"}, {sid: S-b, type: independent_press, url: "https://press.example/autonova-site", copy_of: S-a}]}
     - {id: P2, name: "Khalifa Al Noorani", title: "Chairman, AutoNova Group", sources: [{type: company_website, url: "https://autonovagroup.example/leadership"}]}
-    - {id: P3, name: "Priya Nair", title: "Head of Used Car Sales", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-priya"}]}
+    - {id: P3, name: "Priya Nair", title: "Head of Used Car Sales", sources: [{type: linkedin_profile, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-priya"}]}
     - {id: P4, name: "Ali Raza", title: "Contact Centre Manager, Pre-Owned", sources: [{type: company_website, url: "https://autonova.example/team"}]}
 output:
   people:

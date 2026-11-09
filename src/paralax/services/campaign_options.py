@@ -10,6 +10,7 @@ Switches (on = owner default / off):
 - linkedin_automation: automated invites and messages via Unipile / every LinkedIn send blocked
 - review_scraping: scrapers allowed after the official Places API / official API only
 - arabic_auto_send: Arabic messages send automatically / Arabic messages blocked (a human sends)
+- linkedin_profile_reading: Unipile lookups (then Apify fallback) / no LinkedIn profile reading (decision D1)
 """
 
 from __future__ import annotations
@@ -26,12 +27,14 @@ DEFAULT_OPTIONS: dict[str, bool] = {
     "linkedin_automation": True,
     "review_scraping": True,
     "arabic_auto_send": True,
+    "linkedin_profile_reading": True,
 }
 LABELS: dict[str, str] = {
     "whatsapp_cold_first_touch": "Cold WhatsApp first touch (any verified number, not only listed ones)",
     "linkedin_automation": "Automated LinkedIn invitations and messages (Unipile)",
     "review_scraping": "Review scraping (Apify/Outscraper) when the Places API's 5 reviews aren't enough",
     "arabic_auto_send": "Copywriter writes and sends Arabic messages automatically",
+    "linkedin_profile_reading": "Read LinkedIn profiles (Unipile lookups first, Apify only as fallback)",
 }
 POLICY_PREFIX = "campaign."
 

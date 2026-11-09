@@ -1,9 +1,9 @@
-# Person Profiler (Agent 8): defaults, playbook v1.0 (9 Nov 2026)
+# Person Profiler (Agent 8): defaults, playbook v1.1 (9 Nov 2026; owner decision D1)
 # Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
 # Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
 # Values marked "Paralax starting value" are our own choices, not research numbers; the Analyst recalibrates them.
 
-playbook_version: "1.0"
+playbook_version: "1.1"
 card_version: "pp-1.0"
 
 kpi:                                        # [S1] §8
@@ -15,13 +15,25 @@ kpi:                                        # [S1] §8
 
 sources:                                    # PP-001 / PP-003 LOCKED (lists may only grow by an approved proposal)
   public_only: true                         # LOCKED
-  via_sender_accounts: false                # PP-002 LOCKED [S1][S22][S5]
   allowed_types: [professional_profile_public, own_professional_post, own_public_comment, company_website, group_website,
                   press_trade_media, event_speaker_page, award_list, podcast_or_talk, job_board, company_social_page, official_register]
   refused_types: [personal_social_account, family_member_account, whatsapp_profile_or_status, people_search_or_broker,
                   location_data, leaked_or_breached_data, private_group, home_address]
-  linkedin_reader: logged_out_public_only   # PP-002; platform-terms risk, conflict K1
   languages_searched_by_country: {AE: [en, ar]}   # PP-032
+
+linkedin_profile_reading:                   # PP-002 LOCKED [S3 D1]; conflict K1 resolved by D1; mirrors adapters/registry.py (linkedin_profile)
+  campaign_switch: linkedin_profile_reading # LOCKED; owner switch, default on; agents never read or change it
+  when_off: public_web_only                 # LOCKED; no Unipile, no Apify, no linkedin.com fetch
+  reader_order: [unipile, apify]            # LOCKED; apify only when unipile can't get the profile
+  logged_out_page_reads: false              # LOCKED; no third reader (v1.0 used a logged-out reader)
+  cap_reached: wait_next_day                # a used-up cap is not a reason to use apify
+  unipile:
+    notify: false                           # LOCKED
+    one_profile_at_a_time: true             # LOCKED; no bulk pulls, searches or exports
+    healthy_accounts_only: true             # LOCKED
+    never_founder_personal_account: true    # LOCKED
+    stop_account_on_warning: true           # LOCKED; and tell the Channel Operator
+    max_profile_lookups_per_account_per_day: 50   # Paralax starting value; shared with Buyer Mapper and Contact Finder; CO-057 caps all retrievals at 100 [S5]
 
 pacing:                                     # PP-004 LOCKED (values are defaults)
   read_only: true

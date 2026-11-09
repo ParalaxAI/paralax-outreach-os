@@ -1,9 +1,9 @@
-# Buyer Mapper (Agent 3): defaults, playbook v1.0 (9 Nov 2026)
+# Buyer Mapper (Agent 3): defaults, playbook v1.1 (9 Nov 2026; owner decision D1)
 # Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
 # Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
 # Points, thresholds, windows and word lists are OUR STARTING VALUES unless a source is named: recalibrate from results (BM-031).
 
-playbook_version: "1.0"
+playbook_version: "1.1"
 
 scope:                                       # BM-001 [S1]
   priorities_mapped: [1, 2]
@@ -82,7 +82,7 @@ sources:                                     # BM-016 LOCKED (allowed list) / BM
     - official_register                      # only when the register actually showed the name [S28]-[S32]
     - company_website                        # team / about / leadership pages, own press
     - company_press_release
-    - linkedin_public_page                   # logged out, one page at a time [S34][S35]
+    - linkedin_profile                       # only via linkedin_profile_reading below (BM-016) [S3 D1]
     - independent_press
     - marketplace_profile                    # dealer pages, broker listings, clinic listings
     - google_review_reply_signed             # [S33]
@@ -90,19 +90,34 @@ sources:                                     # BM-016 LOCKED (allowed list) / BM
     - dmcc_business_directory                # terms forbid marketing use [S30]
     - leaked_or_breached_data
     - bought_profile_dumps
-    - logged_in_scraping
-    - sender_account_lookups                 # BM-015
+    - bulk_scraping_through_any_account      # BM-015 / BM-016
+    - linkedin_search_or_export_via_accounts # BM-015
+    - direct_linkedin_page_fetch             # BM-016 v1.1: no third reader, logged out or not
     - front_line_ask_without_approval        # BM-020
   press_current_max_months: 24               # BM-022 ours
 
+linkedin_profile_reading:                    # BM-016 LOCKED [S3 D1]; mirrors adapters/registry.py (linkedin_profile)
+  campaign_switch: linkedin_profile_reading  # LOCKED; owner switch, default on; agents never read or change it
+  when_off: public_web_only                  # LOCKED; no Unipile, no Apify, no linkedin.com fetch
+  reader_order: [unipile, apify]             # LOCKED; apify only when unipile can't get the profile
+  cap_reached: wait_next_day                 # a used-up cap is not a reason to use apify
+  keep_fields: [full_name, title, company, position_dates, profile_url]
+  unipile:
+    notify: false                            # LOCKED
+    one_profile_at_a_time: true              # LOCKED; no bulk pulls, searches or exports
+    healthy_accounts_only: true              # LOCKED
+    never_founder_personal_account: true     # LOCKED
+    stop_account_on_warning: true            # LOCKED
+    max_profile_lookups_per_account_per_day: 50   # ours; shared by Buyer Mapper, Person Profiler and Contact Finder (CF-030)
+
 pacing:                                      # BM-015 LOCKED (values are defaults)
   read_only: true                            # LOCKED
-  no_login: true                             # LOCKED
+  no_login_except_d1_profile_lookups: true   # LOCKED; LinkedIn reads only under linkedin_profile_reading
   no_connection_requests: true               # LOCKED [S1]
   no_exports: true                           # LOCKED [S1]
   no_profile_view_notifications: true        # LOCKED
   max_requests_per_domain_per_minute: 2      # same as Market Mapper / Qualifier
-  max_linkedin_public_pages_per_hour: 20     # ours, human pace
+  max_linkedin_profile_reads_per_hour: 20    # ours, human pace (all readers together)
   languages: [en, ar]                        # BM-019
 
 names:                                       # BM-024 / BM-025 / BM-026 / BM-027
@@ -143,8 +158,8 @@ confidence:                                  # BM-028 ours, modelled on Fellegi-
   points:
     company_website_or_own_press: 4
     official_register: 4
-    linkedin_public_linked_to_company_page: 3
-    linkedin_public_name_only: 1
+    linkedin_profile_linked_to_company_page: 3
+    linkedin_profile_name_only: 1
     independent_press_within_24m: 2
     marketplace_profile: 2
     google_signed_reply: 2

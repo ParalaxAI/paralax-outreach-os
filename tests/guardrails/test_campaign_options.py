@@ -27,6 +27,7 @@ def test_owner_defaults_are_all_on() -> None:
         "linkedin_automation": True,
         "review_scraping": True,
         "arabic_auto_send": True,
+        "linkedin_profile_reading": True,
     }
     assert campaign_options(None) == DEFAULT_OPTIONS
 
@@ -82,3 +83,28 @@ def test_review_scraping_off_refuses_scrapers(em, session) -> None:
             get_adapter("reviews", impl, campaign_id=em.campaign.id, session=session)
     # The fake (stand-in for the official API path) is unaffected.
     assert get_adapter("reviews", "fake", campaign_id=em.campaign.id, session=session) is not None
+
+
+def test_linkedin_profile_reading_off_refuses_profile_readers(em, session) -> None:
+    from paralax.adapters.registry import _owner_switch_blocks
+
+    session.flush()
+    assert (
+        _owner_switch_blocks("linkedin_profile", "unipile", campaign_id=em.campaign.id, session=session)
+        is None
+    )
+    em.campaign.options = {"linkedin_profile_reading": False}
+    session.flush()
+    for impl in ("unipile", "apify"):
+        reason = _owner_switch_blocks("linkedin_profile", impl, campaign_id=em.campaign.id, session=session)
+        assert reason == "linkedin_profile_reading is off for this campaign"
+    assert _owner_switch_blocks(
+        "linkedin_profile", "unipile", campaign_id=em.campaign.id, session=None
+    )  # fail closed
+
+
+def test_contact_without_source_is_never_used(em) -> None:
+    em.cp.source = ""
+    report = em.run()
+    assert not report.allowed
+    assert any(b.reason == "target:contact_point_no_source" for b in report.blocks)

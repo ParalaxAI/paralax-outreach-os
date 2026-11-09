@@ -8,8 +8,8 @@ input:
   company: {id: co-pearlsmile, name: "Pearl Smile Dental", website: "https://pearlsmile.example", emirate: Dubai, priority: 2}
   observations:
     - {id: P1, name: "Dr Leila Haddad", title: "Founder & Lead Dentist", sources: [{type: company_website, url: "https://pearlsmile.example/team"}]}
-    - {id: P2, name: "Rania Saleh", title: "Clinic Manager", sources: [{type: company_website, url: "https://pearlsmile.example/team"}, {type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-rania"}]}
-    - {id: P3, name: "Joy Santos", title: "Front Desk Supervisor", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-joy"}]}
+    - {id: P2, name: "Rania Saleh", title: "Clinic Manager", sources: [{type: company_website, url: "https://pearlsmile.example/team"}, {type: linkedin_profile, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-rania"}]}
+    - {id: P3, name: "Joy Santos", title: "Front Desk Supervisor", sources: [{type: linkedin_profile, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-joy"}]}
     - {id: P4, name: "Dr Omar Fathi", title: "Medical Director", sources: [{type: company_website, url: "https://pearlsmile.example/team"}]}
     - {id: P5, name: "Ana Cruz", title: "Receptionist", sources: [{type: company_website, url: "https://pearlsmile.example/team"}]}
 expect:

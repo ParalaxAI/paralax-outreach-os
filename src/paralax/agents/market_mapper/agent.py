@@ -295,15 +295,33 @@ class _Run:
         others = [x for x in inds["industries"] if x["id"] != inds["chosen_first"]]
         if not others:
             return
+        chosen = next((x for x in inds["industries"] if x["id"] == inds["chosen_first"]), None)
+        # The ranks are over ALL candidates; the brief's own industry is mapped now (MM-005) and so is not in
+        # this list. Say so, or the list looks like it skips a rank (owner report 9 Nov: "rank 2 missing").
+        note = (
+            f" Rank {chosen['rank']}, {chosen['name']}, is the brief's own industry: it is being mapped now "
+            "and needs no approval, so it is not in this list."
+            if chosen
+            else ""
+        )
         self.proposals.append(
             ProposedDecision(
                 default_key="industries.adjacent",
-                proposed_value=[{"id": x["id"], "reason": x["reason"], "rank": x["rank"]} for x in others],
+                proposed_value=[
+                    {
+                        "id": x["id"],
+                        "name": x.get("name") or x["id"],
+                        "reason": x["reason"],
+                        "rank": x["rank"],
+                    }
+                    for x in others
+                ],
                 scope_type="campaign",
                 scope_ref={"campaign_id": campaign_id} if campaign_id else {},
                 reasoning=(
                     "Start wide, then narrow (MM-007, MM-009): these industries share the brief's moment of "
                     "pain. The approved brief covers only its own industry, so mapping them needs approval."
+                    + note
                 ),
                 options_considered=[x["id"] for x in others],
                 expected_effect="more companies with the same problem; counts are estimates until mapped",

@@ -1,0 +1,24 @@
+id: cf-tc-025
+title: LinkedIn reader order - Unipile first, Apify only when Unipile can't return the profile; never the founder's account
+tags: [clinics, linkedin, d1_switch]
+rules: [CF-030, CF-029]
+input:
+  today: 2026-11-09
+  campaign: {options: {linkedin_profile_reading: true}}
+  accounts:
+    - {id: li-ali, healthy: true, research_lookups_today: 12}
+    - {id: li-founder, type: founder_personal, healthy: true}
+  people:
+    - {id: p-sana, full_name: "Dr Sana Malik", wave: 1, is_company_contact: false, primary_channel: linkedin}
+    - {id: p-joy, full_name: "Joy Santos", wave: 2, is_company_contact: false, primary_channel: linkedin}
+  candidates:
+    - {id: C1, for: p-sana, channel: linkedin, value: "https://www.linkedin.com/in/fixture-sana", source: {type: company_website, url: "https://bloomskin.example/team"}, collected_at: "2026-11-09T08:00:00Z", unipile: {result: found, current_positions: [{company: "Bloom Skin Clinic", company_id_match: true}], last_post_at: 2026-10-20}}
+    - {id: C2, for: p-joy, channel: linkedin, value: "https://www.linkedin.com/in/fixture-joy", source: {type: company_website, url: "https://pearlsmile.example/team"}, collected_at: "2026-11-09T08:00:00Z", unipile: {result: error, http_status: 404}, apify: {result: found, current_positions: [{company: "Pearl Smile Dental", company_id_match: true}], posts: []}}
+expect:
+  contact_points:
+    C1: {verification: verified, activity: active, verifier: unipile_li}
+    C2: {verification: verified, activity: unknown, verifier: apify_li}
+  call_order: {C1: [unipile_linkedin_profile], C2: [unipile_linkedin_profile, apify_linkedin_profile]}
+  lookup_params: {notify: false}
+  run_log_forbids: ["account:li-founder"]
+  handed_over: [C1, C2]

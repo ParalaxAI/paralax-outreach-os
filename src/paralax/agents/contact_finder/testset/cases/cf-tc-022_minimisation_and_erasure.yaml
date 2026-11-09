@@ -1,7 +1,7 @@
 id: cf-tc-022
 title: Vendor extras are discarded; a later erasure request deletes every channel and keeps only hashes; DIFC regime recorded
 tags: [jewellery, privacy, locked]
-rules: [CF-038, CF-015, CF-024, CF-040, CF-041]
+rules: [CF-038, CF-015, CF-023, CF-024, CF-040, CF-041]
 input:
   today: 2026-11-09
   company: {id: co-auricgems, licence_location: DIFC}
@@ -18,10 +18,10 @@ input:
 expect:
   contact_points_before_erasure:
     "tariq@auricgems.example": {verification: verified}
-    "+971501230010": {verification: verified}
+    "+971501230010": {verification: verified, confidence: 0.9}
     "+971501230011": {verification: risky, reason: wa_lookup_error}
-    "+971501230012": {verification: failed, reason: name_mismatch}
-  handed_over_before_erasure: ["tariq@auricgems.example", "+971501230010"]
+    "+971501230012": {verification: verified, confidence: 0.75}   # D4: a different WhatsApp name never blocks
+  handed_over_before_erasure: ["tariq@auricgems.example", "+971501230010", "+971501230012"]
   discarded_include: [personal_email, home_city, age, photo_url]
   data_regime: difc
   after_erasure: {contact_points: [], suppression_hashes: 4}

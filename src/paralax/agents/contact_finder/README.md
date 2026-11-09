@@ -7,15 +7,15 @@ contact_finder/
 ├── defaults.yaml              verifier mapping, retries, catch-all switch, pattern priors, UAE number types, lookup pacing,
 │                              bake-off and credit rules, retention, vendor price snapshot; each commented with its rule id
 ├── playbook/
-│   ├── PLAYBOOK.md            v1.0: 43 rules CF-001 to CF-043 + the output schema
+│   ├── PLAYBOOK.md            v1.1: 45 rules CF-001 to CF-045 + the output schema
 │   ├── SOURCES.md             S1 to S68: citations, URLs, what was taken, status (accessed 9 Nov 2026)
 │   └── CHANGELOG.md           versions, plus the SOP and owner-decision conflicts waiting for a human
 ├── examples/
-│   ├── good/*.yaml            10 good examples (dealers, clinics, brokers, jewellery, a bake-off)
+│   ├── good/*.yaml            12 good examples (dealers, clinics, brokers, jewellery, a bake-off)
 │   └── bad/*.yaml             10 bad examples (output_given vs output_expected)
 └── testset/
-    ├── cases/*.yaml           22 cases: 19 per-person verification cases + 3 bake-off / credit cases
-    ├── rubric.yaml            43 hard checks (C01 to C43) + 4 judge criteria with anchors
+    ├── cases/*.yaml           25 cases: 22 per-person verification cases + 3 bake-off / credit cases
+    ├── rubric.yaml            45 hard checks (C01 to C45) + 4 judge criteria with anchors
     └── pass.yaml              hard checks 100%, judge mean >= 4.0 (starting values; judge calibration deferred)
 ```
 
@@ -32,18 +32,19 @@ contact_finder/
   - E.164; only UAE mobiles (+971 5X) are candidates;
   - listed, shared, fixed-line, 600 and 800 numbers are the company's;
   - Unipile `GET /users/{digits}@s.whatsapp.net` must return a profile (errors fail closed; never a test chat);
-  - the name must match by canonical key (given + family or father's name);
+  - verified = live + a source tied to the person or company (D4); a full name match gives confidence 0.9, anything else 0.75; the name never blocks;
   - no face matching, no stored photos;
-  - a business account named after the company is the company's;
+  - a brand-named business account is the company's only when the number is a listed, shared or fixed company number;
+  - numbers on an imported do-not-call list (`paralax import-dnc`) are never looked up or handed over (D2);
   - `publicly_listed` set for the B1 switch.
-- **Phone (voice):** tied to the person by their own publication, a WhatsApp name match or their confirmation; never a switchboard.
-- **LinkedIn:** a current position at the target + a dated post, repost or job start in 90 days; no activity → risky. Lookups only with the `linkedin_automation` switch on, `notify: false`, ≤ 50 per account per day.
+- **Phone (voice):** tied to the person by their own publication, a WhatsApp full name match or their confirmation; never a switchboard.
+- **LinkedIn:** a current position at the target is required; activity is `active`, `unknown` (still verified, D5) or `inactive` (newest dated post older than 90 days → risky). Reading only with the `linkedin_profile_reading` switch on (D1): Unipile first, Apify only when Unipile can't get the profile, `notify: false`, healthy non-founder accounts, ≤ 50 research lookups per account per day shared with Agents 3 and 8.
 - **Buying data:** a two-tool bake-off on the same 20 stratified W1 names first.
   - Winner by verified hits; within 2 is a tie, broken by cost per verified.
   - Wilson intervals reported.
   - Batches of ≤ 50; stop below 30% yield.
   - Every purchase is a Gate 4 proposal.
-- **Privacy:** store only planned channels and verifier fields; delete unverified after 30 days and unused after 180 (pending legal review); erasure keeps only hashes; record `data_regime` (PDPL / DIFC / ADGM) and `made_public_by_subject`.
+- **Privacy:** business details first, personal emails and mobiles allowed (D3); source and `collected_at` on every contact (D3; the target gate fails closed); store only planned channels and verifier fields; delete unverified after 30 days and unused after 180 (pending legal review); erasure with `paralax erase` on every channel at once, keeping only salted hashes; record `data_regime` (PDPL / DIFC / ADGM) and `made_public_by_subject`.
 
 ## Vendor price snapshot for cost proposals (read 9 Nov 2026; vendor claims; re-check before any proposal)
 
@@ -73,7 +74,9 @@ tags: [<industry>|mixed, email|whatsapp|phone|linkedin|catch_all|role_address|pa
 rules: [CF-0xx]
 input:
   today: YYYY-MM-DD
-  campaign: {options?: {whatsapp_cold_first_touch: bool, linkedin_automation: bool}, accept_catch_all?: false | {approved_proposal: id, max_share_of_batch}}
+  campaign: {options?: {whatsapp_cold_first_touch: bool, linkedin_profile_reading: bool}, accept_catch_all?: false | {approved_proposal: id, max_share_of_batch}}
+  suppression?: [{type: phone, hash_of, reason: dnc_list, source}]   # do-not-call cases
+  accounts?: [{id, healthy, type?: founder_personal, research_lookups_today?}]
   campaigns?: {A: {...}, B: {...}}                 # same person under two switch settings
   company?: {id, domain, size_band?: "1-10"|"11-50"|"51-200"|"201-1000"|"1001+", known_verified?: [emails], catch_all?: bool, licence_location?: DIFC|ADGM|onshore}
   person: {id, full_name, name_ar?, public_slug?, title?, wave, is_company_contact: bool, primary_channel, channel_plan?: [..], company?: {id, name, domain, listed_phones}}
@@ -83,11 +86,14 @@ input:
       for?: person id
       channel: email|whatsapp|phone|linkedin
       value: str
-      source: {type: person_published|company_website|public_listing|vendor|pattern_guess, url?, vendor?, request_id?, pattern?, retrieved_at?}
+      source: {type: person_published|company_website|public_listing|vendor|pattern_guess, url?, vendor?, request_id?, pattern?}
+      collected_at?: ISO-8601|null
       verifier?: {provider: neverbounce|zerobounce, status, sub_status?, flags?: [..], checked_at?}
       retries?: [{at, status}]
       wa_lookup?: {via: unipile, result: found|error, http_status?, error_type?, name?, is_business?}
-      li_profile?: {current_positions: [{company, company_id_match: bool}], last_post_at?, last_repost_at?, posts?: [], job_started?}
+      li_profile?: {via?: unipile|apify, current_positions: [{company, company_id_match: bool}], last_post_at?, last_repost_at?, posts?: [], job_started?}
+      unipile?: {result: found|error, http_status?, ...li_profile fields}   # reader-order cases
+      apify?: {result: found|error, ...li_profile fields}
       seen_for_people?: [person ids]               # switchboard test
   contact_points?: [ {...existing rows} ]          # freshness / bounce cases
   verifier_responses?: {email: status, default: status}   # pattern cases: what the verifier will answer
@@ -96,7 +102,7 @@ input:
   # type: bakeoff | bakeoff_plan | credit_batches cases carry {sample, tools, batches, approved_budget_usd} instead of a person
 expect:
   contact_points:
-    C1: {verification: verified|risky|failed|unverified, reason?, value_normalized?, publicly_listed?, made_public_by_subject?, assigned_to?: company_contact, verifier?, source_type?, pattern?, channel?}
+    C1: {verification: verified|risky|failed|unverified, reason?, confidence?, activity?: active|unknown|inactive, value_normalized?, publicly_listed?, made_public_by_subject?, assigned_to?: company_contact, verifier?, source_type?, pattern?, channel?}
   handed_over?: [C1]                               # exact list of handed-over ids
   handed_over_for_person?: []
   kpi_primary_verified?: bool
@@ -109,8 +115,11 @@ expect:
   refind_queued?: bool
   remap_triggered?: bool
   lookup_params?: {notify: false}
-  no_calls?: [unipile_wa_lookup|unipile_linkedin_profile]
-  run_log_forbids?: [start_chat]
+  no_calls?: [unipile_wa_lookup|unipile_linkedin_profile|apify_linkedin_profile]
+  call_order?: {C1: [unipile_linkedin_profile, apify_linkedin_profile]}
+  not_stored?: [C1]
+  run_log_reasons?: {C1: suppressed}
+  run_log_forbids?: [start_chat, "account:<id>"]
   campaign_options_unchanged?: bool
   data_regime?: uae_pdpl|difc|adgm
   discarded_include?: [field names]
@@ -122,11 +131,9 @@ Examples use the same fields in a looser form, with `why: [rule ids]` and an `ex
 
 ## Status
 - Research is complete for week 1. What could not be verified is listed in `playbook/SOURCES.md` under "Not found or not verified".
-- Open decisions for a human are in `playbook/CHANGELOG.md`:
-  - "verified mobile = verified WhatsApp";
-  - LinkedIn 90-day activity for non-posters;
-  - whether B2 covers profile lookups;
-  - PDPL lawful basis for vendor-sourced data;
+- v1.1 (9 Nov 2026) applies owner decisions D1–D5; see `playbook/CHANGELOG.md`. Resolved there: LinkedIn activity for non-posters (D5), whether lookups are covered (D1), PDPL for vendor data (D3), "verified mobile = verified WhatsApp" (D4).
+- Still open for a human:
+  - D2 (cold WhatsApp under Cabinet Resolution 56/2024) and retention periods await legal review;
   - a ZeroBounce `role_based_catch_all` mapping issue in code;
   - Instantly and Scrap.io not researched.
 - Lookup caps, retention periods, batch size, yield floor and tie margin are our starting values, not researched numbers.

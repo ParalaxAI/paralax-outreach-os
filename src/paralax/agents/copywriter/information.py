@@ -163,6 +163,7 @@ class CopyBrief:
     is_first_touch: bool
     sender_name: str
     sender_company: str
+    sender_signature: str
     company_name: str
     company_id: str | None
     country: str
@@ -513,6 +514,7 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
         is_first_touch=bool(raw.get("is_first_touch", step == "jab1")),
         sender_name=sender_name,
         sender_company=str(sender.get("company") or "Paralax"),
+        sender_signature=str(sender.get("signature") or "").strip(),
         company_name=str(company.get("name") or "").strip(),
         company_id=company_id,
         country=str(company.get("country") or "AE").upper(),

@@ -1,14 +1,14 @@
 id: cf-tc-016
-title: LinkedIn current at the target but no dated activity → risky (activity_unknown)
-tags: [used_car_dealers, linkedin]
-rules: [CF-029]
+title: LinkedIn current at the target but no dated activity → verified, activity unknown (D5)
+tags: [used_car_dealers, linkedin, d5]
+rules: [CF-029, CF-030]
 input:
   today: 2026-11-09
-  campaign: {options: {linkedin_automation: true}}
+  campaign: {options: {linkedin_profile_reading: true}}
   person: {id: p-mohd, full_name: "Muhammad Al-Sayed", wave: 1, is_company_contact: false, primary_channel: linkedin}
   candidates:
     - {id: C1, channel: linkedin, value: "https://www.linkedin.com/in/fixture-mohamed", li_profile: {current_positions: [{company: "Sahara Cars", company_id_match: true}], posts: [], job_started: 2019-03-01}}
 expect:
   contact_points:
-    C1: {verification: risky, reason: activity_unknown}
-  handed_over: []
+    C1: {verification: verified, activity: unknown}
+  handed_over: [C1]

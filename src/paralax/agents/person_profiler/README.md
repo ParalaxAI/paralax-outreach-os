@@ -6,7 +6,7 @@ This folder is the Person Profiler's training material from the 9 Nov 2026 resea
 person_profiler/
 ├── defaults.yaml              source lists, identity line, tenure buckets, style fallback, hook rules, sensitive lexicon (en/ar), retention; each with its rule id
 ├── playbook/
-│   ├── PLAYBOOK.md            v1.0: 39 rules PP-001 to PP-039, the person-card schema, a pre-handover checklist, conflicts K1-K6
+│   ├── PLAYBOOK.md            v1.1: 39 rules PP-001 to PP-039, the person-card schema, a pre-handover checklist, conflicts K1-K6
 │   ├── SOURCES.md             S1 to S24 with URL, what was taken and status (accessed 9 Nov 2026)
 │   ├── CHANGELOG.md           versions and the open decisions for the owner
 │   └── OVERVIEW_ROWS.md       rows to merge into docs/research/SOURCES_OVERVIEW.md
@@ -20,7 +20,7 @@ person_profiler/
 ```
 
 ## The model in one screen
-- **Public, professional, read-only.** Only what the person or company published, from allowed source types; never through our own LinkedIn accounts; no likes, follows or connects while researching (PP-001 to PP-004).
+- **Public, professional, read-only.** Only what the person or company published, from allowed source types; LinkedIn only with the `linkedin_profile_reading` switch on: Unipile lookups through healthy, non-founder accounts one at a time within a shared daily cap, Apify only as fallback (owner decision D1); no likes, follows or connects while researching (PP-001 to PP-004).
 - **Identity first.** No match on name + current company → no hooks, escalate (PP-005).
 - **Evidence or "unknown"** for every field; `writes` is always set, `formal` when there are fewer than 3 of the person's own texts (PP-009, PP-014).
 - **A hook** is specific, sourced, about work, dated within 90 days, checkable by the person, passes the creepiness test (published by them in a professional context, stated not inferred, no cross-context tracking, we could say where we saw it) and carries a one-line reason (PP-020, PP-024, PP-025).
@@ -69,4 +69,5 @@ Examples use the same fields in a looser form, with `why: [rule ids]`, `what_is_
 
 ## Status
 - Research complete for v1.0; what could not be verified is under "Not found or not verified" in `playbook/SOURCES.md`.
-- Owner decisions needed (K1–K6 in the playbook): LinkedIn profile scraping vs LinkedIn's terms; the Copywriter's `casual` fallback; bad reviews; the KPI definition; PDPL legal review; the 70% target for owner-run SMEs.
+- K1 (LinkedIn profile reading) was resolved by owner decision D1 in v1.1.
+- Owner decisions needed (K2–K6 in the playbook): the Copywriter's `casual` fallback; bad reviews; the KPI definition; PDPL legal review; the 70% target for owner-run SMEs.
