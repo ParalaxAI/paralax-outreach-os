@@ -27,11 +27,15 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
     ):
         lead = db.get(Lead, task.lead_id) if task.lead_id else None
         person = db.get(Person, lead.person_id) if lead else None
+        from paralax.web.inbox import task_reasons
+
+        plain = task_reasons(task)
         takeovers.append(
             {
                 "who": (person.full_name if person and person.full_name else "A contact"),
-                "why": task.reason or "Needs a person to reply",
-                "href": f"/leads/{lead.id}" if lead else "/leads",
+                # plain words only: the raw task text can contain ids (it stays on the conversation page)
+                "why": "; ".join(plain) if plain else "Needs a person to reply",
+                "href": f"/inbox/{lead.id}" if lead else "/inbox",
                 "at": task.created_at,
             }
         )

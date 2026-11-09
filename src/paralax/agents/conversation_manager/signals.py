@@ -246,4 +246,5 @@ def emails_in(*texts: str) -> list[str]:
 
 
 def count_questions(text: str) -> int:
-    return len(re.findall(r"[?؟]", text or ""))
+    # a "?" inside a link (the booking link's ?ref= tag, Day 5) is not a question
+    return len(re.findall(r"[?؟]", re.sub(r"https?://\S+|www\.\S+", " ", text or "")))

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, details %}
+{% block title %}Replies{% endblock %}
+{% block content %}
+{{ page_header("Replies", "Everyone who wrote back, on email, WhatsApp and LinkedIn: what they said, how the agent read it, what it did, and the ones waiting for you.") }}
+
+<nav class="tabs" aria-label="Which replies">
+  {% for key, label in shows.items() %}
+  <a href="/inbox?show={{ key }}{% if channel %}&amp;channel={{ channel }}{% endif %}" class="{% if key == show %}active{% endif %}">{{ label }} {% if counts[key] %}<span class="count">{{ counts[key] }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+
+<form method="get" action="/inbox" class="row filters">
+  <input type="hidden" name="show" value="{{ show }}">
+  <label>Channel
+    <select name="channel">
+      <option value="">All channels</option>
+      {% for key, label in channels.items() %}<option value="{{ key }}" {% if key == channel %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit" class="primary">Show</button>
+</form>
+
+<section class="card">
+  {% if rows %}
+  <p class="muted small">{{ rows | length }} conversation{{ 's' if rows | length != 1 }}, latest reply first. Click a name to read the whole conversation and answer.</p>
+  <div class="table-wrap">
+  <table class="inbox-table">
+    <tr><th>Person</th><th>Channel</th><th>What they wrote</th><th>When</th><th>How the agent read it</th><th>What happened</th></tr>
+    {% for c in rows %}
+    <tr class="{% if c.needs_me %}needs-me{% endif %}">
+      <td><a href="/inbox/{{ c.lead.id }}" dir="auto">{{ c.name }}</a>{% if c.company %}<br><span class="muted" dir="auto">{{ c.company.name }}</span>{% endif %}</td>
+      <td>{{ channel_label(c.channel) }}</td>
+      <td class="reply-snippet" dir="auto">{{ (c.latest_in.body or '(no text: a picture, voice note or file)') | truncate(160) }}</td>
+      <td class="small">{{ fmt_time(c.latest_in.received_at or c.latest_in.created_at, c.campaign.timezone if c.campaign else None) }}</td>
+      <td>{{ c.reading }}</td>
+      <td><span class="inbox-action inbox-{{ c.action_kind }}">{{ c.action }}</span></td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% else %}
+    {% if show == 'needs_me' %}<p class="muted">Nothing is waiting for you. {% if counts['all'] %}<a href="/inbox?show=all{% if channel %}&amp;channel={{ channel }}{% endif %}">See all replies</a>.{% endif %}</p>
+    {% elif show == 'opted_out' %}<p class="muted">No one who wrote back has opted out.</p>
+    {% else %}<p class="muted">No replies yet.</p>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}

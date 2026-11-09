@@ -45,6 +45,11 @@ class AdapterSettings(Settings):
     # used only by the WAHA container (dashboard + Swagger login); read here so `paralax waha up` can check it
     waha_dashboard_username: str = ""
     waha_dashboard_password: SecretStr = SecretStr("")
+    # Booking links (Day 5; adapters/impl/booking_calcom.py, booking_calendly.py)
+    calcom_api_key: SecretStr = SecretStr("")
+    calcom_webhook_secret: SecretStr = SecretStr("")
+    calendly_token: SecretStr = SecretStr("")
+    calendly_webhook_signing_key: SecretStr = SecretStr("")
 
 
 def adapter_settings() -> AdapterSettings:

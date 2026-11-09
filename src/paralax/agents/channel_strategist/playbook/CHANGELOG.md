@@ -2,6 +2,16 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it. A released version is never edited in place; add a new version. Changes happen one variable at a time and only on a trigger (a 200-send checkpoint, a health event, a KPI status change, a handover rejection by Agent 7, a legal or policy change), never on a calendar (PROJECT_CONTEXT #12).
 
+## v1.2 · 10 Nov 2026 · rubric fix: the hard checks now actually run (builder)
+
+**Trigger.** Building the agent (Day 5). The eval harness (`training/hard_checks.case_checks`) reads one list, `hard_checks`, and selects a check when one of its `reads` paths exists in the case. The v1.0 rubric had `general_checks` and `rule_checks` instead, and its `reads` values wrote `expect.` only on the first alternative (`"expect.meetings | sending_cost_usd | ..."`), so the harness would have selected almost nothing and a run could "pass" on three checks.
+
+- `testset/rubric.yaml`: `general_checks` renamed `hard_checks`; every `reads` alternative now carries its `expect.` prefix; the 38 rule checks (C01-C39) moved into the same list with `reads: "input"` (every case has an input), matching the rubric's own text "each runs on every case". No check id, rule or `pass_if` changed meaning. The `judge` block is unchanged.
+- No test case, default, rule text or pass threshold changed. The checks became stricter (they run), not looser.
+- Code: `engine.py`, `cases.py`, `live.py`, `agent.py` (`plan_channels`), `checks.py`, `acceptance.py`, `kpis.py`, `persist.py`.
+
+**Read of the test set while building (no contradiction needing a data change):** person channel lists (`person_channels`) are compared as sets; the order is judged (`channel_fit`). In cs-tc-009 the 19:30 slot breaks both the hours and the per-day limit; the expected reason `outside_hours` means hours are checked first, which the code does.
+
 ## v1.1 · 9 Nov 2026 · owner decision: one Sales Navigator account sends and reads
 
 **Trigger.** Owner decision of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3, F2), which replaced Channel Operator CO-057.

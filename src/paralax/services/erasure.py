@@ -21,7 +21,13 @@ from paralax.core.clock import Clock, SystemClock
 from paralax.db.events import record_event, transition_lead
 from paralax.db.models import ContactPoint, ErasureRequest, Finding, Lead, Message, Person, Suppression
 from paralax.domain.lead_states import LeadState, can_transition
-from paralax.domain.suppression import hash_value, normalize_for_type, suppress, suppress_person_everywhere
+from paralax.domain.suppression import (
+    hash_value,
+    normalize_for_type,
+    suppress,
+    suppress_person_everywhere,
+    suppression_type_for,
+)
 
 ERASED = "[erased]"
 
@@ -73,7 +79,12 @@ def erase(
     person_id: str | None = None,
     requested_by: str,
     clock: Clock | None = None,
+    reason: str = "erasure",
+    source: str = "erasure_request",
+    actor_type: str = "user",
 ) -> ErasureResult:
+    """``reason``/``source``/``actor_type`` let the retention job (services/retention.py) reuse this exact
+    path while saying why: ``retention`` / ``retention_job`` / ``system``."""
     from paralax.orchestrator.queue import cancel_jobs
 
     clock = clock or SystemClock()
@@ -88,8 +99,8 @@ def erase(
             session,
             type=kind,
             value=value,
-            reason="erasure",
-            source="erasure_request",
+            reason=reason,
+            source=source,
             created_by=requested_by,
             clock=clock,
         )
@@ -99,9 +110,7 @@ def erase(
     if person_id:
         people.add(person_id)
     for pid in people:
-        suppress_person_everywhere(
-            session, pid, "erasure", source="erasure_request", created_by=requested_by, clock=clock
-        )
+        suppress_person_everywhere(session, pid, reason, source=source, created_by=requested_by, clock=clock)
 
     label = ",".join(f"{k}:{hash_value(k, v)[:12]}" for k, v in identifiers) or "person"
     req = ErasureRequest(subject=label, requested_at=now, tables_scrubbed=[])
@@ -110,15 +119,23 @@ def erase(
     res = ErasureResult(request_id=req.id, people=sorted(people))
 
     # 2) scrub
+    cp_hashes: set[str] = set()
     for pid in people:
         person = session.get(Person, pid)
         if person is None:
             continue
+        if person.profile_url:
+            cp_hashes.add(hash_value("linkedin", person.profile_url))
         person.full_name, person.title, person.profile_url, person.card = "", "", "", {}
         person.erased_at = now
         for cp in session.scalars(select(ContactPoint).where(ContactPoint.person_id == pid)):
             if cp.channel in ("whatsapp", "phone") and cp.erased_at is None:
                 _scrub_whatsapp_checks(session, cp.value_normalized)
+            if cp.erased_at is None and cp.value_normalized:
+                try:  # its suppression row's readable copy goes too (erasure by person id gave no values)
+                    cp_hashes.add(hash_value(suppression_type_for(cp.channel), cp.value_normalized))
+                except ValueError:
+                    pass
             cp.value_normalized = f"erased:{cp.id}"
             cp.provider_ref = ""  # the platform id identifies the person too
             cp.erased_at = now
@@ -136,9 +153,9 @@ def erase(
                     session,
                     lead,
                     LeadState.DO_NOT_CONTACT,
-                    actor_type="user",
+                    actor_type=actor_type,
                     actor_id=requested_by,
-                    reason="erasure request",
+                    reason="erasure request" if reason == "erasure" else f"{reason}: personal data erased",
                     clock=clock,
                 )
                 res.leads_to_dnc += 1
@@ -148,18 +165,31 @@ def erase(
             entity_type="person",
             entity_id=pid,
             type="person.erased",
-            actor_type="user",
+            actor_type=actor_type,
             actor_id=requested_by,
-            payload={"erasure_request_id": req.id},
+            payload={"erasure_request_id": req.id, "reason": reason},
             clock=clock,
         )
 
     # the readable copy on suppression rows goes too; the hashes stay so they're never contacted again
     hashes = {hash_value(k, v) for k, v in identifiers} | {hash_value("person", p) for p in people}
+    hashes |= cp_hashes
     for sup in session.scalars(select(Suppression).where(Suppression.value_hash.in_(hashes))):
         sup.value_display = ""
 
-    req.tables_scrubbed = ["people", "contact_points", "findings", "messages", "suppressions.value_display"]
+    # the PDPL lawful-basis records stay (accountability) without their source strings
+    from paralax.compliance.lawful_basis import scrub_for_people
+
+    scrub_for_people(session, people, now=now)
+
+    req.tables_scrubbed = [
+        "people",
+        "contact_points",
+        "findings",
+        "messages",
+        "suppressions.value_display",
+        "lawful_basis_records.contact_sources",
+    ]
     req.completed_at = clock.now()
     session.flush()
     return res

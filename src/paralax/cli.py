@@ -173,6 +173,14 @@ def build_parser() -> argparse.ArgumentParser:
     er.add_argument("--person", help="person id")
     er.add_argument("--by", default="admin", help="who requested/processed it")
     er.set_defaults(func=_cmd_erase)
+    rt = sub.add_parser(
+        "retention",
+        help="erase people who never replied, RETENTION_MONTHS after last contact (--dry-run: list only)",
+    )
+    rt.add_argument("--dry-run", action="store_true", help="show who would be erased; change nothing")
+    rt.add_argument("--months", type=int, default=None, help="override RETENTION_MONTHS (default 6)")
+    rt.add_argument("--database-url", default=None, help="override DATABASE_URL")
+    rt.set_defaults(func=_cmd_retention)
     dn = sub.add_parser("import-dnc", help="import a do-not-call list (CSV/TXT) into the suppression list")
     dn.add_argument("--file", required=True)
     dn.add_argument("--source", required=True, help='e.g. "TDRA DNCR extract 2026-11"')
@@ -390,6 +398,25 @@ def _cmd_erase(args: argparse.Namespace) -> int:
         f"{res.leads_to_dnc} lead(s) moved to Do-not-contact; suppressed on every channel. "
         f"Request id {res.request_id}."
     )
+    return 0
+
+
+def _cmd_retention(args: argparse.Namespace) -> int:
+    from paralax.db.session import make_engine, session_factory, session_scope
+    from paralax.services.retention import run_retention
+
+    factory = session_factory(make_engine(args.database_url)) if args.database_url else None
+    with session_scope(factory) as s:
+        res = run_retention(s, months=args.months, dry_run=args.dry_run)
+        if args.dry_run:
+            s.rollback()
+    verb = "Would erase" if res.dry_run else "Erased"
+    print(
+        f"{verb} {len(res.candidates)} person(s) who never replied and were last contacted on or before "
+        f"{res.cutoff:%Y-%m-%d} ({res.months} months). Suppression entries are kept."
+    )
+    for c in res.candidates:
+        print(f"  person {c.person_id}  last contact {c.last_contact_at:%Y-%m-%d}  leads {len(c.lead_ids)}")
     return 0
 
 

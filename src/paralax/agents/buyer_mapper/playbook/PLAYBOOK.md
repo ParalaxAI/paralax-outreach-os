@@ -1,4 +1,4 @@
-# Buyer Mapper (Agent 3): playbook v1.3
+# Buyer Mapper (Agent 3): playbook v1.4
 
 **Job ([S1]).** Find every person at each Priority 1 and 2 company who can approve, influence or champion buying our offer.
 
@@ -449,7 +449,7 @@
 - Default or locked: default (the 3+ target); locked (no padding, BM-003)
 
 ### BM-038 · Every decision is logged and stamped
-- Rule: Log each inclusion, exclusion, merge and role choice with inputs, options, choice and reason. Stamp the output with `{playbook: "1.1", defaults_sha256}`.
+- Rule: Log each inclusion, exclusion, merge and role choice with inputs, options, choice and reason. Stamp the output with `{playbook: <the CHANGELOG version>, defaults_sha256}`.
 - Why: The Analyst ties outcomes to playbook versions and needs the decision log (§3a).
 - Source: [S2 §3a decision log; §9]
 - Check: deterministic (`B38_version_and_log`)
@@ -507,5 +507,5 @@ excluded: [{observation_id, reason: not_current|wrong_company|generic_name_no_se
 company_contact: {created: bool, reason: no_named_person}|null
 wave_schedule: {w1: date, w2_from: date, w3_eligible_from: date, w3_condition: no_reply}
 decision: map|escalate
-version: {playbook: "1.1", defaults_sha256: str}
+version: {playbook: "1.4", defaults_sha256: str}
 ```

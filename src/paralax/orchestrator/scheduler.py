@@ -128,6 +128,12 @@ class Scheduler:
         )
         return job.idempotency_key == key
 
+    def schedule_retention(self, session: Session) -> bool:
+        """Queue the retention job once a day (``orchestrator/retention.py``; PDPL storage limitation)."""
+        key = f"retention.run:{self.clock.now().strftime('%Y%m%d')}"
+        job = queue.enqueue(session, kind="retention.run", idempotency_key=key, priority=50, clock=self.clock)
+        return job.idempotency_key == key
+
     def tick(self) -> dict[str, Any]:
         with self.factory() as s:
             beat(s, process=self.holder_id, role="scheduler", clock=self.clock)
@@ -155,6 +161,7 @@ class Scheduler:
         with self.factory() as s:
             summary["chat_poll"] = self.schedule_chat_poll(s)
             summary["account_health"] = self.schedule_account_health(s)
+            summary["retention"] = self.schedule_retention(s)
             s.commit()
         with self.factory() as s:
             from paralax.orchestrator.linkedin_budget import review_all_blocked_reads

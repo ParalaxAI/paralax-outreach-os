@@ -1,9 +1,9 @@
-# Buyer Mapper (Agent 3): defaults, playbook v1.1 (9 Nov 2026; owner decision D1)
+# Buyer Mapper (Agent 3): defaults, playbook v1.4 (10 Nov 2026; build fixes, see CHANGELOG v1.4)
 # Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
 # Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
 # Points, thresholds, windows and word lists are OUR STARTING VALUES unless a source is named: recalibrate from results (BM-031).
 
-playbook_version: "1.1"
+playbook_version: "1.4"
 
 scope:                                       # BM-001 [S1]
   priorities_mapped: [1, 2]
@@ -29,7 +29,7 @@ waves:                                       # BM-004 / BM-013 [S1]
 
 role_maps:                                   # BM-002 / BM-005 / BM-006 / BM-009 / BM-010; ours, built from [S1] role table and [S22]-[S27] title examples
   manager_terms:
-    en: [manager, head, supervisor, director, lead, "team leader", "in charge"]
+    en: [manager, head, supervisor, director, lead, "team leader", "in charge", chief]   # "chief" v1.4: BM-009 names the chief accountant as W2
     ar: [مدير, رئيس, مشرف, مسؤول, "قائد فريق"]
   signer:
     en: [owner, "co-owner", founder, "co-founder", partner, "managing partner", chairman, "vice chairman", "managing director", "md", ceo, "chief executive", president, proprietor, principal]

@@ -1,5 +1,8 @@
 """Gate 8, compliance: resolve the recipient's country -> its pack -> the pack's outbound checks.
-No country, a country the campaign does not target, or no pack for it -> blocked (fail closed)."""
+No country, a country the campaign does not target, or no pack for it -> blocked (fail closed).
+
+PDPL lawful basis (Day 5, every country): a FIRST message is blocked unless the lead has a valid lawful-basis
+record (``compliance/lawful_basis.py``). No session, no lead or no record -> blocked (fail closed)."""
 
 from __future__ import annotations
 
@@ -9,11 +12,22 @@ from paralax.orchestrator.gates.base import GateBlock, SendContext, blocks
 NAME = "compliance"
 
 
+def lawful_basis_reasons(ctx: SendContext) -> list[str]:
+    if not ctx.is_first_touch:
+        return []
+    if ctx.session is None or ctx.lead is None:
+        return ["compliance:no_lawful_basis_record"]
+    from paralax.compliance.lawful_basis import get_record, problems
+
+    return problems(get_record(ctx.session, ctx.lead.id))
+
+
 def check(ctx: SendContext) -> list[GateBlock]:
+    lb = lawful_basis_reasons(ctx)
     country = resolve_country(ctx.company, ctx.contact_point)
     if not country:
-        return blocks(NAME, ["compliance:unknown_country"])
-    r: list[str] = []
+        return blocks(NAME, [*lb, "compliance:unknown_country"])
+    r: list[str] = list(lb)
     targets = {
         str(c).upper() for c in ((ctx.campaign.target_countries if ctx.campaign is not None else None) or [])
     }

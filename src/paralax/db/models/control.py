@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from paralax.db.base import Base, IdMixin, TimestampMixin
 
@@ -174,3 +174,28 @@ class Alert(IdMixin, TimestampMixin, Base):
     resolved_at: Mapped[datetime | None] = mapped_column(default=None)
     emailed_at: Mapped[datetime | None] = mapped_column(default=None)
     email_error: Mapped[str] = mapped_column(Text, default="")
+
+
+class LawfulBasisRecord(IdMixin, TimestampMixin, Base):
+    """PDPL accountability record, one per lead (Day 5; ``compliance/lawful_basis.py``).
+
+    Why we may process this person's data: the lawful basis (legitimate interest, B2B), the purpose, the data
+    categories, where each contact point came from and when, and until when we keep it. Created with the lead
+    (a flush hook) and refreshed when the lead is first contacted. A first message is blocked without one
+    (Gate 8, fail closed). It holds no contact values; on erasure the sources are scrubbed too.
+    """
+
+    __tablename__ = "lawful_basis_records"
+    lead_id: Mapped[str] = mapped_column(ForeignKey("leads.id"), unique=True)
+    # relationship only so the unit of work inserts the lead first (the record is added in the same flush)
+    lead: Mapped[Any] = relationship("Lead", lazy="raise_on_sql")
+    person_id: Mapped[str] = mapped_column(String(36), default="", index=True)
+    campaign_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    lawful_basis: Mapped[str] = mapped_column(String(48), default="legitimate_interest_b2b")
+    purpose: Mapped[str] = mapped_column(Text, default="")
+    data_categories: Mapped[list[Any]] = mapped_column(default=list)
+    # [{"contact_point_id", "channel", "source", "collected_at"}] (no contact values)
+    contact_sources: Mapped[list[Any]] = mapped_column(default=list)
+    last_contact_at: Mapped[datetime | None] = mapped_column(default=None)
+    retention_until: Mapped[datetime | None] = mapped_column(default=None)
+    erased_at: Mapped[datetime | None] = mapped_column(default=None)

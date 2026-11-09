@@ -57,6 +57,11 @@ def transition_lead(
     dst = check_transition(src, to, admin=admin)
     lead.state = dst.value
     lead.state_changed_at = clock.now()
+    if dst == LeadState.CONTACTED:
+        # PDPL record: sources, last contact and retention date as of the first contact (compliance pack)
+        from paralax.compliance.lawful_basis import on_contacted
+
+        on_contacted(session, lead, now=clock.now())
     return record_event(
         session,
         entity_type="lead",

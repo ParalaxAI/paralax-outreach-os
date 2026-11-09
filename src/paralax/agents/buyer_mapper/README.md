@@ -1,12 +1,12 @@
 # Agent 3: Buyer Mapper (knowledge base)
 
-This folder is the Buyer Mapper's training material from the 9 Nov 2026 research sprint: a cited playbook, defaults, worked examples and a test set. Code (`agent.py`, adapters, `__init__.py`) is added by the builder.
+This folder is the Buyer Mapper's training material from the 9 Nov 2026 research sprint (a cited playbook, defaults, worked examples and a test set) and, since 10 Nov 2026, its code (see "Code" at the end).
 
 ```
 buyer_mapper/
 ├── defaults.yaml              role maps per function (en/ar), name variants and honorifics, confidence points, waves, pacing; each commented with its rule id
 ├── playbook/
-│   ├── PLAYBOOK.md            v1.1: 40 rules BM-001 to BM-040 + the output schema
+│   ├── PLAYBOOK.md            v1.4: 40 rules BM-001 to BM-040 + the output schema
 │   ├── SOURCES.md             S1 to S44: citations, URLs, what was taken, status (accessed 9 Nov 2026)
 │   └── CHANGELOG.md           versions, plus the SOP and owner-decision conflicts waiting for a human
 ├── examples/
@@ -99,3 +99,11 @@ Examples use the same fields in a looser form, with `why: [rule ids]` and an `ex
   - the DMCC directory ban;
   - "Sheikh" escalation.
 - Confidence points and thresholds are starting values. They are recalibrated from Agent 7's checks and replies (BM-031), one variable at a time.
+
+## Code (built 10 Nov 2026, playbook v1.4)
+- `agent.py`: job `agent.buyer_mapper`, input `{"campaign_company_id", "pass"?: "linkedin", "function"?, "offer_type"?, "observations"?, "do_not_contact"?}`; anything not on the approved target list (or a suppressed company) is refused. The test-set shapes run the same engine with recorded tool answers.
+- `research.py` (live, read-only): people already mapped at the company (re-map), supplied observations, and the company's own home + team/about pages through `web_fetch` (GET only, robots.txt, `pacing.max_requests_per_domain_per_minute`). The LLM only lifts names and titles off the page text; a name not on the page is dropped, a title not verbatim on it becomes "no title". Erased / do-not-contact people block a salted identity hash so they are never re-added.
+- `engine.py` (deterministic): forbidden sources → merge (BM-023/024) → do-not-contact per human → LinkedIn read (budgeted reader, Unipile first, wait at the cap) → wrong company → current → generic name → points/levels → role → match key; waves, GM-signs-when-no-owner, escalations, the handover list. `names.py` (keys, honorifics, common names), `roles.py` (titles → roles against the role map).
+- `persist.py` (after-run hook `after_hook`, the only writer): Person + Lead (`buying_role`, `wave`, `relevance`) per handed-over person, an unverified LinkedIn contact point for the Contact Finder, a `manual_review` task (no lead) for escalations, the company-level contact when nobody is named; every locked rule re-checked. New people whose LinkedIn still needs a read get a follow-up `pass: "linkedin"` job (a read needs their lead).
+- `checks.py` (B01–B39), `acceptance.py` (buyer_mapper → contact_finder handover check), `kpis.py` (BM-037 report, two ways).
+- Eval: `paralax eval buyer_mapper`. Live jobs need a passing eval for the configured model (none without `OPENAI_API_KEY`).

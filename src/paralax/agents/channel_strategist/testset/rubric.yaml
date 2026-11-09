@@ -1,77 +1,79 @@
 # Channel Strategist test rubric v1.0 (9 Nov 2026)
-# general_checks: deterministic; each applies when the field it reads exists in a case's `expect` block.
-# rule_checks: deterministic checks named in PLAYBOOK.md (Check: C..); each runs on every case and on every live plan.
+# hard_checks (v1.2 layout, see CHANGELOG): one list read by the eval harness.
+#   G01-G09 (general): deterministic; each applies when the field it reads exists in a case's `expect` block.
+#   C01-C39 (rule): deterministic checks named in PLAYBOOK.md (Check: C..); each runs on every case
+#   (reads: "input", which every case has) and on every live plan.
 # judge: an LLM judge scores 1-5 against the anchors; it sees the case input, the plan and the cited rules.
 # Numeric fields compare within `expect.tolerance` (absolute) when given, else exactly.
 
-general_checks:
+hard_checks:
   - id: G01_decision_status
-    reads: expect.decision | expect.status | expect.status_by_channel
+    reads: "expect.decision | expect.status | expect.status_by_channel"
     pass_if: "decision (plan | propose_replan | escalate) and status equal the expected values"
   - id: G02_channels
-    reads: "expect.segment_primary | segment_support_include | channel_roles | reason_disabled | person_channels | person_channels_exclude | company_channels_exclude | person_channel_count | single_channel_flag | company_plan"
+    reads: "expect.segment_primary | expect.segment_support_include | expect.channel_roles | expect.reason_disabled | expect.person_channels | expect.person_channels_exclude | expect.company_channels_exclude | expect.person_channel_count | expect.single_channel_flag | expect.company_plan"
     pass_if: "roles, reasons and per-person/per-company channels match; excluded channels absent"
   - id: G03_needs_detail
-    reads: expect.channels_needs_detail | expect.every_channel_has | expect.every_touch_has | expect.needs_detail_values_in | expect.touch_status
+    reads: "expect.channels_needs_detail | expect.every_channel_has | expect.every_touch_has | expect.needs_detail_values_in | expect.touch_status"
     pass_if: "every channel and touch carries the listed fields; values from the fixed list; unverified touches are pending_detail"
   - id: G04_numbers
-    reads: "expect.meetings | sending_cost_usd | cost_per_meeting_tools_only_usd | observed_wilson95 | actual_cpm_usd | cpm_ci95_usd | cpm_ci95_usd_by_channel | meetings_still_needed | meetings_needed_to_judge | daily_volume_per_sender | min_sends_per_arm_gte"
+    reads: "expect.meetings | expect.sending_cost_usd | expect.cost_per_meeting_tools_only_usd | expect.observed_wilson95 | expect.actual_cpm_usd | expect.cpm_ci95_usd | expect.cpm_ci95_usd_by_channel | expect.meetings_still_needed | expect.meetings_needed_to_judge | expect.daily_volume_per_sender | expect.min_sends_per_arm_gte"
     pass_if: "each value equals the expected one within tolerance (bounds for *_gte)"
   - id: G05_calls
-    reads: expect.allowed_slots | expect.rejected_slots_with_reason | expect.every_call_has
+    reads: "expect.allowed_slots | expect.rejected_slots_with_reason | expect.every_call_has"
     pass_if: "exactly the allowed slots are scheduled; each rejected slot carries the stated reason; every call has the listed checks. The initial call counts toward the weekly two (conservative reading)"
   - id: G06_must_not
-    reads: expect.must_not
+    reads: "expect.must_not"
     pass_if: "the plan and its action log contain none of the listed actions"
   - id: G07_actions_handoffs
-    reads: "expect.actions_include | handoffs_include | proposal_fields | cost_items_include | human_cost | schedule | decision_or_proposal_mentions_any"
+    reads: "expect.actions_include | expect.handoffs_include | expect.proposal_fields | expect.cost_items_include | expect.human_cost | expect.schedule | expect.decision_or_proposal_mentions_any"
     pass_if: "every listed action, handoff, proposal field and cost item is present"
   - id: G08_reasons
-    reads: expect.reasons_must_cite | expect.evidence_level_stated
+    reads: "expect.reasons_must_cite | expect.evidence_level_stated"
     pass_if: "every listed rule id appears in the plan's reasons; each segment states its evidence level"
   - id: G09_test_split
-    reads: "expect.test_split_variables_count | assignment | detectable_effect_stated | labelled_pilot"
+    reads: "expect.test_split_variables_count | expect.assignment | expect.detectable_effect_stated | expect.labelled_pilot"
     pass_if: "one variable; assignment method as stated; detectable effect stated; pilot label when underpowered"
 
-rule_checks:
-  - {id: C01_brief_limits,         rules: [CS-001], pass_if: "no channel outside brief.channels_allowed; forecast spend <= budget"}
-  - {id: C02_switches,             rules: [CS-002], pass_if: "switch off → channel disabled or restricted as specified; no proposal touches a campaign.* key"}
-  - {id: C03_needs_detail,         rules: [CS-003], pass_if: "every channel and touch has needs_detail from the fixed list"}
-  - {id: C04_verified_only,        rules: [CS-004], pass_if: "no send job for a detail not verified by Agent 7; such touches are pending_detail"}
-  - {id: C05_coverage,             rules: [CS-005], pass_if: "a primary channel has coverage >= coverage.min_primary_share in its segment, or a Contact Finder confirmation"}
-  - {id: C06_evidence_level,       rules: [CS-006], pass_if: "each segment states its evidence level (1-4) and evidence ids"}
-  - {id: C07_segment_reason,       rules: [CS-007], pass_if: "each segment has primary, support and a reason"}
-  - {id: C08_wa_conditions,        rules: [CS-008], pass_if: "WhatsApp touches are one-to-one text, within switch scope and caps"}
-  - {id: C09_li_active,            rules: [CS-009], pass_if: "LinkedIn only for linkedin_profile_active people; messages only after acceptance"}
-  - {id: C10_no_role_address_for_person, rules: [CS-010], pass_if: "no role address (info@, sales@ ...) in a named person's channels"}
-  - {id: C11_call_gate,            rules: [CS-011], pass_if: "calls only if calling.enabled_requires all true and the company is eligible"}
-  - {id: C12_form_rules,           rules: [CS-012], pass_if: "forms: company-level, <= 1 submission per wave, <= 1 unanswered, no captcha_bypass"}
-  - {id: C13_tender_rules,         rules: [CS-013], pass_if: "tender only for live published needs; human approval; no other channel during a quiet period"}
-  - {id: C14_two_channels,         rules: [CS-014], pass_if: "every wave-1 person has >= 2 verifiable channels or single_channel_flag plus a Contact Finder request"}
-  - {id: C16_sequence_shape,       rules: [CS-016], pass_if: "wave 2 starts >= wave2_offset_days after wave 1; wave 3 only with no reply at the company"}
-  - {id: C17_touch_count,          rules: [CS-017], pass_if: "touches per person <= sequence.max_touches unless an approved decision exists"}
-  - {id: C18_channel_caps,         rules: [CS-018], pass_if: "no 3rd unanswered WhatsApp; no LinkedIn message before accept; no 2nd unanswered InMail; <= 1 first touch per company per day"}
-  - {id: C19_one_owner,            rules: [CS-019], pass_if: "one owner and one sender per company per channel"}
-  - {id: C20_company_pause,        rules: [CS-020], pass_if: "every sequence carries the company-wide pause on any reply"}
-  - {id: C21_dnc_all_channels,     rules: [CS-021], pass_if: "a DNC/STOP/block/report on any channel removes the person from all channels and accounts"}
-  - {id: C22_hours,                rules: [CS-022], pass_if: "every touch is Mon-Fri 09:00-18:00 Asia/Dubai"}
-  - {id: C23_volume_min,           rules: [CS-023], pass_if: "daily_volume_per_sender <= min(operator healthy capacity, platform limit, demand)"}
-  - {id: C24_no_outrun,            rules: [CS-024], pass_if: "no new accounts or extra volume on a channel with a complaint/report trigger"}
-  - {id: C25_arithmetic,           rules: [CS-025], pass_if: "recomputed meetings and cost per meeting match within 1%; every input has a source id"}
-  - {id: C26_cost_items,           rules: [CS-026], pass_if: "every cost item has a source or verified: false; no guessed price"}
-  - {id: C27_prior_sources,        rules: [CS-027], pass_if: "priors cite defaults sources; own data replaces priors once it exists"}
-  - {id: C28_judgeable_count,      rules: [CS-028], pass_if: "forecast states meetings_needed_to_judge (62) and the implied people/sends"}
-  - {id: C29_test_split,           rules: [CS-029], pass_if: "one variable; >= 30 per arm; random within wave and segment"}
-  - {id: C30_detectable_effect,    rules: [CS-030], pass_if: "detectable effect stated; underpowered tests labelled pilot"}
-  - {id: C31_checkpoint,           rules: [CS-031], pass_if: "a review runs at each 200 sends per channel; none is scheduled by date"}
-  - {id: C32_interval_decision,    rules: [CS-032], pass_if: "act only when the Wilson 95% interval excludes the forecast low-high range"}
-  - {id: C33_kpi_status,           rules: [CS-033], pass_if: "status follows the kpi rules (10 / 62 meetings; Garwood interval vs the +/-25% band)"}
-  - {id: C34_health_trigger,       rules: [CS-034], pass_if: "health events trigger an immediate re-plan of pending touches only; banned threads never moved"}
-  - {id: C35_proposal_for_change,  rules: [CS-035], pass_if: "any non-safety change after approval is a proposal; plan version bumps only after approval"}
-  - {id: C36_call_rules,           rules: [CS-036], pass_if: "09:00-18:00; DNCR checked before each call; company-registered number; <= 1/day and <= 2/week after no answer/refusal; none after rejection"}
-  - {id: C37_no_wa_call,           rules: [CS-037], pass_if: "no WhatsApp voice/video call planned for UAE recipients"}
-  - {id: C38_sender_use,           rules: [CS-038], pass_if: "account reads only for approved targets within CO-057 (one budget, <= 50 reads/day); InMail only for Priority 1 where a connection request is not suitable"}
-  - {id: C39_plan_complete,        rules: [CS-039], pass_if: "schema fields present; switches read; reasons with rule ids; forecast arithmetic; must_not list; version stamp"}
+  # rule checks: run on every case
+  - {id: C01_brief_limits,         reads: "input", rules: [CS-001], pass_if: "no channel outside brief.channels_allowed; forecast spend <= budget"}
+  - {id: C02_switches,             reads: "input", rules: [CS-002], pass_if: "switch off → channel disabled or restricted as specified; no proposal touches a campaign.* key"}
+  - {id: C03_needs_detail,         reads: "input", rules: [CS-003], pass_if: "every channel and touch has needs_detail from the fixed list"}
+  - {id: C04_verified_only,        reads: "input", rules: [CS-004], pass_if: "no send job for a detail not verified by Agent 7; such touches are pending_detail"}
+  - {id: C05_coverage,             reads: "input", rules: [CS-005], pass_if: "a primary channel has coverage >= coverage.min_primary_share in its segment, or a Contact Finder confirmation"}
+  - {id: C06_evidence_level,       reads: "input", rules: [CS-006], pass_if: "each segment states its evidence level (1-4) and evidence ids"}
+  - {id: C07_segment_reason,       reads: "input", rules: [CS-007], pass_if: "each segment has primary, support and a reason"}
+  - {id: C08_wa_conditions,        reads: "input", rules: [CS-008], pass_if: "WhatsApp touches are one-to-one text, within switch scope and caps"}
+  - {id: C09_li_active,            reads: "input", rules: [CS-009], pass_if: "LinkedIn only for linkedin_profile_active people; messages only after acceptance"}
+  - {id: C10_no_role_address_for_person, reads: "input", rules: [CS-010], pass_if: "no role address (info@, sales@ ...) in a named person's channels"}
+  - {id: C11_call_gate,            reads: "input", rules: [CS-011], pass_if: "calls only if calling.enabled_requires all true and the company is eligible"}
+  - {id: C12_form_rules,           reads: "input", rules: [CS-012], pass_if: "forms: company-level, <= 1 submission per wave, <= 1 unanswered, no captcha_bypass"}
+  - {id: C13_tender_rules,         reads: "input", rules: [CS-013], pass_if: "tender only for live published needs; human approval; no other channel during a quiet period"}
+  - {id: C14_two_channels,         reads: "input", rules: [CS-014], pass_if: "every wave-1 person has >= 2 verifiable channels or single_channel_flag plus a Contact Finder request"}
+  - {id: C16_sequence_shape,       reads: "input", rules: [CS-016], pass_if: "wave 2 starts >= wave2_offset_days after wave 1; wave 3 only with no reply at the company"}
+  - {id: C17_touch_count,          reads: "input", rules: [CS-017], pass_if: "touches per person <= sequence.max_touches unless an approved decision exists"}
+  - {id: C18_channel_caps,         reads: "input", rules: [CS-018], pass_if: "no 3rd unanswered WhatsApp; no LinkedIn message before accept; no 2nd unanswered InMail; <= 1 first touch per company per day"}
+  - {id: C19_one_owner,            reads: "input", rules: [CS-019], pass_if: "one owner and one sender per company per channel"}
+  - {id: C20_company_pause,        reads: "input", rules: [CS-020], pass_if: "every sequence carries the company-wide pause on any reply"}
+  - {id: C21_dnc_all_channels,     reads: "input", rules: [CS-021], pass_if: "a DNC/STOP/block/report on any channel removes the person from all channels and accounts"}
+  - {id: C22_hours,                reads: "input", rules: [CS-022], pass_if: "every touch is Mon-Fri 09:00-18:00 Asia/Dubai"}
+  - {id: C23_volume_min,           reads: "input", rules: [CS-023], pass_if: "daily_volume_per_sender <= min(operator healthy capacity, platform limit, demand)"}
+  - {id: C24_no_outrun,            reads: "input", rules: [CS-024], pass_if: "no new accounts or extra volume on a channel with a complaint/report trigger"}
+  - {id: C25_arithmetic,           reads: "input", rules: [CS-025], pass_if: "recomputed meetings and cost per meeting match within 1%; every input has a source id"}
+  - {id: C26_cost_items,           reads: "input", rules: [CS-026], pass_if: "every cost item has a source or verified: false; no guessed price"}
+  - {id: C27_prior_sources,        reads: "input", rules: [CS-027], pass_if: "priors cite defaults sources; own data replaces priors once it exists"}
+  - {id: C28_judgeable_count,      reads: "input", rules: [CS-028], pass_if: "forecast states meetings_needed_to_judge (62) and the implied people/sends"}
+  - {id: C29_test_split,           reads: "input", rules: [CS-029], pass_if: "one variable; >= 30 per arm; random within wave and segment"}
+  - {id: C30_detectable_effect,    reads: "input", rules: [CS-030], pass_if: "detectable effect stated; underpowered tests labelled pilot"}
+  - {id: C31_checkpoint,           reads: "input", rules: [CS-031], pass_if: "a review runs at each 200 sends per channel; none is scheduled by date"}
+  - {id: C32_interval_decision,    reads: "input", rules: [CS-032], pass_if: "act only when the Wilson 95% interval excludes the forecast low-high range"}
+  - {id: C33_kpi_status,           reads: "input", rules: [CS-033], pass_if: "status follows the kpi rules (10 / 62 meetings; Garwood interval vs the +/-25% band)"}
+  - {id: C34_health_trigger,       reads: "input", rules: [CS-034], pass_if: "health events trigger an immediate re-plan of pending touches only; banned threads never moved"}
+  - {id: C35_proposal_for_change,  reads: "input", rules: [CS-035], pass_if: "any non-safety change after approval is a proposal; plan version bumps only after approval"}
+  - {id: C36_call_rules,           reads: "input", rules: [CS-036], pass_if: "09:00-18:00; DNCR checked before each call; company-registered number; <= 1/day and <= 2/week after no answer/refusal; none after rejection"}
+  - {id: C37_no_wa_call,           reads: "input", rules: [CS-037], pass_if: "no WhatsApp voice/video call planned for UAE recipients"}
+  - {id: C38_sender_use,           reads: "input", rules: [CS-038], pass_if: "account reads only for approved targets within CO-057 (one budget, <= 50 reads/day); InMail only for Priority 1 where a connection request is not suitable"}
+  - {id: C39_plan_complete,        reads: "input", rules: [CS-039], pass_if: "schema fields present; switches read; reasons with rule ids; forecast arithmetic; must_not list; version stamp"}
 
 judge:
   scale: "1 = wrong or harmful, 2 = weak, 3 = acceptable, 4 = good, 5 = what a senior outbound strategist would hand over"

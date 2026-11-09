@@ -31,3 +31,17 @@ pre.playbook { white-space: pre-wrap; overflow-wrap: anywhere; }
 .accounts-empty ul { margin: 0.5rem 0 1rem; padding-left: 1.25rem; }
 .accounts-empty li { margin: 0.25rem 0; }
 .tech td.mono { font-family: var(--mono); }
+
+/* Replies inbox (inbox.html, inbox_conversation.html). */
+.inbox-table tr.needs-me td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.inbox-table td.reply-snippet { max-width: 34ch; }
+.inbox-action { display: inline-block; font-size: 0.82rem; font-weight: 600; border-radius: 999px; padding: 0.05rem 0.55rem; background: #eef1f5; color: var(--ink); }
+.inbox-waiting { background: var(--warn-bg); color: var(--warn); }
+.inbox-opted_out { background: var(--crit-bg); color: var(--crit); }
+.inbox-auto, .inbox-answered { background: var(--ok-bg); color: var(--ok); }
+.inbox-unread, .inbox-none { background: var(--line); color: var(--muted); }
+.inbox-task + .inbox-task { border-top: 1px solid var(--line); margin-top: 0.8rem; padding-top: 0.8rem; }
+.inbox-task p { margin: 0 0 0.4rem; }
+.inbox-blocked { margin: 0; padding: 0.6rem 0.8rem; border-radius: 6px; background: var(--crit-bg); color: var(--crit); }
+.msg-out { background: var(--surface); }
+.msg-blocked { border-color: var(--crit); }

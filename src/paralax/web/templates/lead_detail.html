@@ -71,5 +71,19 @@
   <dt>Status code</dt><dd><code>{{ lead.state }}</code></dd>
   {% if cc %}<dt>Campaign company id</dt><dd><code>{{ cc.id }}</code></dd>{% endif %}
 </dl>
+<h3>Why we hold their data (PDPL record)</h3>
+{% if lawful_basis %}
+<dl class="kv tech-kv">
+  <dt>Lawful basis</dt><dd>{{ lawful_basis.lawful_basis | humanize | capitalize }}</dd>
+  <dt>Purpose</dt><dd>{{ lawful_basis.purpose }}</dd>
+  <dt>Data we hold</dt><dd>{{ (lawful_basis.data_categories or []) | join(', ') or '—' }}</dd>
+  <dt>Where each contact came from</dt><dd>{% if lawful_basis.contact_sources %}<ul class="plain">{% for src in lawful_basis.contact_sources %}<li><b>{{ (src.channel or '') | humanize | capitalize }}</b> <span dir="auto">{{ src.source }}</span>{% if src.collected_at %} <span class="muted">· collected {{ src.collected_at[:10] }}</span>{% endif %}</li>{% endfor %}</ul>{% else %}none recorded{% endif %}</dd>
+  <dt>Last contact</dt><dd>{{ fmt_time(lawful_basis.last_contact_at, tz) if lawful_basis.last_contact_at else 'not contacted yet' }}</dd>
+  <dt>Keep until</dt><dd>{{ fmt_time(lawful_basis.retention_until, tz) if lawful_basis.retention_until else '—' }}{% if lawful_basis.erased_at %} · personal data erased {{ fmt_time(lawful_basis.erased_at, tz) }}{% endif %}</dd>
+  <dt>Record created</dt><dd>{{ fmt_time(lawful_basis.created_at, tz) }}</dd>
+</dl>
+{% else %}
+<p class="muted">No lawful-basis record: a first message to this lead is blocked until one exists.</p>
+{% endif %}
 {% endcall %}
 {% endblock %}

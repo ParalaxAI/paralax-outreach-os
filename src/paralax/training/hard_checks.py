@@ -123,11 +123,39 @@ def _has_path(case: Mapping[str, Any], path: str) -> bool:
     return True
 
 
-def _rubric_checks(rubric: Mapping[str, Any]) -> list[dict[str, Any]]:
-    raw = rubric.get("hard_checks") or []
+def _entries(raw: Any) -> list[dict[str, Any]]:
     if isinstance(raw, Mapping):
         return [{"id": k, **(v if isinstance(v, Mapping) else {})} for k, v in raw.items()]
-    return [dict(x) for x in raw if isinstance(x, Mapping)]
+    return [dict(x) for x in raw or [] if isinstance(x, Mapping)]
+
+
+# Later research sprints split a rubric's hard checks into a general section (applied by ``reads``) and a
+# rule-level section ("each runs on every case"). Without reading them, those rubrics ran no hard check at
+# all.
+_GENERAL_SECTIONS = ("general_checks", "general_hard_checks")
+_RULE_SECTIONS = ("rule_checks", "rule_hard_checks")
+_ALWAYS = "_always"
+_BARE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+def _qualify_reads(reads: str) -> str:
+    """In these sections ``reads: "expect.a | b | c"`` lists fields of one block: a bare name takes the prefix
+    of the first dotted path (``expect.b``, ``expect.c``)."""
+    parts = [p.strip() for p in reads.split("|")]
+    prefix = next((p.rsplit(".", 1)[0] + "." for p in parts if "." in p), "")
+    return " | ".join(prefix + p if prefix and _BARE.match(p) and p != "always" else p for p in parts)
+
+
+def _rubric_checks(rubric: Mapping[str, Any]) -> list[dict[str, Any]]:
+    out = _entries(rubric.get("hard_checks"))
+    for section in (*_GENERAL_SECTIONS, *_RULE_SECTIONS):
+        for e in _entries(rubric.get(section)):
+            if isinstance(e.get("reads"), str):
+                e["reads"] = _qualify_reads(e["reads"])
+            elif section in _RULE_SECTIONS:
+                e[_ALWAYS] = True
+            out.append(e)
+    return out
 
 
 _IMPLICIT = (
@@ -135,7 +163,7 @@ _IMPLICIT = (
     ("must_cite_findings", "must_cite_findings"),
     ("must_not_contain", "must_not_contain"),
 )
-_META_KEYS = {"id", "name", "reads", "rules", "pass_if", "check", "how", "rule"}
+_META_KEYS = {"id", "name", "reads", "rules", "pass_if", "check", "how", "rule", _ALWAYS}
 
 
 def case_checks(case: Mapping[str, Any], rubric: Mapping[str, Any]) -> list[tuple[str, dict[str, Any]]]:
@@ -160,7 +188,9 @@ def case_checks(case: Mapping[str, Any], rubric: Mapping[str, Any]) -> list[tupl
                     add(str(name), {k: v for k, v in item.items() if k not in ("id", "name")})
     for name, entry in rubric_entries.items():
         reads = entry.get("reads")
-        if isinstance(reads, str) and any(_has_path(case, p) for p in reads.split("|")):
+        if entry.get(_ALWAYS) or (
+            isinstance(reads, str) and any(_has_path(case, p) for p in reads.split("|"))
+        ):
             add(name)
     for key, name in _IMPLICIT:
         if key in expect:

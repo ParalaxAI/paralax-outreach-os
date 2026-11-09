@@ -33,8 +33,9 @@ SESSION_USER_KEY = "uid"
 SESSION_CSRF_KEY = "csrf"
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # Machine-to-machine endpoints with their own authentication (WAHA webhooks: HMAC-SHA512 on the raw body,
-# web/routes/webhooks.py). No browser session, so no CSRF token; nothing else is exempt.
-CSRF_EXEMPT_PATHS = frozenset({"/webhooks/waha"})
+# web/routes/webhooks.py; booking webhooks: the provider's HMAC-SHA256, web/routes/booking_webhooks.py).
+# No browser session, so no CSRF token; nothing else is exempt.
+CSRF_EXEMPT_PATHS = frozenset({"/webhooks/waha", "/webhooks/booking/calcom", "/webhooks/booking/calendly"})
 
 _hasher = PasswordHasher()
 

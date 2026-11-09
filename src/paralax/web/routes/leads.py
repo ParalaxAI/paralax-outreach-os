@@ -58,6 +58,8 @@ async def lead_detail(
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
+    from paralax.compliance.lawful_basis import get_record as get_lawful_basis
+
     lead = db.get(Lead, lead_id)
     if lead is None:
         raise HTTPException(status_code=404, detail="Lead not found.")
@@ -83,5 +85,6 @@ async def lead_detail(
             "contacts": contacts,
             "messages": messages,
             "timeline": humanize_timeline(db, lead_timeline(db, lead.id)),
+            "lawful_basis": get_lawful_basis(db, lead.id),
         },
     )

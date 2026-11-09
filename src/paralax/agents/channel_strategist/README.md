@@ -1,6 +1,6 @@
 # Agent 6: Channel Strategist (knowledge base)
 
-This folder is the Channel Strategist's training material from the 9 Nov 2026 research sprint: a cited playbook, defaults, worked examples and a test set. Code (`agent.py`, adapters, `__init__.py`) is added by the builder.
+This folder is the Channel Strategist's training material from the 9 Nov 2026 research sprint (a cited playbook, defaults, worked examples and a test set) and, since 10 Nov 2026, its code (see "Code" below).
 
 ```
 channel_strategist/
@@ -85,3 +85,17 @@ Examples use the same fields in a looser form, with `why: [rule ids]`, `what_is_
 ## Status
 - Research complete for v1.0; gaps are under "Not found or not verified" in `playbook/SOURCES.md` (notably: no credible cold B2B WhatsApp benchmark, no UAE channel data, no text of Resolution 56/2024).
 - Owner decisions needed (K1–K7 in the playbook), most urgently K3 (legal scope of the telemarketing rules, including whether they reach messaging apps) and K6 (hourly rate for human cost).
+
+## Code (10 Nov 2026)
+| File | What it does |
+|---|---|
+| `engine.py` | The deterministic core: per-person plan (brief ticks, owner switches, verified contacts only, role addresses, suppression, calling gate, InMail rule), the SOP sequence inside the Operator's caps, segment choice, call slots, volume, forecast, Wilson / Garwood / power, KPI status, test split, the G6 first-touch time |
+| `live.py` | Reads one lead's inputs from the database: approved brief, `campaigns.options`, contact points, suppression, findings as evidence (level 1 own results, level 2 proxy findings), account capacity and health, warm-up and the CO-057 budget, InMail credits |
+| `agent.py` | Registers `agent.channel_strategist` (`{"lead_id"}` or `{"campaign_id"}`); `plan_channels(session, lead, ...) -> ChannelPlan or None` for the pipeline (None while not qualified); `strategist_qualified()` |
+| `persist.py` | Stores each plan as a `sequences` row (`plan.kind = "channel_plan"`, versioned) plus a decision-log entry and a `channel_strategist.planned` event |
+| `cases.py` | The test-set shapes, through the same engine |
+| `checks.py` | Hard checks G01-G09 and C01-C39 (`testset/rubric.yaml`) |
+| `acceptance.py`, `kpis.py` | Agent 7's acceptance rule as a `HandoverCheck`; cost per meeting by channel (CS-033) and plan coverage |
+
+Until the agent passes its eval with the real model, `plan_channels` returns `None` and the pipeline keeps the brief's ticked channels (owner decision G7).
+

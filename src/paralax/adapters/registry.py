@@ -36,6 +36,7 @@ CAPABILITIES = (
     "linkedin_profile",
     "whatsapp_check",
     "contact_vendor",
+    "booking",
 )
 
 # Production defaults when no binding exists. Change with ``set_default``.
@@ -61,7 +62,9 @@ DEFAULTS: dict[str, str] = {
     # is skipped until a binding exists. Explee drops in later as an implementation of this capability.
 }
 # Capabilities whose fake must never be picked implicitly in test mode either (paid data: bind explicitly).
-NO_IMPLICIT_FAKE = frozenset({"contact_vendor"})
+# Booking links (Day 5): no production default either; a link is only used when a ``booking`` binding exists
+# (calcom / calendly / fake), otherwise meeting requests stay human tasks (Conversation Manager CM-027).
+NO_IMPLICIT_FAKE = frozenset({"contact_vendor", "booking"})
 
 _IMPL_MODULES = (
     "paralax.adapters.impl.places_fake",
@@ -85,6 +88,9 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.whatsapp_check_fake",
     "paralax.adapters.impl.whatsapp_check_waha",
     "paralax.adapters.impl.contact_vendor_fake",
+    "paralax.adapters.impl.booking_fake",
+    "paralax.adapters.impl.booking_calcom",
+    "paralax.adapters.impl.booking_calendly",
 )
 
 

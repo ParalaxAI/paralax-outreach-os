@@ -225,6 +225,17 @@ def load_record(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
 
     opts = campaign_options(campaign) if campaign is not None else {}
     booking = (campaign.options or {}).get("booking_link") if campaign is not None else None
+    if not booking and campaign is not None:
+        # Day 5: the bound ``booking`` adapter's link, tagged for this lead; none bound → a human (CM-027)
+        from paralax.services.booking import booking_link_for
+
+        booking = booking_link_for(
+            s,
+            campaign.id,
+            lead_id=lead.id,
+            fallback=ctx.defaults.get("meetings.booking_link") if ctx.defaults is not None else None,
+            clock=ctx.clock,
+        )
     sender = _sender(brief, account)
     headers = dict(intake.get("headers") or {})
     if msg is not None and msg.subject and "Subject" not in headers:

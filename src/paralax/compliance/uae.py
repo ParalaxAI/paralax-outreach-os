@@ -1,10 +1,26 @@
 """UAE compliance pack (PDPL, TDRA marketing rules, WhatsApp / LinkedIn platform policies).
 
 PROVISIONAL. This is our reading of the rules, not legal advice, and needs legal review before volume
-is scaled (BUILD_PLAN risk 6). The exact TDRA allowed hours still have to be researched and cited; until
-then the sending window is a CONSERVATIVE default (Mon-Fri 09:00-18:00 Asia/Dubai, which is inside the
-9am-6pm window Cabinet Resolution 56/2024 sets for telemarketing calls). Every value lives in
-`UAE_RULES` so the pack can be saved to `compliance_packs.rules` and changed without code edits.
+is scaled (BUILD_PLAN risk 6). Full pack with sources and open questions: docs/compliance/UAE_PACK.md.
+Every value lives in `UAE_RULES` so the pack can be saved to `compliance_packs.rules` and changed without
+code edits.
+
+Hours, with the rule text we rely on (Day 5, 10 Nov 2026):
+- Cabinet Resolution 56/2024 (telemarketing; in force 27 Aug 2024; penalties: Resolution 57/2024).
+  MoET announcement (opened 10 Nov 2026): "Making phone calls must be made between 9 am to 6 pm."
+  Per owner decision G6 and law-firm summaries it covers marketing calls AND marketing text and social-media
+  messages, and bars numbers on the Do Not Call Register. Official text: uaelegislation.gov.ae
+  legislations/2519 (HTTP 403 to our fetch; no PDF found on moet.gov.ae) -> scope is SECONDARY.
+- TDRA Unsolicited Electronic Communications policy v1.1 (2022): no marketing SMS 21:00-07:00
+  (secondary: owner decisions G6/G8, Channel Operator SOURCES S44; the TDRA PDF was not opened).
+- Owner decision G6 (etiquette, stricter than both): no planned first messages on Saturday or Sunday; Friday
+  only before 11:30 (send planner).
+- Owner decision A2 (provisional): first messages and follow-ups Mon-Fri 09:00-18:00 Asia/Dubai, inside both
+  windows above -> ``allowed_hours``.
+- Owner decision G8: replies to people who wrote to us first, every day 09:00-21:00 -> ``reply_hours``.
+  Inside TDRA's SMS window, OUTSIDE Resolution 56/2024's 18:00 close: open legal question (is a reply in a
+  conversation the person started "marketing"?). STOP is processed at any hour (not a send).
+PDPL lawful basis per lead: compliance/lawful_basis.py (Gate 8 blocks a first message without one).
 """
 
 from __future__ import annotations
@@ -33,15 +49,17 @@ UAE_RULES: dict[str, Any] = {
     "version": 1,
     "provisional": True,
     "needs_legal_review": True,
+    # official texts not yet read by a human (docs/compliance/UAE_PACK.md, open question Q7)
     "sources_pending": [
-        "TDRA marketing-message rules",
-        "PDPL (Federal Decree-Law 45/2021)",
-        "Cabinet Resolution 56/2024 (telemarketing)",
+        "TDRA Unsolicited Electronic Communications policy v1.1 (official text)",
+        "PDPL (Federal Decree-Law 45/2021) and its Executive Regulations",
+        "Cabinet Resolution 56/2024 (official text; hours confirmed on the MoET page)",
         "WhatsApp Business Policy",
         "LinkedIn User Agreement",
     ],
     "timezone": "Asia/Dubai",  # UTC+4 all year, no DST
-    # PROVISIONAL pending legal research: conservative Monday-Friday 09:00-18:00 local.
+    # A2 (provisional): Monday-Friday 09:00-18:00 local. CR 56/2024 (MoET): "between 9 am to 6 pm";
+    # TDRA UEC v1.1: no marketing SMS 21:00-07:00. Weekdays only: G6 etiquette (stricter than the law).
     "allowed_hours": {"weekdays": [0, 1, 2, 3, 4], "start": "09:00", "end": "18:00"},
     # Owner decision G8 (10 Nov 2026): replies to people who messaged US first may go out every day,
     # 09:00-21:00 Dubai time (TDRA SMS policy bars 21:00-07:00). First messages and follow-ups keep

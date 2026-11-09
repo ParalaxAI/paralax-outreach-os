@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, details, status_tag %}
+{% block title %}{{ c.name }}: replies{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/inbox">Replies</a> / <a href="/leads/{{ c.lead.id }}" dir="auto">{{ c.name }}'s full record</a></p>
+{{ page_header(c.name, "The whole conversation with this person on every channel, what the agent made of their latest reply, and your answer.", ' ' ~ status_tag(c.lead.state)) }}
+<p class="muted small">{% if c.company %}<span dir="auto">{{ c.company.name }}</span> · {% endif %}{% if c.campaign %}<span dir="auto">{{ c.campaign.name }}</span> · {% endif %}Times are shown in {{ tz_label(tz or default_tz) }} time.</p>
+
+<div class="grid">
+  <section class="card">
+    <h2>Their latest reply</h2>
+    <dl class="kv">
+      <dt>Channel</dt><dd>{{ channel_label(c.channel) }}</dd>
+      <dt>When</dt><dd>{{ fmt_time(c.latest_in.received_at or c.latest_in.created_at, tz) }}</dd>
+      <dt>How the agent read it</dt><dd>{{ c.reading }}{% if c.confidence is not none and c.confidence < 0.7 %} <span class="muted">(not sure)</span>{% endif %}</dd>
+      <dt>What happened</dt><dd><span class="inbox-action inbox-{{ c.action_kind }}">{{ c.action }}</span></dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <h2>Waiting for you</h2>
+    {% if tasks %}
+      {% for t in tasks %}
+      <div class="inbox-task">
+        <p>The agent handed this to you {{ fmt_time(t.task.created_at, tz) }}{% if t.task.due_at %}; please answer by {{ fmt_time(t.task.due_at, tz) }}{% endif %}.</p>
+        {% if t.reasons %}<ul class="plain">{% for r in t.reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+        <form method="post" action="/inbox/tasks/{{ t.task.id }}" class="row">
+          {{ csrf_field }}
+          <button type="submit" name="status" value="done">Mark done</button>
+          <button type="submit" name="status" value="dismissed">Dismiss</button>
+        </form>
+        {% call details() %}
+        <dl class="kv tech-kv">
+          <dt>Task id</dt><dd><code>{{ t.task.id }}</code></dd>
+          <dt>Kind</dt><dd><code>{{ t.task.kind }}</code></dd>
+        </dl>
+        <pre class="json">{{ t.task.reason }}</pre>
+        {% endcall %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">Nothing is waiting for you on this conversation.</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Conversation</h2>
+  {% for line in lines %}
+  {% set m = line.message %}
+  <div class="msg msg-{{ m.direction }}{% if m.status == 'blocked' %} msg-blocked{% endif %}">
+    <div class="muted small"><b>{{ line.who }}</b> · {{ line.channel }} · {{ fmt_time(line.at, tz) }} · {{ line.note }}</div>
+    {% if m.subject %}<div dir="auto"><b>{{ m.subject }}</b></div>{% endif %}
+    <div class="pre" dir="auto">{{ m.body or '(no text: a picture, voice note or file)' }}</div>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card" id="answer">
+  <h2>Your answer</h2>
+  {% if c.blocked_why %}
+    <p class="inbox-blocked" role="note"><strong>You can't answer this person.</strong> {{ c.blocked_why }}</p>
+  {% else %}
+    <p class="muted small">It goes out on {{ channel_label(c.channel) }}, from the same account they wrote to. It is queued, not sent at once: the usual safety checks (Do not contact, sending hours, account health) run first, so it may wait until sending hours.</p>
+    <form method="post" action="/inbox/{{ c.lead.id }}/reply" class="stack">
+      {{ csrf_field }}
+      <label>Message
+        <textarea name="body" rows="7" maxlength="5000" dir="auto" required>{{ draft }}</textarea>
+      </label>
+      {% if draft %}<p class="muted small">Filled in with the agent's suggested reply. It was not sent; edit it as you like.</p>{% endif %}
+      <div class="row"><button type="submit" class="primary">Queue my answer</button></div>
+    </form>
+  {% endif %}
+</section>
+
+{% call details() %}
+<dl class="kv tech-kv">
+  <dt>Lead id</dt><dd><code>{{ c.lead.id }}</code></dd>
+  <dt>Latest reply id</dt><dd><code>{{ c.latest_in.id }}</code></dd>
+  {% if c.label %}<dt>Agent label</dt><dd><code>{{ c.label }}</code>{% if c.confidence is not none %} ({{ '%.2f' % c.confidence }}){% endif %}</dd>{% endif %}
+  {% if c.reasons %}<dt>Handover reasons</dt><dd><code>{{ c.reasons | join(', ') }}</code></dd>{% endif %}
+  {% if c.suppression %}<dt>Do-not-contact matches</dt><dd><code>{{ c.suppression | join(', ') }}</code></dd>{% endif %}
+</dl>
+{% endcall %}
+{% endblock %}

@@ -20,6 +20,7 @@ from paralax.db.models.control import (
     Event,
     HandoverCheck,
     HumanTask,
+    LawfulBasisRecord,
     Policy,
     Suppression,
 )
@@ -67,6 +68,7 @@ __all__ = [
     "KillSwitch",
     "KpiDefinition",
     "KpiSnapshot",
+    "LawfulBasisRecord",
     "Lead",
     "Message",
     "MessageBatch",
@@ -85,3 +87,6 @@ __all__ = [
     "User",
     "WhatsAppNumberCheck",
 ]
+
+# PDPL lawful-basis record created with every new lead (flush hook; compliance/lawful_basis.py)
+import paralax.db.hooks  # noqa: E402,F401

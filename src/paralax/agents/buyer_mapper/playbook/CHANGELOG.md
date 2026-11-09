@@ -2,6 +2,22 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (BM-014, BM-031).
 
+## v1.4 · 10 Nov 2026 · build fixes (knowledge-base errors found while building the agent)
+
+**Trigger.** Building the agent's code (Day 5) against this knowledge base. No test case was changed; no owner decision was changed.
+
+- **BM-009 vs the finance role map (fixed).** `role_maps.functions.finance.feels_pain` lists "chief accountant", and BM-009's own rule text names the chief accountant as W2, but `role_maps.manager_terms` had no word that "Chief Accountant" contains, so check `B09_w2_is_manager` could never pass for it (bm-tc-005, P3). `chief` is added to `manager_terms.en`. No other title changes role.
+- **Version stamps (fixed).** `defaults.yaml playbook_version` still said "1.1" and BM-038 / the output schema stamped `"1.1"` after v1.2 and v1.3. `playbook_version` is now "1.4"; BM-038 stamps the CHANGELOG version (the code reads it from this file), the schema example says "1.4".
+- **Still open for a human (not changed):**
+  - `finance.feels_pain` also lists "senior accountant" / "محاسب أول", which contain no manager term. Under BM-009 (check `B09_w2_is_manager`) the code maps them as individual contributors, not W2. Either BM-009 or the list should change; that is a role decision, not a build fix.
+  - `testset/rubric.yaml` and `testset/pass.yaml` still carry "v1.1" in their header and `playbook_version` labels. They are test-set files, so they were left as they are; the labels are not read by the harness.
+  - "senior" titles and the `sayed` spelling: `names.variants` puts "sayed" in the سعيد (said) group but its comment says never to merge it with سيد (sayyid) unless the Arabic confirms. The code follows the comment: "sayed" maps to `said` only when the Arabic name contains سعيد (bm-tc-008 expects `muhammad sayed`).
+
+**How the code reads three rules that the text leaves open** (documented here so a reviewer can change them):
+- A Google review reply is posted by the business on its own listing, so a signed reply ties the person to the company (`company_page` match key); whether it names a person is BM-018's test (a signature with only an initial, "Dr. S.", is not a name: 0 points).
+- Order of exclusions per person: do-not-contact/erased → forbidden source → another current employer with nothing tying them to the target (`wrong_company`) → not current → generic name without a second signal → below threshold → role (surname only / no function / individual contributor / outside the function) → no company match key (`wrong_company`).
+- A person with no title is mapped only when the source ties them to the function (e.g. "looks after our numbers" for finance): `feels_pain`, `role_confidence: uncertain`, never W1 (BM-030), and held back from the handover (no title) until a second source or Agent 8's profile.
+
 ## v1.3 · 9 Nov 2026 · owner decisions G1–G3
 
 **Trigger.** Owner answers of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 4).
