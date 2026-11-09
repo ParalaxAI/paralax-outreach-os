@@ -579,6 +579,11 @@ def build_rows(result: DedupeResult, cfg: DedupeConfig, *, retrieved_at: str) ->
                         }
                     )
         pids = list(dict.fromkeys(li.place_id for li in g if li.place_id))
+        # The primary place (external_ids.google_place_id, read by the Proxy Researcher for the rating and
+        # reviews) is the listing with the most Google ratings, not whichever listing the sweep met first:
+        # a duplicate (e.g. the Arabic listing) usually has few or none. Stable for ties.
+        rated = {li.place_id: li.user_rating_count or 0 for li in g if li.place_id}
+        pids.sort(key=lambda pid: -rated.get(pid, 0))
         sources = []
         for pid in pids:
             li = next(x for x in g if x.place_id == pid)

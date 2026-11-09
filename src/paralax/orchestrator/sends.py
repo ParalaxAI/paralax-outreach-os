@@ -86,6 +86,23 @@ def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Cloc
 
     with factory() as s:
         msg = s.get_one(Message, message_id)
+        if not msg.contact_point_id:
+            # The recipient: this lead's verified contact point on the message's channel (the Copywriter
+            # drafts for the lead, not for an address). None verified -> left empty; the target gate blocks.
+            lead = s.get_one(Lead, msg.lead_id)
+            cp = s.scalars(
+                select(ContactPoint)
+                .where(
+                    ContactPoint.person_id == lead.person_id,
+                    ContactPoint.channel == msg.channel,
+                    ContactPoint.verification == "verified",
+                    ContactPoint.erased_at.is_(None),
+                )
+                .order_by(ContactPoint.created_at, ContactPoint.id)
+            ).first()
+            if cp is not None:
+                msg.contact_point_id = cp.id
+                s.commit()
         if msg.sending_account_id:
             return True
         choice = choose_account(s, channel=msg.channel, lead_id=msg.lead_id, now=clock.now())

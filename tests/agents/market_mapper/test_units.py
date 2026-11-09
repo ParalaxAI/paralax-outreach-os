@@ -115,6 +115,28 @@ def test_phone_merges_only_with_a_second_signal(cfg) -> None:
     assert rows[0]["name"] == "Al Saqer Cars" and rows[0]["name_ar"] == "الصقر للسيارات"
 
 
+def test_primary_place_is_the_most_rated_listing_not_the_first_met(cfg) -> None:
+    # the Arabic duplicate is met first; the main listing (240 ratings) is still the primary place id
+    _, rows, _ = run(
+        cfg,
+        [
+            fx("b", "الصقر للسيارات", phone="+971 4 321 7788", lat=25.1803, lng=55.3650),
+            fx(
+                "a",
+                "Al Saqer Cars",
+                phone="04-3217788",
+                web="https://saqer.example",
+                lat=25.1802,
+                lng=55.3651,
+                userRatingCount=240,
+            ),
+        ],
+    )
+    (row,) = rows
+    assert row["external_ids"]["google_place_id"] == "pid-a"
+    assert row["external_ids"]["google_place_ids"] == ["pid-a", "pid-b"]
+
+
 def test_shared_phone_with_conflicting_domains_goes_to_review(cfg) -> None:
     res, rows, _ = run(
         cfg,

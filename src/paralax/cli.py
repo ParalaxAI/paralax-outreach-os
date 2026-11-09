@@ -107,6 +107,11 @@ def build_parser() -> argparse.ArgumentParser:
         "demo-seed", help="build a separate demo DB (var/demo.db) with the full Day-1 story"
     )
     demo.add_argument("--db", default="var/demo.db")
+    demo.add_argument(
+        "--day2",
+        action="store_true",
+        help="the Day-2 story on fakes: real agents and gates, seed mailbox, approvals left to click",
+    )
     demo.set_defaults(func=_cmd_demo_seed)
     sa = sub.add_parser(
         "seed-account", help="create a local seed email account (no keys; mail goes to var/seed_mail)"
@@ -213,10 +218,20 @@ def _cmd_eval(args: argparse.Namespace) -> int:
 
 
 def _cmd_demo_seed(args: argparse.Namespace) -> int:
-    from paralax.demo import seed
+    from paralax.demo import seed, seed_day2
 
-    path = seed(args.db)
-    print(f"Demo database written to {path}.")
+    if args.day2:
+        out = seed_day2(args.db)
+        path = str(out["path"])
+        print(f"Day-2 demo database written to {path} ({out['sent']} emails sent to the seed mailbox).")
+        print(f"Seed mail (.eml): {Path(str(out['seed_mail'])).as_posix()}/sent and /inbox")
+        for p in out["pending_approvals"]:  # type: ignore[attr-defined]
+            print(f"  waiting for you: {p}")
+        if out["failed_jobs"]:
+            print(f"warning: failed jobs: {out['failed_jobs']}", file=sys.stderr)
+    else:
+        path = seed(args.db)
+        print(f"Demo database written to {path}.")
     print(f"Open it with:  paralax web --database-url sqlite:///{Path(path).as_posix()}")
     print("Login: demo@paralax.local / demo-password  (demo database only)")
     return 0

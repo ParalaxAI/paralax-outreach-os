@@ -144,6 +144,7 @@ def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, A
 
     s, clock, campaign_id = jctx.session, jctx.clock, job.campaign_id
     out = _persist("report_builder")(s, result, campaign_id=campaign_id, clock=clock) or {}
+    out["peer_count_findings"] = _store_peer_count_findings(s, campaign_id, clock)
     reported = {r.campaign_company_id for r in s.scalars(select(Report))}
     targets = [
         cc.id
@@ -175,6 +176,51 @@ def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, A
     )
     set_waiting(s, draft, f"approval:{approval.id}")
     return {"persisted": out, "targets": len(targets), "target_list_approval_id": approval.id}
+
+
+def _store_peer_count_findings(session: Session, campaign_id: str, clock: Clock) -> int:
+    """Make "we measured N dealers" citable: one `peer_count` finding per company with a ranked report.
+
+    The number is what WE measured (how many peers were benchmarked with the same method), so it is a
+    measured finding for that company, sourced to its report. Idempotent per (company, report version).
+    """
+    from paralax.db.models import Finding
+
+    created = 0
+    for cc in session.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == campaign_id)):
+        report = session.scalars(
+            select(Report).where(Report.campaign_company_id == cc.id).order_by(Report.version.desc())
+        ).first()
+        if report is None or not report.peers:
+            continue
+        source = f"report:{report.id}"
+        exists = session.scalars(
+            select(Finding).where(
+                Finding.company_id == cc.company_id,
+                Finding.metric_key == "peer_count",
+                Finding.source_url == source,
+            )
+        ).first()
+        if exists is not None:
+            continue
+        session.add(
+            Finding(
+                campaign_id=campaign_id,
+                company_id=cc.company_id,
+                kind="measured",
+                method="peer_benchmark",
+                metric_key="peer_count",
+                value_num=float(report.peers),
+                unit="",
+                text=f"We benchmarked {report.peers} companies in this market with the same method",
+                observed_at=report.data_as_of,
+                source_url=source,
+                captured_by="report_builder",
+            )
+        )
+        created += 1
+    session.flush()
+    return created
 
 
 def _after_copywriter(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
