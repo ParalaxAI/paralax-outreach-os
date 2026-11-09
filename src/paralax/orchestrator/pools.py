@@ -78,8 +78,15 @@ def headroom(session: Session, account: SendingAccount, now: datetime) -> int:
     pool = session.get(AccountPool, account.pool_id)
     if pool is None or pool.status != "active":
         return 0
+    roles = (account.config or {}).get("roles")
+    if isinstance(roles, list | tuple) and roles and "send" not in roles:
+        return 0  # a reader account never sends
     used = sent_today(session, account, now)
     room = max(0, int(account.current_daily_volume) - used)
+    if account.channel == "linkedin":
+        from paralax.orchestrator.linkedin_budget import actions_today
+
+        room = max(0, room - actions_today(session, account, now))  # reads share the one budget
     daily_platform = (account.platform_limit or {}).get("daily")
     if isinstance(daily_platform, int | float):
         room = min(room, max(0, int(daily_platform) - used))

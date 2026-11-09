@@ -59,3 +59,16 @@ Guardrail tests: `tests/guardrails/test_campaign_options.py`, plus the WhatsApp 
   - The sender fields are part of the brief hash, so changing who writes needs a fresh brief approval.
   - The Day-2 demo now writes as "Ali" with a two-line signature.
 - **Day 3 does not start until the owner says so.**
+
+# Owner decisions, part 3: 9 November 2026 (before Day 3)
+
+## F. Decisions on the points raised after the dashboard fixes
+
+| # | Topic | Owner decision | Where it lives |
+|---|---|---|---|
+| F1 | **Jab 1: the company's own figure in message 1** | **Keep the no-numbers rule** (curiosity gap): message 1 shows the result exists and is about them, but not the number, rank or verdict. Once there is live data, the Analyst may propose an A/B test of "own figure in message 1" through Gate 4. | Copywriter playbook (rule unchanged; noted in its CHANGELOG). |
+| F2 | **CO-057 ("sender accounts send only") vs D1** | **One LinkedIn account, on Sales Navigator, both sends and reads.** No fake or dummy accounts, ever. Treat it as a single point of failure: reads and sends share one daily activity budget; Sales Navigator search and lead data first, a full profile only when that isn't enough and only for people on the approved target list who will be messaged; InMail only for Priority 1 people where a connection request isn't suitable, tracking the monthly credit balance; connect the account to Unipile as Sales Navigator and have the adapter report the real limits; design the pool so a second real team member's account can be added later and take the reads. | Channel Operator **CO-057 replaced (v1.2)** and CO-056; Buyer Mapper, Person Profiler, Contact Finder v1.2; Channel Strategist v1.1. In code: `orchestrator/linkedin_budget.py` (one budget = the account's `current_daily_volume`, counted by the health gate and the pool), InMail rules in the health gate (`health:inmail:*`), `config.roles` for a future read-only account. |
+| F3 | **Profile-read cap** | **50 a day for this account**, shared by the Buyer Mapper, Contact Finder and Person Profiler, counted inside the account's daily budget, **enforced in code with a guardrail test before Day 3**. At the cap, wait for the next day. If a campaign is blocked more than 24 hours, raise a Gate 4 proposal to use the Apify fallback. | `orchestrator/linkedin_budget.py` (`reserve_profile_read`; refused reads are logged in `account_actions` as `deferred`); the adapter registry wraps every account-based profile reader so no read skips the cap, and refuses Apify readers until a `linkedin_profile.apify_fallback` decision is approved; the scheduler checks every tick and raises one proposal per campaign. Guardrail tests: `tests/guardrails/test_linkedin_budget.py`. |
+| F4 | **Business-named WhatsApp** (Contact Finder CF-025) | **Agreed:** a WhatsApp account named after the company stays with the person unless the number is the company's listed number. | Contact Finder CF-025 (CHANGELOG v1.2). |
+
+**Left for Day 3** (needs the live Unipile account): connecting the account as Sales Navigator, and the adapter reading its real limits (invitations, messages, InMail credit balance and renewal date) into `platform_limit`. Until the adapter reports a credit balance, InMail is blocked (unknown balance = no InMail).

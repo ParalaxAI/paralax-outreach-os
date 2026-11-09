@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from paralax.db.base import Base, IdMixin, TimestampMixin
@@ -91,3 +91,28 @@ class CapacityPlan(IdMixin, TimestampMixin, Base):
     options: Mapped[list[Any]] = mapped_column(default=list)
     recommendation: Mapped[str] = mapped_column(Text, default="")
     decision_id: Mapped[str | None] = mapped_column(String(36), default=None)
+
+
+class AccountAction(IdMixin, Base):
+    """One non-send action on a sending account: a LinkedIn profile read or a Sales Navigator search.
+
+    Sends are counted from ``messages``; sends plus these actions make the account's ONE daily activity
+    budget (``current_daily_volume``). ``status`` is ``done``, or ``deferred`` when a read was refused
+    because every reading account was at its cap (``sending_account_id`` is then empty). Owner decision
+    2026-11-09 (CO-057 replaced): one Sales Navigator account sends and reads.
+    """
+
+    __tablename__ = "account_actions"
+    sending_account_id: Mapped[str | None] = mapped_column(ForeignKey("sending_accounts.id"), default=None)
+    kind: Mapped[str] = mapped_column(String(24))  # profile_read | sn_search
+    status: Mapped[str] = mapped_column(String(12), default="done")  # done | deferred
+    agent: Mapped[str] = mapped_column(String(48), default="")
+    campaign_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    lead_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    reason: Mapped[str] = mapped_column(Text, default="")  # why Sales Navigator data was not enough
+    occurred_at: Mapped[datetime]
+
+    __table_args__ = (
+        Index("ix_account_actions_account_time", "sending_account_id", "occurred_at"),
+        Index("ix_account_actions_campaign_time", "campaign_id", "occurred_at"),
+    )

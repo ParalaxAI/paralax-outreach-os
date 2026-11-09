@@ -1,5 +1,15 @@
 # Channel Operators playbook changelog
 
+## v1.2 · 9 Nov 2026 · owner decision: one Sales Navigator account sends and reads
+
+**Trigger.** Owner decision of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3, F2–F3). CO-057's "sender accounts send only" conflicted with D1 (read profiles through our own accounts), and there is only one LinkedIn account.
+
+- **CO-057 replaced** (locked): one real Sales Navigator account sends and reads inside one daily activity budget; Sales Navigator search and lead data first; full-profile reads only for approved targets who will be messaged, hard cap 50 per account per day shared by three agents; at the cap wait; after 24 hours blocked, one Gate 4 proposal for the Apify fallback; a second real account can take the reads later; the adapter reports the real Sales Navigator limits. No fake or dummy accounts, ever. Was: send only, up to 100 profile retrievals a day for sending needs.
+- **CO-056** (locked): InMail only for Priority 1 people where a connection request isn't suitable, within the adapter-reported credit balance (unknown = none); plan each month against the balance.
+- **Enforced in code**, not just here: `orchestrator/linkedin_budget.py`, guardrail tests `tests/guardrails/test_linkedin_budget.py`; the health gate counts reads in the LinkedIn budget and blocks InMail outside these rules; the adapter registry wraps every profile reader.
+- `defaults.yaml`: `max_profile_retrievals_per_day: 100` replaced by the locked budget and read-cap keys. Rubric H56 and H57 reworded.
+- Playbook title now says v1.2 (v1.1 left the title at v1.0).
+
 ## v1.1 · 9 Nov 2026 · owner decisions
 
 - CO-040: who may receive a WhatsApp first touch now follows the campaign owner switch `whatsapp_cold_first_touch` (default on = any verified number). One-to-one, text-only and team-number rules stay locked.

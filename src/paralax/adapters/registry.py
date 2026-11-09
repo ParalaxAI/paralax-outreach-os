@@ -33,6 +33,7 @@ CAPABILITIES = (
     "whatsapp_sender",
     "linkedin_sender",
     "chat_inbox",
+    "linkedin_profile",
 )
 
 # Production defaults when no binding exists. Change with ``set_default``.
@@ -46,6 +47,7 @@ DEFAULTS: dict[str, str] = {
     "whatsapp_sender": "unipile",
     "linkedin_sender": "unipile",
     "chat_inbox": "unipile",
+    "linkedin_profile": "unipile",
 }
 
 _IMPL_MODULES = (
@@ -65,6 +67,7 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.email_seed",
     "paralax.adapters.impl.chat_fake",
     "paralax.adapters.impl.unipile",
+    "paralax.adapters.impl.linkedin_profile_fake",
 )
 
 
@@ -156,14 +159,16 @@ def candidates(
 REVIEW_SCRAPERS = frozenset({"apify", "outscraper"})
 
 
-# LinkedIn profile readers (Day 4: "unipile" lookups first, "apify" scrapers as fallback) obey decision D1.
+# LinkedIn profile readers (Day 4: "unipile" lookups first, "apify" scrapers as fallback) obey decision D1 and
+# the 2026-11-09 budget decision: every reader is wrapped in BudgetedProfileReader (50-a-day cap per account).
 LINKEDIN_PROFILE_CAPABILITY = "linkedin_profile"
+ACCOUNT_FREE_READERS = frozenset({"apify"})
 
 
 def _owner_switch_blocks(capability: str, name: str, *, campaign_id: str | None, session: Any) -> str | None:
     if capability == LINKEDIN_PROFILE_CAPABILITY:
         if not campaign_id:
-            return None
+            return "profile reads need a campaign (fail closed)"
         if session is None:
             return "linkedin_profile_reading switch can't be checked without a session (fail closed)"
         from paralax.db.models import Campaign
@@ -172,6 +177,12 @@ def _owner_switch_blocks(capability: str, name: str, *, campaign_id: str | None,
         campaign = session.get(Campaign, campaign_id)
         if campaign is None or not option(campaign, "linkedin_profile_reading"):
             return "linkedin_profile_reading is off for this campaign"
+        if name in ACCOUNT_FREE_READERS:
+            from paralax.orchestrator.linkedin_budget import apify_fallback_approved
+
+            # owner decision 2026-11-09: wait for the cap; Apify only after an approved Gate 4 proposal
+            if not apify_fallback_approved(session, campaign_id):
+                return "the Apify fallback needs an approved linkedin_profile.apify_fallback decision"
         return None
     if capability != "reviews" or name not in REVIEW_SCRAPERS or not campaign_id:
         return None
@@ -223,7 +234,15 @@ def get_adapter(
             clock=clock,
         )
         try:
-            return factory(ctx)
+            adapter = factory(ctx)
         except AdapterNotConfigured as exc:
             problems.append(f"{name}: {exc}")
+            continue
+        if capability == LINKEDIN_PROFILE_CAPABILITY:
+            from paralax.adapters.capabilities.linkedin_profile import BudgetedProfileReader
+
+            return BudgetedProfileReader(
+                adapter, implementation=name, session=session, campaign_id=campaign_id, clock=clock
+            )
+        return adapter
     raise AdapterNotConfigured(f"no usable {capability} adapter ({'; '.join(problems) or 'nothing bound'})")

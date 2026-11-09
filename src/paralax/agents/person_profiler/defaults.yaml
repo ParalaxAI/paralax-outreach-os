@@ -33,7 +33,7 @@ linkedin_profile_reading:                   # PP-002 LOCKED [S3 D1]; conflict K1
     healthy_accounts_only: true             # LOCKED
     never_founder_personal_account: true    # LOCKED
     stop_account_on_warning: true           # LOCKED; and tell the Channel Operator
-    max_profile_lookups_per_account_per_day: 50   # Paralax starting value; shared with Buyer Mapper and Contact Finder; CO-057 caps all retrievals at 100 [S5]
+    max_profile_lookups_per_account_per_day: 50   # LOCKED (owner 9 Nov 2026); shared by three agents, inside the account's one budget; enforced in code (CO-057 v1.2) [S5]
 
 pacing:                                     # PP-004 LOCKED (values are defaults)
   read_only: true

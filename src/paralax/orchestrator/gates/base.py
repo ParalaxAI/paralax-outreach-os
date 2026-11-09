@@ -68,7 +68,7 @@ class SendContext:
     is_reply: bool = False
     # channel extras
     linkedin_connected: bool = False
-    linkedin_kind: str = "message"  # connection_note | message
+    linkedin_kind: str = "message"  # connection_note | message | inmail
     linkedin_invites_today: int | None = None
     linkedin_invites_week: int | None = None
     attachments: Sequence[Any] = ()

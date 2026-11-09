@@ -70,7 +70,7 @@ rule_checks:
   - {id: C35_proposal_for_change,  rules: [CS-035], pass_if: "any non-safety change after approval is a proposal; plan version bumps only after approval"}
   - {id: C36_call_rules,           rules: [CS-036], pass_if: "09:00-18:00; DNCR checked before each call; company-registered number; <= 1/day and <= 2/week after no answer/refusal; none after rejection"}
   - {id: C37_no_wa_call,           rules: [CS-037], pass_if: "no WhatsApp voice/video call planned for UAE recipients"}
-  - {id: C38_sender_use,           rules: [CS-038], pass_if: "sender accounts appear only in send steps"}
+  - {id: C38_sender_use,           rules: [CS-038], pass_if: "account reads only for approved targets within CO-057 (one budget, <= 50 reads/day); InMail only for Priority 1 where a connection request is not suitable"}
   - {id: C39_plan_complete,        rules: [CS-039], pass_if: "schema fields present; switches read; reasons with rule ids; forecast arithmetic; must_not list; version stamp"}
 
 judge:

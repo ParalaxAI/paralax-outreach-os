@@ -2,6 +2,15 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (bake-off result, batch yield, bounce data, a vendor price change).
 
+## v1.2 · 9 Nov 2026 · owner decision: one Sales Navigator account, reads capped in code
+
+**Trigger.** Owner decision of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3, F2–F3).
+
+- CF-030 (locked): Sales Navigator search and lead data come first; a full profile is read only when they aren't enough (the reader says what was missing) and only for people on the approved target list who will be messaged. The 50-a-day read cap per account, shared by the Buyer Mapper, Contact Finder and Person Profiler and counted inside the account's one daily budget, is now **locked and enforced in code** (`orchestrator/linkedin_budget.py`, guardrail tests `tests/guardrails/test_linkedin_budget.py`). At the cap, wait; after 24 hours blocked, the system raises one Gate 4 proposal to use Apify.
+- Channel Operator CO-057 no longer says "send only" (v1.2), so the conflict noted in v1.1 is resolved.
+- CF-030's daily number is no longer a default: it is the owner's locked cap.
+- CF-025 (a business-named WhatsApp stays with the person unless it is the company's listed number): **approved by the owner** (F4).
+
 ## v1.1 · 9 Nov 2026 · owner decisions D1–D5 applied
 
 **Trigger.** Owner decisions of 9 Nov 2026, part 2 ([S3 D1]–[S3 D5]), taken after the Day-2 report. No live data yet; this release changes rules only to match those decisions.

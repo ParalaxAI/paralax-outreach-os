@@ -181,7 +181,12 @@ linkedin:
     ramp_step: 5                    # CO-052
     ramp_clean_days_per_step: 5     # CO-052
     low_connection_threshold: 150   # CO-052 · Unipile [S34]
-    max_profile_retrievals_per_day: 100   # CO-057 · Unipile recommendation [S34]
+    one_daily_activity_budget: true       # CO-057 LOCKED · sends + reads + Sales Navigator searches share current_daily_volume
+    profile_reads_per_account_per_day: 50 # CO-057 LOCKED · owner 9 Nov 2026; enforced in orchestrator/linkedin_budget.py
+    profile_reads_cap_reached: wait_next_day   # CO-057 LOCKED
+    apify_fallback_proposal_after_hours: 24    # CO-057 LOCKED · one Gate 4 proposal per campaign
+    sales_navigator_first: true           # CO-057 LOCKED · full profile only when Sales Navigator data isn't enough
+    inmail_priorities: [1]                # CO-056 LOCKED · and only where a connection request isn't suitable
     inmail_per_day: 10              # CO-056 (Paralax starting value)
   throttle:
     acceptance_rate: 0.30           # CO-053 · SOP health line

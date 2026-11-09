@@ -104,11 +104,12 @@ linkedin_profile_reading:                    # BM-016 LOCKED [S3 D1]; mirrors ad
   keep_fields: [full_name, title, company, position_dates, profile_url]
   unipile:
     notify: false                            # LOCKED
-    one_profile_at_a_time: true              # LOCKED; no bulk pulls, searches or exports
+    one_profile_at_a_time: true              # LOCKED; no bulk pulls or exports
+    sales_navigator_first: true              # LOCKED; CO-057 v1.2 (searches count in the account budget)
     healthy_accounts_only: true              # LOCKED
     never_founder_personal_account: true     # LOCKED
     stop_account_on_warning: true            # LOCKED
-    max_profile_lookups_per_account_per_day: 50   # ours; shared by Buyer Mapper, Person Profiler and Contact Finder (CF-030)
+    max_profile_lookups_per_account_per_day: 50   # LOCKED (owner 9 Nov 2026); shared by three agents; enforced in code (CO-057 v1.2)
 
 pacing:                                      # BM-015 LOCKED (values are defaults)
   read_only: true                            # LOCKED

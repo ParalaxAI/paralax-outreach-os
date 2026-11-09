@@ -276,8 +276,10 @@ def test_linkedin_checks():
     )
     assert "compliance:linkedin_not_connected" in PACK.check_outbound(octx(message=li_msg()))
     assert PACK.check_outbound(octx(message=li_msg(), linkedin_connected=True)) == []
-    assert "compliance:linkedin_unknown_kind:inmail" in PACK.check_outbound(
-        octx(message=li_msg(), linkedin_kind="inmail")
+    # InMail is a known kind (owner decision F2); who may get one is the health gate's job
+    assert PACK.check_outbound(octx(message=li_msg(), linkedin_kind="inmail")) == []
+    assert "compliance:linkedin_unknown_kind:poke" in PACK.check_outbound(
+        octx(message=li_msg(), linkedin_kind="poke")
     )
 
 

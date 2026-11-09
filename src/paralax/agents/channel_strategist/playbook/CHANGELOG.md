@@ -2,6 +2,12 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it. A released version is never edited in place; add a new version. Changes happen one variable at a time and only on a trigger (a 200-send checkpoint, a health event, a KPI status change, a handover rejection by Agent 7, a legal or policy change), never on a calendar (PROJECT_CONTEXT #12).
 
+## v1.1 · 9 Nov 2026 · owner decision: one Sales Navigator account sends and reads
+
+**Trigger.** Owner decision of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3, F2), which replaced Channel Operator CO-057.
+
+- CS-038 (locked): plans use LinkedIn accounts within CO-057 v1.2 (one budget, Sales Navigator first, reads only for approved targets, at most 50 a day) and plan InMail only for Priority 1 people where a connection request isn't suitable (CO-056). Was: sender accounts only in send steps. Check `C38_sender_use` reworded.
+
 ## v1.0 · 9 Nov 2026 · first cited version (research sprint)
 
 **Added**

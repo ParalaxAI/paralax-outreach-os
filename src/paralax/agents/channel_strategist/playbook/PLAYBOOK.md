@@ -1,4 +1,4 @@
-# Channel Strategist (Agent 6): playbook v1.0
+# Channel Strategist (Agent 6): playbook v1.1
 
 **Job ([S1] §6).** Choose the channels that will produce the most meetings for the least cost and risk in this campaign, and in what order.
 
@@ -397,10 +397,10 @@ channel_plan:
 - Example: "Call him on WhatsApp after the report" → replaced by a booking link.
 - Default or locked: default
 
-### CS-038 · Platform terms: no scraping through sender accounts
-- Rule: The plan uses sender accounts only to send and for the lookups sending needs; never for research, searches or exports. LinkedIn automation runs only with the owner switch on and within the Operator's limits.
-- Why: LinkedIn's terms ban scraping and automation ([S29] §8.2); the owner accepted the automation risk for sending only (B2, [S3]); the Operator blocks research through sender accounts ([S4] CO-057).
-- Source: [S29]; [S3] B2; [S4] CO-057
+### CS-038 · Platform terms: LinkedIn accounts within CO-057's budget
+- Rule: The plan uses LinkedIn accounts only as CO-057 v1.2 allows: one real Sales Navigator account sends and reads inside one daily budget; full-profile reads only for approved targets who will be messaged, at most 50 a day; no bulk pulls or exports. InMail only for Priority 1 people where a connection request isn't suitable, within the credit balance (CO-056). LinkedIn automation runs only with the owner switch on and within the Operator's limits.
+- Why: LinkedIn's terms ban scraping and automation ([S29] §8.2); the owner accepted the automation risk (B2, D1, [S3]) and on 9 Nov 2026 decided the one account both sends and reads within one budget ([S4] CO-057 v1.2).
+- Source: [S29]; [S3] B2, D1; [S4] CO-056, CO-057 v1.2
 - Check: deterministic (C38_sender_use)
 - Example: A plan step "find more decision makers via Ali's LinkedIn search" → removed; Buyer Mapper's job, via its own approved tools.
 - Default or locked: locked

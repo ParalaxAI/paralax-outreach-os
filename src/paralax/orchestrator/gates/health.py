@@ -1,6 +1,7 @@
 """Gate 4, channel health: an active, non-resting account in an active pool, kill switches off, under its
 adaptive daily volume and (hard) under the platform-reported limit; a banned account's threads are never
-continued from another account."""
+continued from another account. On LinkedIn the daily volume is the account's ONE activity budget: profile
+reads and Sales Navigator searches (``account_actions``) count against it too (owner decision 2026-11-09)."""
 
 from __future__ import annotations
 
@@ -86,6 +87,9 @@ def check(ctx: SendContext) -> list[GateBlock]:
     s = ctx.session
     if sa.channel != msg.channel:
         r.append("health:account_channel_mismatch")
+    roles = (sa.config or {}).get("roles")
+    if isinstance(roles, list | tuple) and roles and "send" not in roles:
+        r.append("health:account_not_for_sending")  # a read-only (reader) account never sends
     if sa.status not in SENDABLE_ACCOUNT_STATUSES:
         r.append(f"health:account_{sa.status or 'unknown'}")
     if sa.rested_until is not None and sa.rested_until > ctx.now:
@@ -109,6 +113,12 @@ def check(ctx: SendContext) -> list[GateBlock]:
         today = sent_count(s, start=start, end=end, account_id=sa.id, exclude_message_id=msg.id)
         if today >= (sa.current_daily_volume or 0):
             r.append("health:daily_volume_exhausted")
+        elif sa.channel == "linkedin":
+            # one daily activity budget: profile reads and Sales Navigator searches count too (CO-057 v1.2)
+            from paralax.orchestrator.linkedin_budget import actions_today
+
+            if today + actions_today(s, sa, ctx.now) >= (sa.current_daily_volume or 0):
+                r.append("health:daily_activity_budget_exhausted")
         daily_cap = (sa.platform_limit or {}).get("daily")
         if daily_cap is not None and today >= daily_cap:
             r.append("health:platform_daily_limit")
@@ -122,6 +132,21 @@ def check(ctx: SendContext) -> list[GateBlock]:
                 d_today = sent_count(s, start=start, end=end, domain_id=dom.id, exclude_message_id=msg.id)
                 if d_today >= (dom.current_daily_volume or 0):
                     r.append("health:domain_daily_volume_exhausted")
+
+    # Sales Navigator InMail (owner decision 2026-11-09): Priority 1 only, where a connection request isn't
+    # suitable (the sender must say so; default = suitable, so no InMail), and only with credits left
+    if msg.channel == "linkedin" and (ctx.linkedin_kind or "").lower() == "inmail":
+        from paralax.orchestrator.linkedin_budget import inmail_reasons
+
+        cc = ctx.campaign_company
+        r += [
+            f"health:{x}"
+            for x in inmail_reasons(
+                priority=cc.priority if cc is not None else None,
+                account=sa,
+                connection_request_suitable=bool(ctx.extras.get("connection_request_suitable", True)),
+            )
+        ]
 
     # never continue a banned account's threads from another account
     lead = ctx.lead

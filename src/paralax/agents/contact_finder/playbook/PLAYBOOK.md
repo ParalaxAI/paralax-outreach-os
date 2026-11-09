@@ -1,4 +1,4 @@
-# Contact Finder (Agent 7): playbook v1.1
+# Contact Finder (Agent 7): playbook v1.2
 
 **Job ([S1]).** Get a verified contact detail for every person, on every channel in the channel plan.
 
@@ -355,16 +355,17 @@
     - always `notify: false`;
     - only from a healthy account (no open warning, not resting); never the founder's personal account;
     - preferably from the account that will send to that person;
-    - research lookups by all agents together stay within `linkedin.max_profile_lookups_per_account_per_day` (50) per account;
+    - Sales Navigator lead data first; a full profile only when it isn't enough, saying what was missing, and only for people on the approved target list who will be messaged;
+    - full-profile reads by all agents together stay within `linkedin.max_profile_lookups_per_account_per_day` (50, locked, enforced in code) per account, inside the account's one daily budget (CO-057 v1.2);
     - stop that account's lookups at its first warning.
-  - **Then, only if Unipile can't get the profile** (an error, no profile, or the current position missing): an Apify LinkedIn profile scraper for that one person. A used-up daily cap is not a reason to use Apify: wait for the next day.
+  - **Then, only if Unipile can't get the profile** (an error, no profile, or the current position missing): an Apify LinkedIn profile scraper for that one person. A used-up cap is not a reason to use Apify: wait for the next day. If a campaign's reads have waited more than 24 hours, the system raises one Gate 4 proposal to use Apify for that campaign; Apify is refused until it is approved (CO-057 v1.2).
 
   With the switch off: no LinkedIn profile reading at all (public web only); LinkedIn details stay `unverified` (`switch_off`).
-- Why: LinkedIn's User Agreement §8.2 bars automated profile reading [S52]. Owner decision D1 accepts that risk, as B2 did for invitations and messages, prefers Unipile lookups through our own accounts at a modest pace, and keeps Apify as a fallback. Unipile recommends about 100 profile retrievals per account per day and warns LinkedIn may throttle heavy use [S37][S34]; research uses half, shared with the Buyer Mapper and Person Profiler, so the lookups needed to send keep their room.
+- Why: LinkedIn's User Agreement §8.2 bars automated profile reading [S52]. Owner decision D1 accepts that risk, as B2 did for invitations and messages, prefers Unipile lookups through our own accounts at a modest pace, and keeps Apify as a fallback. Unipile recommends about 100 profile retrievals per account per day and warns LinkedIn may throttle heavy use [S37][S34]; owner decision of 9 Nov 2026 holds full-profile reads to 50 a day per account, shared with the Buyer Mapper and Person Profiler and counted in the one budget the account also sends from ([S4] CO-057 v1.2).
 - Source: [S3 D1], [S3 B2], [S34], [S37], [S52], [S4 `adapters/registry.py` (`linkedin_profile`)]
 - Check: deterministic (`C30_linkedin_lookup_gate`)
 - Example: `linkedin_profile_reading: false` → no Unipile or Apify call; the LinkedIn contact point is `unverified`, reason `switch_off`. Switch on, Unipile returns 404 for Joy's profile → one Apify run for her → current at Pearl Smile → verified (`verifier: apify_li`).
-- Default or locked: locked (switch semantics, reader order, account protections and notify=false); the daily number is default
+- Default or locked: locked (switch semantics, reader order, account protections, notify=false and the 50-read daily cap)
 
 ## E. Tools, bake-off and cost
 

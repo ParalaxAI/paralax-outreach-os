@@ -1,4 +1,4 @@
-# Channel Operators playbook · v1.0
+# Channel Operators playbook · v1.2
 
 Agent 10 of the Paralax Outreach OS. Job (SOP §10): deliver every approved message on its channel, on its day, without hurting deliverability or getting an account banned, through **pools** of sending accounts (PROJECT_CONTEXT §3b). KPI: delivered reply rate per channel with **zero bans**; email inbox placement **90%+**. Health measures per playbook: email bounce **<2%**, complaints **<0.1%**, placement **>90%**; WhatsApp zero blocks reported, zero bans; LinkedIn acceptance **>30%**.
 
@@ -488,21 +488,29 @@ Inputs the agent reads: account and pool health records (sends, bounces by class
 - Example: In-app validation prompt at 09:40 → all queued actions cancelled; owner notified to approve in the app; account rests 7 days; planned invites move to other accounts within their caps (IR-5).
 - Default or locked: locked
 
-### CO-056 · InMail: within credits, one unanswered InMail per person
-- Rule: Use Sales Navigator InMail only for high-value people who did not accept, within the account's credits (Core: 50 a month, up to 150 held), at most 10 a day by default, and never a second InMail to someone who has not responded to the first.
-- Why: LinkedIn credits are finite and only credited back on a response within 90 days; LinkedIn itself blocks a second InMail until the member responds.
-- Source: [S42]; [S47] SOP §10 LinkedIn. The 10/day pace is a Paralax starting value.
-- Check: deterministic (H56_li_inmail).
-- Example: 3 credits left on 27 Nov → only the 3 highest-priority non-acceptors get InMail; no repeat to last month's non-responder.
-- Default or locked: locked (credits; one unanswered per person); default (daily pace)
+### CO-056 · InMail: Priority 1 only, within the credit balance, one unanswered InMail per person
+- Rule: Use Sales Navigator InMail only for Priority 1 people where a connection request isn't suitable (the plan says why), within the account's monthly credit balance as the adapter reports it (`platform_limit.inmail_credits`: balance, monthly allowance, renewal date). An unknown balance means no InMail. At most 10 a day by default; never a second InMail to someone who has not responded to the first. Plan each month's InMails against the balance and renewal date.
+- Why: Owner decision of 9 Nov 2026: credits are finite, so they go to the highest-value people only. LinkedIn credits are credited back only on a response within 90 days, and LinkedIn itself blocks a second InMail until the member responds.
+- Source: [S47] owner decision 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3); [S42]; [S47] SOP §10 LinkedIn. The 10/day pace is a Paralax starting value.
+- Check: deterministic (H56_li_inmail). Enforced in the send gate: `health:inmail:priority_1_only`, `health:inmail:connection_request_suitable`, `health:inmail:credit_balance_unknown`, `health:inmail:no_credits_left` (`orchestrator/linkedin_budget.py`, guardrail tests `tests/guardrails/test_linkedin_budget.py`).
+- Example: 3 credits left on 27 Nov, renewal on 1 Dec → only the 3 Priority 1 people for whom an invitation won't work get InMail; a Priority 2 person waits for a connection request instead.
+- Default or locked: locked (Priority 1 only, credits, unknown balance = none, one unanswered per person); default (daily pace)
 
-### CO-057 · Real accounts, human sessions, no scraping through sender accounts
-- Rule: Each sender account is one real team member's own account, connected from a consistent location and device profile, active in working-hours sessions. Use sender accounts only for invitations, messages and the profile lookups needed to send (at most 100 profile retrievals a day); never for research scraping, searches beyond sending needs, or exports. Credentials and 2FA secrets live only in the secrets store.
-- Why: LinkedIn allows one account per person in their real name and forbids bots that add contacts, send messages or scrape; Unipile recommends about 100 profile retrievals a day and real accounts only; research is read-only and never through our own accounts.
-- Source: [S37] §2.1, §8.2; [S34]; [S35]; PROJECT_CONTEXT §3.8, §3.12; spec §5 LinkedIn.
-- Check: deterministic (H57_li_usage).
-- Example: The Person Profiler asks to pull 300 profiles through Ali's sender account → `block`, reason `no_scraping_via_sender`.
-- Default or locked: locked
+### CO-057 · One real Sales Navigator account sends and reads, inside one daily budget
+- Rule (v1.2, replaces "no scraping through sender accounts"):
+  - **Real accounts only.** Every LinkedIn account is one real team member's own account, in their real name: no fake or dummy accounts, ever. Consistent location and device profile, working-hours sessions; credentials and 2FA secrets live only in the secrets store.
+  - **Today: one account, on Sales Navigator**, connected to Unipile as Sales Navigator so its search and InMail are available. It both sends and reads. Treat it as a single point of failure: any warning rests it at once (CO-055) and stops reads too.
+  - **One daily activity budget per account** (`current_daily_volume`): invitations, messages, InMails, full-profile reads and Sales Navigator searches all count against it. Raising it is a Gate 4 decision, like any volume raise.
+  - **Sales Navigator first.** Use Sales Navigator search and lead data (title, tenure, activity) first. Visit a full profile only when that isn't enough (the reader states what was missing), and only for people on the approved target list who will actually be messaged.
+  - **Full-profile reads: hard cap of 50 per account per day**, shared by the Buyer Mapper, Contact Finder and Person Profiler, counted inside the budget. At the cap, wait for the next day. If a campaign's reads have waited more than 24 hours, the system raises one Gate 4 proposal to use the Apify fallback for that campaign; Apify profile readers are refused until it is approved.
+  - **Never** bulk pulls or exports through any account.
+  - **Built for a second account.** A second real team member's account can join the pool later. An account set to read only (`config.roles: ["read"]`) takes reads first and never sends.
+  - **Real limits from the adapter.** The Unipile adapter reports the account's real Sales Navigator limits (invitations, messages, InMail credit balance and renewal) into `platform_limit`; those are hard limits.
+- Why: Owner decision of 9 Nov 2026: there is one LinkedIn account, so "send only" would rule out reading through Unipile at all (decision D1 chose Unipile first). LinkedIn allows one account per person in their real name [S37] §2.1. Unipile recommends about 100 profile retrievals a day [S34]; reads are held to 50, inside the same budget as sending, so the one account is never over-used.
+- Source: [S47] owner decision 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3); [S37] §2.1, §8.2; [S34]; [S35]; spec §5 LinkedIn.
+- Check: deterministic (H57_li_usage). Enforced in code: `orchestrator/linkedin_budget.py`, guardrail tests `tests/guardrails/test_linkedin_budget.py`. The adapter registry wraps every account-based profile reader, so a read can't skip the cap.
+- Example: At 16:00 the Person Profiler needs tenure that Sales Navigator didn't show for a Priority 1 lead, and the account has done 50 reads today → refused and logged as waiting; it goes through tomorrow. A campaign still waiting 25 hours later → one Gate 4 proposal to use Apify for that campaign.
+- Default or locked: locked (real accounts only, one budget, Sales Navigator first, approved targets only, the 50-read cap, wait at the cap, Apify only after approval)
 
 ---
 
@@ -556,7 +564,7 @@ Inputs the agent reads: account and pool health records (sends, bounces by class
 ### IR-5 · LinkedIn warning, verification challenge or restriction
 1. CO-055: stop all automated actions on the account; notify the human owner to clear any challenge in the app.
 2. Rest for the stated period plus 7 days; if invitations are restricted, `invites_blocked_until` comes from the notice or 7 days.
-3. Check: daily and weekly invites, outstanding invitations (>200?), acceptance rate, identical notes, session pattern (location/device changes), any non-sending use (CO-057).
+3. Check: daily and weekly invites, outstanding invitations (>200?), acceptance rate, identical notes, session pattern (location/device changes), reads or searches beyond the 50-read cap or the daily budget (CO-057).
 4. Withdraw invitations older than 21 days only after the rest ends (withdrawing does not lift a restriction).
 5. Planned invites may move to other accounts within their own caps; never re-invite the same people from another account.
 6. A second warning in 30 days → retire the account from automated outreach and escalate.

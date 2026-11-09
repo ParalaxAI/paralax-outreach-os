@@ -126,6 +126,12 @@ class Scheduler:
         with self.factory() as s:
             summary["inbox_poll"] = self.schedule_inbox_poll(s)
             s.commit()
+        with self.factory() as s:
+            from paralax.orchestrator.linkedin_budget import review_all_blocked_reads
+
+            # profile reads waiting > 24 h on the read cap -> one Gate 4 proposal for the Apify fallback
+            summary["linkedin_read_proposals"] = review_all_blocked_reads(s, self.clock)
+            s.commit()
         return summary
 
     def run_forever(self, stop_event: threading.Event, interval: float = TICK_SECONDS) -> None:

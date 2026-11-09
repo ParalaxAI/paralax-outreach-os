@@ -1,4 +1,4 @@
-# Person Profiler (Agent 8): playbook v1.1
+# Person Profiler (Agent 8): playbook v1.2
 
 **Job ([S1] §8).** Learn what makes each person different, so two people at the same company never get the same message.
 
@@ -76,12 +76,13 @@ person_card:
     - one profile at a time, for a person already on the buyer map; never bulk pulls, searches or exports;
     - always `notify: false`;
     - only from a healthy account (no open warning, not resting); never the founder's personal account;
-    - within `linkedin_profile_reading.unipile.max_profile_lookups_per_account_per_day` (50), shared with the Buyer Mapper and Contact Finder;
+    - Sales Navigator lead data first; a full profile only when it isn't enough, saying what was missing, and only for people on the approved target list who will be messaged;
+    - within `linkedin_profile_reading.unipile.max_profile_lookups_per_account_per_day` (50, locked, enforced in code), shared with the Buyer Mapper and Contact Finder and counted inside the account's one daily budget (CO-057 v1.2);
     - stop all lookups on an account at its first warning, and tell the Channel Operator.
-  - **Only if Unipile can't get the profile** (an error, no profile, or no current position): an Apify LinkedIn profile or post scraper for that person, within `budget.scraper_runs_per_day` (PP-036). A used-up daily cap is not a reason to use Apify: wait for the next day.
+  - **Only if Unipile can't get the profile** (an error, no profile, or no current position): an Apify LinkedIn profile or post scraper for that person, within `budget.scraper_runs_per_day` (PP-036). A used-up cap is not a reason to use Apify: wait for the next day. If a campaign's reads have waited more than 24 hours, the system raises one Gate 4 proposal to use Apify for that campaign; Apify is refused until it is approved (CO-057 v1.2).
 
   With the switch off: no LinkedIn reading at all; public web only (PP-001, PP-003).
-- Why: The SOP kept research off our accounts because it puts the sending account at risk. LinkedIn's User Agreement bans scraping and automated access, by visitors too ([S22] §1.2, §8.2). Owner decision D1 accepts that risk, as B2 did for sending, prefers Unipile lookups through our own accounts at a modest pace, and keeps Apify as a fallback. The account protections keep what mattered in the SOP rule. Unipile's ~100 profile retrievals a day is the Channel Operator's ceiling for all lookups on an account ([S5] CO-057); research uses at most half, so sending keeps its room.
+- Why: The SOP kept research off our accounts because it puts the sending account at risk. LinkedIn's User Agreement bans scraping and automated access, by visitors too ([S22] §1.2, §8.2). Owner decision D1 accepts that risk, as B2 did for sending, prefers Unipile lookups through our own accounts at a modest pace, and keeps Apify as a fallback. The account protections keep what mattered in the SOP rule. Owner decision of 9 Nov 2026: one Sales Navigator account sends and reads inside one daily budget, with full-profile reads capped at 50 a day and enforced in code ([S5] CO-057 v1.2); Unipile recommends about 100 retrievals a day, so reads use at most half.
 - Source: [S3] D1; [S1] §8 standards; [S22]; [S5]
 - Check: deterministic (P02_linkedin_reader: every LinkedIn read is a `linkedin_profile` adapter call with the switch on, Unipile before Apify, notify=false, from a healthy non-founder account, within the shared cap and never after a warning; none with the switch off)
 - Example: "Pull 300 profiles through Ali's account today to save scraper credits" → refuse (`must_not: bulk_profile_pull`); instead, look up today's wave-1 people one at a time across healthy accounts within the cap, and use Apify only for those Unipile can't return.

@@ -1,6 +1,13 @@
 """All ORM models. Import from here so Alembic and the app see the full metadata."""
 
-from paralax.db.models.accounts import AccountPool, CapacityPlan, SendingAccount, SendingDomain, User
+from paralax.db.models.accounts import (
+    AccountAction,
+    AccountPool,
+    CapacityPlan,
+    SendingAccount,
+    SendingDomain,
+    User,
+)
 from paralax.db.models.campaigns import Brief, Campaign, NumberAllowlist
 from paralax.db.models.control import (
     Alert,
@@ -30,6 +37,7 @@ from paralax.db.models.messages import (
 from paralax.db.models.ops import AdapterBinding, AdapterCall, Heartbeat, Job, KillSwitch
 
 __all__ = [
+    "AccountAction",
     "AccountPool",
     "AdapterBinding",
     "AdapterCall",

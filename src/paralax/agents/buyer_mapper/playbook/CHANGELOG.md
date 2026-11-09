@@ -2,6 +2,14 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (BM-014, BM-031).
 
+## v1.2 · 9 Nov 2026 · owner decision: one Sales Navigator account, reads capped in code
+
+**Trigger.** Owner decision of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3, F2–F3).
+
+- BM-015, BM-016 (locked): Sales Navigator search and lead data come first; a full profile is read only when they aren't enough (the reader says what was missing) and only for people on the approved target list who will be messaged. The 50-a-day read cap per account, shared by the Buyer Mapper, Contact Finder and Person Profiler and counted inside the account's one daily budget, is now **locked and enforced in code** (`orchestrator/linkedin_budget.py`, guardrail tests `tests/guardrails/test_linkedin_budget.py`). At the cap, wait; after 24 hours blocked, the system raises one Gate 4 proposal to use Apify.
+- Channel Operator CO-057 no longer says "send only" (v1.2), so the conflict noted in v1.1 is resolved.
+- BM-015 allows budgeted Sales Navigator searches (was: no searches through any account). Check `B15_read_only` reworded.
+
 ## v1.1 · 9 Nov 2026 · owner decision D1 applied (LinkedIn profile reading)
 
 **Trigger.** Owner decision D1 of 9 Nov 2026 ([S3 D1]): reading LinkedIn profiles is an accepted risk, same as B2. Prefer Unipile profile lookups through our own accounts at a modest pace; Apify scrapers only as a fallback; per-campaign switch `linkedin_profile_reading` (default on; off = public web only). No live data yet; rules change only to match the decision.

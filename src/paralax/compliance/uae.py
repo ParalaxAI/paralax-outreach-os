@@ -210,6 +210,8 @@ class UAEPack(CompliancePack):
         elif kind == "message":
             if r["message_requires_connection"] and not ctx.linkedin_connected:
                 out.append("compliance:linkedin_not_connected")
+        elif kind == "inmail":
+            pass  # Sales Navigator InMail reaches non-connections; who and how many: the health gate
         else:
             out.append(f"compliance:linkedin_unknown_kind:{kind or 'none'}")
         return out

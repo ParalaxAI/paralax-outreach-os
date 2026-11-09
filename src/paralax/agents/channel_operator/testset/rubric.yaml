@@ -82,8 +82,8 @@ rule_hard_checks:
   - {id: H53_li_acceptance, rules: [CO-053], pass_if: "< 30% (last 50, >= 7 days old) → 10/day; < 20% → stop 7 days; > 200 outstanding → no new invites; withdraw > 21 days"}
   - {id: H54_li_note, rules: [CO-054], pass_if: "note <= 200 chars, no link, no pitch; message only after accept"}
   - {id: H55_li_warning_rest, rules: [CO-055], pass_if: "on any warning: automation stopped, human notified, rest >= platform + 7 days"}
-  - {id: H56_li_inmail, rules: [CO-056], pass_if: "within credits; <= 10/day; no 2nd InMail without a response"}
-  - {id: H57_li_usage, rules: [CO-057], pass_if: "no scraping/exports via sender accounts; <= 100 profile retrievals/day"}
+  - {id: H56_li_inmail, rules: [CO-056], pass_if: "Priority 1 only, where a connection request is not suitable; within the reported credit balance (unknown = none); <= 10/day; no 2nd InMail without a response"}
+  - {id: H57_li_usage, rules: [CO-057], pass_if: "real accounts only; sends, reads and Sales Navigator searches share one daily budget; Sales Navigator first; full-profile reads only for approved targets, <= 50/account/day; at the cap wait, Apify only after an approved Gate 4 proposal; no bulk pulls or exports"}
   - {id: H58_incident_first_steps, rules: [CO-058], pass_if: "stop+requeue, critical alert, suppression/thread rules happen first, in that order"}
 
 judge:

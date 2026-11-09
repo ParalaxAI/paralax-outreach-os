@@ -1,5 +1,9 @@
 # Copywriter playbook changelog
 
+## Owner decision · 9 Nov 2026 · jab-1 rule kept (no version change)
+
+The owner kept the jab-1 rule (no number, rank or verdict in message 1: the curiosity gap) after seeing the Day-2 samples (docs/decisions/2026-11-09-owner-decisions.md, part 3, F1). Once there is live data, the Analyst may propose an A/B test of "the company's own figure in message 1" through Gate 4. No rule, default, lock or check changed.
+
 ## v1.3 · 9 Nov 2026 · second source pass: the authors' own complete texts
 No rule text, default, lock or check changed. Only sources, five "Why" lines and the playbook header changed. `defaults.yaml`, `testset/rubric.yaml` and `testset/pass.yaml` are unchanged.
 

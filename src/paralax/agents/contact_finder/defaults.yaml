@@ -109,7 +109,7 @@ linkedin:                                    # CF-029 / CF-030
   healthy_accounts_only: true                # LOCKED
   never_founder_personal_account: true       # LOCKED
   stop_account_on_warning: true              # LOCKED
-  max_profile_lookups_per_account_per_day: 50     # ours; shared by Buyer Mapper, Person Profiler and Contact Finder; Unipile recommends ~100 [S37]
+  max_profile_lookups_per_account_per_day: 50     # LOCKED (owner 9 Nov 2026); shared by three agents; enforced in code (CO-057 v1.2); Unipile recommends ~100 [S37]
 
 bakeoff:                                     # CF-031 to CF-033
   tools_per_bakeoff: 2
