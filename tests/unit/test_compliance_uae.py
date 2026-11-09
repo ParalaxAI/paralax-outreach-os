@@ -306,3 +306,21 @@ def test_outside_hours_reason():
     assert "compliance:outside_allowed_hours" in PACK.check_outbound(
         octx(now=datetime(2026, 11, 14, 8, 0, tzinfo=UTC))
     )
+
+
+def test_reply_window_every_day_until_21_first_messages_unchanged() -> None:
+    """Owner decision G8 (10 Nov): replies to people who wrote first may go out every day 09:00-21:00 Dubai;
+    first messages and follow-ups keep the provisional Mon-Fri 09:00-18:00."""
+    from datetime import UTC, datetime
+
+    pack = UAEPack()
+
+    def dubai(day: int, hour: int, minute: int = 0) -> datetime:
+        return datetime(2026, 11, day, hour - 4, minute, tzinfo=UTC)
+
+    assert pack.allowed_now(dubai(21, 10), is_reply=True)  # Saturday 10:00 reply
+    assert not pack.allowed_now(dubai(21, 10))  # ...but no first message on Saturday
+    assert pack.allowed_now(dubai(18, 20, 30), is_reply=True)  # Wednesday 20:30 reply
+    assert not pack.allowed_now(dubai(18, 20, 30))  # first message after 18:00: no
+    assert not pack.allowed_now(dubai(18, 21, 0), is_reply=True)  # 21:00 closes replies too
+    assert not pack.allowed_now(dubai(22, 8, 59), is_reply=True)  # before 09:00: no

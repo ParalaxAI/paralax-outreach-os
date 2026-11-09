@@ -2,6 +2,14 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (a human relabelling a reply, a missed opt-out, a KPI miss, a complaint).
 
+## v1.2 · 10 Nov 2026 · owner decisions: no time promises; reply hours
+
+**Trigger.** Owner review of the WhatsApp dry run (10 Nov 2026): drafts said "will come back to you today".
+
+- **CM-049 (new, locked): no time promises.** Automated drafts never promise "today", "tonight", a time or a weekday; they say "shortly" or "during working hours". Only a human who has committed to a time names one. The holding lines (`handover.holding_line_en/ar`) and the meeting holding line changed accordingly, and the draft-text check refuses any such promise in English or Arabic.
+- **Reply hours (owner decision G8):** replies to people who wrote to us first are scheduled inside the UAE pack's reply window, every day 09:00–21:00 Dubai time. First messages and follow-ups keep their hours; STOP is processed at intake at any hour.
+- Examples: the playbook's and example 08's holding lines no longer name a person from earlier examples ("Ali"); the neutral test sender "Sam" is used.
+
 ## v1.0 · 10 Nov 2026 · research sprint
 
 **Trigger.** Revised build plan of 10 Nov 2026 ([S4]): the Conversation Manager moved to Day 4 and needs a cited knowledge base before the build.

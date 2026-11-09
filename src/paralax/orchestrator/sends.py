@@ -59,11 +59,15 @@ def _sender_for(account: SendingAccount) -> EmailSender:
     raise Permanent(f"no sender registered for provider {account.provider!r}")
 
 
-def _next_allowed(pack: Any, start: datetime) -> datetime | None:
+def _next_allowed(pack: Any, start: datetime, *, is_reply: bool = False) -> datetime | None:
     t = start
     for _ in range(4 * 24 * 8):  # look ahead up to 8 days in 15-minute steps
         t = t + timedelta(minutes=15)
-        if pack.allowed_now(t):
+        try:
+            ok = pack.allowed_now(t, is_reply=is_reply)
+        except TypeError:  # a pack without a reply window
+            ok = pack.allowed_now(t)
+        if ok:
             return t
     return None
 
@@ -249,9 +253,10 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
                 company = s.get_one(Company, cc.company_id)
                 cp = s.get(ContactPoint, msg.contact_point_id) if msg.contact_point_id else None
                 pack = get_pack(resolve_country(company, cp) or "")
+                is_reply = bool((msg.gate_results or {}).get("is_reply"))
                 msg.status = "scheduled"
                 s.commit()
-            nxt = _next_allowed(pack, ctx.clock.now()) if pack else None
+            nxt = _next_allowed(pack, ctx.clock.now(), is_reply=is_reply) if pack else None
             if nxt is not None:
                 enqueue(
                     ctx.session,

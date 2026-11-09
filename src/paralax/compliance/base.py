@@ -43,8 +43,9 @@ class CompliancePack(ABC):
         """Block reasons for an outbound message (empty = compliant)."""
 
     @abstractmethod
-    def allowed_now(self, dt_utc: datetime) -> bool:
-        """Is sending allowed at this instant? Naive datetimes are never allowed."""
+    def allowed_now(self, dt_utc: datetime, *, is_reply: bool = False) -> bool:
+        """Is sending allowed at this instant? Naive datetimes are never allowed. ``is_reply``: a reply to
+        someone who wrote to us first (packs may give replies their own window)."""
 
     @abstractmethod
     def opt_out_line(self, language: str) -> str: ...

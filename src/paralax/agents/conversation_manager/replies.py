@@ -103,8 +103,8 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "ar": "هذا الرابط لاختيار الموعد اللي يناسبك: {link}",
     },
     "holding_meeting": {
-        "en": "Great, thanks. {sender_name} will get back to you personally today.",
-        "ar": "ممتاز، شكراً. {sender_name} بيتواصل معك بنفسه اليوم.",
+        "en": "Great, thanks. {sender_name} will get back to you personally during working hours.",
+        "ar": "ممتاز، شكراً. {sender_name} بيتواصل معك بنفسه خلال ساعات العمل.",
     },
     "confirmation_only": {
         "en": "Done, you won't hear from us again.",
@@ -118,7 +118,11 @@ NEVER_IN_DRAFT = re.compile(
     r"\bsee\s+you\b|\bi'?ll\s+come\b|\bcalling\s+you\s+now\b|\bconfirmed\b|"
     r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\s+at\b|\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b|"
     r"\bstudies\s+show\b|\bresearch\s+(?:shows|says|finds)\b|\bharvard\b|\bhbr\b|\bindustry\s+(?:data|average)\b|"
-    r"\bshort\s+life\s+of\s+online\s+sales\s+leads\b|\bfeatures?\b",
+    r"\bshort\s+life\s+of\s+online\s+sales\s+leads\b|\bfeatures?\b|"
+    # CM-049 (owner, 10 Nov): no time promises in an automated draft; only a human commits to a time
+    r"\b(?:will|'ll|shall|going\s+to|get(?:ting)?\s+back|come\s+back|reply|respond|call|contact)\b"
+    r"[^.?!\n]{0,60}\b(?:today|tonight|this\s+(?:morning|afternoon|evening)|within\s+(?:the|an|\d+)\s+hours?)\b|"
+    r"(?:بيرد|بيتواصل|نرد|بنرد|نتواصل|بنتواصل|يرد|يتواصل)[^.؟!\n]{0,40}(?:اليوم|الليلة)",
     re.IGNORECASE,
 )
 QUESTION_MARK = re.compile(r"[?؟]")

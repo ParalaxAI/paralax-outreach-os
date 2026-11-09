@@ -43,6 +43,11 @@ UAE_RULES: dict[str, Any] = {
     "timezone": "Asia/Dubai",  # UTC+4 all year, no DST
     # PROVISIONAL pending legal research: conservative Monday-Friday 09:00-18:00 local.
     "allowed_hours": {"weekdays": [0, 1, 2, 3, 4], "start": "09:00", "end": "18:00"},
+    # Owner decision G8 (10 Nov 2026): replies to people who messaged US first may go out every day,
+    # 09:00-21:00 Dubai time (TDRA SMS policy bars 21:00-07:00). First messages and follow-ups keep
+    # allowed_hours above.
+    # STOP is processed at intake at any hour (it is not a send).
+    "reply_hours": {"weekdays": [0, 1, 2, 3, 4, 5, 6], "start": "09:00", "end": "21:00"},
     "opt_out": {
         "required": True,
         "lines": {"en": OPT_OUT_LINE_EN, "ar": OPT_OUT_LINE_AR},
@@ -96,11 +101,11 @@ class UAEPack(CompliancePack):
         self._tz = ZoneInfo(self.rules["timezone"])
 
     # ---- hours -------------------------------------------------------------------------------------
-    def allowed_now(self, dt_utc: datetime) -> bool:
+    def allowed_now(self, dt_utc: datetime, *, is_reply: bool = False) -> bool:
         if dt_utc is None or dt_utc.tzinfo is None:
             return False
         local = dt_utc.astimezone(self._tz)
-        ah = self.rules["allowed_hours"]
+        ah = (self.rules.get("reply_hours") if is_reply else None) or self.rules["allowed_hours"]
         if local.weekday() not in ah["weekdays"]:
             return False
         return _hhmm(ah["start"]) <= local.time().replace(tzinfo=None) < _hhmm(ah["end"])
@@ -143,7 +148,7 @@ class UAEPack(CompliancePack):
                     out.append("compliance:opt_out_not_text_only")
 
         # allowed hours
-        if not self.allowed_now(ctx.now):
+        if not self.allowed_now(ctx.now, is_reply=bool(getattr(ctx, "is_reply", False))):
             out.append("compliance:outside_allowed_hours")
 
         # sender identification

@@ -211,3 +211,26 @@ def test_bot_disclosure_names_the_real_source_of_the_number() -> None:
     assert "acmemotors.ae" in source_in_words("https://acmemotors.ae/contact")
     assert source_in_words("") == "" and source_in_words(None) == ""
     assert "Google" in source_in_words("google_maps listing", "ar")
+
+
+def test_no_time_promises_in_drafts() -> None:
+    """CM-049 (owner, 10 Nov): automated drafts never promise 'today'; only 'shortly' or 'during working
+    hours'."""
+    from paralax.agents.conversation_manager import replies as rp
+    from paralax.agents.knowledge import KnowledgeBase
+
+    kb = KnowledgeBase.load("conversation_manager")
+    assert "CM-049" in {r.id for r in kb.rules}
+    for bad in (
+        "Good question, Sam will come back to you on that today.",
+        "Sam will get back to you personally today.",
+        "We will reply within the hour.",
+        "سؤال مهم، سام بيرد عليك بنفسه اليوم.",
+    ):
+        assert rp.NEVER_IN_DRAFT.search(bad), bad
+    for ok in (
+        "Good question, Sam will come back to you on that shortly.",
+        "Sam will get back to you personally during working hours.",
+    ):
+        assert not rp.NEVER_IN_DRAFT.search(ok), ok
+    assert "today" not in rp.template("holding_meeting", "en", sender_name="Sam")

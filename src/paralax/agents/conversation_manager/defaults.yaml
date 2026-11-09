@@ -120,8 +120,8 @@ handover:                                    # CM-028 LOCKED (guardrail items); 
     - stop_rule
   holding_line_allowed_for: [pricing, negotiation, meeting_request_no_link, report_change_request]   # CM-029
   no_message_for: [complaint, legal_or_regulator, possible_false_opt_out, sarcasm_suspected, banned_account_thread, personal_data_request]   # CM-029 LOCKED
-  holding_line_en: "Good question, {sender_name} will come back to you on that today."
-  holding_line_ar: "سؤال مهم، {sender_name} بيرد عليك بنفسه اليوم."
+  holding_line_en: "Good question, {sender_name} will come back to you on that shortly."   # CM-049: no time promises
+  holding_line_ar: "سؤال مهم، {sender_name} بيرد عليك بنفسه قريباً."
   task_fields: [reasons, classification, thread, company_page, person_card, account, channel, suggested_draft]
 
 answers:                                     # CM-024 / CM-030 LOCKED (evidence only)

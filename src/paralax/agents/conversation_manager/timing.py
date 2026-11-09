@@ -62,8 +62,9 @@ def tz_of(pack: Any) -> ZoneInfo:
     return ZoneInfo(str(getattr(pack, "rules", {}).get("timezone") or "Asia/Dubai"))
 
 
-def _hours(pack: Any) -> tuple[list[int], time, time]:
-    ah = (getattr(pack, "rules", {}) or {}).get("allowed_hours") or {}
+def _hours(pack: Any, *, is_reply: bool = False) -> tuple[list[int], time, time]:
+    rules = getattr(pack, "rules", {}) or {}
+    ah = (rules.get("reply_hours") if is_reply else None) or rules.get("allowed_hours") or {}
     days = list(ah.get("weekdays") or [0, 1, 2, 3, 4])
     h1, m1 = (int(x) for x in str(ah.get("start") or "09:00").split(":"))
     h2, m2 = (int(x) for x in str(ah.get("end") or "18:00").split(":"))
@@ -112,10 +113,11 @@ def nearest_working_day(d: date, pack: Any, *, not_before: date | None = None) -
     return d
 
 
-def next_allowed(dt: datetime, pack: Any) -> datetime:
-    """The earliest moment >= ``dt`` inside the pack's allowed hours (CM-035)."""
+def next_allowed(dt: datetime, pack: Any, *, is_reply: bool = False) -> datetime:
+    """The earliest moment >= ``dt`` inside the pack's allowed hours (CM-035); replies to someone who wrote
+    first use the pack's reply window (owner decision G8: every day 09:00-21:00 in the UAE)."""
     tz = tz_of(pack)
-    days, start, end = _hours(pack)
+    days, start, end = _hours(pack, is_reply=is_reply)
     local = dt.astimezone(tz)
     for k in range(0, 15):
         day = (local + timedelta(days=k)).date()

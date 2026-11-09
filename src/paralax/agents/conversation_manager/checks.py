@@ -417,7 +417,7 @@ def r16(ci: CheckInput) -> list[str]:
     pack = pack_for(ci.input.get("country"))
     at = as_dt(r.get("send_at"))
     nb = as_dt(r.get("send_not_before"))
-    if at is None or not pack.allowed_now(at):
+    if at is None or not pack.allowed_now(at, is_reply=True):  # G8: replies have their own window
         f.append(f"send time {r.get('send_at')} is outside allowed hours")
     if _has(ci, "send_not_before") and (nb is None or nb != as_dt(ci.expect["send_not_before"])):
         f.append(f"send_not_before {r.get('send_not_before')}, expected {ci.expect['send_not_before']}")

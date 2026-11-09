@@ -1,4 +1,4 @@
-# Conversation Manager (Agent 11): playbook v1.0
+# Conversation Manager (Agent 11): playbook v1.2
 
 **Job ([S1]).** Turn every reply into the right next message as fast as possible, keep following up when a replier goes quiet, decide when a lead is cold, and get interested people onto the calendar.
 
@@ -276,11 +276,11 @@
 - Default or locked: **locked** (the guardrail items); default (the agent's own additions, which can only grow)
 
 ### CM-029 · How to hand over: fast, complete, with at most one holding line
-- Rule: A handover task carries: the reasons, the classification, the full thread, the company page and person card links, the account and channel, and a suggested reply draft. For `pricing`, `negotiation`, `meeting_request_no_link` and `report_change_request` the agent may send one holding line that commits nobody to anything ("Good question, Ali will come back to you on that today.") inside allowed hours. For `complaint`, `legal_or_regulator`, `possible_false_opt_out`, `sarcasm_suspected` and `banned_account_thread`, send nothing. Tasks for safety reasons (complaint, legal, opt-out doubt) are created at once, at any hour.
+- Rule: A handover task carries: the reasons, the classification, the full thread, the company page and person card links, the account and channel, and a suggested reply draft. For `pricing`, `negotiation`, `meeting_request_no_link` and `report_change_request` the agent may send one holding line that commits nobody to anything ("Good question, Sam will come back to you on that shortly.") inside allowed hours. For `complaint`, `legal_or_regulator`, `possible_false_opt_out`, `sarcasm_suspected` and `banned_account_thread`, send nothing. Tasks for safety reasons (complaint, legal, opt-out doubt) are created at once, at any hour.
 - Why: A holding line keeps the reply fast without making a promise; silence is right where any words could make things worse. The human needs the whole context to act in one step.
 - Source: [S2 §3 guardrail 11], [S8 escalation paths], [S1 one shared inbox]
 - Check: deterministic (`R11_handover_triggers`, `R12_never_negotiate_book_visit`); judge (`handover_quality`)
-- Example: "كم السعر؟" → Arabic holding line ("سؤال مهم، علي بيرد عليك بنفسه اليوم.") + task `pricing`.
+- Example: "كم السعر؟" → Arabic holding line ("سؤال مهم، سام بيرد عليك بنفسه قريباً.") + task `pricing`.
 - Default or locked: default (holding lines); **locked** (no message on the no-message reasons)
 
 ### CM-030 · Answer only from the record; outside statistics stay out
@@ -445,6 +445,14 @@
 - Check: deterministic (`R04_suppression_scope`, `R01_label_correct`)
 - Example: "yes please send. also please remove my colleague Ahmed from your emails, he left" → `positive`; Ahmed's email stale, his touches cancelled; jab 2 to the replier.
 - Default or locked: default
+
+### CM-049 · No time promises in an automated draft
+- Rule: An automated draft never promises a time: not "today", "tonight", "this afternoon", "within the hour", a weekday or a clock time. Use "shortly" or "during working hours". Only a human who has actually committed to a time may name one, in a message they send themselves.
+- Why: Owner decision of 10 Nov 2026. A promise the system makes on a person's behalf can be broken (the owner is busy, it is late, it is the weekend), and a broken promise in the first reply costs more trust than a vague but true one.
+- Source: owner decision 10 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 6); [S2 §3 guardrail 11]
+- Check: deterministic (`R12_never_negotiate_book_visit`: the draft-text check `NEVER_IN_DRAFT` refuses any "will ... today" style promise in English or Arabic)
+- Example: "How much does it cost?" → "Good question, Sam will come back to you on that shortly." Not: "... today."
+- Default or locked: locked
 
 ---
 

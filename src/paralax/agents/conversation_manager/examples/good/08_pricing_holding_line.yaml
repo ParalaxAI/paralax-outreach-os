@@ -9,7 +9,7 @@ output:
   handover:
     reasons:
     - pricing
-  reply: سؤال مهم، علي بيرد عليك بنفسه اليوم. للإلغاء، أرسل STOP.
+  reply: سؤال مهم، سام بيرد عليك بنفسه قريباً. للإلغاء، أرسل STOP.
 why:
 - CM-018
 - CM-028

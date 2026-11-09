@@ -97,3 +97,13 @@ Guardrail tests: `tests/guardrails/test_campaign_options.py`, plus the WhatsApp 
 | G5 | **Stale LinkedIn activity** | Stale (most recent visible post or job change older than 90 days) only **lowers confidence**; it never removes the contact. Test data is never changed to make a case pass: cf-tc-016 is restored with its 2019 job start and now expects "stale". | `domain.contacts.linkedin_verification`, Contact Finder CF-029 + CHANGELOG v1.5 |
 | G6 | **Weekends and Friday** | Planned sends never go out on Saturday or Sunday, and on Friday only before 11:30 (recipient's local time). The law (Cabinet Resolution 56/2024) allows 09:00–18:00 on any day and covers marketing text and social-media messages. TDRA's SMS policy (2022) bars 21:00–07:00. Neither sets a day limit, so this rule is etiquette, deliberately stricter. The provisional compliance hours (A2: Mon–Fri 09:00–18:00) still apply to every message. | `orchestrator/send_planner.py`, Channel Operator `windows.whatsapp` |
 | G7 | **First-touch channel until the Channel Strategist (Day 5)** | Ticking WhatsApp on the brief is enough. Each lead gets one first message: on WhatsApp if ticked and the lead has a verified WhatsApp number, otherwise email if ticked. One batch and one sample per channel. | `orchestrator/pipeline.py` `draft_first_touches` |
+
+# Owner decisions, part 6: 10 November 2026 (after the WhatsApp dry run)
+
+| # | Topic | Owner decision | Where it lives |
+|---|---|---|---|
+| G8 | **Reply hours** | No first messages on Saturday or Sunday (as before). Replies to people who messaged us first may go out **every day 09:00–21:00 Dubai time**. STOP is processed immediately at any hour. | UAE pack `reply_hours`; send path reschedule; Conversation Manager timing |
+| G9 | **No time promises** | Automated drafts never promise "today", "tonight", a time or a weekday unless a human has actually committed to it; they say "shortly" or "during working hours". | Conversation Manager CM-049 (v1.2), draft-text check, test |
+| G10 | **PARALAX_NEVER_SEND_FROM** | Intentionally empty: only dedicated Paralax SIMs are ever connected. An empty value blocks nothing and is not a blocker. | `domain/never_send.py`, test |
+
+**What the law says about G8.** TDRA's 2022 SMS policy bars marketing text messages between 21:00 and 07:00, so a 21:00 close sits inside it. Cabinet Resolution 56/2024, a Cabinet rule rather than TDRA guidance, limits *marketing* calls and messages to 09:00–18:00. Its text has no carve-out for replies in a conversation the person started. A reply to someone who wrote first is arguably service rather than marketing, but that reading is ours, not stated. **Lawyer review item.**
