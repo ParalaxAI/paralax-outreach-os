@@ -80,9 +80,14 @@ AccountStatus = Literal[
 ]
 
 
+REACHOUT_TIMELOCK = "reachout_timelock"  # WhatsApp restricts NEW contacts; existing chats still work (WAHA)
+
+
 class AccountHealth(BaseModel):
     status: AccountStatus
     reason: str = ""
+    # when the reason is time-bound (e.g. REACHOUT_TIMELOCK): when it ends, if the provider says
+    until: datetime | None = None
 
     @property
     def ok(self) -> bool:

@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 
 from paralax import demo_day2
 from paralax.adapters.impl import email_seed
+from paralax.agents.conversation_manager import fakes as cm_fakes
 from paralax.core.clock import FrozenClock
 from paralax.core.config import Settings
 from paralax.db.models import (
@@ -75,8 +76,10 @@ def fakes(tmp_path, monkeypatch):
     monkeypatch.setattr("paralax.agents.proxy_researcher.persist.default_store", lambda: store)
     monkeypatch.setattr("paralax.agents.report_builder.persist.default_store", lambda: store)
     demo_day2.install_fakes(WORLD)
+    cm_fakes.install_fake(demo_day2.LLM_LABEL)
     yield store
     demo_day2.restore_handlers()
+    cm_fakes.restore()
 
 
 def test_day2_email_campaign(factory, seed_root, fakes) -> None:
@@ -86,6 +89,7 @@ def test_day2_email_campaign(factory, seed_root, fakes) -> None:
         s.add(admin)
         s.flush()
         demo_day2.qualify_agents(s, clock)  # test qualification for the FakeLLM's model config
+        cm_fakes.qualify_fake(s, clock, demo_day2.LLM_LABEL)
         account = demo_day2.seed_account(s)
         camp = demo_day2.submit_and_approve_brief(
             s, name="UAE dealers: speed to lead", geography="Dubai and Sharjah", admin=admin, clock=clock

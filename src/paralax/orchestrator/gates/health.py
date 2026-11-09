@@ -90,6 +90,16 @@ def check(ctx: SendContext) -> list[GateBlock]:
     roles = (sa.config or {}).get("roles")
     if isinstance(roles, list | tuple) and roles and "send" not in roles:
         r.append("health:account_not_for_sending")  # a read-only (reader) account never sends
+    from paralax.domain.never_send import GATE_REASON, is_never_send
+
+    if is_never_send(sa.address):
+        r.append(GATE_REASON)  # PARALAX_NEVER_SEND_FROM, e.g. the DubiCars number (locked rule)
+    if msg.channel == "whatsapp":
+        from paralax.orchestrator.waha_events import TIMELOCK_GATE_REASON, timelock_active
+
+        new_chat = ctx.thread is None or not (ctx.thread.provider_thread_id or "")
+        if new_chat and timelock_active(sa, ctx.now):
+            r.append(TIMELOCK_GATE_REASON)  # WhatsApp restricts new contacts; replies in our chats still go
     if sa.status not in SENDABLE_ACCOUNT_STATUSES:
         r.append(f"health:account_{sa.status or 'unknown'}")
     if sa.rested_until is not None and sa.rested_until > ctx.now:
@@ -172,4 +182,12 @@ def check(ctx: SendContext) -> list[GateBlock]:
         )
         if banned_threads or banned_msgs:
             r.append("health:lead_thread_on_banned_account")
+
+    # ---- WhatsApp new-number warm-up (owner decision 10 Nov 2026) — owned by orchestrator/warmup.py ----
+    # first touches only: no new chats within 24 h of a (re)connect; week-1 cap 10/15 new chats a day
+    if msg.channel == "whatsapp" and ctx.is_first_touch:
+        from paralax.orchestrator.warmup import gate_reasons as warmup_reasons
+
+        r += warmup_reasons(s, sa, msg, ctx.now)
+    # ---- end warm-up block ----
     return blocks(NAME, r)

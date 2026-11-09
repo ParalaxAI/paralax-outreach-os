@@ -116,3 +116,28 @@ class AccountAction(IdMixin, Base):
         Index("ix_account_actions_account_time", "sending_account_id", "occurred_at"),
         Index("ix_account_actions_campaign_time", "campaign_id", "occurred_at"),
     )
+
+
+class WhatsAppNumberCheck(IdMixin, Base):
+    """One "is this number on WhatsApp?" lookup (Contact Finder CF-022; owner decision 10 Nov 2026).
+
+    Doubles as the result cache (keyed by the salted phone hash, never the number: a cached live or
+    not-live answer is reused until it expires) and as the checker account's pacing ledger (its own daily
+    cap and random gaps, separate from sending). ``status``: live | not_live | error. The profile name is
+    kept only as verification evidence and is wiped on erasure.
+    """
+
+    __tablename__ = "whatsapp_number_checks"
+    number_hash: Mapped[str] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(12))
+    profile_name: Mapped[str] = mapped_column(String(200), default="")
+    is_business: Mapped[bool] = mapped_column(Boolean, default=False)
+    sending_account_id: Mapped[str | None] = mapped_column(ForeignKey("sending_accounts.id"), default=None)
+    provider: Mapped[str] = mapped_column(String(32), default="")
+    error: Mapped[str] = mapped_column(String(64), default="")
+    agent: Mapped[str] = mapped_column(String(48), default="")
+    campaign_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    checked_at: Mapped[datetime]
+    next_allowed_at: Mapped[datetime]  # this account's next lookup may not start before (random gap)
+
+    __table_args__ = (Index("ix_whatsapp_number_checks_account_time", "sending_account_id", "checked_at"),)

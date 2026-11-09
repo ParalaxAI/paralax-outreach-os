@@ -1,8 +1,8 @@
 # Research sources overview
 
-One place to see every source behind the ten research-built knowledge bases, and how far each one was verified. The detail (page numbers, exact figures, caveats) stays in each agent's `playbook/SOURCES.md`; this file is the index and the honesty check.
+One place to see every source behind the eleven research-built knowledge bases, and how far each one was verified. The detail (page numbers, exact figures, caveats) stays in each agent's `playbook/SOURCES.md`; this file is the index and the honesty check.
 
-**Last updated: 9 Nov 2026** (Person Profiler v1.0 and Channel Strategist v1.0 added; Buyer Mapper v1.0 and Contact Finder v1.0 before that; before that, Copywriter v1.3: second source pass on the key books). Built from:
+**Last updated: 10 Nov 2026** (Conversation Manager v1.0 added; on 9 Nov, Person Profiler v1.0 and Channel Strategist v1.0; Buyer Mapper v1.0 and Contact Finder v1.0 before that; before that, Copywriter v1.3: second source pass on the key books). Built from:
 - `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.3)
 - `src/paralax/agents/market_mapper/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/qualifier/playbook/SOURCES.md` (v1.0)
@@ -13,6 +13,7 @@ One place to see every source behind the ten research-built knowledge bases, and
 - `src/paralax/agents/channel_strategist/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/person_profiler/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/channel_operator/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/conversation_manager/playbook/SOURCES.md` (v1.0)
 
 ## Status scale
 
@@ -25,7 +26,7 @@ Each source gets exactly one of four statuses:
 **How the agents' own labels were mapped.** Each SOURCES.md uses its own wording.
 - Copywriter and Channel Operator use "primary read / partial / secondary".
 - Market Mapper and Qualifier use "verified (primary, read) / verified (primary, partial) / secondary / unverified".
-- Buyer Mapper and Contact Finder use this file's four-level scale directly (primary / partial / secondary / not verified), so no mapping was needed.
+- Buyer Mapper, Contact Finder and Conversation Manager use this file's four-level scale directly (primary / partial / secondary / not verified), so no mapping was needed.
 - Proxy Researcher and Report Builder use "Primary-verified / Abstract-verified / Secondary-verified / Secondary-only / Internal / Not verifiable".
 
 These were mapped as follows; where the wording was unclear, the weaker status was taken:
@@ -51,11 +52,13 @@ Every row where this file's status differs from the agent's own label says so in
 | Contact Finder | 52 | 8 | 7 | 1 | 68 |
 | Person Profiler | 10 | 7 | 5 | 2 | 24 |
 | Channel Operator | 34 | 9 | 5 | 0 | 48 |
-| **All agents** | **220** | **67** | **66** | **11** | **364** |
+| Conversation Manager | 17 | 5 | 5 | 1 | 28 |
+| **All agents** | **237** | **72** | **71** | **12** | **392** |
 
 Notes on the totals:
 - Ids are per agent. The same work cited by two agents counts once for each: the HBR "Short Life of Online Sales Leads" is Copywriter S6, Proxy S5 and Report Builder S15. The WhatsApp Business Messaging Policy is Copywriter S30 and Channel Operator S25.
 - Buyer Mapper and Contact Finder share works with other agents. The LinkedIn User Agreement is Buyer Mapper S35, Contact Finder S52 and Channel Operator S37. DLA Piper's UAE PDPL page is Buyer Mapper S43 and Contact Finder S27. Unipile's provider limits are Contact Finder S37 and Channel Operator S34, and Unipile's WhatsApp guide is Contact Finder S39 and Channel Operator S33. Google's sender guidelines are Contact Finder S23 and Channel Operator S1; Yahoo's best practices are Contact Finder S24 and Channel Operator S5. Brown, Cai & DasGupta is Contact Finder S68 and Qualifier S16. The u.ae National Economic Register page is Buyer Mapper S28 (partial: the register itself did not load) and Market Mapper S23 (primary for its narrower claim).
+- The Conversation Manager shares works with others: the HBR "Short Life" article is also its S15 (teaser only; banned from messages, A3); the WhatsApp Business Messaging Policy is its S8; Google's and Yahoo's sender pages are its S10 and S11 (Channel Operator S1, S5); Huthwaite's SPIN whitepaper is its S16 (Copywriter S40); Voss 2019 "No" and 2025 "Magic Label" are its S18 and S19 (Copywriter S50, S51); Keenan's Gap Selling page is its S20 (Copywriter S41). DLA Piper's UAE PDPL page is its S12 and is labelled **secondary** there (a law firm's summary; the law text was not read), while Buyer Mapper S43 and Contact Finder S27 label the same page primary.
 - Before v1.1 the Copywriter had 34 sources: 17 primary, 9 partial, 8 secondary. v1.1 brought it to 43 (24 primary). v1.3 added 8 primary sources (S44–S51); no existing status changed.
 
 ## The key sales and persuasion books
@@ -507,6 +510,39 @@ Still unverified: the PDPL text and executive regulations; any controlled B2B st
 | S47 | Paralax internal: SOP agent 10, PROJECT_CONTEXT, week-1 spec | Channel playbooks, guardrails, gates, UAE pack | **primary** |
 | S48 | Copywriter knowledge base v1.0 (internal) | CW rules the operators enforce at send time | **primary** |
 
+## Conversation Manager (agent 11) · `src/paralax/agents/conversation_manager/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3, agent 11 (internal) | Job, reply table, KPI, nudges 2/5/10, Cold/Warm/Lost/DNC table, booking, standards | **primary** |
+| S2 | PROJECT_CONTEXT (internal) | Decisions #9, #12; guardrails 4, 6, 7, 9, 10, 11; §3a; lead states; DubiCars lessons | **primary** |
+| S3 | Owner decisions 9 Nov 2026 (internal) | A2 hours, A3 HBR ban, B switches (B4 Arabic), C guardrails, D2, D3, G4 | **primary** |
+| S4 | Revised build plan 10 Nov 2026 (internal) | Day-4 scope, fixed rules (never negotiate/pay/book/visit; truthful "automated"), booking handover | **primary** |
+| S5 | Internal code: `optout.py`, `inbound.py`, `gates/dnc.py`, `lead_states.py`, `suppression.py`, `account_health.py`, `compliance/uae.py` | Detector rules (run on every test phrase), company lock, signals, cap of 2 | **primary** |
+| S6 | Sibling knowledge bases (Copywriter, Channel Operator, Contact Finder; internal) | CW, CO and CF rules this agent relies on | **primary** |
+| S7 | RFC 3834, automatic responses · [RFC](https://www.rfc-editor.org/rfc/rfc3834.html) | `Auto-Submitted` marker; never answer auto-replies; "Auto:" is a hint | **primary** |
+| S8 | WhatsApp Business Messaging Policy (23 Sep 2026) · [link](https://whatsappbusiness.com/hi/policy/) | Honour stop requests on or off WhatsApp; automation in 24 h window; human escalation path; blocks/reports | **primary** |
+| S9 | Meta, WhatsApp pricing: customer service window · [link](https://developers.facebook.com/docs/whatsapp/pricing) | 24-hour window opens on user message; templates outside | **primary** |
+| S10 | Google, Email sender guidelines · [link](https://support.google.com/a/answer/81126) | One-click unsubscribe; 0.1% / 0.3% spam rate; no day count | **primary** |
+| S11 | Yahoo, Sender Best Practices · [link](https://senders.yahooinc.com/best-practices/) | Honour unsubscribes within 2 days; spam rate < 0.3% | **primary** |
+| S12 | DLA Piper, UAE PDPL page (27 Jan 2025) · [link](https://www.dlapiperdataprotection.com/countries/uae-general/law.html) | Art. 17 objection to direct marketing; Art. 15 erasure; TDRA, TMTM, CR 56/2024 mentions. Labelled secondary here (law firm summary). | **secondary** |
+| S13 | Rouse via Legal 500, CR 56/2024 (23 Jul 2024) · [link](https://www.legal500.com/intelligence/united-arab-emirates/media-telecoms-it-entertainment/new-telemarketing-regulations-introduced-in-uae) | Social-app marketing covered; consent; 09:00–18:00; TDRA do-not-call register | **secondary** |
+| S14 | Lead Response Management study page · [link](http://www.leadresponsemanagement.org/lrm_study) | 15,000+ leads; 21-fold drop 5→30 min; page self-contradictory; no figure used | **partial** |
+| S15 | Oldroyd et al., HBR 2011 · [link](https://hbr.org/2011/03/the-short-life-of-online-sales-leads) | Teaser only; figures banned from messages (A3) | **partial** |
+| S16 | Huthwaite, "The Science behind SPIN Selling" (2025) · [PDF](https://www.huthwaiteinternational.com/hubfs/Whitepapers%20-%202025/Whitepaper%20PDFs/The%20Science%20behind%20SPIN%20Selling.pdf) | Features create objections; benefits tied to explicit needs; closing techniques hurt | **primary** |
+| S17 | Voss (2019), "Labels vs. Questions" · [link](https://www.blackswanltd.com/the-edge/labels-vs.-questions-the-key-to-unlocking-the-floodgates-of-truth-talk) | Label first, then calibrated question; tentative phrasing | **primary** |
+| S18 | Voss (2019), "How Expert Negotiators Use 'No' to Close" · [link](https://www.blackswanltd.com/newsletter/how-expert-negotiators-use-no-to-close) | No-oriented questions | **primary** |
+| S19 | Voss (2025), "Have You Given Up On ___?" · [link](https://www.blackswanltd.com/newsletter/the-magic-label-have-you-given-up-on-_____) | For silence; loss framing (tested variant only) | **primary** |
+| S20 | Keenan's firm, "Gap Selling Method" · [link](https://salesgrowth.com/gap-selling-method/) | Current/future state; value in the gap; feature dumps build no value | **primary** |
+| S21 | Gong (Orlob), objection handling (2018, mod. 2026) · [link](https://www.gong.io/blog/objection-handling-techniques) | Pause; questions not monologues; vendor data, dataset per claim unclear | **partial** |
+| S22 | EU AI Act Art. 50, EUR-Lex · [link](https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng) | Inform people they interact with AI, at the latest at first interaction | **primary** |
+| S23 | artificialintelligenceact.eu, Art. 50 · [link](https://artificialintelligenceact.eu/article/50/) | Applies from 2 Aug 2026 (unofficial reproduction) | **secondary** |
+| S24 | California B&P §17941 via california.public.law · [link](https://california.public.law/codes/business_and_professions_code_section_17941) | No misleading bots in sales; disclosure safe harbour (official site 403) | **secondary** |
+| S25 | Joshi et al. (2016), sarcasm survey · [arXiv](https://arxiv.org/abs/1602.03426) | Sarcasm hard; needs context (abstract) | **partial** |
+| S26 | Abu Farha & Magdy (2020), ArSarcasm · [ACL](https://aclanthology.org/2020.osact-1.5) | Arabic sarcasm F1 0.46; annotator bias (abstract) | **partial** |
+| S27 | Third-party guides to WhatsApp Business greeting/away messages | Greeting, away, quick replies (no official page read) | **secondary** |
+| S28 | TDRA Unsolicited Electronic Communications policy (official text) | Cited via S12 only; not opened | **not verified** |
+
 ---
 
 ## How this file is maintained
@@ -517,4 +553,4 @@ Still unverified: the PDPL text and executive regulations; any controlled B2B st
 - Keep quotes from any source under about 15 words; paraphrase everything else.
 - The key-book table above must change whenever a book's own text is read, or when a new author publication is added.
 
-Last updated: **9 Nov 2026**.
+Last updated: **10 Nov 2026**.

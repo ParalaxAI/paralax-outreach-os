@@ -2,6 +2,23 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (bake-off result, batch yield, bounce data, a vendor price change).
 
+## v1.5 · 10 Nov 2026 · owner correction: test data restored, stale lowers confidence only
+
+- **Correction.** In v1.4 test case cf-tc-016 was changed (its 2019 job start removed) so that it passed. That was wrong: test data must not be changed to make a case pass. The 2019 job start is restored, and the expected result now follows the owner's rule: a job change is visible activity (G3), so a 2019 job start with no posts means **stale**.
+- **CF-029 (owner decision G5):** stale (most recent visible activity older than 90 days) keeps the contact `verified` and only lowers its confidence (`linkedin.stale_confidence`, 0.5). It was `risky`, which removed the contact from use.
+
+## v1.4 · 10 Nov 2026 · owner decision: the WhatsApp check has its own checker, pacing, cap and cache
+
+**Trigger.** Owner decision of 10 Nov 2026 (WhatsApp first; transport is WAHA), relayed when the agent was built.
+
+- CF-026 (pacing) is now enforced in code for the "is this number on WhatsApp?" check, separately from sending (`orchestrator/whatsapp_checks.py`): at most `whatsapp_lookup.checker.max_checks_per_checker_per_day` (50) checks per checker number per day, with a random gap of 20–60 s between two checks on the same number. At the cap or inside a gap the check waits (the job is re-queued); it never switches to a sending number to get round the cap.
+- Checks run from a check-only WhatsApp account (`config.roles: ["check"]`) when one exists; a sending number is used only when no checker exists, within the same cap.
+- Results are cached by salted number hash with `checked_at` and the checking account; a cached live or "not on WhatsApp" answer is reused, and a number is re-checked only after `whatsapp_lookup.checker.cache_days` (90). Errors are never cached as answers.
+- The real check calls the WhatsApp (WAHA) adapter's `check_number` for the chosen account. WAHA returns no profile name, so a WAHA-verified number gets confidence 0.75 (CF-023: the name never blocks).
+- `defaults.yaml`: new `whatsapp_lookup.checker` block and `whatsapp_lookup.transport: waha`. No rule changed meaning.
+- Test set: `cf-tc-016` ("no dated activity → verified, activity unknown") still carried `job_started: 2019-03-01` from v1.1. Under G3 (v1.3) a job change is visible activity, so a 2019 job start makes the profile stale (`risky`, `inactive_over_90_days`), which contradicted the case's own title and expectation. The `job_started` field was removed so the case tests what it says (nothing dated visible → `unknown`, verified). The G3 job-change rule is covered by unit tests (`tests/agents/contact_finder`). Still 25 cases.
+- The paid-vendor step of the waterfall is a pluggable `contact_vendor` capability (none bound by default; skipped until one is, and only within an approved budget, CF-035).
+
 ## v1.3 · 9 Nov 2026 · owner decisions G1–G3
 
 **Trigger.** Owner answers of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 4).

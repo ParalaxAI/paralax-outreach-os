@@ -341,7 +341,7 @@
   - take the **most recent visible activity**: the newest dated post or repost, or the newest job change (start of a position), whichever is later (owner decision G3);
   - `active`: that activity is within `linkedin.active_days` (90) [S35];
   - `unknown`: nothing dated is visible → still `verified` (unknown, not stale);
-  - `inactive` (stale): the most recent visible activity is more than 90 days old → `risky` (`inactive_over_90_days`).
+  - `stale`: the most recent visible activity is more than 90 days old → still `verified`, with lower confidence (`stale_over_90_days`). Stale never removes the contact (owner decision G5, 10 Nov).
 
   Current position elsewhere → `failed`, and Agent 3 gets a remap trigger (BM-014). Current position can't be read → `unverified`.
 - Why: The SOP asks for activity in the last 90 days, but LinkedIn has no public last-active date: "active now" shows only inside Messaging and per the member's setting [S49][S50]. Owner decision D5: activity that can't be checked is unknown, not failed, and the current-company match stays required. Posts carry dates [S35]. A profile with no activity for 360 days hides its Activity section [S51]; a hidden section is read as `unknown`, since it does not show a date.

@@ -30,10 +30,11 @@ from paralax.adapters.impl.email_verifier_fake import FakeEmailVerifier
 from paralax.adapters.impl.places_fake import FakePlaces
 from paralax.adapters.impl.reviews_fake import FakeReviews
 from paralax.adapters.impl.web_fetch_fake import FakeWebFetcher
+from paralax.adapters.impl.whatsapp_check_fake import FakeWhatsAppChecker
 from paralax.core.clock import Clock
 from paralax.llm import FakeLLM
 
-AGENTS = ("market_mapper", "qualifier", "proxy_researcher", "report_builder", "copywriter")
+AGENTS = ("market_mapper", "qualifier", "proxy_researcher", "report_builder", "contact_finder", "copywriter")
 START = datetime(2026, 11, 9, 6, 0, tzinfo=UTC)  # Monday 10:00 Dubai, inside the UAE allowed hours
 LLM_LABEL = "day2-fakes"
 
@@ -570,6 +571,7 @@ class World:
             "web_fetch": FakeWebFetcher(self.pages(), clock=clock),
             "reviews": FakeReviews(self.reviews()),
             "email_verifier": FakeEmailVerifier(clock=clock),  # valid for every role address here
+            "whatsapp_check": FakeWhatsAppChecker(clock=clock),  # every published dealer mobile is live
         }
 
     # --------------------------------------------------------------------------- the FakeLLM

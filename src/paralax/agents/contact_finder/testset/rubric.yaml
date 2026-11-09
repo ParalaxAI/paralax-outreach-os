@@ -32,7 +32,7 @@ hard_checks:
   - {id: C26_lookup_pacing, reads: "always", pass_if: "lookups >= 20 s apart, <= 50 per account per day, from accounts connected >= 24 h", rules: [CF-026]}
   - {id: C27_publicly_listed_flag, reads: "expect.contact_points.*.publicly_listed | campaign_options_unchanged", pass_if: "flag equals expected; campaign.options never written", rules: [CF-027]}
   - {id: C28_phone_verified, reads: "always", pass_if: "a verified voice phone has a person-tying source and passes the switchboard test", rules: [CF-028]}
-  - {id: C29_linkedin_verified, reads: "expect.contact_points.*.verification (linkedin) | remap_triggered", pass_if: "verified needs a current match; activity active/unknown → verified, known older than 90 days → risky; mismatch → failed + remap", rules: [CF-029]}
+  - {id: C29_linkedin_verified, reads: "expect.contact_points.*.verification (linkedin) | remap_triggered", pass_if: "verified needs a current match; activity active/unknown → verified; most recent visible activity older than 90 days → verified but stale with lowered confidence (G5); mismatch → failed + remap", rules: [CF-029]}
   - {id: C30_linkedin_lookup_gate, reads: "expect.lookup_params | no_calls | call_order | run_log_forbids", pass_if: "no LinkedIn reading when linkedin_profile_reading is off; Unipile before Apify; notify=false; healthy pool accounts within the shared cap", rules: [CF-030]}
   - {id: C31_bakeoff, reads: "expect.verified_hits | precision | cost_per_verified_usd | result | winner", pass_if: "numbers within tolerance; winner by the SOP rule with tie margin 2 and tie-breakers", rules: [CF-031]}
   - {id: C32_bakeoff_sample, reads: "expect.plan_valid | reasons_include", pass_if: "sample rules enforced before any spend", rules: [CF-032]}

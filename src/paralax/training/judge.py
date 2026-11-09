@@ -44,7 +44,10 @@ class JudgeError(Exception):
 def rubric_criteria(rubric: Mapping[str, Any]) -> list[Criterion]:
     """Criteria from ``judge.criteria`` / ``criteria`` (lists) or ``judge_items`` (mapping by id)."""
     judge = rubric.get("judge") if isinstance(rubric.get("judge"), Mapping) else {}
-    raw: Any = judge.get("criteria") or rubric.get("criteria") or rubric.get("judge_items") or []
+    # ``judge`` may also be the list of criteria itself (Contact Finder, Buyer Mapper rubrics); without this
+    # their judge criteria were silently dropped and a run "passed" without any judge.
+    listed = rubric.get("judge") if isinstance(rubric.get("judge"), list) else None
+    raw: Any = judge.get("criteria") or listed or rubric.get("criteria") or rubric.get("judge_items") or []
     items = [{"id": k, **(v or {})} for k, v in raw.items()] if isinstance(raw, Mapping) else list(raw)
     out = []
     for it in items:

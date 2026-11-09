@@ -55,6 +55,15 @@ def _matching_people(session: Session, identifiers: list[tuple[str, str]]) -> se
     return people
 
 
+def _scrub_whatsapp_checks(session: Session, number: str) -> None:
+    """The WhatsApp check ledger is keyed by salted hash; the profile name it kept as evidence goes."""
+    from paralax.db.models import WhatsAppNumberCheck
+
+    h = hash_value("phone", number)
+    for row in session.scalars(select(WhatsAppNumberCheck).where(WhatsAppNumberCheck.number_hash == h)):
+        row.profile_name = ""
+
+
 def erase(
     session: Session,
     *,
@@ -84,6 +93,8 @@ def erase(
             created_by=requested_by,
             clock=clock,
         )
+        if kind == "phone":
+            _scrub_whatsapp_checks(session, value)
     people = _matching_people(session, identifiers)
     if person_id:
         people.add(person_id)
@@ -106,6 +117,8 @@ def erase(
         person.full_name, person.title, person.profile_url, person.card = "", "", "", {}
         person.erased_at = now
         for cp in session.scalars(select(ContactPoint).where(ContactPoint.person_id == pid)):
+            if cp.channel in ("whatsapp", "phone") and cp.erased_at is None:
+                _scrub_whatsapp_checks(session, cp.value_normalized)
             cp.value_normalized = f"erased:{cp.id}"
             cp.provider_ref = ""  # the platform id identifies the person too
             cp.erased_at = now

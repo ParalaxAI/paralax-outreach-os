@@ -2,12 +2,14 @@
 
 The leader lease is the ``heartbeats`` row with ``process="scheduler:leader"`` (role ``leader_lock``); its
 ``host`` column holds the current holder's id. Another instance takes over only if the lease is stale
-(> 60 s). Sends are NOT planned yet (Day 2): see ``Scheduler.plan_sends``.
+(> 60 s). Each tick also plans paced sends for released batches (``Scheduler.plan_sends`` →
+``orchestrator.send_planner``) and reviews new WhatsApp numbers' warm-up (``orchestrator.warmup``).
 """
 
 from __future__ import annotations
 
 import logging
+import random
 import threading
 from datetime import timedelta
 from typing import Any
@@ -41,8 +43,10 @@ class Scheduler:
         settings: Settings | None = None,
         notifier: Notifier | None = None,
         holder_id: str | None = None,
+        rng: random.Random | None = None,
     ) -> None:
         self.factory = factory
+        self.rng = rng or random.Random()  # noqa: S311 - send pacing jitter; inject a seeded one in tests
         self.clock = clock or SystemClock()
         self.settings = settings or get_settings()
         self.notifier = notifier
@@ -87,11 +91,17 @@ class Scheduler:
     # ------------------------------------------------------------------ hooks
 
     def plan_sends(self, session: Session) -> int:
-        """Day 2 hook: plan sends per account (adaptive volume, platform limit, send window ∩ allowed
-        hours, jitter; never catch up in a burst). Enqueue send jobs with ``queue.enqueue``.
-        Returns the number of jobs planned.
+        """Plan paced sends per channel and account (``orchestrator.send_planner``): count = min(headroom,
+        warm-up new-chat cap, released messages); slots inside the recipient's allowed hours ∩ the send
+        window, random gaps, jittered start, never a catch-up burst. Every planned job still runs
+        ``message.send`` (all gates + outbox). Also proposes (Gate 4, never applies) the post-week-1 raise
+        for new WhatsApp numbers. Returns the number of jobs planned. Idempotent.
         """
-        return 0
+        from paralax.orchestrator.send_planner import plan_sends
+        from paralax.orchestrator.warmup import review_warmups
+
+        review_warmups(session, self.clock)
+        return plan_sends(session, self.clock, rng=self.rng).planned
 
     # ------------------------------------------------------------------ tick
 

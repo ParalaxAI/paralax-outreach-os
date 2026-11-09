@@ -175,6 +175,7 @@ def seed_day2(
     """
     from paralax import demo_day2 as d2
     from paralax.adapters.impl import email_seed
+    from paralax.agents.conversation_manager import fakes as cm_fakes
     from paralax.core.config import get_settings
     from paralax.db.models import Campaign, Lead, Message
     from paralax.orchestrator.queue import enqueue
@@ -205,6 +206,7 @@ def seed_day2(
         admin = create_user(s, "Demo Admin", admin_email, admin_password, "admin")
         s.flush()
         d2.qualify_agents(s, clock)  # TEST QUALIFICATION for the FakeLLM (demo DB only)
+        cm_fakes.qualify_fake(s, clock, d2.LLM_LABEL)  # the Conversation Manager's fake, same label
         account = d2.seed_account(s, address=DAY2_ACCOUNT)
         camp_ids = []
         for name, geography, world in plans:
@@ -217,6 +219,7 @@ def seed_day2(
     uae, ajman, _rak = camp_ids
 
     d2.install_fakes(lambda job: worlds[job.campaign_id])
+    cm_fakes.install_fake(d2.LLM_LABEL)
     register_sender("seed", email_seed.SeedEmailSender(root, clock))
     settings = get_settings().model_copy(update={"pipeline_mode": "real"})
     worker = Worker(factory, worker_id="demo-worker", clock=clock, settings=settings)
@@ -303,6 +306,7 @@ def seed_day2(
             failed = [(j.kind, j.last_error) for j in s.scalars(select(Job).where(Job.status == "failed"))]
     finally:
         d2.restore_handlers()
+        cm_fakes.restore()
         register_sender("seed", email_seed.SeedEmailSender())
         engine.dispose()
     return {

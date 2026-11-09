@@ -138,5 +138,6 @@ def linkedin_verification(
     if last_active_days is None:
         return "verified", "unknown"
     if last_active_days > max_inactive_days:
-        return "risky", "inactive"
+        # owner decision G5 (10 Nov): stale only lowers confidence, it never removes the contact
+        return "verified", "stale"
     return "verified", "active"

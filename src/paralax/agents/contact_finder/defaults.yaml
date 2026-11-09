@@ -91,6 +91,14 @@ whatsapp_lookup:                             # CF-022 to CF-027
   min_gap_seconds: 20                        # CF-026 [S37: 10-20 s between messages]
   max_per_account_per_day: 50                # CF-026 ours
   never_founder_personal_line: true          # [S2 §6]
+  checker:                                   # owner decision 10 Nov 2026 (CHANGELOG v1.4); enforced in orchestrator/whatsapp_checks.py
+    max_checks_per_checker_per_day: 50       # owner decision 10 Nov: its own daily cap, separate from sending
+    gap_seconds_min: 20                      # owner decision 10 Nov: random gap between two checks on one number
+    gap_seconds_max: 60                      # owner decision 10 Nov
+    prefer_check_only_account: true          # owner decision 10 Nov: a WhatsApp account with config.roles ["check"]
+    fallback_to_sending_number: true         # owner decision 10 Nov: only if no checker exists, within the same cap
+    cache_days: 90                           # owner decision 10 Nov: a number is never checked twice before this; "not on WhatsApp" is cached too
+  transport: waha                            # owner decision 10 Nov: the real check calls the WhatsApp (WAHA) adapter's check_number
   publicly_listed_sources: [company_website, google_business_listing, marketplace_listing]   # CF-027 LOCKED [S3 B1]
 
 linkedin:                                    # CF-029 / CF-030
@@ -98,7 +106,8 @@ linkedin:                                    # CF-029 / CF-030
   active_days: 90                            # [S1]
   activity_signals: [post, repost, job_start]   # [S35]; no public last-active exists [S49][S50]
   activity_unknown: verified                 # LOCKED [S3 D5]; recorded as activity: unknown
-  activity_known_older_than_window: risky    # reason inactive_over_90_days: most recent visible activity (post or job change) > 90 days; nothing visible = unknown (G3)
+  stale_confidence: 0.5                     # owner decision G5 (10 Nov): stale lowers confidence only
+  activity_known_older_than_window: verified_stale    # reason inactive_over_90_days: most recent visible activity (post or job change) > 90 days; nothing visible = unknown (G3)
   current_elsewhere: failed                  # + remap trigger to Agent 3
   current_position_unreadable: unverified
   requires_campaign_switch: linkedin_profile_reading   # LOCKED [S3 D1]; the adapter registry refuses readers when off

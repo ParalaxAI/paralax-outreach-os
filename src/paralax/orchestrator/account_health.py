@@ -568,8 +568,16 @@ def pause_account(
         kind="account_disconnected",
         key=f"account:{account.id}:status",
         subject=f"{_label(account)} needs attention: {reason}",
-        message="Sending from this account is paused. Reconnect it in Unipile, then resume it on the "
-        "dashboard (wait 24 h after reconnecting before outreach, CO-043).",
+        message=(
+            "Sending from this account is paused. "
+            + (
+                "Reconnect the number on the dashboard (Accounts, Connect a number: scan the QR code); it "
+                "resumes by itself once WhatsApp is connected again"
+                if account.provider == "waha"
+                else "Reconnect it in Unipile, then resume it on the dashboard"
+            )
+            + " (wait 24 h after reconnecting before outreach, CO-043)."
+        ),
         clock=clock,
         notifier=notifier,
     )
@@ -975,6 +983,11 @@ def default_sender_for(session: Any, clock: Clock) -> SenderFor:
         cap = CHAT_SENDER_CAPABILITY.get(account.channel)
         if cap is None:
             return None
+        if account.provider == "waha":  # a WAHA number is checked through WAHA, whatever the default is
+            key = f"{cap}:waha"
+            if key not in cache:
+                cache[key] = get_adapter(cap, "waha", session=session, clock=clock)
+            return cache[key]
         if cap not in cache:
             cache[cap] = get_adapter(cap, session=session, clock=clock)
         return cache[cap]
@@ -1008,9 +1021,15 @@ def check_provider(
     h["provider_status"] = st.status
     account.health = h
     if st.status in PAUSE_PROVIDER_STATUSES:
+        was_paused = account.status == "paused"
         pause_account(
             session, account, reason=f"{st.status} {st.reason}".strip(), clock=clock, notifier=notifier
         )
+        if account.provider == "waha" and not was_paused:
+            from paralax.orchestrator.waha_events import PAUSED_BY_KEY
+
+            # paused because of the WhatsApp session: resumed automatically once it is WORKING again
+            account.health = {**(account.health or {}), PAUSED_BY_KEY: st.reason or st.status}
         return st.status
     if st.status != "ok":  # connecting / error: transient, watch it
         _alert(
@@ -1024,6 +1043,27 @@ def check_provider(
             notifier=notifier,
         )
         return st.status
+    from paralax.adapters.capabilities.chat import REACHOUT_TIMELOCK
+    from paralax.orchestrator.waha_events import PAUSED_BY_KEY, apply_timelock
+
+    if (
+        account.provider == "waha"
+        and account.status == "paused"
+        and (account.health or {}).get(PAUSED_BY_KEY)
+    ):
+        from paralax.orchestrator.waha_events import apply_session_status
+
+        apply_session_status(session, account, "WORKING", clock=clock, notifier=notifier)
+
+    # WAHA: WhatsApp's reach-out timelock leaves the session WORKING but stops NEW chats (replies still go)
+    apply_timelock(
+        session,
+        account,
+        active=st.reason == REACHOUT_TIMELOCK,
+        until=st.until,
+        clock=clock,
+        notifier=notifier,
+    )
     account.last_health_check_at = clock.now()
     limits = dict(account.platform_limit or {})
     try:
@@ -1070,8 +1110,8 @@ def check_account(
     session: Any, account: SendingAccount, *, clock: Clock, sender: Any = None, notifier: Any = None
 ) -> dict[str, Any]:
     out: dict[str, Any] = {"account": account.id}
-    if account.status in ("banned", "retired"):
-        return out
+    if account.status in ("banned", "retired", "connecting"):
+        return out  # "connecting": a WAHA number mid-connect (QR on screen); the connect flow owns it
     _ban_signals(session, account, clock=clock, notifier=notifier)
     if account.status in ("banned", "suspended"):
         out["status"] = account.status

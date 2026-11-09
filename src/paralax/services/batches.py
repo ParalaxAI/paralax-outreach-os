@@ -3,7 +3,10 @@
 A batch is one channel + one send day for a campaign. The sample is 10% of the batch (at least 5, at most
 25; the whole batch if smaller), spread across waves and variants. The approval snapshot hashes the
 sampled messages' subject and body; editing any of them after the request makes the approval stale.
-Approved → batch `released` (Gate 1 checks it at send time) and jobs waiting for this approval resume.
+Approved → batch `released` (Gate 1 checks it at send time) and jobs waiting for this approval resume. On a
+paced channel (WhatsApp, ``send_planner.PLANNED_CHANNELS``) the batch's send jobs are NOT released at once:
+they are handed to the send planner, which queues them across the day (headroom, warm-up cap, allowed hours,
+random gaps). Every message still goes through ``message.send`` and all the gates.
 Rejected / changes requested → batch `returned` to the Copywriter.
 """
 
@@ -130,13 +133,16 @@ def _on_decided(session: Session, approval: Approval, decision: str, user: User,
     if batch is None:
         return
     messages = session.scalars(select(Message).where(Message.batch_id == batch.id))
+    to_planner = 0
     if decision == "approved":
         batch.status = "released"
         for m in messages:
             if m.status in ("draft", "checked", "in_sample"):
                 m.status = "approved"
         from paralax.orchestrator.queue import resume_waiting
+        from paralax.orchestrator.send_planner import PLANNED_CHANNELS, park_for_planner
 
+        to_planner = park_for_planner(session, approval.id, batch) if batch.channel in PLANNED_CHANNELS else 0
         resumed = resume_waiting(session, f"approval:{approval.id}", clock)
         kind = "batch.released"
     else:
@@ -154,7 +160,12 @@ def _on_decided(session: Session, approval: Approval, decision: str, user: User,
         actor_type="user",
         actor_id=user.id,
         campaign_id=batch.campaign_id,
-        payload={"approval_id": approval.id, "jobs_resumed": resumed, "notes": approval.notes},
+        payload={
+            "approval_id": approval.id,
+            "jobs_resumed": resumed,
+            "notes": approval.notes,
+            **({"handed_to_send_planner": to_planner} if to_planner else {}),
+        },
         clock=clock,
     )
 

@@ -83,7 +83,7 @@ def test_linkedin_unknown_activity_is_not_a_failure() -> None:
 
     assert linkedin_verification(company_matches=True, last_active_days=None) == ("verified", "unknown")
     assert linkedin_verification(company_matches=True, last_active_days=30) == ("verified", "active")
-    assert linkedin_verification(company_matches=True, last_active_days=200)[0] == "risky"
+    assert linkedin_verification(company_matches=True, last_active_days=200) == ("verified", "stale")  # G5
     assert linkedin_verification(company_matches=False, last_active_days=None)[0] == "failed"
 
 
@@ -109,7 +109,7 @@ def test_stale_only_when_most_recent_visible_activity_is_over_90_days() -> None:
     stale = days_since_visible_activity(
         today=today, post_dates=[old_post], job_change_dates=[date(2023, 5, 1)]
     )
-    assert linkedin_verification(company_matches=True, last_active_days=stale) == ("risky", "inactive")
+    assert linkedin_verification(company_matches=True, last_active_days=stale) == ("verified", "stale")  # G5
     edge = days_since_visible_activity(today=today, post_dates=[date(2026, 8, 11)])  # exactly 90 days
     assert linkedin_verification(company_matches=True, last_active_days=edge) == ("verified", "active")
     nothing = days_since_visible_activity(today=today)

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header %}
+{% block title %}Connect a number{% endblock %}
+{% block content %}
+{{ page_header("Connect a WhatsApp number", "Link a dedicated Paralax WhatsApp number. You scan a QR code with the phone, like WhatsApp Web.") }}
+
+{% if error %}<div class="flash flash-error" role="alert" dir="auto">{{ error }}</div>{% endif %}
+{% if not configured %}
+<section class="card">
+  <p><strong>WAHA isn't set up yet.</strong> Add <code>WAHA_BASE_URL</code> and <code>WAHA_API_KEY</code> to <code>.env</code> and start WAHA with <code>paralax waha up</code>. See the runbook, "Run WAHA locally".</p>
+</section>
+{% endif %}
+
+<section class="card">
+  <form method="post" action="/accounts/connect" class="stack">
+    {{ csrf_field }}
+    <label>Whose number is it? <input type="text" name="display_name" required maxlength="120" dir="auto" value="{{ values.display_name or '' }}" placeholder="e.g. Paralax sales 1"></label>
+    <label>Phone number <input type="tel" name="phone" required maxlength="32" value="{{ values.phone or '' }}" placeholder="+9715…"></label>
+    <fieldset>
+      <legend>What is it for?</legend>
+      <label><input type="radio" name="role" value="send" {% if values.role != 'check' %}checked{% endif %}> Sends messages</label>
+      <label><input type="radio" name="role" value="check" {% if values.role == 'check' %}checked{% endif %}> Only checks numbers (whether a number is on WhatsApp; never sends)</label>
+    </fieldset>
+    <p class="muted small">Only dedicated Paralax numbers. Numbers on the never-send-from list (such as the DubiCars number) are refused.</p>
+    <button type="submit" class="primary">Start connecting</button>
+  </form>
+</section>
+<p><a href="/accounts">Back to accounts</a></p>
+{% endblock %}

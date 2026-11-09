@@ -11,8 +11,9 @@ from paralax.adapters.impl.places_fake import FakePlaces
 from paralax.adapters.impl.places_google import GooglePlaces
 from paralax.db.models import AdapterBinding
 
-# capabilities whose real implementation lands with its agent (Day 4: Unipile Sales Navigator profile reads)
-REAL_IMPL_PENDING = {"linkedin_profile"}
+# capabilities whose real implementation lands later: Unipile Sales Navigator profile reads (Day 4), and the
+# paid contact-data vendor (Explee, after the WhatsApp work; owner note 10 Nov 2026)
+REAL_IMPL_PENDING = {"linkedin_profile", "contact_vendor"}
 
 
 def test_every_capability_has_a_fake_and_a_real_impl() -> None:

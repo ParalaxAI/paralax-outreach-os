@@ -22,6 +22,26 @@ Updated every day of the build. Commands assume the repo root and `uv` on PATH.
 
 Keep the laptop awake while campaigns run. After a sleep the scheduler resumes pacing; it never bursts to catch up.
 
+## Run WAHA locally (WhatsApp)
+
+WhatsApp goes through WAHA, a self-hosted WhatsApp server in Docker (owner decision 10 Nov 2026). LinkedIn stays on Unipile.
+
+1. **Keys** (in `.env` only, never anywhere else): fill the "WhatsApp (WAHA)" block from `.env.example`.
+   - `WAHA_API_KEY`, `WAHA_DASHBOARD_PASSWORD`, `WAHA_WEBHOOK_SECRET`: each a long random string, e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+   - `WAHA_DASHBOARD_USERNAME`: any name (default `paralax`).
+   - `WAHA_BASE_URL=http://localhost:3000`, `WAHA_ENGINE=GOWS`. `WAHA_WEBHOOK_URL` can stay empty locally (default `http://host.docker.internal:8000/webhooks/waha`).
+   - `PARALAX_NEVER_SEND_FROM`: the DubiCars number (E.164, comma-separated if more). Paralax refuses to connect or send from these.
+2. **Start:** `uv run paralax waha up`. The image is pinned (`devlikeapro/waha:gows-2026.10.1`), the port is bound to 127.0.0.1 only, and the API key plus the dashboard/Swagger login are on.
+3. **Check:** `uv run paralax waha status` shows the container state, whether the API answers with our key, and each session's status. It prints no secrets.
+4. **Connect a number:** start the dashboard (`uv run paralax web`), then as an admin go to Accounts → **Connect a WhatsApp number**. Enter whose number it is, the number, and either "Sends messages" or "Only checks numbers". Scan the QR code with that phone (WhatsApp → Settings → Linked devices → Link a device). When it says Connected, the chats already on the number are recorded as not ours and are never answered. Wait 24 hours before the first outreach.
+5. **Stop:** `uv run paralax waha down`. The WhatsApp logins stay in the Docker volume `paralax_waha_sessions`. Never delete that volume unless you mean to unlink every number.
+
+What happens automatically:
+- Replies arrive by webhook at `POST /webhooks/waha`. Each delivery must be HMAC-signed with `WAHA_WEBHOOK_SECRET`; anything else is rejected. Polling every minute stays on as a fallback, and a message is never stored twice.
+- If a number gets logged out or needs the QR code again (`SCAN_QR_CODE`, `FAILED`, `STOPPED`), it is paused and you get a critical alert. Reconnect it from the Accounts page. It resumes by itself once WhatsApp is connected again.
+- If WhatsApp limits new chats (WAHA's "reach-out timelock"), that number starts no new chats until the limit ends, replies still go out, and you get a warning. Don't restart, log out or re-link the number: that doesn't lift the limit.
+- Nothing is ever sent from a number in `PARALAX_NEVER_SEND_FROM`, or from a "checks numbers only" number.
+
 ## Safety
 
 - **Stop everything now:** Dashboard → Home → engage the **global kill switch**. All sends are blocked at the gate; jobs stay queued.

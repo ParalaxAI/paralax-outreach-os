@@ -40,6 +40,7 @@ DISPLAY_NAMES = {
     "person_profiler": "Person Profiler",
     "copywriter": "Copywriter",
     "channel_operator": "Channel Operator",
+    "conversation_manager": "Conversation Manager",
 }
 # SOP order (agent numbers), so the page reads in pipeline order.
 ORDER = (
@@ -53,6 +54,7 @@ ORDER = (
     "person_profiler",
     "copywriter",
     "channel_operator",
+    "conversation_manager",
 )
 
 # ------------------------------------------------------------------------------------------ sources

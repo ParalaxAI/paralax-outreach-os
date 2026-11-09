@@ -70,7 +70,9 @@ def _domain_sent_today(session: Session, domain_id: str, now: datetime, tz: str)
     )
 
 
-def headroom(session: Session, account: SendingAccount, now: datetime) -> int:
+def headroom(session: Session, account: SendingAccount, now: datetime, *, new_chat: bool = False) -> int:
+    """Sends this account may still make today. ``new_chat=True`` (a WhatsApp first touch) also applies the
+    new-number warm-up cap (``orchestrator.warmup``, owner decision 10 Nov 2026)."""
     if account.status not in USABLE or account.subscription_status not in ("active", ""):
         return 0
     if account.rested_until is not None and account.rested_until > now:
@@ -80,7 +82,11 @@ def headroom(session: Session, account: SendingAccount, now: datetime) -> int:
         return 0
     roles = (account.config or {}).get("roles")
     if isinstance(roles, list | tuple) and roles and "send" not in roles:
-        return 0  # a reader account never sends
+        return 0  # a reader / number-checker account never sends
+    from paralax.domain.never_send import is_never_send
+
+    if is_never_send(account.address):
+        return 0  # PARALAX_NEVER_SEND_FROM (e.g. the DubiCars number): never sends for Paralax
     used = sent_today(session, account, now)
     room = max(0, int(account.current_daily_volume) - used)
     if account.channel == "linkedin":
@@ -100,10 +106,16 @@ def headroom(session: Session, account: SendingAccount, now: datetime) -> int:
                 0, int(dom.current_daily_volume) - _domain_sent_today(session, dom.id, now, account.timezone)
             ),
         )
+    if new_chat and account.channel == "whatsapp" and room > 0:
+        from paralax.orchestrator.warmup import new_chats_left
+
+        room = min(room, new_chats_left(session, account, now))
     return room
 
 
-def choose_account(session: Session, *, channel: str, lead_id: str, now: datetime) -> Choice | None:
+def choose_account(
+    session: Session, *, channel: str, lead_id: str, now: datetime, new_chat: bool = False
+) -> Choice | None:
     # Continuity: a lead already in a thread stays on that thread's account while it is usable.
     thread = session.scalars(
         select(Thread)
@@ -113,14 +125,18 @@ def choose_account(session: Session, *, channel: str, lead_id: str, now: datetim
     if thread is not None and thread.sending_account_id:
         acc = session.get(SendingAccount, thread.sending_account_id)
         if acc is not None:
-            room = headroom(session, acc, now)
+            room = headroom(session, acc, now, new_chat=new_chat)
             if room > 0:
                 return Choice(acc, room)
             if acc.status == "banned":
                 return None  # never continue a banned account's thread elsewhere
     best: Choice | None = None
+    from paralax.orchestrator.waha_events import timelock_active
+
     for acc in session.scalars(select(SendingAccount).where(SendingAccount.channel == channel)):
-        room = headroom(session, acc, now)
+        if timelock_active(acc, now):
+            continue  # WhatsApp reach-out timelock: this number can't start NEW chats right now
+        room = headroom(session, acc, now, new_chat=new_chat)
         if room <= 0:
             continue
         if best is None or (room, -acc.risk_score) > (best.headroom, -best.account.risk_score):

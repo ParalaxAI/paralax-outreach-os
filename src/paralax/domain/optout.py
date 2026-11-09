@@ -136,21 +136,40 @@ _EN_PHRASES: tuple[re.Pattern[str], ...] = tuple(
         r"\bstop\s+(?:messaging|contacting|emailing|e-mailing|texting|sending|writing|spamming|calling|"
         r"bothering|whatsapping)\b",
         r"\b(?:please|pls|kindly)\s+stop\s*(?:it|this|now|that)?\s*[.!]*\s*$",
-        r"\b(?:please|pls|kindly)\s+stop\s*(?:it|this|now|that)?\s*[.!]+",
+        r"\b(?:please|pls|kindly)\s+stop\s*(?:it|this|now|that)?\s*[.!,،]+",
         r"\bleave\s+(?:me|us)\s+alone\b",
         r"\bnot\s+interested[\s,.!]*(?:please|pls|kindly)?\s*stop\b",
         r"^\s*stop\s*[.!]*\s*$",  # a line that is only "stop"
+        # Gaps found on 10 Nov 2026 by the Conversation Manager test set (its CHANGELOG, open point 3):
+        r"^\s*stop\s*[.!]+(?=\s|$)",  # "Stop. Who is this?": a first sentence that is only "Stop"
+        r"\b(?:remove|delete|erase|take)\s+(?:my|our)\s+(?:phone\s+)?(?:number|numbers|details|data|contact|"
+        r"contacts|info|information|email|e-mail|address)\b",  # "please remove my number from your list"
+        r"\b(?:no|don'?t\s+send\s+(?:me|us)(?:\s+any)?)\s+more\s+messages\b",
+        r"\b(?:this|that|it)(?:\s+is|'s|s)\s+(?:just\s+|pure\s+|total\s+)?spam\b",  # "This is spam."
+        r"\breport(?:ed|ing)?\s+(?:you|this|your)\b",  # "reported", "I will report this number"
+        r"\b(?:i|we)\s+(?:have\s+|just\s+|already\s+)?(?:reported|blocked)(?:\s+(?:you|this|your|it)\b|\s*[.!]|\s*$)",
+        r"^\s*(?:reported|blocked)\s*[.!]*\s*$",
     )
 )
 _UPPER_STOP = re.compile(r"(?<![A-Za-z-])STOP(?![A-Za-z])")  # case-sensitive: an explicit STOP keyword
 
+# A negation right before "توقف" describes something that did not stop ("الشغل عندنا ما توقف", "our work
+# never stopped"): not a request to stop (10 Nov 2026 false positive, Conversation Manager CHANGELOG).
+_AR_NOT_NEGATED = (
+    r"(?<!ما )(?<!لم )(?<!لن )(?<!مب )(?<!مو )(?<!مش )(?<!ولا )(?<!ماراح )(?<!ما راح )(?<!ما ي)(?<!ما ت)"
+)
+
 _AR_PHRASES: tuple[re.Pattern[str], ...] = tuple(
     re.compile(p)
     for p in (
-        r"(?<![ء-ي])[وف]?(?:توقف|توقفوا|توقفي)(?![ء-ي])",
+        _AR_NOT_NEGATED + r"(?<![ء-ي])[وف]?(?:توقف|توقفوا|توقفي)(?![ء-ي])",
         r"(?<![ء-ي])[وف]?(?:ايقاف|اوقف|اوقفوا)(?![ء-ي])",
         r"الغاء\s+الاشتراك",
-        r"لا\s+(?:تراسلني|تراسلوني|تتواصل|تتواصلوا|ترسل|ترسلوا|تتصل|تتصلوا)",
+        r"لا\s+(?:تراسلني|تراسلوني|تراسلونا|تتواصل|تتواصلوا|ترسل|ترسلوا|ترسلون|تتصل|تتصلوا)",
+        # 10 Nov 2026 gaps: "delete / remove my number" (Gulf: شيلوا رقمي), "I don't want messages"
+        r"(?<![ء-ي])(?:احذف|احذفوا|احذفي|امسح|امسحوا|شيل|شيلوا|شيلو|شيلي)\s+(?:رقمي|رقمنا|بياناتي|ايميلي)",
+        r"(?<![ء-ي])(?:ما|لا|مب|مو)\s*(?:ابي|ابغى|ابغي|اريد|بدي|نبي|نبغى)\s+(?:اي\s+)?(?:رسايل|رسائل|رساله|رسالة)",
+        r"(?<![ء-ي])(?:وقفوا|بطلوا|بطل)\s+(?:الرسايل|الرسائل|ترسلون|ترسل|رسايلكم|رسائلكم)",
     )
 )
 

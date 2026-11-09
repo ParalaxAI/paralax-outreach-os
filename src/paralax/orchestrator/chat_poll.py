@@ -30,7 +30,9 @@ from paralax.orchestrator.handlers import JobContext, handler
 log = logging.getLogger(__name__)
 
 CHAT_CHANNELS = ("whatsapp", "linkedin")
-SKIP_STATUSES = ("banned", "retired")  # nothing to read from a banned or retired account
+# nothing to read from a banned or retired account; a number still being connected (WAHA "Connect a number")
+# is snapshotted only when its session first reaches WORKING, never earlier
+SKIP_STATUSES = ("banned", "retired", "connecting")
 MAX_CHAT_PAGES = 40  # 40 x 50 chats per poll; Unipile lists the most recently active first
 CURSOR_KEY = "chat_last_seen"  # account.config[CURSOR_KEY][chat_id] = ISO time of the last message seen
 
@@ -44,6 +46,11 @@ def default_inbox_for(session: Any, clock: Any) -> InboxFor:
     cache: dict[str, Any] = {}
 
     def _get(account: SendingAccount) -> Any:
+        if account.provider == "waha":
+            # WAHA accounts are read through WAHA, whatever the default inbox is (bound to their session)
+            if "waha" not in cache:
+                cache["waha"] = get_adapter("chat_inbox", "waha", session=session, clock=clock)
+            return cache["waha"].bound(account.provider_account_ref)
         if "inbox" not in cache:
             cache["inbox"] = get_adapter("chat_inbox", session=session, clock=clock)
         return cache["inbox"]
@@ -104,6 +111,109 @@ def _parse(ts: Any) -> datetime | None:
         return None
 
 
+def ensure_foreign_snapshot(
+    session: Any,
+    account: SendingAccount,
+    inbox: Any,
+    *,
+    clock: Any,
+    job_id: str | None = None,
+    actor_id: str = "chat_poll",
+) -> int | None:
+    """First connect: record every chat already on the account as foreign (once). Returns how many were
+    recorded, or None if the account was already snapshotted. Used by the poller, the WAHA webhook and the
+    "Connect a number" flow (when the session first reaches WORKING)."""
+    from paralax.adapters.capabilities.chat import snapshot_foreign_threads
+
+    if (account.health or {}).get("foreign_snapshot_at"):
+        return None
+    foreign = snapshot_foreign_threads(session, account, inbox, clock=clock)
+    if not (account.health or {}).get("foreign_snapshot_at"):
+        # snapshot_foreign_threads returns early on an empty account without marking it; mark it here so
+        # chats that appear later are judged by filter_inbound, not swept up as foreign.
+        account.health = {
+            **(account.health or {}),
+            "foreign_snapshot_at": clock.now().isoformat(timespec="seconds"),
+            "foreign_snapshot_count": 0,
+        }
+    record_event(
+        session,
+        entity_type="sending_account",
+        entity_id=account.id,
+        type="account.foreign_threads_snapshot",
+        actor_type="system",
+        actor_id=actor_id,
+        payload={"count": len(foreign), "channel": account.channel},
+        job_id=job_id,
+        clock=clock,
+    )
+    return len(foreign)
+
+
+def store_chat_messages(
+    session: Any,
+    account: SendingAccount,
+    match: Any,
+    messages: list[Any],
+    *,
+    clock: Any,
+    job_id: str | None = None,
+    actor_id: str = "chat_poll",
+) -> dict[str, int]:
+    """Store the inbound messages of ONE of our chats (``match`` from ``filter_inbound``) and process each.
+
+    Shared by the poller and the WAHA webhook (``orchestrator/waha_events.py``): our own outbound echoes are
+    skipped, provider message ids are deduplicated (a webhook and a poll may both see a message), each new
+    inbound ``Message`` goes through ``process_inbound`` (STOP -> suppressed everywhere; reply -> Replied +
+    company lock)."""
+    from paralax.orchestrator.inbound import process_inbound
+
+    counts = {"stored": 0, "duplicates": 0, "echoes": 0, "replies": 0}
+    lead = session.get(Lead, match.lead_id)
+    if lead is None or not messages:
+        return counts
+    thread_id = _thread_for(session, account, match)
+    for m in messages:
+        if m.is_from_us:
+            counts["echoes"] += 1  # our own outbound, already recorded by the send path
+            continue
+        if _already_stored(session, account.channel, m.message_id):
+            counts["duplicates"] += 1
+            continue
+        msg = Message(
+            lead_id=lead.id,
+            channel=account.channel,
+            direction="in",
+            sending_account_id=account.id,
+            thread_id=thread_id,
+            body=m.text,
+            provider_message_id=m.message_id,
+            status="delivered",
+            received_at=m.sent_at,
+        )
+        session.add(msg)
+        session.flush()
+        counts["stored"] += 1
+        t = session.get(Thread, thread_id) if thread_id else None
+        if t is not None and (t.last_inbound_at is None or m.sent_at > t.last_inbound_at):
+            t.last_inbound_at = m.sent_at
+        record_event(
+            session,
+            entity_type="lead",
+            entity_id=lead.id,
+            type="message.received",
+            actor_type="system",
+            actor_id=actor_id,
+            campaign_id=lead.campaign_id,
+            payload={"message_id": msg.id, "channel": account.channel, "matched_by": match.matched_by},
+            job_id=job_id,
+            clock=clock,
+        )
+        process_inbound(session, lead=lead, message=msg, clock=clock, job_id=job_id)
+        counts["replies"] += 1
+    return counts
+
+
 def detect_linkedin_connections(
     session: Any, account: SendingAccount, chats: list[Any], *, clock: Any
 ) -> int:
@@ -156,8 +266,7 @@ def poll_account(
     session: Any, account: SendingAccount, inbox: Any, *, clock: Any, job_id: str | None = None
 ) -> dict[str, int]:
     """Poll one chat account. Returns counts. Writes only through ``session``."""
-    from paralax.adapters.capabilities.chat import filter_inbound, snapshot_foreign_threads
-    from paralax.orchestrator.inbound import process_inbound
+    from paralax.adapters.capabilities.chat import filter_inbound
 
     totals = {"chats": 0, "ours": 0, "ignored": 0, "stored": 0, "duplicates": 0, "echoes": 0, "replies": 0}
     ref = account.provider_account_ref
@@ -165,28 +274,9 @@ def poll_account(
         return totals
 
     # (1) first connect: everything already on the account is foreign, before ANY inbound processing
-    if not (account.health or {}).get("foreign_snapshot_at"):
-        foreign = snapshot_foreign_threads(session, account, inbox, clock=clock)
-        if not (account.health or {}).get("foreign_snapshot_at"):
-            # snapshot_foreign_threads returns early on an empty account without marking it; mark it here so
-            # chats that appear later are judged by filter_inbound, not swept up as foreign.
-            account.health = {
-                **(account.health or {}),
-                "foreign_snapshot_at": clock.now().isoformat(timespec="seconds"),
-                "foreign_snapshot_count": 0,
-            }
-        totals["snapshotted"] = len(foreign)
-        record_event(
-            session,
-            entity_type="sending_account",
-            entity_id=account.id,
-            type="account.foreign_threads_snapshot",
-            actor_type="system",
-            actor_id="chat_poll",
-            payload={"count": len(foreign), "channel": account.channel},
-            job_id=job_id,
-            clock=clock,
-        )
+    snap = ensure_foreign_snapshot(session, account, inbox, clock=clock, job_id=job_id)
+    if snap is not None:
+        totals["snapshotted"] = snap
 
     # (2) only our chats
     chats = [c for c in _list_all_chats(inbox, ref) if c.channel == account.channel]
@@ -210,52 +300,13 @@ def poll_account(
         messages = inbox.list_messages(chat_id, since=since)
         if not messages:
             continue
-        lead = session.get(Lead, match.lead_id)
-        if lead is None:
-            continue
-        thread_id = _thread_for(session, account, match)
-        latest = since
-        for m in messages:
-            latest = m.sent_at if latest is None or m.sent_at > latest else latest
-            if m.is_from_us:
-                totals["echoes"] += 1  # our own outbound, already recorded by the send path
-                continue
-            if _already_stored(session, account.channel, m.message_id):
-                totals["duplicates"] += 1
-                continue
-            msg = Message(
-                lead_id=lead.id,
-                channel=account.channel,
-                direction="in",
-                sending_account_id=account.id,
-                thread_id=thread_id,
-                body=m.text,
-                provider_message_id=m.message_id,
-                status="delivered",
-                received_at=m.sent_at,
-            )
-            session.add(msg)
-            session.flush()
-            totals["stored"] += 1
-            t = session.get(Thread, thread_id) if thread_id else None
-            if t is not None and (t.last_inbound_at is None or m.sent_at > t.last_inbound_at):
-                t.last_inbound_at = m.sent_at
-            record_event(
-                session,
-                entity_type="lead",
-                entity_id=lead.id,
-                type="message.received",
-                actor_type="system",
-                actor_id="chat_poll",
-                campaign_id=lead.campaign_id,
-                payload={"message_id": msg.id, "channel": account.channel, "matched_by": match.matched_by},
-                job_id=job_id,
-                clock=clock,
-            )
-            process_inbound(session, lead=lead, message=msg, clock=clock, job_id=job_id)
-            totals["replies"] += 1
-        if latest is not None:
-            cursors[chat_id] = latest.isoformat()
+        counts = store_chat_messages(
+            session, account, match, messages, clock=clock, job_id=job_id, actor_id="chat_poll"
+        )
+        for k in ("stored", "duplicates", "echoes", "replies"):
+            totals[k] += counts[k]
+        latest = max([m.sent_at for m in messages] + ([since] if since is not None else []))
+        cursors[chat_id] = latest.isoformat()
 
     cfg[CURSOR_KEY] = cursors
     account.config = cfg

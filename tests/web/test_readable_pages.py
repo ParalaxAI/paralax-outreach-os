@@ -18,7 +18,7 @@ from tests.guardrails.builders import OFFER_CLAIM, PROSPECT_CLAIM, build_world
 
 def visible_text(page: str) -> str:
     """What a reader sees with every <details> closed: no tags, no attributes, no disclosure contents."""
-    body = re.split(r"<main[^>]*>", page, maxsplit=1)[-1]
+    body = re.split(r"<main\b[^>]*>", page, maxsplit=1)[-1]
     body = re.sub(r"<details\b.*?</details>", " ", body, flags=re.S)
     body = re.sub(r"<[^>]+>", " ", body)
     return " ".join(html.unescape(body).split())

@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     # Demo mode (env DEMO_MODE=1, or serving a database file named demo.db): the dashboard shows missing
     # worker/scheduler heartbeats as "not running (demo)" instead of a red STALE alert.
     demo_mode: bool = False
+    # Comma-separated E.164 numbers Paralax must NEVER send from or connect (e.g. the DubiCars number).
+    # Enforced at connect time and in the health gate (orchestrator/never_send.py).
+    paralax_never_send_from: str = ""
 
     @property
     def alert_recipient_list(self) -> list[str]:

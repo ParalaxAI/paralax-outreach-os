@@ -34,6 +34,8 @@ CAPABILITIES = (
     "linkedin_sender",
     "chat_inbox",
     "linkedin_profile",
+    "whatsapp_check",
+    "contact_vendor",
 )
 
 # Production defaults when no binding exists. Change with ``set_default``.
@@ -44,11 +46,22 @@ DEFAULTS: dict[str, str] = {
     "email_verifier": "neverbounce",
     "email_sender": "smtp",
     "inbox": "imap",
-    "whatsapp_sender": "unipile",
+    # owner decision 10 Nov 2026: WhatsApp on self-hosted WAHA (Unipile stays registered as an alternative)
+    "whatsapp_sender": "waha",
     "linkedin_sender": "unipile",
+    # LinkedIn replies (Unipile); WhatsApp accounts with provider "waha" are read through WAHA (chat_poll
+    # routes
+    # each account to its own provider)
     "chat_inbox": "unipile",
     "linkedin_profile": "unipile",
+    # The real check calls the WAHA adapter's check_number for a checker account (owner decision 10 Nov);
+    # AdapterNotConfigured when WAHA isn't set up (adapters/impl/whatsapp_check_waha.py).
+    "whatsapp_check": "waha",
+    # Paid contact-data vendors (Contact Finder CF-031..CF-037) have NO production default: the paid step
+    # is skipped until a binding exists. Explee drops in later as an implementation of this capability.
 }
+# Capabilities whose fake must never be picked implicitly in test mode either (paid data: bind explicitly).
+NO_IMPLICIT_FAKE = frozenset({"contact_vendor"})
 
 _IMPL_MODULES = (
     "paralax.adapters.impl.places_fake",
@@ -67,7 +80,11 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.email_seed",
     "paralax.adapters.impl.chat_fake",
     "paralax.adapters.impl.unipile",
+    "paralax.adapters.impl.waha",
     "paralax.adapters.impl.linkedin_profile_fake",
+    "paralax.adapters.impl.whatsapp_check_fake",
+    "paralax.adapters.impl.whatsapp_check_waha",
+    "paralax.adapters.impl.contact_vendor_fake",
 )
 
 
@@ -111,7 +128,7 @@ def implementations(capability: str) -> list[str]:
 
 def _default_for(capability: str) -> str | None:
     if os.environ.get("PARALAX_ENV", "") == "test":
-        return "fake"
+        return None if capability in NO_IMPLICIT_FAKE else "fake"
     return DEFAULTS.get(capability)
 
 
@@ -238,6 +255,13 @@ def get_adapter(
         except AdapterNotConfigured as exc:
             problems.append(f"{name}: {exc}")
             continue
+        if capability == "whatsapp_check" and session is not None:
+            # owner decision 10 Nov 2026: checker account, own cap and gaps, 90-day cache
+            from paralax.orchestrator.whatsapp_checks import PacedWhatsAppChecker
+
+            return PacedWhatsAppChecker(
+                adapter, implementation=name, session=session, campaign_id=campaign_id, clock=clock
+            )
         if capability == LINKEDIN_PROFILE_CAPABILITY:
             from paralax.adapters.capabilities.linkedin_profile import BudgetedProfileReader
 

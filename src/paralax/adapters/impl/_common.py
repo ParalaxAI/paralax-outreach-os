@@ -36,6 +36,15 @@ class AdapterSettings(Settings):
     zerobounce_api_key: SecretStr = SecretStr("")
     unipile_dsn: str = ""
     unipile_api_key: SecretStr = SecretStr("")
+    # WhatsApp via self-hosted WAHA (owner decision 10 Nov 2026); see adapters/impl/waha.py
+    waha_base_url: str = "http://localhost:3000"
+    waha_api_key: SecretStr = SecretStr("")
+    waha_engine: str = "GOWS"
+    waha_webhook_url: str = ""
+    waha_webhook_secret: SecretStr = SecretStr("")
+    # used only by the WAHA container (dashboard + Swagger login); read here so `paralax waha up` can check it
+    waha_dashboard_username: str = ""
+    waha_dashboard_password: SecretStr = SecretStr("")
 
 
 def adapter_settings() -> AdapterSettings:

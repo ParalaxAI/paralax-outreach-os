@@ -33,7 +33,7 @@ from paralax.orchestrator.chat_sends import (
 )
 from paralax.orchestrator.chat_sends import execute as execute_chat
 from paralax.orchestrator.chat_sends import prepare as prepare_chat
-from paralax.orchestrator.errors import Permanent
+from paralax.orchestrator.errors import ChannelProblem, Permanent
 from paralax.orchestrator.handlers import JobContext, handler
 from paralax.orchestrator.outbox import send_via_outbox
 from paralax.orchestrator.queue import enqueue
@@ -91,6 +91,36 @@ def _last_second_recheck(factory: sessionmaker[Session], message_id: str, clock:
 NO_CAPACITY_RETRY = timedelta(minutes=30)
 
 
+def _pacing_hold(
+    factory: sessionmaker[Session], message_id: str, payload: dict[str, Any], clock: Clock
+) -> Any:
+    from paralax.orchestrator.send_planner import before_send
+
+    with factory() as s:
+        msg = s.get_one(Message, message_id)
+        hold = before_send(s, msg, payload, clock.now())
+        s.commit()
+        return hold
+
+
+def _note_chat_failure(
+    factory: sessionmaker[Session], message_id: str, exc: BaseException, clock: Clock
+) -> None:
+    """A WhatsApp provider failure that means blocked / restricted / undeliverable feeds account health
+    (``account_health.record_account_signal``). Never masks the original error."""
+    from paralax.orchestrator.send_planner import record_send_failure
+
+    try:
+        with factory() as s:
+            msg = s.get_one(Message, message_id)
+            if msg.sending_account_id:
+                account = s.get_one(SendingAccount, msg.sending_account_id)
+                record_send_failure(s, account, msg, exc, clock=clock)
+                s.commit()
+    except Exception:  # noqa: BLE001 - recording the signal must not change the send outcome
+        log.exception("could not record the send failure signal for message %s", message_id)
+
+
 def _attach_chat_thread(s: Session, msg: Message) -> bool:
     """Chat channels: link our existing thread with this lead (before the gates, so gate 5 checks it)."""
     if msg.channel not in CHAT_CHANNELS:
@@ -127,7 +157,13 @@ def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Cloc
             if _attach_chat_thread(s, msg):
                 s.commit()
             return True
-        choice = choose_account(s, channel=msg.channel, lead_id=msg.lead_id, now=clock.now())
+        choice = choose_account(
+            s,
+            channel=msg.channel,
+            lead_id=msg.lead_id,
+            now=clock.now(),
+            new_chat=msg.channel == "whatsapp" and bool(msg.is_first_touch),  # warm-up cap (new chats)
+        )
         if choice is None:
             from paralax.alerts.service import raise_alert
 
@@ -181,6 +217,25 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
         )
         return {"waiting_for_capacity": True, "retry_at": retry_at.isoformat()}
 
+    # Pacing (send_planner): a planned slot missed after downtime goes back to the planner (no catch-up
+    # burst); a send too close to this number's previous message waits for the minimum gap.
+    paced = _pacing_hold(factory, message_id, dict(job.payload or {}), ctx.clock)
+    if paced is not None:
+        if paced.action == "wait" and paced.until is not None:
+            enqueue(
+                ctx.session,
+                kind="message.send",
+                payload={"message_id": message_id, "paced": True},
+                idempotency_key=f"message.send:{message_id}:paced:{paced.until.isoformat()}",
+                run_after=paced.until,
+                lead_id=job.lead_id,
+                campaign_id=job.campaign_id,
+                company_id=job.company_id,
+                clock=ctx.clock,
+            )
+            return {"paced_until": paced.until.isoformat(), "reason": paced.reason}
+        return {"missed_slot": True, "reason": paced.reason}
+
     allowed, blocks = run_gates_committed(factory, message_id, ctx.clock)
     if not allowed:
         only_hours = blocks and all(b["reason"].startswith(HOURS_REASON_PREFIX) for b in blocks)
@@ -223,7 +278,11 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
             else:
                 call = None
         if call is not None:
-            return execute_chat(chat_sender, call)
+            try:
+                return execute_chat(chat_sender, call)
+            except (ChannelProblem, Permanent) as exc:
+                _note_chat_failure(factory, mid, exc, ctx.clock)  # WhatsApp block/undeliverable -> health
+                raise
         with factory() as s:
             msg = s.get_one(Message, mid)
             account = s.get_one(SendingAccount, msg.sending_account_id)

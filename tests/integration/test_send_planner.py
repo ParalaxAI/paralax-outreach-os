@@ -1,0 +1,607 @@
+"""WhatsApp bulk first messages: the send planner, new-number warm-up, send-failure health signals and the
+dry run. All on the fake chat provider and a frozen clock.
+
+Locked rules (guardrail marker): planned sends stay inside the recipient's allowed hours with at least the
+minimum gaps; never more than headroom or the warm-up cap; no catch-up burst after downtime; week-1 caps
+10/15; no new chats in the first 24 h after a (re)connect; a raise only through a pending Gate 4 decision;
+batch release never bypasses the gates; the dry run refuses real transports.
+"""
+
+from __future__ import annotations
+
+import random
+import uuid
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from sqlalchemy import select
+
+from paralax.adapters.impl.chat_fake import FakeChatProvider
+from paralax.compliance import base as compliance_base
+from paralax.compliance.uae import UAE_RULES, UAEPack
+from paralax.db.models import (
+    CampaignCompany,
+    Company,
+    ContactPoint,
+    Decision,
+    Event,
+    Finding,
+    Job,
+    Lead,
+    Message,
+    MessageBatch,
+    MessageClaim,
+    Person,
+    SendingAccount,
+    User,
+)
+from paralax.orchestrator import account_health as ah
+from paralax.orchestrator import chat_sends, send_planner, warmup
+from paralax.orchestrator.errors import Permanent
+from paralax.orchestrator.queue import enqueue
+from paralax.orchestrator.scheduler import Scheduler
+from paralax.orchestrator.worker import Worker
+from tests.guardrails.builders import build_world
+
+DUBAI = ZoneInfo("Asia/Dubai")
+guardrail = pytest.mark.guardrail
+
+
+@pytest.fixture
+def wa(monkeypatch) -> FakeChatProvider:
+    p = FakeChatProvider(channel="whatsapp")
+    monkeypatch.setitem(chat_sends._CHAT_SENDERS, ("fake", "whatsapp"), p)
+    return p
+
+
+def _connected(account: SendingAccount, now: datetime, days_ago: float) -> None:
+    at = (now - timedelta(days=days_ago)).isoformat()
+    account.warmup_state = {"connected_at": at, "last_connected_at": at}
+
+
+def _world(session, clock, *, days_ago: float = 2.0, volume: int = 25):
+    w = build_world(session, clock, channel="whatsapp")
+    w.account.provider_account_ref = "acc-wa"
+    w.account.current_daily_volume = volume
+    _connected(w.account, clock.now(), days_ago)
+    # the builder's message becomes a new chat (no thread yet), like every other first touch here
+    w.message.thread_id = None
+    w.message.sending_account_id = None
+    session.flush()
+    session.delete(w.thread)
+    session.flush()
+    return w
+
+
+def _add_target(w, i: int, *, country: str = "AE", phone: str | None = None) -> Message:
+    s, now = w.session, w.now
+    name = f"Dealer {chr(64 + i)} Motors"  # no digits in the message text (the evidence gate checks numbers)
+    co = Company(name=f"{name} LLC", normalized_domain=f"dealer{i}.example", country=country)
+    s.add(co)
+    s.flush()
+    cc = CampaignCompany(
+        campaign_id=w.campaign.id,
+        company_id=co.id,
+        priority=2,
+        in_approved_target_list=True,
+        status="qualified",
+    )
+    person = Person(company_id=co.id, full_name="", is_company_contact=True)
+    s.add_all([cc, person])
+    s.flush()
+    lead = Lead(campaign_id=w.campaign.id, person_id=person.id, campaign_company_id=cc.id, state="new")
+    cp = ContactPoint(
+        person_id=person.id,
+        company_id=co.id,
+        channel="whatsapp",
+        value_normalized=phone or f"+97150{1000000 + i * 7919:07d}",
+        source=f"https://dealer{i}.example/contact",
+        verification="verified",
+        verified_at=now - timedelta(days=1),
+        publicly_listed=True,
+    )
+    s.add_all([lead, cp])
+    s.flush()
+    minutes = 50 + i
+    claim = f"your team took {minutes} minutes to answer a WhatsApp enquiry"
+    f = Finding(
+        campaign_id=w.campaign.id,
+        company_id=co.id,
+        kind="measured",
+        method="mystery_shop",
+        metric_key="whatsapp_first_reply_minutes",
+        value_num=minutes,
+        unit="minutes",
+        text=f"First human reply took {minutes} minutes",
+        observed_at=now - timedelta(days=3),
+        stale_after=now + timedelta(days=60),
+        captured_by="proxy_researcher",
+    )
+    s.add(f)
+    s.flush()
+    m = Message(
+        lead_id=lead.id,
+        channel="whatsapp",
+        direction="out",
+        contact_point_id=cp.id,
+        body=(
+            f"Hi {name} team, we mystery-shopped {name} last week: {claim}. We can get that under 2 minutes. "
+            "Want to see how you compare?\n\nRonit, Paralax\nReply STOP to opt out."
+        ),
+        language="en",
+        batch_id=w.batch.id,
+        is_first_touch=True,
+        status="approved",
+    )
+    s.add(m)
+    s.flush()
+    s.add_all(
+        [
+            MessageClaim(message_id=m.id, claim_text=claim, about="prospect", finding_id=f.id),
+            MessageClaim(message_id=m.id, claim_text="We can get that under 2 minutes", about="offer"),
+        ]
+    )
+    s.flush()
+    return m
+
+
+def _targets(w, n: int) -> list[Message]:
+    return [_add_target(w, i) for i in range(1, n + 1)]
+
+
+def _rng(seed: int) -> random.Random:
+    return random.Random(seed)  # noqa: S311 - send-gap jitter, not security
+
+
+def _plan(w, seed: int = 1) -> send_planner.PlanResult:
+    r = send_planner.plan_sends(w.session, w.clock, rng=_rng(seed))
+    w.session.flush()
+    return r
+
+
+def _slots(session) -> list[tuple[datetime, Message]]:
+    out = []
+    for m in session.scalars(select(Message).where(Message.status == "scheduled")):
+        p = (m.gate_results or {}).get(send_planner.PLAN_KEY) or {}
+        out.append((datetime.fromisoformat(p["slot"]), m))
+    return sorted(out, key=lambda x: x[0])
+
+
+def _run_worker(factory, clock) -> None:
+    import paralax.orchestrator.sends  # noqa: F401 - registers message.send
+
+    worker = Worker(factory, worker_id="t", clock=clock, kinds=["message.send"])
+    while worker.run_once():
+        pass
+
+
+def _sent(factory) -> list[Message]:
+    with factory() as s:
+        return list(
+            s.scalars(
+                select(Message)
+                .where(Message.direction == "out", Message.status.in_(("sent", "delivered")))
+                .order_by(Message.sent_at)
+            )
+        )
+
+
+# ------------------------------------------------------------------------------------------ planner
+
+
+@guardrail
+def test_planner_spreads_sends_inside_allowed_hours_with_min_gaps(session, clock) -> None:
+    w = _world(session, clock, days_ago=2)  # day 3: cap 10
+    _targets(w, 7)  # + the builder's message = 8 first touches
+    r = _plan(w)
+    assert r.planned == 8
+    slots = _slots(session)
+    pack = compliance_base.get_pack("AE")
+    for t, _m in slots:
+        local = t.astimezone(DUBAI)
+        assert pack.allowed_now(t)
+        assert 16 <= local.hour < 18  # 12:00 Dubai now: only the 16:00-18:00 window (CO-006) is left today
+    gaps = [(b[0] - a[0]).total_seconds() for a, b in zip(slots, slots[1:], strict=False)]
+    assert min(gaps) >= 180  # new chats: at least 3 minutes apart
+    assert len({round(g) for g in gaps}) == len(gaps)  # never a fixed interval
+    # every planned message has a queued send job at its slot; nothing is sent by planning itself
+    jobs = list(session.scalars(select(Job).where(Job.kind == "message.send", Job.status == "queued")))
+    assert len(jobs) == 8
+    assert {j.run_after.replace(tzinfo=UTC) for j in jobs} == {t for t, _ in slots}
+    assert not session.scalars(select(Message).where(Message.status == "sent")).all()
+
+
+def test_planner_is_deterministic_with_a_seed(session, clock) -> None:
+    w = _world(session, clock)
+    _targets(w, 5)
+    _plan(w, seed=42)
+    first = [t for t, _ in _slots(session)]
+    for _t, m in _slots(session):  # undo and plan again with the same seed
+        m.status = "approved"
+        m.gate_results = {}
+    for j in session.scalars(select(Job)):
+        session.delete(j)
+    session.flush()
+    _plan(w, seed=42)
+    assert [t for t, _ in _slots(session)] == first
+
+
+@guardrail
+def test_planner_is_idempotent(session, clock) -> None:
+    w = _world(session, clock)
+    _targets(w, 5)
+    assert _plan(w).planned == 6
+    jobs = session.scalars(select(Job)).all()
+    assert _plan(w, seed=2).planned == 0  # rerun: nothing queued twice
+    assert len(session.scalars(select(Job)).all()) == len(jobs)
+
+
+@guardrail
+@pytest.mark.parametrize(("days_ago", "cap"), [(0.5 + 1, 10), (3.5, 15)])
+def test_planner_never_exceeds_the_warmup_cap(session, clock, days_ago, cap) -> None:
+    w = _world(session, clock, days_ago=days_ago)
+    _targets(w, 24)
+    r = _plan(w)
+    assert r.planned == cap
+    assert r.waiting.get("no capacity left today (daily volume or warm-up cap)") == 25 - cap
+    _plan(w)  # a later run the same day adds nothing
+    assert len(_slots(session)) == cap
+
+
+@guardrail
+def test_planner_never_exceeds_headroom(session, clock) -> None:
+    w = _world(session, clock, days_ago=5, volume=6)
+    w.add_sent(sent_at=clock.now() - timedelta(hours=1), is_first_touch=False)  # 1 of 6 already used today
+    _targets(w, 10)
+    assert _plan(w).planned == 5
+
+
+@guardrail
+def test_recipient_time_zone_is_respected(session, clock, monkeypatch) -> None:
+    rules = {**UAE_RULES, "country": "GB", "timezone": "Europe/London"}
+    gb = UAEPack(rules)
+    gb.country = "GB"
+    monkeypatch.setitem(compliance_base._REGISTRY, "GB", gb)
+    compliance_base.get_pack("AE")  # make sure the built-ins are loaded too
+    w = _world(session, clock)
+    w.message.status = "draft"  # only the GB recipients in this test
+    w.campaign.send_windows = {"whatsapp": [{"days": ["mon", "tue", "wed", "thu", "fri"], "from": "09:00",
+                                             "to": "18:00"}]}  # fmt: skip
+    clock.set(datetime(2026, 11, 9, 5, 0, tzinfo=UTC))  # 05:00 London, 09:00 Dubai
+    for i in range(1, 4):
+        _add_target(w, i, country="GB", phone=f"+4477009001{i:02d}")
+    assert _plan(w).planned == 3
+    for t, _m in _slots(session):
+        local = t.astimezone(ZoneInfo("Europe/London"))
+        assert 9 <= local.hour < 18, local  # London hours, not Dubai's (09:00 Dubai = 05:00 London)
+
+
+@guardrail
+def test_no_catch_up_burst_after_downtime(session, factory, clock, wa) -> None:
+    w = _world(session, clock, days_ago=5)  # day 6: cap 15
+    _targets(w, 9)
+    assert _plan(w).planned == 10
+    session.commit()
+    # the worker was down from before 16:00 until 17:30 Dubai: most slots were missed
+    clock.set(datetime(2026, 11, 9, 13, 30, tzinfo=UTC))
+    _run_worker(factory, clock)
+    assert len(_sent(factory)) <= 1  # at most one send at the moment the worker comes back
+    with factory() as s:
+        missed = s.scalars(select(Event).where(Event.type == "message.slot_missed")).all()
+        assert missed  # the missed ones went back to the planner
+    # replanned from 17:30 in the rest of the window, paced again; play the rest of the day
+    end = datetime(2026, 11, 9, 14, 0, tzinfo=UTC)  # 18:00 Dubai
+    rng = _rng(3)
+    while clock.now() < end:
+        with factory() as s:
+            send_planner.plan_sends(s, clock, rng=rng)
+            s.commit()
+        _run_worker(factory, clock)
+        clock.advance(seconds=30)
+    sent = _sent(factory)
+    assert len(sent) >= 3
+    times = [m.sent_at.replace(tzinfo=UTC) for m in sent]
+    gaps = [(b - a).total_seconds() for a, b in zip(times, times[1:], strict=False)]
+    assert min(gaps) >= 180, gaps  # never a burst
+    assert all(16 <= t.astimezone(DUBAI).hour < 18 for t in times)
+
+
+def test_follow_ups_use_the_smaller_pacing_and_are_not_new_chats(session, clock) -> None:
+    w = _world(session, clock, days_ago=0.0 + 10, volume=25)
+    w.account.warmup_state = {"connected_at": (clock.now() - timedelta(days=10)).isoformat()}
+    w.message.is_first_touch = False
+    w.message.sequence_step = 1
+    for i in range(1, 4):
+        m = _add_target(w, i)
+        m.is_first_touch = False
+        m.sequence_step = 1
+    session.flush()
+    _plan(w)
+    slots = _slots(session)
+    assert len(slots) == 4 and not any((m.gate_results["send_plan"]["new_chat"]) for _, m in slots)
+    gaps = [(b[0] - a[0]).total_seconds() for a, b in zip(slots, slots[1:], strict=False)]
+    assert min(gaps) >= 20
+
+
+def test_scheduler_tick_plans_sends(session, factory, clock) -> None:
+    w = _world(session, clock)
+    _targets(w, 2)
+    session.commit()
+    from paralax.core.config import get_settings
+
+    summary = Scheduler(factory, clock, settings=get_settings(), holder_id="s:1", rng=_rng(1)).tick()
+    assert summary["planned"] == 3
+
+
+# ------------------------------------------------------------------------------------------ warm-up
+
+
+@guardrail
+@pytest.mark.parametrize(
+    ("days_ago", "cap", "stage"),
+    [
+        (1.2, 10, "Week 1: warming up (day 2)"),
+        (2.9, 10, "Week 1: warming up (day 3)"),
+        (3.1, 15, "Week 1: warming up (day 4)"),
+        (6.9, 15, "Week 1: warming up (day 7)"),
+        (8.0, 15, "Warm-up done: holding at 15 a day"),
+    ],
+)
+def test_week1_caps_are_10_then_15(session, clock, days_ago, cap, stage) -> None:
+    w = _world(session, clock, days_ago=days_ago)
+    st = warmup.warmup_stage(session, w.account, clock.now())
+    assert (st.new_chat_cap, st.stage) == (cap, stage)
+    assert st.age_days == int(days_ago) + 1 and st.next_step
+
+
+@guardrail
+def test_no_new_chats_in_the_first_24h_after_a_connect(session, clock) -> None:
+    w = _world(session, clock)
+    w.account.warmup_state = {}
+    warmup.record_connected(session, w.account, clock=clock)
+    assert w.account.current_daily_volume == 15  # first connect: lowered to the week-1 top step, never raised
+    st = warmup.warmup_stage(session, w.account, clock.now())
+    assert st.new_chat_cap == 0 and "24 h" in st.stage
+    w.message.sending_account_id = w.account.id
+    session.flush()
+    rep = w.run()
+    assert "health:warmup_wait_after_connect" in rep.reasons("health")
+    _targets(w, 3)
+    assert _plan(w).planned == 0  # nothing planned for a just-connected number
+
+    # a follow-up in an existing chat is not a new chat: the warm-up does not stop it
+    w.message.is_first_touch = False
+    w.message.sequence_step = 1
+    w.add_sent(is_first_touch=True, sent_at=clock.now() - timedelta(days=3))
+    session.flush()
+    assert not [r for r in w.run().reasons() if r.startswith("health:warmup")]
+
+    clock.advance(hours=24, minutes=1)
+    w.message.is_first_touch = True
+    session.flush()
+    assert not [r for r in w.run().reasons() if r.startswith("health:warmup")]
+
+    # a RE-connect of an older number starts another 24 h wait
+    clock.advance(days=10)
+    warmup.record_connected(session, w.account, clock=clock)
+    assert "health:warmup_wait_after_connect" in w.run().reasons("health")
+    assert warmup.age_days(w.account, clock.now()) == 12  # the age still counts from the first connect
+
+
+@guardrail
+def test_waha_connect_event_also_starts_the_24h_wait(session, clock) -> None:
+    w = _world(session, clock)
+    w.account.warmup_state = {}
+    w.account.health = {"connected_at": clock.now().isoformat()}  # what the WAHA connect flow writes
+    session.flush()
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 0
+
+
+@guardrail
+def test_warmup_cap_enforced_at_send_time(session, clock) -> None:
+    w = _world(session, clock, days_ago=1.5)  # cap 10
+    w.message.sending_account_id = w.account.id
+    for _ in range(10):
+        w.add_sent(is_first_touch=True, lead=w.other_lead, sent_at=clock.now() - timedelta(minutes=30))
+    rep = w.run()
+    assert "health:warmup_new_chat_cap" in rep.reasons("health")
+    # and the pool never hands this account out for a new chat
+    from paralax.orchestrator.pools import choose_account, headroom
+
+    assert headroom(session, w.account, clock.now()) > 0
+    assert headroom(session, w.account, clock.now(), new_chat=True) == 0
+    assert (
+        choose_account(session, channel="whatsapp", lead_id=w.lead.id, now=clock.now(), new_chat=True) is None
+    )
+
+
+@guardrail
+def test_raise_after_week1_only_via_a_pending_decision(session, clock) -> None:
+    w = _world(session, clock, days_ago=9, volume=15)
+    assert warmup.review_warmups(session, clock) == 1
+    d = session.scalars(select(Decision).where(Decision.default_key == "volume.raise")).one()
+    assert d.status == "pending" and d.scope_ref["sending_account_id"] == w.account.id
+    assert d.proposed_value == {"daily_volume": 20, "from": 15}
+    assert w.account.current_daily_volume == 15  # nothing changes on its own
+    st = warmup.warmup_stage(session, w.account, clock.now())
+    assert (st.stage, st.new_chat_cap) == ("Ramp waiting for your approval", 15)
+
+    assert warmup.review_warmups(session, clock) == 0  # one open proposal per account
+    assert ah.maybe_propose_raise(session, w.account, clock=clock) is None
+    assert len(session.scalars(select(Decision)).all()) == 1
+
+    d.status = "approved"
+    session.flush()
+    ah.apply_approved_raises(session, w.account, clock=clock)
+    st = warmup.warmup_stage(session, w.account, clock.now())
+    assert (st.stage, st.new_chat_cap) == ("Established", 20)
+
+
+@guardrail
+def test_no_raise_proposal_during_week1(session, clock) -> None:
+    _world(session, clock, days_ago=5, volume=15)
+    assert warmup.review_warmups(session, clock) == 0
+
+
+# ------------------------------------------------------------------------------------------ failures
+
+
+def _send_one(session, factory, clock, w) -> Message:
+    import paralax.orchestrator.sends  # noqa: F401
+
+    w.message.sending_account_id = w.account.id
+    enqueue(session, kind="message.send", payload={"message_id": w.message.id},
+            idempotency_key=f"send:{uuid.uuid4().hex}", lead_id=w.lead.id, clock=clock)  # fmt: skip
+    session.commit()
+    _run_worker(factory, clock)
+    with factory() as s:
+        return s.get_one(Message, w.message.id)
+
+
+def _signals(factory, account_id: str) -> list[str]:
+    with factory() as s:
+        return [
+            e.payload["kind"]
+            for e in s.scalars(
+                select(Event).where(Event.type == ah.SIGNAL_EVENT, Event.entity_id == account_id)
+            )
+        ]
+
+
+@guardrail
+def test_whatsapp_blocked_send_records_a_health_signal(session, factory, clock, wa) -> None:
+    w = _world(session, clock)
+    wa.fail_next = Permanent("recipient has blocked this number")
+    msg = _send_one(session, factory, clock, w)
+    assert msg.status == "failed"
+    assert _signals(factory, w.account.id) == ["block"]
+
+
+@guardrail
+def test_repeated_undeliverable_sends_record_one_warning(session, factory, clock) -> None:
+    w = _world(session, clock)
+    for _ in range(3):
+        kind = send_planner.record_send_failure(
+            session, w.account, w.message, Permanent("message undeliverable"), clock=clock
+        )
+    assert kind == "warning"
+    assert send_planner.record_send_failure(
+        session, w.account, w.message, Permanent("message undeliverable"), clock=clock
+    ) is None  # fmt: skip
+    session.commit()
+    assert _signals(factory, w.account.id) == ["warning"]
+    # an unrelated error (bad number format) is not a health signal
+    assert send_planner.classify_failure(Permanent("not a valid phone number")) is None
+
+
+# ------------------------------------------------------------------------------------------ batch release
+
+
+@guardrail
+def test_batch_release_goes_through_the_planner_and_every_gate(session, factory, clock, wa) -> None:
+    from paralax.domain.suppression import suppress
+    from paralax.orchestrator.queue import set_waiting
+    from paralax.services.batches import request_sample_approval
+    from paralax.services.campaigns import decide_approval
+
+    w = _world(session, clock, days_ago=5)
+    w.batch.status = "drafting"
+    msgs = [w.message, *_targets(w, 5)]
+    for m in msgs:
+        m.status = "checked"
+    blocked = msgs[2]
+    phone = session.get(ContactPoint, blocked.contact_point_id).value_normalized
+    suppress(session, type="phone", value=phone, reason="manual", clock=clock)
+    approval = request_sample_approval(session, w.batch, requested_by="t", clock=clock)
+    for m in msgs:
+        j = enqueue(session, kind="message.send", payload={"message_id": m.id},
+                    idempotency_key=f"message.send:{m.id}", lead_id=m.lead_id, clock=clock)  # fmt: skip
+        set_waiting(session, j, f"approval:{approval.id}")
+    owner = User(name="Owner", email="o@x.test", password_hash="-", role="admin")  # noqa: S106
+    session.add(owner)
+    session.flush()
+    decide_approval(session, approval.id, user=owner, decision="approved", clock=clock)
+    session.flush()
+    assert session.get(MessageBatch, w.batch.id).status == "released"
+    # released, but NOT all queued at once: handed to the planner
+    jobs = list(session.scalars(select(Job).where(Job.kind == "message.send")))
+    assert all(j.status == "waiting" and j.waiting_for == f"plan:{w.batch.id}" for j in jobs)
+
+    assert _plan(w).planned == 6
+    jobs = list(session.scalars(select(Job).where(Job.kind == "message.send")))
+    assert all(j.status == "queued" and j.payload.get("planned") for j in jobs)  # the parked jobs, reused
+    assert len(jobs) == 6
+    session.commit()
+
+    end = datetime(2026, 11, 9, 14, 0, tzinfo=UTC)
+    while clock.now() < end:
+        _run_worker(factory, clock)
+        clock.advance(seconds=60)
+    with factory() as s:
+        b = s.get_one(Message, blocked.id)
+        assert b.status == "blocked"
+        assert "dnc:suppressed:phone:manual" in [x["reason"] for x in b.gate_results["blocks"]]
+        others = [s.get_one(Message, m.id) for m in msgs if m.id != blocked.id]
+        assert all(m.status == "sent" for m in others), [(m.status, m.gate_results) for m in others]
+        assert all(m.gate_results["checked"] for m in others)  # every one went through the gates
+    assert len(wa.calls) == 5  # the suppressed recipient never reached the provider
+
+
+# ------------------------------------------------------------------------------------------ dry run
+
+
+@guardrail
+def test_dry_run_refuses_real_transports(session, factory, clock, engine) -> None:
+    from paralax.orchestrator.whatsapp_dry_run import DryRunRefused, check_transports, run
+
+    w = _world(session, clock)
+    check_transports(session)  # all fake: fine
+    w.account.provider = "waha"
+    session.commit()
+    with pytest.raises(DryRunRefused, match="real one"):
+        check_transports(session)
+    url = str(engine.url)
+    with pytest.raises(DryRunRefused):
+        run(url)
+    with factory() as s:
+        assert not s.scalars(select(Message).where(Message.status == "sent")).all()
+
+
+def test_dry_run_report(monkeypatch) -> None:
+    from paralax.orchestrator.whatsapp_dry_run import run
+
+    before = chat_sends._CHAT_SENDERS.get(("fake", "whatsapp"))
+    report = run(seed=7, hours=10)
+    assert chat_sends._CHAT_SENDERS.get(("fake", "whatsapp")) is before  # restored afterwards
+    assert "Nothing was sent to a real number" in report
+    assert "new chats sent, cap 10 today" in report and "new chats sent, cap 15 today" in report
+    assert "dnc:suppressed:phone:manual" in report
+    assert "compliance:no_pack:SA" in report
+    assert "STOP" in report and "Do-not-contact" in report and "positive" in report and "question" in report
+
+
+def test_no_planned_sends_on_the_weekend_and_friday_mornings_only() -> None:
+    """Owner decision G6 (10 Nov): no sends Saturday/Sunday; Friday only before 11:30 (recipient's time)."""
+    from datetime import UTC, datetime
+
+    from paralax.compliance.uae import UAEPack
+    from paralax.orchestrator.send_planner import allowed_predicate, windows_for
+
+    # a campaign window that would allow every day all day: the weekend rule still wins
+    every_day = [
+        {
+            "days": set(range(7)),
+            "from": __import__("datetime").time(9, 0),
+            "to": __import__("datetime").time(18, 0),
+        }
+    ]
+    ok = allowed_predicate(UAEPack(), every_day, [])
+    dubai = lambda d, h, m: datetime(2026, 11, d, h - 4, m, tzinfo=UTC)  # noqa: E731
+    assert ok(dubai(19, 10, 0))  # Thursday 10:00
+    assert ok(dubai(20, 10, 0)) and ok(dubai(20, 11, 29))  # Friday morning
+    assert not ok(dubai(20, 11, 30)) and not ok(dubai(20, 16, 0))  # Friday from 11:30
+    assert not ok(dubai(21, 10, 0)) and not ok(dubai(22, 10, 0))  # Saturday, Sunday
+    win, _ = windows_for(None, "whatsapp")
+    fri = [w for w in win if 4 in w["days"]]
+    assert fri and all(w["to"] <= __import__("datetime").time(11, 30) for w in fri)

@@ -7,6 +7,7 @@ from paralax.db.models.accounts import (
     SendingAccount,
     SendingDomain,
     User,
+    WhatsAppNumberCheck,
 )
 from paralax.db.models.campaigns import Brief, Campaign, NumberAllowlist
 from paralax.db.models.control import (
@@ -82,4 +83,5 @@ __all__ = [
     "Suppression",
     "Thread",
     "User",
+    "WhatsAppNumberCheck",
 ]

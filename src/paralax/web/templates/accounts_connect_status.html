@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header %}
+{% block title %}Connect a number{% endblock %}
+{% block head %}{% if refresh %}<meta http-equiv="refresh" content="{{ refresh }}">{% endif %}{% endblock %}
+{% block content %}
+{{ page_header("Connect a WhatsApp number", "Open WhatsApp on the phone → Settings → Linked devices → Link a device, then scan the code below.") }}
+
+<section class="card">
+  <h2 dir="auto">{{ account.display_name }} · {{ account.address }}</h2>
+  <p class="muted small">{% if 'check' in roles %}Only checks numbers; never sends.{% else %}Sends messages.{% endif %}</p>
+  {% if unreachable %}
+    <p class="connect-status"><span class="pill pill-crit">WAHA can't be reached</span> Start it with <code>paralax waha up</code>, then reload this page.</p>
+  {% elif account.status == 'active' %}
+    <p class="connect-status"><span class="pill pill-ok">Connected</span> The number is linked. Chats that were already on it are left alone and never answered.</p>
+    <p class="muted small">Wait 24 hours after connecting before the first outreach from this number.</p>
+  {% else %}
+    <p class="connect-status"><span class="pill pill-warn">{{ status_words }}</span>{% if refresh %} <span class="muted small">This page refreshes every {{ refresh }} seconds.</span>{% endif %}</p>
+    {% if show_qr %}
+      <img class="qr" src="/accounts/{{ account.id }}/qr.png" alt="QR code to link this WhatsApp number" width="264" height="264">
+      <p class="muted small">The code changes every 20 to 60 seconds; the page keeps it current.</p>
+    {% endif %}
+    {% if can_restart %}
+      <form method="post" action="/accounts/{{ account.id }}/connect/restart">{{ csrf_field }}<button type="submit" class="primary">Start again</button></form>
+    {% endif %}
+  {% endif %}
+</section>
+<p><a href="/accounts">Back to accounts</a></p>
+{% endblock %}

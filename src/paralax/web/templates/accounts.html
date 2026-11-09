@@ -3,6 +3,7 @@
 {% block title %}Accounts{% endblock %}
 {% block content %}
 {{ page_header("Accounts", "The email inboxes, WhatsApp numbers and LinkedIn accounts we send from: their state, today's use and health.") }}
+{% if user and user.role == 'admin' %}<p><a class="button primary" href="/accounts/connect">Connect a WhatsApp number</a></p>{% endif %}
 
 {% macro tick(ok, label) -%}
 <span class="dns-check {{ 'dns-ok' if ok else 'dns-bad' }}" title="{{ label }} {{ 'set up' if ok else 'not set up' }}">{{ '✓' if ok else '✗' }} {{ label }}</span>
@@ -14,7 +15,7 @@
   <p>Nothing can be sent until at least one account is connected. What's needed:</p>
   <ul>
     <li><strong>Email:</strong> the inboxes we send from, on a domain with its email settings (SPF, DKIM and DMARC) set up.</li>
-    <li><strong>WhatsApp:</strong> the WhatsApp numbers we send from, connected through Unipile.</li>
+    <li><strong>WhatsApp:</strong> dedicated Paralax WhatsApp numbers, connected here with "Connect a WhatsApp number" (WAHA).</li>
     <li><strong>LinkedIn:</strong> the Sales Navigator account, connected through Unipile. It both sends messages and reads profiles, inside one daily limit.</li>
   </ul>
   <p class="muted">Once an account is connected it appears here with its daily limit and health.</p>
@@ -42,9 +43,15 @@
       <td>
         <span class="pill pill-{{ r.state_tone }}">{{ r.state }}{% if r.state_until %} {{ fmt_time(r.state_until, a.timezone) }}{% endif %}</span>
         {% if r.state_note %}<div class="muted small" dir="auto">{{ r.state_note }}</div>{% endif %}
+        {% if a.provider == 'waha' and a.status in ('connecting', 'paused') and user and user.role == 'admin' %}<div class="small"><a href="/accounts/{{ a.id }}/connect">{{ 'Finish connecting' if a.status == 'connecting' else 'Reconnect' }}</a></div>{% endif %}
       </td>
       <td class="usage">
         <div>{{ r.used }} of {{ r.limit }} {{ r.usage_label }}</div>
+        {% if r.warmup %}
+          <div class="small"><strong>{{ r.warmup.stage }}</strong></div>
+          <div class="small">New chats today: up to {{ r.warmup.new_chat_cap }}{% if r.warmup.age_days is not none %} · number connected {{ r.warmup.age_days }} day{{ '' if r.warmup.age_days == 1 else 's' }} ago{% endif %}</div>
+          {% if r.warmup.next_step %}<div class="small muted" dir="auto">{{ r.warmup.next_step }}</div>{% endif %}
+        {% endif %}
         {% if r.read_cap is not none %}
           <div class="small">{{ r.reads }} of {{ r.read_cap }} profile reads today</div>
           <div class="small">InMail credits:

@@ -111,3 +111,6 @@ class ContactPoint(IdMixin, TimestampMixin, Base):
     # ``linkedin_connected``; a plain LinkedIn message is blocked until it is set.
     linkedin_connected_at: Mapped[datetime | None] = mapped_column(default=None)
     linkedin_connected_account_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    # The Contact Finder's verification detail, limited to its defaults' data.store_only keys (CF-038):
+    # reason, confidence, activity, made_public_by_subject, verifier_status_fields.
+    details: Mapped[dict[str, Any]] = mapped_column(default=dict)

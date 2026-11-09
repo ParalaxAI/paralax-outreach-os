@@ -32,6 +32,9 @@ CSRF_FIELD = "csrf_token"
 SESSION_USER_KEY = "uid"
 SESSION_CSRF_KEY = "csrf"
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+# Machine-to-machine endpoints with their own authentication (WAHA webhooks: HMAC-SHA512 on the raw body,
+# web/routes/webhooks.py). No browser session, so no CSRF token; nothing else is exempt.
+CSRF_EXEMPT_PATHS = frozenset({"/webhooks/waha"})
 
 _hasher = PasswordHasher()
 
@@ -154,6 +157,8 @@ def csrf_token(request: Request) -> str:
 async def csrf_protect(request: Request) -> None:
     """App-wide dependency: every unsafe request must carry the session's CSRF token."""
     if request.method not in UNSAFE_METHODS:
+        return
+    if request.url.path in CSRF_EXEMPT_PATHS:
         return
     expected = request.session.get(SESSION_CSRF_KEY)
     sent = request.headers.get("x-csrf-token")

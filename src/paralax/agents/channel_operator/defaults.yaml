@@ -40,7 +40,8 @@ jitter:
 
 windows:                            # CO-006 · inside the compliance pack's allowed hours (locked below)
   timezone: Asia/Dubai
-  whatsapp: [{days: [mon, tue, wed, thu, fri], from: "10:00", to: "12:00"}, {days: [mon, tue, wed, thu, fri], from: "16:00", to: "18:00"}]
+  # owner decision G6 (10 Nov): no Saturday/Sunday; Friday mornings only (also enforced in send_planner)
+  whatsapp: [{days: [mon, tue, wed, thu], from: "10:00", to: "12:00"}, {days: [mon, tue, wed, thu], from: "16:00", to: "18:00"}, {days: [fri], from: "10:00", to: "11:30"}]
   whatsapp_avoid: [{days: [fri], from: "12:00", to: "14:30"}]
   email: [{days: [mon, tue, wed, thu, fri], from: "09:00", to: "18:00"}]
   linkedin: [{days: [mon, tue, wed, thu, fri], from: "09:00", to: "18:00"}]

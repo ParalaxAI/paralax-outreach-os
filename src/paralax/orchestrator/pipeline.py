@@ -6,7 +6,10 @@
       → agent.proxy_researcher {campaign_company_id}  P1/P2    (findings + evidence)
       → pipeline.research_check  (all research done?)  → agent.report_builder {campaign_id}
       → Gate 2: target-list approval (P1/P2 with a report)    [human]
-      → pipeline.draft_first_touches: batch + agent.copywriter per lead (jab1, email)
+      → pipeline.find_contacts: agent.contact_finder {campaign_company_id} per APPROVED company
+        (verified WhatsApp numbers, emails, LinkedIn ids; source + collected_at)
+      → pipeline.contacts_check (no contact search due soon?)
+      → pipeline.draft_first_touches: batch + agent.copywriter per lead (jab1, email by default)
       → pipeline.request_sample: when all drafts exist → Gate 3 sample approval   [human]
       → message.send per message (account from the pool → all gates → outbox)
 
@@ -29,11 +32,15 @@ from paralax.db.models import CampaignCompany, Job, Lead, Message, MessageBatch,
 from paralax.orchestrator.handlers import JobContext, handler
 from paralax.orchestrator.queue import enqueue, set_waiting
 
-AGENTS = ("market_mapper", "qualifier", "proxy_researcher", "report_builder", "copywriter")
+AGENTS = ("market_mapper", "qualifier", "proxy_researcher", "report_builder", "contact_finder", "copywriter")
 RESEARCH_KINDS = ("agent.market_mapper", "agent.qualifier", "agent.proxy_researcher")
 OPEN = ("queued", "running", "waiting")
 CHECK_DELAY = timedelta(seconds=30)
 FIRST_TOUCH_CHANNEL = "email"  # Day 2 MVP; the Channel Strategist picks channels from Day 4
+CHAT_CHANNELS = frozenset({"whatsapp", "linkedin"})
+# A contact search due later than this (a checker's daily cap, a CF-010 email re-check) does not hold the
+# drafts back; the gates still block any lead without a verified contact on the message's channel.
+CONTACTS_WAIT = timedelta(minutes=15)
 
 
 def _persist(agent: str) -> Any:
@@ -52,13 +59,21 @@ def _open_jobs(session: Session, campaign_id: str, kinds: tuple[str, ...]) -> in
 
 
 def _agent_job(
-    session: Session, agent: str, inp: dict[str, Any], *, key: str, clock: Clock, **ids: Any
+    session: Session,
+    agent: str,
+    inp: dict[str, Any],
+    *,
+    key: str,
+    clock: Clock,
+    run_after: Any = None,
+    **ids: Any,
 ) -> Job:
     return enqueue(
         session,
         kind=f"agent.{agent}",
         payload={"input": inp},
         idempotency_key=f"agent.{agent}:{key}",
+        run_after=run_after,
         clock=clock,
         **ids,
     )
@@ -166,15 +181,15 @@ def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, A
     approval = request_target_list_approval(
         s, campaign_id=campaign_id, campaign_company_ids=targets, requested_by="pipeline", clock=clock
     )
-    draft = enqueue(
+    find = enqueue(
         s,
-        kind="pipeline.draft_first_touches",
-        payload={"campaign_id": campaign_id},
-        idempotency_key=f"pipeline.draft_first_touches:{approval.id}",
+        kind="pipeline.find_contacts",
+        payload={"campaign_id": campaign_id, "approval_id": approval.id},
+        idempotency_key=f"pipeline.find_contacts:{approval.id}",
         campaign_id=campaign_id,
         clock=clock,
     )
-    set_waiting(s, draft, f"approval:{approval.id}")
+    set_waiting(s, find, f"approval:{approval.id}")
     return {"persisted": out, "targets": len(targets), "target_list_approval_id": approval.id}
 
 
@@ -231,6 +246,46 @@ def _after_copywriter(jctx: Any, job: Job, result: Any, applied: dict[str, Any])
     }
 
 
+def _after_contact_finder(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
+    """Persist the verified contacts; re-queue the search when a WhatsApp check had to wait (checker cap or
+    gap, owner decision 10 Nov 2026) or an email answered "unknown" (CF-010: >= 30 min later, at most
+    twice)."""
+    from paralax.agents.contact_finder.rules import as_dt
+
+    s, clock = jctx.session, jctx.clock
+    out = result.output if hasattr(result, "output") else dict(result or {})
+    persisted = _persist("contact_finder")(s, result, campaign_id=job.campaign_id, clock=clock) or {}
+    cc_id = out.get("campaign_company_id")
+    follow: list[str] = []
+    retry_at = as_dt(out.get("retry_at"))
+    if cc_id and retry_at is not None:
+        _agent_job(
+            s,
+            "contact_finder",
+            {"campaign_company_id": cc_id, "retry_unknown": int(out.get("retry_unknown") or 0)},
+            key=f"{cc_id}:wa:{retry_at.isoformat()}",
+            clock=clock,
+            run_after=retry_at,
+            campaign_id=job.campaign_id,
+            company_id=out.get("company_id"),
+        )
+        follow.append("whatsapp_check_deferred")
+    done = int(out.get("retry_unknown") or 0)
+    if cc_id and out.get("unknown_retry") and done < 2 and retry_at is None:
+        _agent_job(
+            s,
+            "contact_finder",
+            {"campaign_company_id": cc_id, "retry_unknown": done + 1},
+            key=f"{cc_id}:unknown:{done + 1}",
+            clock=clock,
+            run_after=clock.now() + timedelta(minutes=30),
+            campaign_id=job.campaign_id,
+            company_id=out.get("company_id"),
+        )
+        follow.append("email_unknown_recheck")
+    return {"persisted": persisted, "follow_up": follow}
+
+
 def _schedule_research_check(session: Session, campaign_id: str, clock: Clock) -> None:
     enqueue(
         session,
@@ -260,15 +315,126 @@ def research_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     return {"report_builder": "queued"}
 
 
+def _contact_finder_installed() -> bool:
+    from paralax.agents.registry import list_agents
+
+    return "contact_finder" in list_agents()
+
+
+def _enqueue_drafts(session: Session, campaign_id: str, approval_id: str, clock: Clock) -> Job:
+    return enqueue(
+        session,
+        kind="pipeline.draft_first_touches",
+        payload={"campaign_id": campaign_id},
+        idempotency_key=f"pipeline.draft_first_touches:{approval_id}",
+        campaign_id=campaign_id,
+        clock=clock,
+    )
+
+
+@handler("pipeline.find_contacts")
+def find_contacts(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """After Gate 2: the Contact Finder for every company on the APPROVED target list, before the Copywriter,
+    so first touches (WhatsApp first) go to verified contacts with a source and a date."""
+    s, clock = ctx.session, ctx.clock
+    campaign_id, approval_id = job.payload["campaign_id"], job.payload.get("approval_id") or job.id
+    if not _contact_finder_installed():
+        _enqueue_drafts(s, campaign_id, approval_id, clock)
+        return {"contact_finder": "not installed", "next": "pipeline.draft_first_touches"}
+    ccs = list(
+        s.scalars(
+            select(CampaignCompany).where(
+                CampaignCompany.campaign_id == campaign_id, CampaignCompany.in_approved_target_list.is_(True)
+            )
+        )
+    )
+    for cc in ccs:
+        _agent_job(
+            s,
+            "contact_finder",
+            {"campaign_company_id": cc.id},
+            key=f"{cc.id}:{approval_id}",
+            clock=clock,
+            campaign_id=campaign_id,
+            company_id=cc.company_id,
+        )
+    enqueue(
+        s,
+        kind="pipeline.contacts_check",
+        payload={"campaign_id": campaign_id, "approval_id": approval_id},
+        idempotency_key=f"pipeline.contacts_check:{approval_id}:{clock.now().isoformat()}",
+        run_after=clock.now() + CHECK_DELAY,
+        campaign_id=campaign_id,
+        clock=clock,
+    )
+    return {"contact_finder_jobs": len(ccs)}
+
+
+def _aware(dt: Any) -> Any:
+    from datetime import UTC
+
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+@handler("pipeline.contacts_check")
+def contacts_check(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """Draft once no contact search for the campaign is due within CONTACTS_WAIT."""
+    s, clock = ctx.session, ctx.clock
+    campaign_id, approval_id = job.payload["campaign_id"], job.payload["approval_id"]
+    horizon = clock.now() + CONTACTS_WAIT
+    due = [
+        j
+        for j in s.scalars(
+            select(Job).where(
+                Job.campaign_id == campaign_id, Job.kind == "agent.contact_finder", Job.status.in_(OPEN)
+            )
+        )
+        if j.run_after is None or _aware(j.run_after) <= horizon
+    ]
+    if due:
+        enqueue(
+            s,
+            kind="pipeline.contacts_check",
+            payload=job.payload,
+            idempotency_key=f"pipeline.contacts_check:{approval_id}:{clock.now().isoformat()}",
+            run_after=clock.now() + CHECK_DELAY,
+            campaign_id=campaign_id,
+            clock=clock,
+        )
+        return {"waiting_for_contact_finder": len(due)}
+    _enqueue_drafts(s, campaign_id, approval_id, clock)
+    return {"next": "pipeline.draft_first_touches"}
+
+
+# Until the Channel Strategist (Day 5): the approved brief's ticked channels decide, in this order.
+# Each lead gets ONE first message: WhatsApp when ticked and the lead has a verified WhatsApp
+# contact, else email when ticked, else LinkedIn when ticked and verified.
+# (Owner, 10 Nov: ticking WhatsApp on the brief is enough.)
+FIRST_TOUCH_ORDER = ("whatsapp", "email", "linkedin")
+
+
+def _brief_channels(s: Session, campaign_id: str) -> list[str]:
+    from paralax.db.models import Brief, Campaign
+
+    camp = s.get(Campaign, campaign_id)
+    brief = s.get(Brief, camp.approved_brief_id) if camp is not None and camp.approved_brief_id else None
+    allowed = list((brief.limits or {}).get("channels_allowed") or []) if brief is not None else []
+    return [c for c in FIRST_TOUCH_ORDER if c in allowed] or [FIRST_TOUCH_CHANNEL]
+
+
 @handler("pipeline.draft_first_touches")
 def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """Draft one first message per new wave-1 lead on the approved target list.
+
+    ``payload["channel"]`` forces one channel. Otherwise the approved brief's ticked channels decide (see
+    FIRST_TOUCH_ORDER). On a chat channel (WhatsApp, LinkedIn) only leads with a VERIFIED contact point on it
+    are drafted; the gates still block anything unverified at send time. One batch (and one sample) per
+    channel.
+    """
     s, clock = ctx.session, ctx.clock
     campaign_id = job.payload["campaign_id"]
-    batch = MessageBatch(
-        campaign_id=campaign_id, channel=FIRST_TOUCH_CHANNEL, planned_for=clock.now().date().isoformat()
-    )
-    s.add(batch)
-    s.flush()
+    forced = job.payload.get("channel")
+    channels = [str(forced)] if forced else _brief_channels(s, campaign_id)
     leads = list(
         s.scalars(
             select(Lead)
@@ -281,28 +447,64 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
             )
         )
     )
+    by_channel: dict[str, list[Lead]] = {c: [] for c in channels}
     for lead in leads:
-        cc = s.get_one(CampaignCompany, lead.campaign_company_id)
-        _agent_job(
-            s,
-            "copywriter",
-            {"lead_id": lead.id, "step": "jab1", "channel": FIRST_TOUCH_CHANNEL, "batch_id": batch.id},
-            key=f"{lead.id}:jab1:{FIRST_TOUCH_CHANNEL}",
-            clock=clock,
-            campaign_id=campaign_id,
-            lead_id=lead.id,
-            company_id=cc.company_id,
+        for ch in channels:
+            if ch in CHAT_CHANNELS and not _has_verified_contact(s, lead, ch):
+                continue
+            by_channel[ch].append(lead)
+            break
+    out: dict[str, Any] = {"batches": {}, "copywriter_jobs": 0}
+    for channel, chan_leads in by_channel.items():
+        if not chan_leads:
+            continue
+        batch = MessageBatch(
+            campaign_id=campaign_id, channel=channel, planned_for=clock.now().date().isoformat()
         )
-    enqueue(
-        s,
-        kind="pipeline.request_sample",
-        payload={"campaign_id": campaign_id, "batch_id": batch.id},
-        idempotency_key=f"pipeline.request_sample:{batch.id}",
-        run_after=clock.now() + CHECK_DELAY,
-        campaign_id=campaign_id,
-        clock=clock,
+        s.add(batch)
+        s.flush()
+        for lead in chan_leads:
+            cc = s.get_one(CampaignCompany, lead.campaign_company_id)
+            _agent_job(
+                s,
+                "copywriter",
+                {"lead_id": lead.id, "step": "jab1", "channel": channel, "batch_id": batch.id},
+                key=f"{lead.id}:jab1:{channel}",
+                clock=clock,
+                campaign_id=campaign_id,
+                lead_id=lead.id,
+                company_id=cc.company_id,
+            )
+        enqueue(
+            s,
+            kind="pipeline.request_sample",
+            payload={"campaign_id": campaign_id, "batch_id": batch.id},
+            idempotency_key=f"pipeline.request_sample:{batch.id}",
+            run_after=clock.now() + CHECK_DELAY,
+            campaign_id=campaign_id,
+            clock=clock,
+        )
+        out["batches"][channel] = batch.id
+        out["copywriter_jobs"] += len(chan_leads)
+    if len(out["batches"]) == 1:  # backwards compatible single-batch result
+        out["batch_id"] = next(iter(out["batches"].values()))
+    return out
+
+
+def _has_verified_contact(session: Session, lead: Lead, channel: str) -> bool:
+    from paralax.db.models import ContactPoint
+
+    return (
+        session.scalar(
+            select(ContactPoint.id).where(
+                ContactPoint.person_id == lead.person_id,
+                ContactPoint.channel == channel,
+                ContactPoint.verification == "verified",
+                ContactPoint.erased_at.is_(None),
+            )
+        )
+        is not None
     )
-    return {"batch_id": batch.id, "copywriter_jobs": len(leads)}
 
 
 @handler("pipeline.request_sample")
@@ -354,6 +556,7 @@ def install() -> None:
         "qualifier": _after_qualifier,
         "proxy_researcher": _after_proxy,
         "report_builder": _after_report_builder,
+        "contact_finder": _after_contact_finder,
         "copywriter": _after_copywriter,
     }
     for agent in AGENTS:

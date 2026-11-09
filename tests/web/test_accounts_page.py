@@ -205,3 +205,11 @@ def test_add_chat_account_rejects_bad_roles(cli_db) -> None:
     assert cli.main(["add-chat-account", "--channel", "whatsapp", *common, "--roles", "read"]) == 2
     with pytest.raises(SystemExit):
         cli.main(["add-chat-account", "--channel", "email", *common])
+
+
+def test_whatsapp_number_shows_age_and_warmup_stage(admin_client, accounts) -> None:
+    """Owner decision 10 Nov: each WhatsApp number's age and warm-up stage are on the Accounts page."""
+    page = admin_client.get("/accounts").text
+    assert "New chats today: up to" in page
+    stages = ("Week 1", "Just connected", "Ramp waiting", "Warm-up done", "Established", "Resting", "Paused")
+    assert any(f"<strong>{s}" in page for s in stages)

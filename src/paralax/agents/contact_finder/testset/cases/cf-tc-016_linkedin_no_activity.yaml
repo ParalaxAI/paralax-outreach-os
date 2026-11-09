@@ -1,6 +1,6 @@
 id: cf-tc-016
-title: LinkedIn current at the target but no dated activity → verified, activity unknown (D5)
-tags: [used_car_dealers, linkedin, d5]
+title: "LinkedIn current at the target, no posts, job started 2019 → verified but stale (G3, G5): a job change is visible activity; older than 90 days is stale, which lowers confidence only"
+tags: [used_car_dealers, linkedin, d5, g3, g5]
 rules: [CF-029, CF-030]
 input:
   today: 2026-11-09
@@ -10,5 +10,5 @@ input:
     - {id: C1, channel: linkedin, value: "https://www.linkedin.com/in/fixture-mohamed", li_profile: {current_positions: [{company: "Sahara Cars", company_id_match: true}], posts: [], job_started: 2019-03-01}}
 expect:
   contact_points:
-    C1: {verification: verified, activity: unknown}
+    C1: {verification: verified, activity: stale}
   handed_over: [C1]

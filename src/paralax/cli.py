@@ -183,7 +183,38 @@ def build_parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="run an agent's test set and record the eval run (paralax eval <agent>)")
     ev.add_argument("rest", nargs=argparse.REMAINDER)
     ev.set_defaults(func=_cmd_eval)
+    wd = sub.add_parser(
+        "whatsapp-dry-run",
+        help="simulate one WhatsApp sending day on the fake transport and print a plain-English report",
+        description=(
+            "Plans and runs a day of WhatsApp first messages on a simulated clock, on the FAKE transport "
+            "only (refuses if any account uses a real provider). Without --database-url it builds a scratch "
+            "database with a test campaign. Nothing is sent to a real number."
+        ),
+    )
+    wd.add_argument("--database-url", default=None, help="run on this DB (every account must be fake)")
+    wd.add_argument("--campaign", default=None, help="campaign name (default: latest with a released batch)")
+    wd.add_argument("--seed", type=int, default=7, help="random seed for the send gaps (repeatable runs)")
+    wd.add_argument("--date", default=None, help="simulate this day (YYYY-MM-DD, from 09:00 Dubai time)")
+    wd.set_defaults(func=_cmd_whatsapp_dry_run)
+    wh = sub.add_parser(
+        "waha",
+        help="run the local WAHA WhatsApp server (deploy/waha/docker-compose.yml): up, down or status",
+        description=(
+            "Wraps `docker compose -f deploy/waha/docker-compose.yml --env-file .env`. "
+            "`down` keeps the session volume (the WhatsApp logins). `status` shows the container and "
+            "whether the WAHA API answers with our key; it prints no secrets."
+        ),
+    )
+    wh.add_argument("action", choices=["up", "down", "status"])
+    wh.set_defaults(func=_cmd_waha)
     return parser
+
+
+def _cmd_waha(args: argparse.Namespace) -> int:
+    from paralax.waha_local import main as waha_main
+
+    return waha_main(args.action)
 
 
 def _cmd_seed_account(args: argparse.Namespace) -> int:
@@ -251,6 +282,12 @@ def _cmd_add_chat_account(args: argparse.Namespace) -> int:
     if channel == "whatsapp" and set(roles) != CHAT_ROLES:
         print("--roles only applies to LinkedIn accounts.", file=sys.stderr)
         return 2
+    if channel == "whatsapp":
+        from paralax.domain.never_send import is_never_send
+
+        if is_never_send(address):
+            print("This number is on the never-send-from list (PARALAX_NEVER_SEND_FROM).", file=sys.stderr)
+            return 2
     daily = args.daily if args.daily is not None else CHAT_DEFAULT_DAILY[channel]
     if daily < 1:
         print("--daily must be at least 1.", file=sys.stderr)
@@ -387,6 +424,24 @@ def _cmd_safety_check(args: argparse.Namespace) -> int:
         )
     )
     return 1 if fails else 0
+
+
+def _cmd_whatsapp_dry_run(args: argparse.Namespace) -> int:
+    from paralax.orchestrator.whatsapp_dry_run import DryRunRefused, run
+
+    try:
+        start = None
+        if args.date:
+            from datetime import UTC, datetime, time
+            from zoneinfo import ZoneInfo
+
+            d = datetime.strptime(args.date, "%Y-%m-%d").date()
+            start = datetime.combine(d, time(9, 0), tzinfo=ZoneInfo("Asia/Dubai")).astimezone(UTC)
+        print(run(args.database_url, args.campaign, seed=args.seed, start=start))
+    except DryRunRefused as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    return 0
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:

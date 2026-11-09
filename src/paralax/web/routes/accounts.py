@@ -34,6 +34,7 @@ STATUS_WORDS = {
     "suspended": ("Suspended by the provider", "crit"),
     "banned": ("Banned", "crit"),
     "retired": ("Retired", "muted"),
+    "connecting": ("Connecting (QR code not scanned yet)", "warn"),
 }
 # health keys we can put in plain words; anything else stays behind "Details"
 HEALTH_WORDS = {
@@ -57,6 +58,7 @@ class AccountRow:
     reads: int | None = None
     read_cap: int | None = None
     roles_label: str = ""
+    warmup: Any = None  # orchestrator.warmup.WarmupStage for WhatsApp sending numbers
     inmail: dict[str, Any] | None = None
     domain: SendingDomain | None = None
     pool: AccountPool | None = None
@@ -127,6 +129,15 @@ def _row(db: Session, acc: SendingAccount, now: datetime) -> AccountRow:
         row.inmail = lb.inmail_credits(acc)
     else:
         row.used = sent_today(db, acc, now)
+        if acc.channel == "whatsapp":
+            roles = (acc.config or {}).get("roles")
+            if isinstance(roles, list | tuple) and roles and "send" not in roles:
+                row.roles_label = "Only checks numbers"
+                row.usage_label = "sent today (never sends)"
+            else:
+                from paralax.orchestrator.warmup import warmup_stage
+
+                row.warmup = warmup_stage(db, acc, now)
     if acc.domain_id:
         row.domain = db.get(SendingDomain, acc.domain_id)
     return row

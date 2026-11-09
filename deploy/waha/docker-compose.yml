@@ -1,0 +1,56 @@
+# Local WAHA (self-hosted WhatsApp HTTP API) for Paralax. Owner decision 10 Nov 2026.
+#
+#   paralax waha up       # = docker compose -f deploy/waha/docker-compose.yml --env-file .env up -d
+#   paralax waha status   # container health + WAHA API reachability (prints no secrets)
+#   paralax waha down
+#
+# Every value comes from .env (never written here). Session data is the WhatsApp login: it lives only in the
+# named volume "paralax_waha_sessions" (never in git, never logged).
+#
+# Image: pinned (never "latest"). One engine per image tag (waha.devlike.pro/docs/how-to/engines):
+#   gows-2026.10.1 (GOWS, default) | noweb-2026.10.1 (NOWEB) | latest-2026.10.1 (WEBJS, Chromium)
+# Tags checked on Docker Hub 10 Nov 2026. To switch engine set WAHA_ENGINE and WAHA_IMAGE_TAG together.
+name: paralax-waha
+
+services:
+  waha:
+    image: "devlikeapro/waha:${WAHA_IMAGE_TAG:-gows-2026.10.1}"
+    container_name: paralax-waha
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000" # localhost only: never exposed to the network
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: "${WAHA_ENGINE:-GOWS}"
+      WHATSAPP_API_PORT: "3000"
+      # API key ON: every request needs the X-Api-Key header (empty key = WAHA generates a random one)
+      WAHA_API_KEY: "${WAHA_API_KEY:?set WAHA_API_KEY in .env}"
+      # Dashboard and Swagger behind a login
+      WAHA_DASHBOARD_ENABLED: "true"
+      WAHA_DASHBOARD_USERNAME: "${WAHA_DASHBOARD_USERNAME:-paralax}"
+      WAHA_DASHBOARD_PASSWORD: "${WAHA_DASHBOARD_PASSWORD:?set WAHA_DASHBOARD_PASSWORD in .env}"
+      WHATSAPP_SWAGGER_ENABLED: "true"
+      WHATSAPP_SWAGGER_USERNAME: "${WAHA_DASHBOARD_USERNAME:-paralax}"
+      WHATSAPP_SWAGGER_PASSWORD: "${WAHA_DASHBOARD_PASSWORD:?set WAHA_DASHBOARD_PASSWORD in .env}"
+      # Webhooks to Paralax, HMAC-SHA512 signed; unsigned or wrongly signed deliveries are rejected there
+      WHATSAPP_HOOK_URL: "${WAHA_WEBHOOK_URL:-http://host.docker.internal:8000/webhooks/waha}"
+      WHATSAPP_HOOK_EVENTS: "message,message.ack,session.status"
+      WHATSAPP_HOOK_HMAC_KEY: "${WAHA_WEBHOOK_SECRET:?set WAHA_WEBHOOK_SECRET in .env}"
+      # never print the login QR to the container log (it is shown only on the Paralax Accounts page)
+      WAHA_PRINT_QR: "False"
+      WAHA_LOG_FORMAT: "JSON"
+      WAHA_LOG_LEVEL: "info"
+      WAHA_LOCAL_STORE_BASE_DIR: "/app/.sessions"
+    volumes:
+      - paralax_waha_sessions:/app/.sessions
+    healthcheck: # "healthy" = the API answers /ping (no key needed for ping; it reveals nothing)
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # lets WAHA reach the Paralax dashboard on the host (Linux too)
+
+volumes:
+  paralax_waha_sessions:
+    name: paralax_waha_sessions

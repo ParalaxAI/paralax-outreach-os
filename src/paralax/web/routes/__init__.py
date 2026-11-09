@@ -10,6 +10,8 @@ from paralax.web.routes import (
     pipeline,
     research,
     suppression,
+    waha_connect,
+    webhooks,
 )
 
 ROUTERS = [
@@ -18,12 +20,14 @@ ROUTERS = [
     campaigns.router,
     approvals.router,
     leads.router,
+    waha_connect.router,
     accounts.router,
     pipeline.router,
     research.router,
     agents_page.router,
     suppression.router,
     alerts.router,
+    webhooks.router,
 ]
 
 __all__ = ["ROUTERS"]

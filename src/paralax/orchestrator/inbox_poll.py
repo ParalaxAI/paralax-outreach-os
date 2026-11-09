@@ -93,7 +93,10 @@ def poll_inboxes(ctx: JobContext, job: Any) -> dict[str, Any]:
                     if sent.contact_point_id:
                         cp = s.get(ContactPoint, sent.contact_point_id)
                         if cp is not None:
-                            cp.verification = "failed"
+                            from paralax.agents.contact_finder.persist import record_hard_bounce
+
+                            # CF-018 (locked): failed at once, counted against its source, re-find queued
+                            record_hard_bounce(s, cp, clock=clock, smtp=str(inbound.bounce_status or ""))
                 health = dict(account.health or {})
                 health["bounces"] = int(health.get("bounces", 0)) + 1
                 account.health = health
