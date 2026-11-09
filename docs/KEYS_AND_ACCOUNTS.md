@@ -14,7 +14,7 @@ Until these exist, everything runs on fakes and the local seed mailbox (`var/see
 | 6 | **Alert Gmail app password** | `ALERT_GMAIL_USER`, `ALERT_GMAIL_APP_PASSWORD`, `ALERT_RECIPIENTS` | Critical alerts by email (worker down, account banned/suspended/at risk, sending paused, stale version). Until then alerts appear only on the dashboard. The safety check stays FAIL. |
 | 7 | **Unipile + WhatsApp numbers + LinkedIn accounts** | `UNIPILE_DSN`, `UNIPILE_API_KEY`; numbers/accounts connected in Unipile (no trial reuse); **the one LinkedIn account connected as Sales Navigator** (so search and InMail are available; owner decision F2) | **Day 3:** WhatsApp and LinkedIn sending and inbound chat (cold WhatsApp first touch and LinkedIn automation per owner switches B1/B2). **Day 6:** the WhatsApp mystery-shop proxy. **Stop the DubiCars agent first** (it shares the Unipile account and Ronit's number); its chats are recorded as foreign and never adopted. |
 
-Later in the week:
+Later in the week (the owner provides each before its day; a reminder goes out at the end of the day before, decision G4):
 
 | Needed by | Item | What waits on it |
 |---|---|---|

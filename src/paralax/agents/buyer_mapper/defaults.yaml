@@ -107,7 +107,8 @@ linkedin_profile_reading:                    # BM-016 LOCKED [S3 D1]; mirrors ad
     one_profile_at_a_time: true              # LOCKED; no bulk pulls or exports
     sales_navigator_first: true              # LOCKED; CO-057 v1.2 (searches count in the account budget)
     healthy_accounts_only: true              # LOCKED
-    never_founder_personal_account: true     # LOCKED
+    founder_account_allowed: true            # owner decision G1: the one Sales Navigator account may be the founder's own
+    search_preview_is_not_a_read: true       # owner decision G2: no account, no cap; valid if the current company matches
     stop_account_on_warning: true            # LOCKED
     max_profile_lookups_per_account_per_day: 50   # LOCKED (owner 9 Nov 2026); shared by three agents; enforced in code (CO-057 v1.2)
 

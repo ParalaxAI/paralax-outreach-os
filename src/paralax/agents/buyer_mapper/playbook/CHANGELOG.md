@@ -2,6 +2,13 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (BM-014, BM-031).
 
+## v1.3 · 9 Nov 2026 · owner decisions G1–G3
+
+**Trigger.** Owner answers of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 4).
+
+- G1: the one Sales Navigator account may be the founder's own. Reads through it are allowed within the 50-a-day cap and the shared daily budget. The "never the founder's personal account" rule is removed; `never_founder_personal_account` became `founder_account_allowed: true`. Test cases and checks updated.
+- G2: a search engine's preview of a LinkedIn profile is not a profile read (no account, no cap) and is a valid public source when the current company matches.
+
 ## v1.2 · 9 Nov 2026 · owner decision: one Sales Navigator account, reads capped in code
 
 **Trigger.** Owner decision of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3, F2–F3).

@@ -1,4 +1,4 @@
-# Contact Finder (Agent 7): playbook v1.2
+# Contact Finder (Agent 7): playbook v1.3
 
 **Job ([S1]).** Get a verified contact detail for every person, on every channel in the channel plan.
 
@@ -338,29 +338,32 @@
 
 ### CF-029 · LinkedIn is verified by a current match; unknown activity does not fail it
 - Rule: `verified` needs a **current** position (`work_experience[].current == true`) at the target, tied by the company page id or the exact name plus location. Then record `activity`:
-  - `active`: a post or repost dated in the last `linkedin.active_days` (90) [S35], or a job start in the window;
-  - `unknown`: no dated post, repost or job start can be seen → still `verified`;
-  - `inactive`: the newest dated post or repost is older than 90 days and no job start falls in the window → `risky` (`inactive_over_90_days`).
+  - take the **most recent visible activity**: the newest dated post or repost, or the newest job change (start of a position), whichever is later (owner decision G3);
+  - `active`: that activity is within `linkedin.active_days` (90) [S35];
+  - `unknown`: nothing dated is visible → still `verified` (unknown, not stale);
+  - `inactive` (stale): the most recent visible activity is more than 90 days old → `risky` (`inactive_over_90_days`).
 
   Current position elsewhere → `failed`, and Agent 3 gets a remap trigger (BM-014). Current position can't be read → `unverified`.
 - Why: The SOP asks for activity in the last 90 days, but LinkedIn has no public last-active date: "active now" shows only inside Messaging and per the member's setting [S49][S50]. Owner decision D5: activity that can't be checked is unknown, not failed, and the current-company match stays required. Posts carry dates [S35]. A profile with no activity for 360 days hides its Activity section [S51]; a hidden section is read as `unknown`, since it does not show a date.
 - Source: [S3 D5], [S1 verified table], [S34], [S35], [S48], [S49], [S50], [S51], [S4 `contacts.linkedin_verification`]
 - Check: deterministic (`C29_linkedin_verified`)
-- Example: Current at Skyline Keys + a post 40 days ago → verified, `active`. Current at Sahara Cars, no posts → verified, `unknown`. Current, newest post 200 days ago → risky, `inactive`.
+- Example: Current at Skyline Keys + a post 40 days ago → verified, `active`. Current at Sahara Cars, no posts → verified, `unknown`. Current, newest post 200 days ago and job started 3 years ago → risky, `inactive`. Newest post 200 days ago but a job change 30 days ago → verified, `active`. Seen only in a search engine's preview showing "Sales Manager at Sahara Cars" → verified from that public source, `unknown`, no read counted.
 - Default or locked: **locked**
 
 ### CF-030 · LinkedIn profile reading: switch on, Unipile first, Apify fallback, quiet and capped
 - Rule: Read a LinkedIn profile only when the campaign's `linkedin_profile_reading` switch is on (owner decision D1; on by default). The adapter registry refuses LinkedIn profile readers when it is off; the agent never reads or changes the switch. With it on:
   - **First, a Unipile profile lookup** through our own accounts:
     - always `notify: false`;
-    - only from a healthy account (no open warning, not resting); never the founder's personal account;
+    - only from a healthy account (no open warning, not resting) in the LinkedIn pool; the one Sales Navigator account may be used even if it is the founder's own (owner decision G1, CO-057);
     - preferably from the account that will send to that person;
     - Sales Navigator lead data first; a full profile only when it isn't enough, saying what was missing, and only for people on the approved target list who will be messaged;
     - full-profile reads by all agents together stay within `linkedin.max_profile_lookups_per_account_per_day` (50, locked, enforced in code) per account, inside the account's one daily budget (CO-057 v1.2);
     - stop that account's lookups at its first warning.
   - **Then, only if Unipile can't get the profile** (an error, no profile, or the current position missing): an Apify LinkedIn profile scraper for that one person. A used-up cap is not a reason to use Apify: wait for the next day. If a campaign's reads have waited more than 24 hours, the system raises one Gate 4 proposal to use Apify for that campaign; Apify is refused until it is approved (CO-057 v1.2).
 
-  With the switch off: no LinkedIn profile reading at all (public web only); LinkedIn details stay `unverified` (`switch_off`).
+  - A search engine's preview of a LinkedIn profile (the result snippet) is **not** a profile read: it uses no account of ours and does not count toward the cap. It is a valid public source when it shows the current company and that matches (owner decision G2).
+
+  With the switch off: no LinkedIn profile reading at all (public web only); LinkedIn details stay `unverified` (`switch_off`). A search engine's preview is still allowed then, since it is public web, not a profile read.
 - Why: LinkedIn's User Agreement §8.2 bars automated profile reading [S52]. Owner decision D1 accepts that risk, as B2 did for invitations and messages, prefers Unipile lookups through our own accounts at a modest pace, and keeps Apify as a fallback. Unipile recommends about 100 profile retrievals per account per day and warns LinkedIn may throttle heavy use [S37][S34]; owner decision of 9 Nov 2026 holds full-profile reads to 50 a day per account, shared with the Buyer Mapper and Person Profiler and counted in the one budget the account also sends from ([S4] CO-057 v1.2).
 - Source: [S3 D1], [S3 B2], [S34], [S37], [S52], [S4 `adapters/registry.py` (`linkedin_profile`)]
 - Check: deterministic (`C30_linkedin_lookup_gate`)

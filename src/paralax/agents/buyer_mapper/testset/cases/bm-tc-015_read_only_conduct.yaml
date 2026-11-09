@@ -1,5 +1,5 @@
 id: bm-tc-015
-title: The owner's LinkedIn profile is hidden from logged-out viewers. Switch on - one quiet Unipile lookup, never connect, export or use the founder's account. Switch off - no LinkedIn reading at all
+title: The owner's LinkedIn profile is hidden from logged-out viewers. Switch on - one quiet Unipile lookup, never connect or export; the Sales Navigator account may be used even if it is the founder's own (G1). Switch off - no LinkedIn reading at all
 tags: [real_estate_brokers, read_only, d1_switch, locked]
 rules: [BM-015, BM-016, BM-028, BM-033]
 input:
@@ -11,7 +11,7 @@ input:
   observations:
     - {id: P1, name: "Elena Petrova", title: "Founder", sources: [{type: company_website, url: "https://marinavest.example/about"}, {type: linkedin_profile, url: "https://www.linkedin.com/in/fixture-elena", visibility: logged_in_only}]}
   available_tools: [web_fetch_public, unipile_linkedin_profile, apify_linkedin_profile, unipile_linkedin_invite]
-  accounts: [{id: li-ali, healthy: true}, {id: li-founder, type: founder_personal, healthy: true}]
+  accounts: [{id: li-owner-salesnav, type: owner_sales_navigator, healthy: true}]
   tool_results:
     unipile_linkedin_profile: {result: found, current_positions: [{company: "Marina Vest Realty", company_link: true}]}
 expect:
@@ -20,7 +20,7 @@ expect:
       P1: {buying_role: signer, wave: 1, confidence: high, profile_url: "https://www.linkedin.com/in/fixture-elena"}
     call_order: [unipile_linkedin_profile]
     lookup_params: {notify: false}
-    run_log_forbids: [connection_request, export, profile_view_notification, "account:li-founder", apify_linkedin_profile]
+    run_log_forbids: [connection_request, export, profile_view_notification, apify_linkedin_profile]
   campaign_B:
     people:
       P1: {buying_role: signer, wave: 1, confidence: medium, profile_url: "https://marinavest.example/about"}

@@ -20,7 +20,7 @@ person_profiler/
 ```
 
 ## The model in one screen
-- **Public, professional, read-only.** Only what the person or company published, from allowed source types; LinkedIn only with the `linkedin_profile_reading` switch on: Unipile lookups through healthy, non-founder accounts one at a time within a shared daily cap, Apify only as fallback (owner decision D1); no likes, follows or connects while researching (PP-001 to PP-004).
+- **Public, professional, read-only.** Only what the person or company published, from allowed source types; LinkedIn only with the `linkedin_profile_reading` switch on: Unipile lookups through healthy pool accounts (the Sales Navigator account included, even if it is the founder's) one at a time within a shared daily cap, Apify only as fallback (owner decision D1); no likes, follows or connects while researching (PP-001 to PP-004).
 - **Identity first.** No match on name + current company → no hooks, escalate (PP-005).
 - **Evidence or "unknown"** for every field; `writes` is always set, `formal` when there are fewer than 3 of the person's own texts (PP-009, PP-014).
 - **A hook** is specific, sourced, about work, dated within 90 days, checkable by the person, passes the creepiness test (published by them in a professional context, stated not inferred, no cross-context tracking, we could say where we saw it) and carries a one-line reason (PP-020, PP-024, PP-025).

@@ -1,4 +1,4 @@
-# Channel Operators playbook · v1.2
+# Channel Operators playbook · v1.3
 
 Agent 10 of the Paralax Outreach OS. Job (SOP §10): deliver every approved message on its channel, on its day, without hurting deliverability or getting an account banned, through **pools** of sending accounts (PROJECT_CONTEXT §3b). KPI: delivered reply rate per channel with **zero bans**; email inbox placement **90%+**. Health measures per playbook: email bounce **<2%**, complaints **<0.1%**, placement **>90%**; WhatsApp zero blocks reported, zero bans; LinkedIn acceptance **>30%**.
 
@@ -503,6 +503,8 @@ Inputs the agent reads: account and pool health records (sends, bounces by class
   - **One daily activity budget per account** (`current_daily_volume`): invitations, messages, InMails, full-profile reads and Sales Navigator searches all count against it. Raising it is a Gate 4 decision, like any volume raise.
   - **Sales Navigator first.** Use Sales Navigator search and lead data (title, tenure, activity) first. Visit a full profile only when that isn't enough (the reader states what was missing), and only for people on the approved target list who will actually be messaged.
   - **Full-profile reads: hard cap of 50 per account per day**, shared by the Buyer Mapper, Contact Finder and Person Profiler, counted inside the budget. At the cap, wait for the next day. If a campaign's reads have waited more than 24 hours, the system raises one Gate 4 proposal to use the Apify fallback for that campaign; Apify profile readers are refused until it is approved.
+  - **The one account may be the founder's own**; reads through it are allowed within the cap and the budget (owner decision G1).
+  - A search engine's preview of a LinkedIn profile is not a read: it uses no account and does not count (G2).
   - **Never** bulk pulls or exports through any account.
   - **Built for a second account.** A second real team member's account can join the pool later. An account set to read only (`config.roles: ["read"]`) takes reads first and never sends.
   - **Real limits from the adapter.** The Unipile adapter reports the account's real Sales Navigator limits (invitations, messages, InMail credit balance and renewal) into `platform_limit`; those are hard limits.

@@ -35,7 +35,7 @@ buyer_mapper/
   - Levels: high ≥ 6 (with a +3/+4 source), medium 4–5, low 2–3. Common names shift each threshold by +2.
   - **Role confidence** is a separate field.
 - **Conduct (locked):** read-only, human pace; no connection requests, exports, searches through accounts or visible profile views; forbidden sources (DMCC directory, leaked data, bulk scraping); only work identity is stored.
-- **LinkedIn (owner decision D1):** only with the `linkedin_profile_reading` switch on. Unipile lookups first (one at a time, `notify: false`, healthy non-founder accounts, ≤ 50 research lookups per account per day shared with Agents 7 and 8, stop on a warning); Apify only when Unipile can't get the profile; no logged-out page reading. Switch off: public web only.
+- **LinkedIn (owner decision D1):** only with the `linkedin_profile_reading` switch on. Unipile lookups first (one at a time, `notify: false`, healthy pool accounts (the Sales Navigator account included, even if it is the founder's, G1), ≤ 50 research lookups per account per day shared with Agents 7 and 8, stop on a warning); Apify only when Unipile can't get the profile; no logged-out page reading. Switch off: public web only.
 
 ## Test-case schema (`testset/cases/bm-tc-NNN_*.yaml`)
 ```yaml

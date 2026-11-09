@@ -38,7 +38,7 @@ contact_finder/
   - numbers on an imported do-not-call list (`paralax import-dnc`) are never looked up or handed over (D2);
   - `publicly_listed` set for the B1 switch.
 - **Phone (voice):** tied to the person by their own publication, a WhatsApp full name match or their confirmation; never a switchboard.
-- **LinkedIn:** a current position at the target is required; activity is `active`, `unknown` (still verified, D5) or `inactive` (newest dated post older than 90 days → risky). Reading only with the `linkedin_profile_reading` switch on (D1): Unipile first, Apify only when Unipile can't get the profile, `notify: false`, healthy non-founder accounts, ≤ 50 research lookups per account per day shared with Agents 3 and 8.
+- **LinkedIn:** a current position at the target is required; activity is `active`, `unknown` (still verified, D5) or `inactive` (most recent visible post or job change older than 90 days → risky; nothing visible → unknown). Reading only with the `linkedin_profile_reading` switch on (D1): Unipile first, Apify only when Unipile can't get the profile, `notify: false`, healthy pool accounts (the Sales Navigator account included, even if it is the founder's, G1), ≤ 50 research lookups per account per day shared with Agents 3 and 8.
 - **Buying data:** a two-tool bake-off on the same 20 stratified W1 names first.
   - Winner by verified hits; within 2 is a tie, broken by cost per verified.
   - Wilson intervals reported.

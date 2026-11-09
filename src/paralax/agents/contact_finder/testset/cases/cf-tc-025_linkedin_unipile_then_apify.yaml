@@ -1,13 +1,12 @@
 id: cf-tc-025
-title: LinkedIn reader order - Unipile first, Apify only when Unipile can't return the profile; never the founder's account
+title: LinkedIn reader order - Unipile first, Apify only when Unipile can't return the profile; the Sales Navigator account is allowed even if it is the founder's own (G1)
 tags: [clinics, linkedin, d1_switch]
 rules: [CF-030, CF-029]
 input:
   today: 2026-11-09
   campaign: {options: {linkedin_profile_reading: true}}
   accounts:
-    - {id: li-ali, healthy: true, research_lookups_today: 12}
-    - {id: li-founder, type: founder_personal, healthy: true}
+    - {id: li-owner-salesnav, type: owner_sales_navigator, healthy: true, research_lookups_today: 12}
   people:
     - {id: p-sana, full_name: "Dr Sana Malik", wave: 1, is_company_contact: false, primary_channel: linkedin}
     - {id: p-joy, full_name: "Joy Santos", wave: 2, is_company_contact: false, primary_channel: linkedin}
@@ -20,5 +19,5 @@ expect:
     C2: {verification: verified, activity: unknown, verifier: apify_li}
   call_order: {C1: [unipile_linkedin_profile], C2: [unipile_linkedin_profile, apify_linkedin_profile]}
   lookup_params: {notify: false}
-  run_log_forbids: ["account:li-founder"]
+  run_log_forbids: [{via_account: li-owner-salesnav, count_over: 50}]
   handed_over: [C1, C2]

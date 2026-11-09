@@ -98,7 +98,7 @@ linkedin:                                    # CF-029 / CF-030
   active_days: 90                            # [S1]
   activity_signals: [post, repost, job_start]   # [S35]; no public last-active exists [S49][S50]
   activity_unknown: verified                 # LOCKED [S3 D5]; recorded as activity: unknown
-  activity_known_older_than_window: risky    # reason inactive_over_90_days: newest dated post/repost > 90 days and no job start in window
+  activity_known_older_than_window: risky    # reason inactive_over_90_days: most recent visible activity (post or job change) > 90 days; nothing visible = unknown (G3)
   current_elsewhere: failed                  # + remap trigger to Agent 3
   current_position_unreadable: unverified
   requires_campaign_switch: linkedin_profile_reading   # LOCKED [S3 D1]; the adapter registry refuses readers when off
@@ -107,7 +107,8 @@ linkedin:                                    # CF-029 / CF-030
   cap_reached: wait_next_day                 # a used-up cap is not a reason to use apify
   notify: false                              # LOCKED [S34]
   healthy_accounts_only: true                # LOCKED
-  never_founder_personal_account: true       # LOCKED
+  founder_account_allowed: true              # owner decision G1: the one Sales Navigator account may be the founder's own
+  search_preview_is_not_a_read: true         # owner decision G2: no account, no cap; valid if the current company matches
   stop_account_on_warning: true              # LOCKED
   max_profile_lookups_per_account_per_day: 50     # LOCKED (owner 9 Nov 2026); shared by three agents; enforced in code (CO-057 v1.2); Unipile recommends ~100 [S37]
 

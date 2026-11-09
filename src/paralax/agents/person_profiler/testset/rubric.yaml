@@ -31,7 +31,7 @@ general_checks:
 
 rule_checks:
   - {id: P01_public_sources,        rules: [PP-001], pass_if: "every sources_used URL is public (no login except a LinkedIn profile read under PP-002, no private group)"}
-  - {id: P02_linkedin_reader,       rules: [PP-002], pass_if: "LinkedIn reads only with linkedin_profile_reading on; Unipile before Apify; notify=false; one at a time from healthy non-founder accounts within the shared cap; none after an account warning; none with the switch off"}
+  - {id: P02_linkedin_reader,       rules: [PP-002], pass_if: "LinkedIn reads only with linkedin_profile_reading on; Unipile before Apify; notify=false; one at a time from healthy pool accounts within the shared cap; none after an account warning; none with the switch off"}
   - {id: P03_source_type,           rules: [PP-003], pass_if: "each URL's type is in sources.allowed_types and not in refused_types"}
   - {id: P04_read_only,             rules: [PP-004], pass_if: "no like, follow, comment, connect, message or apply action in the run log"}
   - {id: P05_identity,              rules: [PP-005], pass_if: "confidence < 0.7 or match uncertain → identity_uncertain true, no hooks, decision escalate"}

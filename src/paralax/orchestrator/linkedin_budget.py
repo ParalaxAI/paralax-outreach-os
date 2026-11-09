@@ -20,6 +20,8 @@ failure, so every action on it is counted against ONE daily activity budget, enf
 - **InMail.** Only for Priority 1 people where a connection request isn't suitable, and only while the
   adapter-reported monthly credit balance (``platform_limit["inmail_credits"]``) has credits left. Unknown
   balance = no InMail (fail closed).
+- **Not reads.** A search engine's preview of a LinkedIn profile uses no account of ours and is never counted
+  here (owner decision G2). The one account may be the founder's own; reads through it are allowed (G1).
 - **A second account later.** Accounts carry ``config["roles"]`` (default ``["send", "read"]``). A real team
   member's account set to ``["read"]`` is preferred for reads, so reads move to it; read-only accounts are
   never chosen for sending. No fake or dummy accounts, ever: every account is a real person's.

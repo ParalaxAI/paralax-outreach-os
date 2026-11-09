@@ -1,5 +1,9 @@
 # Channel Operators playbook changelog
 
+## v1.3 · 9 Nov 2026 · owner decisions G1–G2
+
+- CO-057: the one Sales Navigator account may be the founder's own and may read within the cap and budget (G1); a search engine's preview of a profile is not a read (G2). (docs/decisions/2026-11-09-owner-decisions.md, part 4.)
+
 ## v1.2 · 9 Nov 2026 · owner decision: one Sales Navigator account sends and reads
 
 **Trigger.** Owner decision of 9 Nov 2026 (docs/decisions/2026-11-09-owner-decisions.md, part 3, F2–F3). CO-057's "sender accounts send only" conflicted with D1 (read profiles through our own accounts), and there is only one LinkedIn account.

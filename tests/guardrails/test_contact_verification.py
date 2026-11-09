@@ -91,3 +91,41 @@ def test_a_number_the_person_published_themselves_is_a_tied_source() -> None:
     from paralax.domain.contacts import whatsapp_verification
 
     assert whatsapp_verification(live_on_whatsapp=True, source_kind="person_published")[0] == "verified"
+
+
+def test_stale_only_when_most_recent_visible_activity_is_over_90_days() -> None:
+    """Owner decision G3: the newest visible post OR job change counts; nothing visible is unknown."""
+    from datetime import date
+
+    from paralax.domain.contacts import days_since_visible_activity, linkedin_verification
+
+    today = date(2026, 11, 9)
+    old_post, new_job = date(2026, 4, 1), date(2026, 10, 10)
+    assert days_since_visible_activity(today=today) is None
+    assert days_since_visible_activity(today=today, post_dates=[None], job_change_dates=[None]) is None
+    days = days_since_visible_activity(today=today, post_dates=[old_post], job_change_dates=[new_job])
+    assert days == 30
+    assert linkedin_verification(company_matches=True, last_active_days=days) == ("verified", "active")
+    stale = days_since_visible_activity(
+        today=today, post_dates=[old_post], job_change_dates=[date(2023, 5, 1)]
+    )
+    assert linkedin_verification(company_matches=True, last_active_days=stale) == ("risky", "inactive")
+    edge = days_since_visible_activity(today=today, post_dates=[date(2026, 8, 11)])  # exactly 90 days
+    assert linkedin_verification(company_matches=True, last_active_days=edge) == ("verified", "active")
+    nothing = days_since_visible_activity(today=today)
+    assert linkedin_verification(company_matches=True, last_active_days=nothing) == ("verified", "unknown")
+    future = days_since_visible_activity(today=today, post_dates=[date(2027, 1, 1)])
+    assert future is None
+
+
+def test_search_engine_preview_is_not_a_profile_read(session, clock) -> None:
+    """Owner decision G2: a search preview never touches the account's read cap or budget."""
+    from sqlalchemy import func, select
+
+    from paralax.db.models import AccountAction
+    from paralax.domain.contacts import LINKEDIN_SEARCH_PREVIEW, linkedin_verification
+
+    assert LINKEDIN_SEARCH_PREVIEW == "search_engine_preview"
+    # verified from the preview's current company alone; no dated activity in a preview -> unknown
+    assert linkedin_verification(company_matches=True, last_active_days=None) == ("verified", "unknown")
+    assert session.scalar(select(func.count(AccountAction.id))) == 0

@@ -6,6 +6,9 @@ Role addresses (info@, sales@, enquiries@ ...) count as verified ONLY for compan
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from datetime import date
+
 ROLE_LOCAL_PARTS = frozenset(
     {
         "info",
@@ -102,13 +105,31 @@ def whatsapp_verification(
     return "verified", 0.9 if name_matches else 0.75
 
 
+# A search engine's preview (result snippet) of a LinkedIn profile: public web, no account of ours, never
+# counted as a profile read or against the 50-a-day cap (owner decision G2). Valid when it shows a matching
+# current company.
+LINKEDIN_SEARCH_PREVIEW = "search_engine_preview"
+
+
+def days_since_visible_activity(
+    *, today: date, post_dates: Iterable[date | None] = (), job_change_dates: Iterable[date | None] = ()
+) -> int | None:
+    """Days since the most recent VISIBLE activity: the newest dated post/repost or job change (position
+    start), whichever is later (owner decision G3). None when nothing dated is visible (= unknown, not
+    stale). Future dates are ignored."""
+    seen = [d for d in (*post_dates, *job_change_dates) if d is not None and d <= today]
+    return (today - max(seen)).days if seen else None
+
+
 def linkedin_verification(
     *, company_matches: bool | None, last_active_days: int | None, max_inactive_days: int = 90
 ) -> tuple[str, str]:
     """(verification, activity) for a LinkedIn profile.
 
-    The current-company match is required. Activity that can't be checked is "unknown", which does NOT fail
-    the profile (decision D5); activity known to be older than the limit makes it "risky".
+    The current-company match is required. ``last_active_days`` is ``days_since_visible_activity``. Nothing
+    visible is "unknown", which does NOT fail the profile (decisions D5, G3); a profile is stale ("inactive",
+    "risky") only when its most recent visible activity is more than ``max_inactive_days`` old. A search
+    engine's preview showing the current company is a valid source for ``company_matches`` (G2).
     """
     if company_matches is None:
         return "unverified", "unknown"

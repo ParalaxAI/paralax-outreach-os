@@ -72,3 +72,14 @@ Guardrail tests: `tests/guardrails/test_campaign_options.py`, plus the WhatsApp 
 | F4 | **Business-named WhatsApp** (Contact Finder CF-025) | **Agreed:** a WhatsApp account named after the company stays with the person unless the number is the company's listed number. | Contact Finder CF-025 (CHANGELOG v1.2). |
 
 **Left for Day 3** (needs the live Unipile account): connecting the account as Sales Navigator, and the adapter reading its real limits (invitations, messages, InMail credit balance and renewal date) into `platform_limit`. Until the adapter reports a credit balance, InMail is blocked (unknown balance = no InMail).
+
+# Owner decisions, part 4: 9 November 2026 (answers on the status page questions)
+
+## G. LinkedIn account and research questions
+
+| # | Topic | Owner decision | Where it lives |
+|---|---|---|---|
+| G1 | **Profile reads through the one Sales Navigator account** | It is our only LinkedIn account, so profile reads through it are **allowed within the 50-a-day cap and the shared daily budget**, even if it is the founder's own account. The rule "never the founder's personal account" is removed. (The owner's message left whose account it is as a placeholder; the rule no longer depends on it.) | Buyer Mapper, Person Profiler, Contact Finder v1.3; Channel Operator CO-057 v1.3; `founder_account_allowed: true` in their defaults; test cases updated. Cap and budget unchanged (`orchestrator/linkedin_budget.py`). |
+| G2 | **A search engine's preview of a LinkedIn profile** | **Not a profile read**: it uses no account of ours and does not count toward the cap. It is a **valid public source** when it shows the current company and that matches. | Contact Finder CF-029/CF-030, Buyer Mapper BM-016, Person Profiler PP-002, CO-057; `domain.contacts.LINKEDIN_SEARCH_PREVIEW`. |
+| G3 | **"Activity older than 90 days"** | A profile is **stale only if its most recent visible activity (a post or a job change) is more than 90 days old**. If nothing is visible, activity is **unknown, not stale**. | Contact Finder CF-029; `domain.contacts.days_since_visible_activity` + `linkedin_verification`; guardrail test in `tests/guardrails/test_contact_verification.py`. |
+| G4 | **Booking link, Google Sheet, server** | The owner will provide them before Days 5, 6 and 7. **Remind the owner the day before each is needed**: the booking link at the end of Day 4, the Sheet at the end of Day 5, the server and domain at the end of Day 6. | Status page ("Waiting on you"); end-of-day reports. |

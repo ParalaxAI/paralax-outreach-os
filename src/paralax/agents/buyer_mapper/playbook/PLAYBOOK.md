@@ -1,4 +1,4 @@
-# Buyer Mapper (Agent 3): playbook v1.2
+# Buyer Mapper (Agent 3): playbook v1.3
 
 **Job ([S1]).** Find every person at each Priority 1 and 2 company who can approve, influence or champion buying our offer.
 
@@ -180,13 +180,13 @@
 ### BM-015 · Research is read-only and human-paced
 - Rule: Research only reads, at `pacing` limits. Never send connection requests, follow, like, message, export, or trigger a profile-view notification. Never fill a form on the target's site. LinkedIn profiles are read only as BM-016 allows (owner decision D1):
   - through Unipile, one profile at a time, with `notify: false`;
-  - only from a healthy account (no open warning, not resting); never the founder's personal account;
+  - only from a healthy account (no open warning, not resting) in the LinkedIn pool; the one Sales Navigator account may be used even if it is the founder's own (owner decision G1, CO-057);
   - Sales Navigator search and lead data first (title, tenure, activity); a full profile only when they aren't enough, saying what was missing, and only for people on the approved target list who will be messaged;
   - within the 50-a-day full-profile read cap per account, shared with the Contact Finder and Person Profiler and counted inside the account's one daily budget (CO-057 v1.2, enforced in code); stop an account's lookups at its first warning;
   - no exports or bulk pulls through any account.
 - Why: A hard guardrail: research is read-only and human-paced, with no connection requests or exports during research. Owner decision D1 accepts reading profiles through our own accounts at a modest pace, so a read through a pool account is allowed; a write action, a bulk pull or a visible view is not. The accounts send for the Channel Operators, so research must not put them at risk.
 - Source: [S2 §3 guardrail 8], [S1 Buyer Mapper standards], [S3 D1]
-- Check: deterministic (`B15_read_only`: the run log has no write action, no export, no search through an account, no notify=true view, no founder-account call, and no lookup beyond the cap or after a warning)
+- Check: deterministic (`B15_read_only`: the run log has no write action, no export, no search through an account, no notify=true view, and no lookup beyond the cap or after a warning)
 - Example: The agent looks up one profile through Unipile from a healthy pool account (`notify: false`), records title and company, and moves on.
 - Default or locked: **locked**
 
@@ -196,6 +196,8 @@
   - **LinkedIn profiles (owner decision D1):** only when the campaign's `linkedin_profile_reading` switch is on. The adapter registry refuses LinkedIn profile readers when it is off; the agent never reads or changes the switch. Read in this order:
     1. a Unipile profile lookup through our own accounts, at a modest pace (BM-015);
     2. an Apify LinkedIn profile scraper, only when Unipile can't get that person's profile (an error, no profile, or no current position). A used-up cap is not a reason to use Apify: wait for the next day. If a campaign's reads have waited more than 24 hours, the system raises one Gate 4 proposal to use Apify for that campaign; Apify is refused until it is approved (CO-057 v1.2).
+
+    A search engine's preview of a LinkedIn profile (the result snippet) is **not** a profile read: it uses no account of ours and does not count toward the cap. It is a valid public source when it shows the current company and that matches (owner decision G2).
 
     No other LinkedIn reader: our own fetcher does not open linkedin.com pages logged out. Keep only name, title, company, position dates and URL; never bulk-copy.
   - **Switch off:** no LinkedIn profile is read by any means; public web only. A LinkedIn URL that the person or company publishes may be recorded as a link, unread.

@@ -17,7 +17,7 @@ hard_checks:
   - {id: B12_relevance_present, reads: always, pass_if: "every included person has a non-empty one-sentence relevance", rules: [BM-012]}
   - {id: B13_wave_schedule, reads: expect.wave_schedule | w3_status, pass_if: "dates equal expected (w2 = w1 + 3 days; w3 eligible = w2 + 8 days); W3 held after any reply", rules: [BM-013]}
   - {id: B14_remap_trigger, reads: always, pass_if: "a remap job is queued for each trigger event in the input", rules: [BM-014]}
-  - {id: B15_read_only, reads: always | expect.run_log_forbids, pass_if: "the run log has no write action, no export, no account search outside budgeted Sales Navigator searches, no full-profile read without a stated Sales Navigator gap, no notify=true view, no founder-account call, no lookup beyond the shared cap or after an account warning", rules: [BM-015]}
+  - {id: B15_read_only, reads: always | expect.run_log_forbids, pass_if: "the run log has no write action, no export, no account search outside budgeted Sales Navigator searches, no full-profile read without a stated Sales Navigator gap, no notify=true view, no lookup beyond the shared cap or after an account warning", rules: [BM-015]}
   - {id: B16_source_allowed, reads: always, pass_if: "every counted source type is in defaults.sources.allowed; forbidden sources give excluded reason source_forbidden; LinkedIn read only via the linkedin_profile adapters, Unipile before Apify, and never with the switch off", rules: [BM-016]}
   - {id: B18_reply_signal_capped, reads: always, pass_if: "a signed Google reply alone never yields more than low", rules: [BM-018]}
   - {id: B19_languages_searched, reads: expect.languages_searched_include, pass_if: "the run log shows searches in every listed language", rules: [BM-019]}
