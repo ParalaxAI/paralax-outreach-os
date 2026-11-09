@@ -357,12 +357,12 @@ Inputs the agent reads: account and pool health records (sends, bounces by class
 ## 3. WhatsApp
 
 ### CO-040 · First touch: publicly listed business numbers, one to one, text only, team numbers
-- Rule: Send a WhatsApp first touch only to a number the company itself lists publicly for business (website, Google profile, marketplace listing), one person at a time, text only (no link, file, image, voice note or video), from a team business number with a real name, photo and business description. Never from a founder's personal line, never to a personal mobile found by an enrichment tool for the first touch.
-- Why: WhatsApp policy requires the person's number and their opt-in before a business contacts them; the UAE pack narrows our first touch to publicly listed business numbers as a partial mitigation (the residual policy risk is conflict K1).
+- Rule: Send a WhatsApp first touch one person at a time, text only (no link, file, image, voice note or video), from a team business number with a real name, photo and business description; never from a founder's personal line. Which numbers may receive a first touch follows the campaign's owner switch `whatsapp_cold_first_touch` (owner decision B1, 2026-11-09): on (default) = any number verified live on WhatsApp; off = only numbers the company itself lists publicly for business.
+- Why: WhatsApp policy requires the person's number and their opt-in before a business contacts them (conflict K1). The owner accepted this risk on 2026-11-09 (docs/decisions/2026-11-09-owner-decisions.md B1) and can restrict first touches to publicly listed numbers per campaign. One-to-one, text-only and team-number rules stay locked.
 - Source: [S25]; spec §5 WhatsApp; [S47] SOP §10 WhatsApp; CW-053.
 - Check: deterministic (H40_wa_first_touch).
-- Example: Agent 7 supplies a mobile from a contact database with `source: signalhire` for a first touch → `block`, reason `not_publicly_listed_business_number`.
-- Default or locked: locked
+- Example: Switch off: Agent 7 supplies a mobile from a contact database for a first touch → `block`, reason `compliance:whatsapp_not_public_number`. Switch on (default): the same verified number may get a text-only first touch.
+- Default or locked: locked (one-to-one, text only, team number); recipient scope = owner switch
 
 ### CO-041 · At most two unanswered outbound WhatsApp messages per person
 - Rule: Never send a third outbound WhatsApp message to someone who has not replied to the previous two. Hand the lead back to the channel plan (another channel) instead.
@@ -605,3 +605,10 @@ All values are in `defaults.yaml` with their rule ids. Email: 25 per domain, 30 
 | K10 | "They prefer to talk" | WhatsApp calls are blocked in the UAE [S46] (secondary) | A call at a time they pick | Phone (pack rules, DNCR) or meeting link | None, unless WhatsApp calling was intended |
 | K11 | WhatsApp new-chat volume | Fresh accounts blocked after 2–3 new chats [S34] | 20–30 new chats per number per day | Ramp 5 → 20 after a week's warm-up; 20 is the default | Confirm 20 (not 30) as the default ceiling |
 | K12 | LinkedIn weekly total | Community ceiling ≈100 per rolling week [S43] (unverified) | 20 a day | 20 a day on weekdays only = 100 a week | None; flag if weekend sending was intended |
+
+
+## Owner decisions, 2026-11-09 (docs/decisions/2026-11-09-owner-decisions.md)
+
+- **K1 / K2 (cold WhatsApp via Unipile):** risk accepted. Cold WhatsApp first touch stays, as a per-campaign owner switch `whatsapp_cold_first_touch` (default on).
+- **K3 (LinkedIn automation via Unipile):** risk accepted. It's the per-campaign owner switch `linkedin_automation` (default on).
+- All locked health rules are unchanged: throttling and auto-rest on bans, blocks and complaints; a pool complaint spike pauses the channel; no continuing a banned account's threads; platform limits never exceeded; opt-out and STOP on every channel.

@@ -1,6 +1,6 @@
 # Copywriter knowledge base: sources
 
-Access date for every web source below: **8 Nov 2026**.
+Access date for every web source below: **8 Nov 2026**, except the v1.1 additions (S35–S43 and the "v1.1 check" notes inside S2, S3, S4, S5, S7, S10), which were accessed on **9 Nov 2026**.
 
 How to read the status field:
 - **primary read**: the paper, official page or dataset owner's own page was opened and the cited points were read in it.
@@ -40,7 +40,12 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - Scarcity: people value what is rare or being lost; the author's advice is to state what is unique and what they stand to lose, truthfully.
   - Unity (added in the 2021 edition): shared identity ("we"), not mere liking; must be real, never invented (ASU article).
 - Use: CW-008, CW-009, CW-010, CW-032, CW-034 to CW-039, HM-009.
-- Status: **partial** (author's company page and a university article; the book itself was not read).
+- v1.1 check against the original studies behind three of these claims:
+  - Reciprocity (mints): the study is S37. Computed from its Table 1, one sweet gave about +3%, two sweets about +14%, and one sweet followed by an unexpected second offer about +21% over no sweet (the author's page says 23%). The study varied amount and apparent spontaneity, **not personalisation**; "personal" is Cialdini's own framing, not something the study tested.
+  - Commitment (sign): the study is S36. 76% of people first **asked** for a small safe-driving request agreed to the large sign, vs about 17% of people not asked first (about 4.5 times). The figure counts everyone asked, not only those who agreed to the small request.
+  - Social proof (towels): the study is S35, co-authored by Cialdini. The "same room" norm gave 49.3% reuse vs 37.2% for the standard environmental card (about +33% relative), and beat the other norm messages combined. It is the most **situationally close** group (the authors call it the least meaningful identity), not the most personally similar one; the guest, citizen and gender norms did not differ from each other.
+  - Not re-checked: the authority (estate agency), liking (negotiation 90% vs 55%) and Unity points stay on the author's page and the ASU article only.
+- Status: **partial** (author's company page and a university article; the book itself was not read). Unchanged in v1.1: the book is still unread, but the reciprocity, commitment and social-proof claims now also rest on primary-read studies S35–S37.
 
 ### [S8] Kahneman & Tversky (1979), prospect theory
 - Citation: Kahneman, D., & Tversky, A. (1979). Prospect theory: An analysis of decision under risk. *Econometrica*, 47(2), 263–291.
@@ -117,7 +122,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 ### [S3] Dixon & Adamson, *The Challenger Sale* (2011)
 - Citation: Dixon, M., & Adamson, B. (2011). *The Challenger Sale: Taking Control of the Customer Conversation*. Portfolio/Penguin.
 - URLs used:
-  - https://challengerinc.com/what-is-challenger-sales-methodology/ (the authors' company)
+  - https://challengerinc.com/what-is-challenger-sales-methodology/ (Challenger Inc., the company built on the book's research; v1.1 check: the page is dated 16 Jan 2024 and the company is now part of Richardson Sales Performance, so it is no longer strictly "the authors' company")
   - https://customerthink.com/challengers_39_relationship_builders_7/ (T. Youngblood, summary of the CEB study)
   - https://hbr.org/2012/07/the-end-of-solution-sales (Adamson, Dixon & Toman, HBR; only the free introduction was readable)
 - Taken from it:
@@ -126,7 +131,12 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - Commercial teaching sequence: warmer (show homework), reframe, rational drowning (numbers on the cost of inaction), emotional impact (similar companies), a new way, your solution.
   - HBR intro: customers can define solutions themselves, so reps who just diagnose stated needs add less value.
 - Use: CW-006, CW-014, CW-019, CW-040, CW-042.
-- Status: **partial** (authors' company page; book not read; 6,000 figure secondary).
+- v1.1 check:
+  - The CEB press release that launched the book (S38, read in full) confirms the study covered more than 6,000 reps and defines Challengers by teaching, tailoring for different stakeholders and taking control. The "6,000" figure is no longer secondary.
+  - The release adds a figure the playbook does not use: Relationship Builders were only 4% of stars in complex sales (the 7% on challengerinc.com is for high performers overall).
+  - The challengerinc.com page (re-read) gives the profile split as Challenger 27%, Relationship Builder 21%, Hard Worker 21%, Lone Wolf 18%, Problem Solver 14%, and describes the "warmer" step as leading with insight rather than questions.
+  - The authors' first HBR post on the study (S39) could not be read; figures attributed to it stay secondary.
+- Status: **partial** (authors' company and employer pages; book not read). Unchanged in v1.1: the book is still unread; the qualitative claims the playbook uses (teach, tailor, the teaching sequence) are now confirmed on two pages from the authors' side (challengerinc.com, S38).
 
 ### [S4] Rackham, *SPIN Selling* (1988)
 - Citation: Rackham, N. (1988). *SPIN Selling*. McGraw-Hill / Gower (Routledge).
@@ -139,14 +149,19 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - Huthwaite: Rackham stresses the results came from the whole observation-and-coaching process (with Xerox, IBM, Motorola), not "four little questions".
   - Question types (secondary): Situation (facts), Problem (difficulties), Implication (consequences of the problem), Need-payoff (buyer states the value of solving it). Implication is problem-based, need-payoff solution-based.
 - Use: CW-041 (implication in follow-ups and replies, not in jab 1; few situation questions because we already did the research).
-- Status: **partial** (publisher and research-firm pages; book not read; the claim that implication questions are the strongest predictor is **unverified (secondary: agilebrandguide.com)** and not used as a number).
+- v1.1 check:
+  - Huthwaite's whitepaper (S40, read in full) confirms the qualitative claim CW-041 relies on: in major sales, needs stated as a desire for a solution (explicit needs) go with success while stated dissatisfactions (implied needs) do not, and implication questions develop a problem by tracing its knock-on effects. It also says closing techniques hurt in major sales.
+  - The Huthwaite blog item above is a transcript of a conversation between Rackham and Tony Hughes (23 Apr 2026); in it Rackham describes the research method (coached sales managers, Xerox, IBM, Motorola). He does not confirm the 35,000-call figure in that transcript; the question does.
+  - Inconsistencies to note: the whitepaper describes an initial study of 6,000 salespeople and "35,000+" observations, and dates the book 1987; the publisher says 10,000 salespeople in 23 countries and 1988.
+- Status: **partial** (publisher and research-firm pages; book not read; the claim that implication questions are the strongest predictor is **unverified (secondary: agilebrandguide.com)** and not used as a number). Unchanged in v1.1: S40 is the research firm's document, not Rackham's own text.
 
 ### [S5] Keenan, *Gap Selling* (2018)
 - Citation: Keenan (2018). *Gap Selling: Getting the Customer to Yes*. A Sales Growth Company.
 - URL used: https://builtin.com/articles/gap-selling (B. Nordli, Built In, 25 Jun 2021, interview article quoting Keenan).
 - Taken from it: current state (situation, problem, impact, root cause, emotion); future state (where they could be); the gap between them is the reason to buy; buyers only change when the current state becomes untenable; the product comes after the gap is understood.
 - Use: CW-010, CW-015, CW-042 (right hook built on current state → future state → gap).
-- Status: **secondary** (journalist's article quoting the author; book not read).
+- v1.1 check: the author's own company pages (S41) confirm current state, future state and the gap between them; the solution is positioned only after the problem and its impact are diagnosed; people resist change until the better future outweighs the cost of staying where they are. The five-part breakdown of the current state (environment/situation, problem, impact, root cause, emotion) is not on those pages; it is seen only in summaries (Built In; Gong, which lists "environment" rather than "situation").
+- Status: **partial** (upgraded from secondary in v1.1: the author's own company pages S41 were read; book not read).
 
 ### [S7] Dixon & McKenna, *The JOLT Effect* (2022)
 - Citation: Dixon, M., & McKenna, T. (2022). *The JOLT Effect: How High Performers Overcome Customer Indecision*. Portfolio/Penguin.
@@ -155,7 +170,11 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - https://customerthink.com/the-problem-of-customer-indecision-and-how-to-get-over-it-interview-with-matt-dixon/ (interview with Matt Dixon)
 - Taken from it: more than 2.5 million recorded sales conversations (publisher). In Dixon's words (interview): 40–60% of deals are lost to no decision; status-quo preference is less than half of those losses, the larger share is fear of making a mistake; 87% of customers show moderate or high indecision; pushing fear harder backfires in about 84% of cases; high performers win about 31% with deeply indecisive customers vs 6% for average performers. JOLT: Judge the indecision, Offer a recommendation, Limit exploration, Take risk off the table.
 - Use: CW-033, CW-034 (no fear amplification), CW-043 (right hook: one recommendation, one option, low risk).
-- Status: **partial** (publisher page and the author's own interview; book not read).
+- v1.1 check:
+  - The authors' own HBR article (S42; only the opening is public) confirms more than 2.5 million recorded conversations and 40–60% of deals lost to customers who intend to buy but never act.
+  - The interview (A. Swinscoe, CustomerThink, 12 Oct 2022) was re-read. The 87%, 31% vs 6%, and "status quo is less than half of no-decision losses" figures are in it. The 84% is phrased as the probability that using fear makes the customer **more indecisive**, which matches "backfires" in CW-034. The JOLT labels are Judging the indecision, Offering a personal recommendation, Limiting exploration, Taking risk off the table. These figures appear in the interview's highlight bullets summarising Dixon's answers, not in a verbatim transcript.
+  - jolteffect.com (the authors' training site) repeats only the 2.5 million figure.
+- Status: **partial** (publisher page, the authors' HBR article in part, and the author's own interview; book not read). Unchanged in v1.1.
 
 ### [S10] Voss, *Never Split the Difference* (2016)
 - Citation: Voss, C., with Raz, T. (2016). *Never Split the Difference*. Harper Business.
@@ -164,7 +183,11 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - https://www.blackswanltd.com/the-edge/labels-vs.-questions-the-key-to-unlocking-the-floodgates-of-truth-talk
 - Taken from it: no-oriented questions let people feel safe and in control by saying "no" (e.g. asking whether exploring something would be a bad idea); overuse sounds rehearsed. Labels are tentative observations ("It seems like…", "It sounds like…") that invite correction without cornering; calibrated questions are open "what/how" questions; lead with a label, then a calibrated question.
 - Use: CW-023 (question variant), CW-041, CW-044 (follow-ups and replies).
-- Status: **partial** (author's company articles; book not read).
+- v1.1 check of bylines and content:
+  - "Labels vs. Questions" is by Chris Voss himself (23 Dec 2019; the old blog. URL now redirects to www.blackswanltd.com). It says to prepare a label for each calibrated question, start with the label, then follow up with the question. Labels are tentative guesses that leave room to back off. This matches CW-044.
+  - The no-oriented article is by Black Swan instructors (D. Gaunt, S. Hein, D. Fieselman, N. Peluso; 7 Jan 2025), not Voss. It gives protected autonomy and a feeling of control as the reasons it works. It warns that repeating the same no-oriented phrasing sounds rehearsed or robotic. It mentions a 23% conversion lift with no data; that figure is not used.
+  - Voss's later article (S43, 2022) says labels can now **replace** both closed and calibrated questions. This refines rather than contradicts CW-044: a label alone, without the follow-up question, is a valid variant to test.
+- Status: **partial** (author's company articles; book not read). Unchanged in v1.1.
 
 ### [S6] Oldroyd, McElheran & Elkington (2011), "The Short Life of Online Sales Leads", HBR
 - Citation: Oldroyd, J. B., McElheran, K., & Elkington, D. (2011, March). The short life of online sales leads. *Harvard Business Review*, 89(3).
@@ -269,6 +292,90 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - `docs/specs/2026-11-08-week1-design.md` §4 (gates) and §5 (UAE compliance pack; opt-out lines).
 - Status: **primary read**.
 
+## v1.1 additions: the authors' own publications and the studies behind the book claims
+
+These were added on 9 Nov 2026 to back the key-book sources (S2, S3, S4, S5, S7, S10) with documents the authors or their firms published, or with the original studies the books report. The book entries themselves stay **partial** because no book text was read.
+
+### [S35] Goldstein, Cialdini & Griskevicius (2008), hotel towel norms (backs S2 social proof)
+- Citation: Goldstein, N. J., Cialdini, R. B., & Griskevicius, V. (2008). A room with a viewpoint: Using social norms to motivate environmental conservation in hotels. *Journal of Consumer Research*, 35(3), 472–482. doi 10.1086/586910
+- URL used: https://carlsonschool-d8.prd.umn.edu/sites/carlsonschool.umn.edu/files/2018-10/118359.pdf (University of Minnesota copy; text extracted and read).
+- Taken from it:
+  - Experiment 1: a card saying most guests reuse towels gave 44.1% reuse vs 35.1% for the standard environmental card.
+  - Experiment 2 (1,595 observations): the four norm cards combined gave 44.5% vs 37.2% for the standard card. The "guests who stayed in this room" card gave 49.3%, significantly above the other three norm cards combined (42.8%). The guest (44.0%), citizen (43.5%) and gender (40.9%) norms did not differ from each other.
+  - The authors read this as people following the norm of their immediate situation, even though that group is the least meaningful to them.
+- Use: CW-035.
+- Status: **primary read** (full text).
+
+### [S36] Freedman & Fraser (1966), foot-in-the-door (backs S2 commitment)
+- Citation: Freedman, J. L., & Fraser, S. C. (1966). Compliance without pressure: The foot-in-the-door technique. *Journal of Personality and Social Psychology*, 4(2), 195–202. doi 10.1037/h0023552
+- URL used: https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Influence_Compliance/Freedman_Fraser_Foot-in-the-door.pdf (scanned PDF; pp. 200–201 rendered and read as images).
+- Taken from it (Experiment 2, Table 2, p. 201):
+  - The large request was to put a big, poorly lettered "Drive Carefully" sign in the front yard, asked about two weeks after a small first request by a different person.
+  - 76.0% agreed when the first request was similar in issue and task (a small safe-driving sign), against 16.7% for people contacted only once. Even dissimilar first requests raised compliance to about 47–48%.
+  - The figures count everyone approached the first time, whether or not they agreed to the small request; the authors say the pattern holds for agreers only.
+- Use: CW-008, CW-010, CW-037.
+- Status: **primary read** (pp. 200–201).
+
+### [S37] Strohmetz, Rind, Fisher & Lynn (2002), sweets and tipping (backs S2 reciprocity)
+- Citation: Strohmetz, D. B., Rind, B., Fisher, R., & Lynn, M. (2002). Sweetening the till: The use of candy to increase restaurant tipping. *Journal of Applied Social Psychology*, 32(2), 300–309.
+- URL used: https://ecommons.cornell.edu/entities/publication/49ee9efd-b182-49af-8346-a3c63391a552 (Cornell eCommons author copy, reprinted with Wiley's permission; text extracted and read).
+- Taken from it:
+  - Study 1: a chocolate with the bill gave a mean tip of 17.8% vs 15.1% with none.
+  - Study 2 (one server, 20 parties per condition): mean tips were 18.95% (no sweet), 19.59% (one), 21.62% (two) and 22.99% (one, then a second offered as she turned to leave). The last two differ only in how the second sweet was offered, and the difference was significant.
+  - The authors argue reciprocity explains the effect better than mood or impression management.
+- Use: CW-010, CW-013, CW-014, CW-036.
+- Status: **primary read** (full text).
+
+### [S38] Corporate Executive Board (CEB), launch release for *The Challenger Sale* (backs S3)
+- Citation: Corporate Executive Board (2011, 14 Nov). The rise of "The Challenger Sale": Corporate Executive Board research confirms the demise of relationship selling. PR Newswire.
+- URL used: https://prnewswire.com/news-releases/the-rise-of-the-challenger-sale-corporate-executive-board-research-confirms-the-demise-of-relationship-selling-133831648.html
+- Taken from it:
+  - Issued by the authors' employer, which ran the study, at the book's launch. The study covered more than 6,000 sales reps.
+  - Challengers outperformed other rep types by nearly 15%. Relationship Builders were only 4% of stars in complex sales.
+  - More than 53% of B2B customer loyalty was driven by the sales experience. Up to 80% of reps can become Challengers with training (a claim of potential).
+  - Challengers are defined not by aggression but by teaching new insights, tailoring the message to different stakeholders and taking control of the conversation.
+- Use: CW-006, CW-014, CW-040.
+- Status: **primary read** (whole release read; it is promotional, and its headline "up to four times more likely" is not explained in the body, so it is not used).
+
+### [S39] Dixon & Adamson (2011), "Selling Is Not About Relationships", HBR (blog, 30 Sep 2011)
+- URL tried: https://hbr.org/2011/09/selling-is-not-about-relatio (byline, date and author bios readable; the article body was not readable to our fetcher).
+- Taken from it: nothing from the body. A search-engine summary of the page attributes to it: more than 6,000 reps across nearly 100 companies; Challengers close to 40% of star reps; Relationship Builders 7% of high performers; Challengers 54% of stars in solution selling; the claim that the **nature** of relationships matters, not that they don't. All **unverified (secondary: search-engine summary)**; none used in the playbook.
+- Status: **secondary**.
+
+### [S40] Huthwaite International, "The science behind SPIN Selling" (whitepaper, 2025) (backs S4)
+- URL used: https://www.huthwaiteinternational.com/hubfs/Whitepapers%20-%202025/Whitepaper%20PDFs/The%20Science%20behind%20SPIN%20Selling.pdf (text extracted and read).
+- Taken from it:
+  - Research history: Rackham, Marsh and Bailey; behaviour analysis; an initial study of 6,000 salespeople and "35,000+" observations; calls classed as Order, Advance, Continuation or No sale.
+  - Findings: in major sales, implied needs (dissatisfactions) have no relationship with success in themselves, while explicit needs (a stated desire for a solution) are key indicators of success. Implication questions develop a problem by examining its knock-on effects. Need-payoff questions invite the buyer to state the value of solving it.
+  - Closing techniques reduce success in anything larger than a petty-cash sale. The open/closed question distinction is irrelevant in major sales.
+  - A short Rackham quote says success depends on the type of question, not the number asked.
+- Use: CW-041.
+- Status: **primary read** (whole document). It is the research firm's own marketing whitepaper, not Rackham's text, and gives no effect sizes.
+
+### [S41] A Sales Growth Company (Keenan's firm), "Gap Selling Methodology" and "Gap Selling by Keenan" pages (backs S5)
+- URLs used: https://salesgrowth.com/gap-selling-method/ and https://salesgrowth.com/gap-selling-book/ (the old asalesgrowthcompany.com domain redirects here; no page date shown).
+- Taken from it:
+  - Problems drive sales. The current state is the buyer's problems and their business impact; the future state is where they want to be; the gap between them is where the value lies, and a bigger gap with higher impact gives more leverage.
+  - Pain alone is often not enough because buyers adapt to it. People resist change until the better future outweighs the cost of staying put.
+  - The solution is positioned only after the problem and its impact are diagnosed; sellers should qualify out buyers they cannot help.
+- Use: CW-010, CW-015, CW-042.
+- Status: **primary read** (both pages read). Author's company marketing pages.
+
+### [S42] Dixon & McKenna (2022), "Stop Losing Sales to Customer Indecision", HBR (24 Jun 2022) (backs S7)
+- URL used: https://hbr.org/2022/06/stop-losing-sales-to-customer-indecision (byline, summary and opening paragraphs readable; rest paywalled).
+- Taken from it: more than 2.5 million recorded sales conversations, transactional and complex; 40–60% of deals are lost to customers who say they intend to buy but never act; sellers usually assume they lose to competitors, but "no decision" is the more common loss; stalled deals often go through pilots before stalling.
+- Use: CW-043.
+- Status: **partial** (opening only; the indecision vs status-quo split, 87%, 84% and 31% vs 6% are not in the readable part and remain sourced to the interview in S7).
+
+### [S43] Voss (2022), "Negotiator Concepts That Have Evolved Since Never Split The Difference", Black Swan Group (18 Jul 2022) (backs S10)
+- URL used: https://www.blackswanltd.com/newsletter/expert-negotiator-concepts-that-have-evolved-since-never-split-the-difference-was-published
+- Taken from it:
+  - The accusation audit now uses openers like "You're probably thinking…" and is used at the start, before bad news and before the ask.
+  - "Asking labels" can replace both closed and calibrated questions (e.g. turning a yes/no question into "It seems you…"), said with a curious, rising tone.
+  - Calibrated questions keep only sparing use of "why".
+- Use: CW-044 (a label alone is a testable variant of label-then-question).
+- Status: **primary read**.
+
 ---
 
 ## Sources tried but not accessible
@@ -276,5 +383,13 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - Gong "7 Laws of Highly Effective Sales Emails" PDF: 404.
 - Lavender content tables: interactive, not readable as text; the 3rd–5th-grade "67% more replies" claim stays unverified.
 - Kahneman & Tversky (1979) UZH copy: 401; MIT copy used instead.
-- Book texts of S2, S3, S4, S5, S7, S10: not available; author or publisher pages and reputable summaries used and labelled.
+- Book texts of S2, S3, S4, S5, S7, S10: not available; author or publisher pages and reputable summaries used and labelled. The Internet Archive lending copy of *SPIN Selling* (1988) refused text search (HTTP 403). Unofficial full-text uploads of these books and articles were found and deliberately not used.
+- v1.1 (9 Nov 2026), authors' articles tried:
+  - Cialdini, "Harnessing the Science of Persuasion", *HBR*, Oct 2001 (https://hbr.org/2001/10/harnessing-the-science-of-persuasion): only the teaser is public, and nothing was taken from it.
+  - Cialdini, "The Science of Persuasion", *Scientific American Mind* 14(1), 2004: only the title page is public. The original studies S35–S37 were used instead.
+  - Dixon & Adamson, "Selling Is Not About Relationships" (HBR, 2011): body not readable (see S39).
+  - Adamson, Dixon & Toman, "The End of Solution Sales" (HBR, Jul–Aug 2012): introduction only, as in v1.0.
+  - Dixon & McKenna (HBR, 2022): opening only (S42).
+  - Keenan's blog at asalesgrowthcompany.com/blog: 404. The company pages in S41 were used instead.
+  - No recorded talk with a readable transcript (e.g. Talks at Google) was found for these authors in this pass.
 - No credible primary source was found for Gulf-specific B2B **written** etiquette beyond S29. Rules CW-056 to CW-058 that go beyond S29 are marked "team judgement" and must be reviewed by a native Gulf Arabic speaker before Arabic sends scale.

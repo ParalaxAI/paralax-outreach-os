@@ -1,0 +1,295 @@
+# Research sources overview
+
+One place to see every source behind the six research-built knowledge bases, and how far each one was verified. The detail (page numbers, exact figures, caveats) stays in each agent's `playbook/SOURCES.md`; this file is the index and the honesty check.
+
+**Last updated: 9 Nov 2026** (Copywriter v1.1 source strengthening). Built from:
+- `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.1)
+- `src/paralax/agents/market_mapper/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/qualifier/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/proxy_researcher/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/report_builder/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/channel_operator/playbook/SOURCES.md` (v1.0)
+
+## Status scale
+
+Each source gets exactly one of four statuses:
+- **primary**: the original document was read (the paper, the official page, the dataset owner's page, the internal document, or the cited pages of a scanned paper).
+- **partial**: the document was read only in part (abstract, teaser, opening, one section), or only through the author's or publisher's own pages (e.g. a book known only from the author's company site).
+- **secondary**: known only through someone else's summary (press, law firms, blogs, search-engine summaries, course notes, another site quoting the abstract).
+- **not verified**: cited but not read, or gated.
+
+**How the agents' own labels were mapped.** Each SOURCES.md uses its own wording.
+- Copywriter and Channel Operator use "primary read / partial / secondary".
+- Market Mapper and Qualifier use "verified (primary, read) / verified (primary, partial) / secondary / unverified".
+- Proxy Researcher and Report Builder use "Primary-verified / Abstract-verified / Secondary-verified / Secondary-only / Internal / Not verifiable".
+
+These were mapped as follows; where the wording was unclear, the weaker status was taken:
+- Internal Paralax documents are **primary**, since they were read in full.
+- "Abstract-verified" is **partial** when the abstract was read on the publisher's or an indexer's record. It is **secondary** when the abstract was seen only via a search index or quoted on a third-party page.
+- "Secondary-verified" (two or more secondary sources agree) is still **secondary**.
+- A Channel Operator "partial" means the official page was read but was inconsistent or incomplete. It is kept as **partial**.
+- A source marked primary for one point and secondary for another takes the weaker status.
+
+Every row where this file's status differs from the agent's own label says so in the "What was taken" column.
+
+## Totals
+
+| Agent | primary | partial | secondary | not verified | Total |
+|---|---:|---:|---:|---:|---:|
+| Copywriter (v1.1) | 24 | 11 | 8 | 0 | 43 |
+| Market Mapper | 19 | 2 | 5 | 0 | 26 |
+| Qualifier | 7 | 6 | 4 | 2 | 19 |
+| Proxy Researcher | 10 | 11 | 13 | 1 | 35 |
+| Report Builder | 8 | 5 | 5 | 0 | 18 |
+| Channel Operator | 34 | 9 | 5 | 0 | 48 |
+| **All agents** | **102** | **44** | **40** | **3** | **189** |
+
+Notes on the totals:
+- Ids are per agent. The same work cited by two agents counts once for each: the HBR "Short Life of Online Sales Leads" is Copywriter S6, Proxy S5 and Report Builder S15. The WhatsApp Business Messaging Policy is Copywriter S30 and Channel Operator S25.
+- Before v1.1 the Copywriter had 34 sources: 17 primary, 9 partial, 8 secondary.
+
+## The key sales and persuasion books
+
+All six books are cited only by the Copywriter. No other agent cites them; Report Builder S8 has Cialdini as a co-author but is a different paper. No book text was read, so every book entry stays **partial**, or moves up to it. What v1.1 changed is that the specific claims the playbook uses now also rest on the authors' own publications or on the original studies.
+
+| Book (Copywriter id) | Book status | What now backs the claims (status) |
+|---|---|---|
+| Cialdini, *Influence* (S2) | partial | Reciprocity: S37 (primary). Commitment: S36 (primary). Social proof: S35 (primary, Cialdini co-author). Authority, liking, Unity: author's page only. |
+| Dixon & Adamson, *The Challenger Sale* (S3) | partial | S38 CEB launch release (primary); challengerinc.com (partial); S39 HBR 2011 (secondary, body unreadable) |
+| Rackham, *SPIN Selling* (S4) | partial | S40 Huthwaite whitepaper (primary; the firm's text, not Rackham's) |
+| Keenan, *Gap Selling* (S5) | **secondary → partial** | S41 author's company pages (primary) |
+| Dixon & McKenna, *The JOLT Effect* (S7) | partial | S42 HBR 2022 (partial, opening only); author interview (in S7) |
+| Voss, *Never Split the Difference* (S10) | partial | Voss's own 2019 article (in S10); S43 Voss 2022 (primary) |
+
+---
+
+## Copywriter (agent 9) · `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.1)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Loewenstein 1994, curiosity, *Psych. Bulletin* · [CMU copy](https://www.andrew.cmu.edu/user/gl20/GeorgeLoewenstein/Papers_files/pdf/PsychofCuriosity.pdf) | Information-gap theory; five curiosity triggers, incl. someone else holding information about you (pp. 75, 87–89, 91) | **primary** |
+| S2 | Cialdini, *Influence* (2021) · [Influence at Work](https://www.influenceatwork.com/7-principles-of-persuasion/), [ASU](https://blogs.wpcarey.asu.edu/20250422-gentle-science-persuasion-part-seven-unity) | Seven principles and the example studies; v1.1 checks the mint, sign and towel studies against S35–S37 | **partial** |
+| S3 | Dixon & Adamson, *The Challenger Sale* (2011) · [challengerinc.com](https://challengerinc.com/what-is-challenger-sales-methodology/), [HBR 2012 intro](https://hbr.org/2012/07/the-end-of-solution-sales) | Rep profiles; teach, tailor, take control; commercial teaching sequence; 6,000 reps now confirmed by S38 | **partial** |
+| S4 | Rackham, *SPIN Selling* (1988) · [Routledge](https://www.routledge.com/SPIN-Selling-1st-Edition/Rackham/p/book/9780566076893), [Huthwaite](https://www.huthwaiteinternational.com/blog/neil-rackham-research-spin) | Research scale (publisher); question types; Rackham on the coaching process (transcript) | **partial** |
+| S5 | Keenan, *Gap Selling* (2018) · [Built In](https://builtin.com/articles/gap-selling); author pages S41 | Current state, future state, gap; product after the gap. Upgraded from secondary in v1.1. | **partial** |
+| S6 | Oldroyd et al. 2011, "Short Life of Online Sales Leads", *HBR* · [HBR](https://hbr.org/2011/03/the-short-life-of-online-sales-leads) | Teaser only; the widely quoted numbers are secondary and banned from messages | **partial** |
+| S7 | Dixon & McKenna, *The JOLT Effect* (2022) · [Penguin](https://www.penguin.com.au/books/the-jolt-effect-9780593538104), [interview](https://customerthink.com/the-problem-of-customer-indecision-and-how-to-get-over-it-interview-with-matt-dixon/) | 2.5M conversations; no-decision losses; 87%, 84%, 31% vs 6% (interview); JOLT steps | **partial** |
+| S8 | Kahneman & Tversky 1979, prospect theory · [MIT copy](https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Behavioral_Decision_Theory/Kahneman_Tversky_1979_Prospect_theory.pdf) | Losses loom larger than gains (p. 279) | **primary** |
+| S9 | Tversky & Kahneman 1981, framing, *Science* · [transcription](https://rangevoting.org/TverskyK81.html) | Same choice, different frame, preference reversed (full-text transcription) | **primary** |
+| S10 | Voss, *Never Split the Difference* (2016) · [Black Swan: labels](https://www.blackswanltd.com/the-edge/labels-vs.-questions-the-key-to-unlocking-the-floodgates-of-truth-talk), [no-oriented](https://blackswanltd.com/newsletter/4-experts-1-game-changing-strategy-mastering-no-oriented-questions-in-negotiations) | Labels, then calibrated question (Voss 2019); no-oriented questions and overuse warning (instructors 2025) | **partial** |
+| S11 | Backlinko × Pitchbox outreach study (2019) · [link](https://backlinko.com/email-outreach-study) | 12M emails; follow-up and personalisation lifts (vendor, correlational) | **primary** |
+| S12 | Gong Labs CTA study (2020) · [link](https://www.gong.io/resources/labs/this-surprising-cold-email-cta-will-help-you-book-a-lot-more-meetings/) | Interest CTA best cold; time-slot ask best at deal stage (chart values not read) | **primary** |
+| S13 | Gong × Outbound Squad, 28M cold emails (2025) · [link](https://www.gong.io/blog/does-cold-email-even-work-any-more-heres-what-the-data-says) | Pitching cuts replies; ≤100 words; subject-line advice | **primary** |
+| S14 | Gong, executives and cold email (2026) · [link](https://www.gong.io/blog/do-execs-really-reply-to-cold-email-here-s-what-the-data-says) | Execs reply less; 50–100 words; benchmarks over meetings | **primary** |
+| S15 | Lavender Cold Email Benchmark (2026) · [link](https://www.lavender.ai/blog/the-cold-email-benchmark-report) | Persona lifts readable; content tables unreadable; reading-level claim secondary | **partial** |
+| S16 | Hunter, 34M cold emails, word count (2024) · [link](https://hunter.io/blog/cold-email-word-count) | 20–39 words best; word count a weak lever | **primary** |
+| S17 | Instantly Cold Email Benchmark 2026 · [link](https://instantly.ai/cold-email-benchmark-report-2026) | Reply-rate tiers; share of replies from follow-ups; sample undisclosed | **primary** |
+| S18 | Woodpecker follow-up statistics (2025) · [link](https://woodpecker.co/blog/follow-up-statistics/) | Replies with vs without follow-up; sample undisclosed | **primary** |
+| S19 | Belkins B2B follow-up statistics (2025 data) · [link](https://belkins.io/blog/sales-follow-up-statistics) | Step-by-step reply and meeting shares | **primary** |
+| S20 | Boomerang, 40M emails (2016) · [link](https://blog.boomerangapp.com/2016/02/7-tips-for-getting-more-responses-to-your-emails-with-data/) | Reading level, length, questions vs response (non-cold) | **primary** |
+| S21 | Sahni, Wheeler & Chintagunta 2018, *Marketing Science* · [Stanford](https://www.gsb.stanford.edu/faculty-research/publications/personalization-email-marketing-role-non-informative-advertising) | Name in subject line raised opens and leads (official abstract page) | **partial** |
+| S22 | White et al. 2008, personalisation reactance, *Marketing Letters* · [Illinois release](https://news.illinois.edu/personal-information-in-e-mail-marketing-can-backfire-study-indicates/) | Unjustified personal detail triggers reactance (university release) | **partial** |
+| S23 | Jakesch et al. 2019, AI-mediated communication, CHI · [author copy](https://s.tech.cornell.edu/assets/papers/aimc.pdf) | Suspected-AI text trusted less; folk tells of AI text | **primary** |
+| S24 | Kobak et al. 2024/25, LLM excess vocabulary · [arXiv](https://arxiv.org/html/2406.07016v5) | AI-tell word list with frequency ratios | **primary** |
+| S25 | Oppenheimer 2006, needless complexity · [EurekAlert listing](https://www.eurekalert.org/news-releases/808085) | Complex wording makes authors seem less intelligent (abstract via search) | **secondary** |
+| S26 | Huang et al. 2017, question-asking and liking, *JPSP* | Follow-up questions increase liking (abstract via search) | **secondary** |
+| S27 | Glikson et al. 2018 + Lai & Mayiwar 2023, smileys · [FORRT atlas](https://forrt.org/flora-replication-atlas/doi/10.1177/1948550617720269/) | Smileys lower competence, raise warmth. SOURCES.md says partial; mapped to secondary because only a third-party replication summary was read. | **secondary** |
+| S28 | Cacioppo & Petty 1979, message repetition, *JPSP* | Agreement rises then falls with repetition (abstract via search) | **secondary** |
+| S29 | US ITA, UAE Country Commercial Guide: business travel · [trade.gov](https://www.trade.gov/country-commercial-guides/united-arab-emirates-business-travel) | Greetings, titles, prompt replies, working week | **primary** |
+| S30 | WhatsApp Business Messaging Policy · [link](https://whatsappbusiness.com/hi/policy/) | Opt-in, opt-out, no spam, honest identity | **primary** |
+| S31 | MoHRE, Ramadan working hours (2026) · [MoHRE](https://www.mohre.gov.ae/en/media-center/news/12/2/2026/reduction-of-working-hours-for-private-sector-employees-by-two-hours-daily-during-the-holy-month-of) | Two hours less a day in Ramadan. SOURCES.md says partial; mapped to secondary because the text was seen only via the search index. | **secondary** |
+| S32 | UAE weekend change, Dec 2021 · [The National](https://www.thenationalnews.com/uae/government/2021/12/07/breaking-uae-makes-major-changes-to-working-week) | Mon–Fri noon federal week from 2022 (news via search) | **secondary** |
+| S33 | LinkedIn invitation notes · [LinkedIn help](https://www.linkedin.com/help/linkedin/answer/46662) + vendor help pages | "Add a note" read; character and monthly limits from vendors | **secondary** |
+| S34 | Paralax internal: `docs/SOP-V3-snapshot.txt`, `docs/PROJECT_CONTEXT.md`, `docs/specs/2026-11-08-week1-design.md` | SOP §8–11, guardrails, gates, UAE compliance pack | **primary** |
+| S35 | Goldstein, Cialdini & Griskevicius 2008, towel norms, *JCR* · [UMN copy](https://carlsonschool-d8.prd.umn.edu/sites/carlsonschool.umn.edu/files/2018-10/118359.pdf) | Same-room norm 49.3% vs standard card 37.2%; other norms did not differ (new v1.1) | **primary** |
+| S36 | Freedman & Fraser 1966, foot-in-the-door, *JPSP* · [MIT copy](https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Influence_Compliance/Freedman_Fraser_Foot-in-the-door.pdf) | 76% vs 16.7% agreed to the big sign; counts everyone asked first (pp. 200–201; new v1.1) | **primary** |
+| S37 | Strohmetz et al. 2002, sweets and tipping, *JASP* · [Cornell eCommons](https://ecommons.cornell.edu/entities/publication/49ee9efd-b182-49af-8346-a3c63391a552) | Mean tips by condition; unexpected second sweet highest (new v1.1) | **primary** |
+| S38 | CEB launch release for *The Challenger Sale* (14 Nov 2011) · [PR Newswire](https://prnewswire.com/news-releases/the-rise-of-the-challenger-sale-corporate-executive-board-research-confirms-the-demise-of-relationship-selling-133831648.html) | 6,000+ reps; Challenger defined by teach, tailor, take control; promotional (new v1.1) | **primary** |
+| S39 | Dixon & Adamson 2011, "Selling Is Not About Relationships", *HBR* · [HBR](https://hbr.org/2011/09/selling-is-not-about-relatio) | Body unreadable; figures only via a search-engine summary; none used (new v1.1) | **secondary** |
+| S40 | Huthwaite, "The science behind SPIN Selling" (2025) · [PDF](https://www.huthwaiteinternational.com/hubfs/Whitepapers%20-%202025/Whitepaper%20PDFs/The%20Science%20behind%20SPIN%20Selling.pdf) | Explicit vs implied needs in major sales; implication questions; closing hurts (new v1.1) | **primary** |
+| S41 | A Sales Growth Company (Keenan), Gap Selling pages · [method](https://salesgrowth.com/gap-selling-method/), [book](https://salesgrowth.com/gap-selling-book/) | Current state, future state, gap; diagnose before solution; resistance to change (new v1.1) | **primary** |
+| S42 | Dixon & McKenna 2022, "Stop Losing Sales to Customer Indecision", *HBR* · [HBR](https://hbr.org/2022/06/stop-losing-sales-to-customer-indecision) | 2.5M+ conversations; 40–60% lost to no decision (opening only; new v1.1) | **partial** |
+| S43 | Voss 2022, "Negotiator Concepts That Have Evolved…", Black Swan · [link](https://www.blackswanltd.com/newsletter/expert-negotiator-concepts-that-have-evolved-since-never-split-the-difference-was-published) | Labels can replace questions; accusation-audit phrasing (new v1.1) | **primary** |
+
+## Market Mapper (agent 1) · `src/paralax/agents/market_mapper/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3, `docs/SOP-V3-snapshot.txt` | Agent 1 job, acceptance rules, KPI, standards, worked example | **primary** |
+| S2 | `docs/PROJECT_CONTEXT.md` | Decisions #9, #12–14; guardrail 8; §3a, §4, §9, §10 | **primary** |
+| S3 | Week-1 design spec + `brief_validation.py`, `normalize.py` | WhatsApp first-touch rule; agent contract; brief checks | **primary** |
+| S4 | Google, Text Search (New) · [docs](https://developers.google.com/maps/documentation/places/web-service/text-search) | 60-result cap; paging; bias vs restriction; field mask | **primary** |
+| S5 | Google, Nearby Search (New) · [docs](https://developers.google.com/maps/documentation/places/web-service/nearby-search) | 20 results, no paging, circle only | **primary** |
+| S6 | Google, Place Data Fields (New) · [docs](https://developers.google.com/maps/documentation/places/web-service/data-fields) | Which fields trigger which SKU | **primary** |
+| S7 | Google Maps Platform pricing · [docs](https://developers.google.com/maps/billing-and-pricing/pricing) | Free caps and price per 1,000 per SKU | **primary** |
+| S8 | Google, Places API policies · [docs](https://developers.google.com/maps/documentation/places/web-service/policies) | Caching limits; Place IDs storable; no scraping (service terms truncated) | **primary** |
+| S9 | Google, Place IDs · [docs](https://developers.google.com/maps/documentation/places/web-service/place-id) | IDs change; refresh after 12 months | **primary** |
+| S10 | Google, Place Types (New) · [docs](https://developers.google.com/maps/documentation/places/web-service/place-types) | Table A types; no `used_car_dealer` | **primary** |
+| S11 | Google, Place Details (New) · [docs](https://developers.google.com/maps/documentation/places/web-service/place-details) | Up to five reviews; language fallback | **primary** |
+| S12 | Google, Places usage and billing · [docs](https://developers.google.com/maps/documentation/places/web-service/usage-and-billing) | Billed at the highest SKU the field mask triggers | **primary** |
+| S13 | Brittain & Böhning 2009, capture–recapture · [PDF](http://www.personal.soton.ac.uk/dab1f10/Brittain_Boehning.pdf) | Lincoln–Petersen, Chapman, Chao; dependence bias | **primary** |
+| S14 | Ardilly & Koumarianos 2025, Insee · [Insee](https://www.insee.fr/fr/statistiques/8328888) | Capture–recapture assumptions (landing page and summary) | **partial** |
+| S15 | Sun et al. (arXiv 2008.00127) and *AJE* 2024 | Positive dependence underestimates N (abstracts via search) | **secondary** |
+| S16 | Brown, Cai & DasGupta 2001, binomial intervals, *Stat. Science* | Use Wilson or Jeffreys, not Wald (abstract and record) | **partial** |
+| S17 | Stripe, "TAM, SAM, and SOM" · [Stripe](https://stripe.com/resources/more/tam-sam-and-som) | Bottom-up vs top-down sizing (industry source) | **primary** |
+| S18 | Levitt 1960, "Marketing Myopia", *HBR* | Define the business by the customer need (summaries) | **secondary** |
+| S19 | Bonoma & Shapiro 1983/84, nested segmentation · [MSI](https://www.msi.org/working-papers/industrial-market-segmentation-a-nested-approach/) | Outer-to-inner segmentation layers (listing and summaries) | **secondary** |
+| S20 | Elmagarmid et al. 2007, duplicate detection · [author draft](http://www.cs.purdue.edu/homes/ake/pub/survey2.pdf) | Standardise first; Jaro–Winkler; tf-idf; blocking | **primary** |
+| S21 | UK MoJ Splink docs · [Fellegi–Sunter](https://moj-analytical-services.github.io/splink/topic_guides/theory/fellegi_sunter.html), [blocking](https://moj-analytical-services.github.io/splink/topic_guides/blocking/blocking_rules.html) | m/u probabilities; match weights; strict blocking rules | **primary** |
+| S22 | UAE MOFA, "The Emirates" · [MOFA](https://www.mofa.gov.ae/en/The-UAE/The-Emirates) | The seven emirates | **primary** |
+| S23 | u.ae, National Economic Register · [u.ae](https://u.ae/en/information-and-services/business/important-digital-services/national-economic-register) | Federal licence lookup exists (access and coverage unverified) | **primary** |
+| S24 | Khaleej Times 2024, trade-name rules · [link](https://khaleejtimes.com/life-and-living/uae-how-to-register-trade-name-for-businesses-fees-guidelines-explained) | Arabic/English trade names; transliteration. SOURCES.md says press source read; mapped to secondary because the regulators' own rules were not read. | **secondary** |
+| S25 | Free zones and entity suffixes (Wikipedia, Gulf News, consultants) | 40+ free zones; FZE/FZCO/FZ-LLC suffixes | **secondary** |
+| S26 | Restatement of S8 + S1 §3 + S2 guardrail 8 | Read-only, human-paced research; no Maps scraping | **primary** |
+
+## Qualifier (agent 2) · `src/paralax/agents/qualifier/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3 §2 Qualifier | Three scores, priority rules, standards, KPI, dealer example | **primary** |
+| S2 | `docs/PROJECT_CONTEXT.md` | Defaults, guardrails 4/5/8, decision proposals, training method | **primary** |
+| S3 | Week-1 spec Gate 3 + `evidence.py`, `market.py` | Evidence fields; scores and priority storage | **primary** |
+| S4 | HubSpot, ICP vs buyer persona · [HubSpot](https://blog.hubspot.com/customers/ideal-customer-profiles-and-buyer-personas-are-they-different) | ICP is company-level; persona is individual (industry source) | **primary** |
+| S5 | Bonoma & Shapiro 1983/84 · [MSI](https://www.msi.org/working-papers/industrial-market-segmentation-a-nested-approach/) | Nested segmentation layers (summaries) | **secondary** |
+| S6 | Wu, Andreev & Benyoucef 2024, lead scoring review | 44 studies; predictive vs rule-based (abstract) | **partial** |
+| S7 | D'Haen & Van den Poel 2013, *IMM* | Iterative prospect prediction (abstract) | **partial** |
+| S8 | Dawes 1979, improper linear models · [CMU PDF](https://www.cmu.edu/dietrich/sds/docs/dawes/the-robust-beauty-of-improper-linear-models-in-decision-making.pdf) | Unit weights beat intuition (abstract and summaries; PDF located, not read) | **partial** |
+| S9 | Grove et al. 2000, clinical vs mechanical prediction | Mechanical about 10% more accurate (abstract) | **partial** |
+| S10 | Acemoglu et al. 2022, AI and online vacancies, *JOLE* | Postings reveal current spending priorities (abstract and excerpts) | **partial** |
+| S11 | LinkedIn Help, free job post · [link](https://www.linkedin.com/help/linkedin/answer/a517777) | 14 days active; closes after 30 days | **primary** |
+| S12 | Google Place Details + Places policies · [details](https://developers.google.com/maps/documentation/places/web-service/place-details), [policies](https://developers.google.com/maps/documentation/places/web-service/policies) | Five reviews; no scraping or storing reviews | **primary** |
+| S13 | G2 Glossary, "Intent data" · [G2](https://www.g2.com/glossary/intent-data-definition) | Vendor definition of intent data (via search summary) | **secondary** |
+| S14 | MEDDICC, "Who created MEDDIC?" · [link](https://meddicc.com/resources/who-created-meddic) | Origin (PTC, 1996) and letters | **primary** |
+| S15 | BANT / CHAMP vendor and training blogs | Letter definitions only | **secondary** |
+| S16 | Brown, Cai & DasGupta 2001 | Wilson or Jeffreys for small n (abstract and record) | **partial** |
+| S17 | Newcombe 1998, difference of proportions | Hybrid-score interval. SOURCES.md says primary, partial; mapped to secondary because it was known via the R `Epi::ci.pd` documentation, not the paper. | **secondary** |
+| S18 | Katz et al. 1978, risk-ratio interval | Standard log-method formula (cited, not read) | **not verified** |
+| S19 | Fleiss, Levin & Paik 2003, two-proportion sample size | Standard formula; values computed in-house (cited, not read) | **not verified** |
+
+## Proxy Researcher (agent 4) · `src/paralax/agents/proxy_researcher/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3 §4, §5, §9, worked example | Job, acceptance rule, four steps, standards, DubiCars figures | **primary** |
+| S2 | `docs/PROJECT_CONTEXT.md` | DubiCars results; decisions; guardrails; lessons | **primary** |
+| S3 | Week-1 design spec §2, §4, §6 | UTC storage; evidence gate; day-2 and day-6 methods | **primary** |
+| S4 | DubiCars analyser code (`analysis.py`, read-only) | Working clock; message kinds; human-vs-bot order | **primary** |
+| S5 | Oldroyd et al. 2011, *HBR* · [HBR](https://hbr.org/2011/03/the-short-life-of-online-sales-leads) | 2,241 firms audited; within-hour odds (secondary-verified; paywalled) | **secondary** |
+| S6 | InsideSales/MIT Lead Response study 2007 · [PDF](https://www.mortech.com/hs-fs/hub/25649/file-13535879-pdf/docs/mit_study.pdf) | 100× / 21× odds at 30 vs 5 minutes (vendor-run summary) | **primary** |
+| S7 | Drift lead-response test 2017 · [Medium](https://medium.com/marketing-102/we-tested-the-response-times-of-433-sales-teams-here-are-the-results-ef2fd005072e) | ~7% replied in 5 minutes (403 on fetch; search summaries) | **secondary** |
+| S8 | ESOMAR, *Mystery Shopping Studies* · [ESOMAR](https://ana.esomar.org/documents/mystery-shopping-studies) | Definition; limits on competitors' time; "project" vs "research" | **primary** |
+| S9 | MRS, *Guidelines for Mystery Shopping Research* · [PDF](https://www.mrs.org.uk/pdf/2013-01-14%20Mystery%20Shopping%20Research%20Guidelines.pdf) | Scenario design; timing; rule B44; competitor guidance | **primary** |
+| S10 | MSPA Americas Code of Ethics · [link](https://www.mspa-americas.org/code-of-ethics/) | Detailed code behind a member login | **not verified** |
+| S11 | Wilson 1998, *Managing Service Quality* · [Strathprints](https://strathprints.strath.ac.uk/45596/) | Mystery shopping as participant observation (abstract) | **partial** |
+| S12 | Finn & Kayandé 1999, *J. Retailing* | Outlet scores need several visits. SOURCES.md says abstract-verified; mapped to secondary because the abstract was seen via the search index. | **secondary** |
+| S13 | Blessing & Natter 2019, *J. Retailing* · [RePEc](https://ideas.repec.org/a/eee/jouret/v95y2019i3p47-62.html) | Shopper ratings weakly predict satisfaction and sales (abstract) | **partial** |
+| S14 | Duurland 2017, Twente thesis · [record](https://essay.utwente.nl/71703) | "Nine visits" (search summary only) | **secondary** |
+| S15 | Proserpio & Zervas 2017, *Marketing Science* · [BU](https://open.bu.edu/handle/2144/40312) | +0.12 stars, +12% reviews after responding (abstract) | **partial** |
+| S16 | Chevalier, Dover & Mayzlin 2018 · [NBER](https://www.nber.org/papers/w23299) | Responses stimulate negative reviewing (abstract) | **partial** |
+| S17 | Wang & Chaudhry 2018, *JMR* · [record](https://econbiz.de/Record/when-and-how-managers-responses-to-online-reviews-affect-subsequent-reviews-wang-yang/10011844978) | Responses to negative vs positive reviews (abstract) | **partial** |
+| S18 | Luca & Zervas 2016, *Mgmt Science* · [DASH](https://dash.harvard.edu/handle/1/22836596) | ~16% of Yelp reviews filtered (abstract) | **partial** |
+| S19 | FTC rule on reviews, 16 CFR 465 · [Federal Register mirror](https://open-gov.usebase.io/federal-register/2024-18519) | Categories of review abuse (summary and law-firm briefs) | **secondary** |
+| S20 | BrightLocal, Local Consumer Review Survey 2026 · [BrightLocal](https://www.brightlocal.com/research/local-consumer-review-survey/) | Recency and reply-preference figures (read in a PinMeTo summary) | **secondary** |
+| S21 | Pontiki et al. 2014, SemEval aspect sentiment · [ACL](https://aclanthology.org/S14-2004/) | Aspect categories and polarity labels (abstract) | **partial** |
+| S22 | Tirunillai & Tellis 2014, *JMR* | Latent quality dimensions shift over time (abstract) | **partial** |
+| S23 | Apify Google Maps Reviews Scraper README · [Apify](https://apify.com/compass/google-maps-reviews-scraper) | Review field names; date filter needs "Newest" | **primary** |
+| S24 | Outscraper SDK examples · [PyPI](https://pypi.org/project/outscraper/) | Review field names (example payloads) | **secondary** |
+| S25 | WhatsApp Help, click to chat · [FAQ](https://faq.whatsapp.com/5913398998672934) | wa.me link format; `?text=` pre-fills only | **primary** |
+| S26 | WhatsApp Business greeting/away messages (third-party guides) · [Rasayel](https://learn.rasayel.io/en/books/whatsapp/whatsapp-business-app/greeting-and-away-messages) | Greeting, away and quick-reply behaviour | **secondary** |
+| S27 | Palin et al. 2019, mobile typing, MobileHCI · [Aalto](https://userinterfaces.aalto.fi/typing37k) | 36.2 wpm mean (abstract) | **partial** |
+| S28 | Luo et al. 2019, chatbot disclosure, *Marketing Science* | Disclosure cut purchases sharply (abstract) | **partial** |
+| S29 | EU AI Act Art. 50 | Duty to tell people they talk to AI (law-firm and vendor summaries) | **secondary** |
+| S30 | u.ae, public-sector working hours · [u.ae](https://u.ae/en/information-and-services/jobs/Sector-of-employment/working-in-uae-government-sector/working-hours-in-the-public-sector) | Federal and emirate government hours; nothing on private sector | **primary** |
+| S31 | Private-sector working week (Ius Laboris; Mercer via The National) · [Ius Laboris](https://iuslaboris.com/insights/a-new-working-week-in-the-uae-from-1-january-2022/) | Private sector not mandated; most moved to Mon–Fri | **secondary** |
+| S32 | Friday prayer time (Gulf Today 2026; The National 2021) · [Gulf Today](https://www.gulftoday.ae/news/2026/01/01/worshippers-urged-to-adhere-to-the-new-friday-prayers-time) | 12:45 from 2 Jan 2026 | **secondary** |
+| S33 | MoHRE, private-sector hours and Ramadan · [MoHRE](https://mohre.gov.ae/en/media-center/news/4/3/2024/mohre-reduction-of-2-working-hours-during-ramadan-for-private-sector-employees) | 8 h/day, 48 h/week; −2 h in Ramadan (via search, not fetched) | **secondary** |
+| S34 | Federal Decree-Law 34/2021 Art. 44 (summaries) | Recording without consent is a privacy offence; needs legal review | **secondary** |
+| S35 | Hershbein & Kahn 2018, *AER* | Vacancy postings as a firm-level signal (abstract) | **partial** |
+
+## Report Builder (agent 5) · `src/paralax/agents/report_builder/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3 §5, §9, §11, worked example | Job, acceptance rule, standards, Falcons GT example, jab 2 | **primary** |
+| S2 | `docs/PROJECT_CONTEXT.md` | Example message; guardrail 4; time zones; never delete history | **primary** |
+| S3 | Week-1 design spec §2, §4 | Gate 3 numbers; Gate 6 no other company named; UTC | **primary** |
+| S4 | Proxy Researcher playbook v1.0 | Finding schema; measured vs estimate; censoring; working clock | **primary** |
+| S5 | Goldstein & Spiegelhalter 1996, league tables, *JRSS A* · [RePEc](https://ideas.repec.org/a/bla/jorssa/v159y1996i3p385-409.html) | Ranks carry wide uncertainty (abstract) | **partial** |
+| S6 | Spiegelhalter 2005, funnel plots, *Stat. Med.* · [FunnelPlotR README](https://cran.uni-muenster.de/web/packages/FunnelPlotR/readme/README.html) | Plot estimate vs precision. SOURCES.md says abstract-verified; mapped to secondary because the abstract was read as quoted in third-party package docs. | **secondary** |
+| S7 | Kluger & DeNisi 1996, feedback interventions · [SWOV](https://swov.nl/nl/publicatie/effects-feedback-interventions-performance-historical-review-meta-analysis-and) | d = 0.41; over a third of interventions hurt (catalogue abstract + summary) | **secondary** |
+| S8 | Schultz et al. 2007, social norms (Cialdini co-author) · [2018 reprise](https://www.scranton.edu/faculty/nolan/pdfs/social-norms-reprise_perspectives_schultz-et-al2018.pdf) | Boomerang for low users; approval cue removes it (abstract) | **partial** |
+| S9 | Allcott 2011, Opower norms · [MIT CEEPR](https://ceepr.mit.edu/workingpaper/social-norms-and-energy-conservation) | −2.0% average; bigger for heavy users (abstract) | **partial** |
+| S10 | Bradley et al. 2009, positive deviance · [PDF](https://implementationscience.biomedcentral.com/track/pdf/10.1186/1748-5908-4-25) | Four-step positive-deviance method (abstract) | **partial** |
+| S11 | Gigerenzer & Edwards 2003, *BMJ* · [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC200816) | Natural frequencies beat probabilities. SOURCES.md says abstract-verified; mapped to secondary because the key example was confirmed via a summary. | **secondary** |
+| S12 | Mastrandrea et al. 2010, IPCC uncertainty note · [PDF](https://www.ipcc.ch/site/assets/uploads/2017/08/AR5_Uncertainty_Guidance_Note.pdf) | Calibrated likelihood language; ranges over words (table image unread) | **primary** |
+| S13 | Cleveland & McGill 1984, graphical perception, *JASA* | Ranking of perceptual tasks. SOURCES.md says abstract-verified; mapped to secondary because only course summaries were read. | **secondary** |
+| S14 | UK Analysis Function, charts guidance · [link](https://analysisfunction.civilservice.gov.uk/policy-store/data-visualisation-charts/) | Message titles; sorted bars; direct labels; sources under charts | **primary** |
+| S15 | Oldroyd et al. 2011 (= Proxy S5) | Within-hour qualification odds (secondary-verified) | **secondary** |
+| S16 | InsideSales/MIT 2007 (= Proxy S6) | 100× / 21× odds (summary PDF) | **primary** |
+| S17 | Proserpio & Zervas 2017; Chevalier et al. 2018 (= Proxy S15, S16) | Mixed evidence on responding to reviews (abstracts) | **partial** |
+| S18 | ESOMAR 2005; MRS 2011 (= Proxy S8, S9) | No disadvantaging individuals; not "research" when used to approach | **primary** |
+
+## Channel Operator (agent 10) · `src/paralax/agents/channel_operator/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Google, Email sender guidelines · [link](https://support.google.com/a/answer/81126) | SPF/DKIM/DMARC; spam-rate limits; one-click unsubscribe; 4.7.28 | **primary** |
+| S2 | Google, sender guidelines FAQ · [link](https://support.google.com/a/answer/14229414) | Bulk status is permanent; mitigation rules; Nov 2025 enforcement | **primary** |
+| S3 | Google, Postmaster Tools · [link](https://support.google.com/a/answer/9981691) | Data missing at low volume; no minimum published | **primary** |
+| S4 | Google Workspace sending limits · [link](https://knowledge.workspace.google.com/admin/gmail/gmail-sending-limits-in-google-workspace) | 2,000/day; trial 500; external recipient caps | **primary** |
+| S5 | Yahoo Sender Best Practices · [link](https://senders.yahooinc.com/best-practices/) | Auth, complaint rate, unsubscribe within 2 days | **primary** |
+| S6 | Yahoo Complaint Feedback Loop · [link](https://senders.yahooinc.com/complaint-feedback-loop/) | ARF reports; suppress complainers | **primary** |
+| S7 | Microsoft, Outlook high-volume sender requirements (2025) · [link](https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem-outlook%E2%80%99s-new-requirements-for-high%E2%80%90volume-senders/4399730) | >5,000/day rules; 550 5.7.515. The post is internally inconsistent, so it stays partial. | **partial** |
+| S8 | Microsoft Learn, Exchange Online limits · [link](https://learn.microsoft.com/en-us/office365/servicedescriptions/exchange-online-service-description/exchange-online-limits) | 10,000 recipients/day; 30 msg/min; onmicrosoft.com cap | **primary** |
+| S9 | RFC 8058, one-click unsubscribe · [RFC](https://www.rfc-editor.org/rfc/rfc8058) | List-Unsubscribe-Post; DKIM coverage | **primary** |
+| S10 | RFC 2369, list headers · [RFC](https://www.rfc-editor.org/rfc/rfc2369) | List-Unsubscribe syntax | **primary** |
+| S11 | M3AAWG Sender BCP v3 (2015) · [PDF](https://www.m3aawg.org/sites/default/files/document/M3AAWG_Senders_BCP_Ver3-2015-02.pdf) | Unsubscribe, volume consistency, bounce handling | **primary** |
+| S12 | Spamhaus DBL FAQ · [link](https://www.spamhaus.org/faqs/domain-blocklist/) | New domains start with poor reputation; snowshoe; lookups | **primary** |
+| S13 | WIPO UDRP guide · [link](https://www.wipo.int/amc/en/domains/guide/) | Confusing-similarity and bad-faith tests | **primary** |
+| S14 | GlockApps Inbox Email Tester · [link](https://glockapps.com/inbox-email-tester/) | Seed-list placement method (providers not named) | **partial** |
+| S15 | Instantly pricing · [link](https://instantly.ai/pricing) | Plan and account prices (conflicting figures on page) | **partial** |
+| S16 | Instantly Help, pre-warmed accounts · [link](https://help.instantly.ai/en/articles/9969215-pre-warmed-accounts) | 5→20–25/day; batches of 5; Instantly keeps the domains | **primary** |
+| S17 | Smartlead pricing · [link](https://www.smartlead.ai/pricing) | Plan and mailbox prices (conflicting summary block) | **partial** |
+| S18 | Mailforge pricing · [link](https://www.mailforge.ai/pricing) | $3/slot; 30/day advice; 2–3 per domain | **primary** |
+| S19 | Infraforge pricing · [link](https://www.infraforge.ai/pricing) | $4/slot; dedicated IP; pre-warmed price missing | **partial** |
+| S20 | Salesforge Help, Primeforge pre-warmed · [link](https://help.salesforge.ai/en/articles/10333621-pre-warmed-mailboxes-on-primeforge) | $9/mo; minimums; two-week warm-up for additions | **primary** |
+| S21 | Maildoso pricing · [link](https://maildoso.ai/pricing) | Plans; 15 cold emails/mailbox/day (price inconsistencies) | **partial** |
+| S22 | Zapmail pricing · [link](https://zapmail.ai/pricing) | Mailbox plans; pre-warmed from $6 (tiers not shown) | **partial** |
+| S23 | Google Workspace pricing · [link](https://workspace.google.com/pricing) | INR prices only; UAE/USD not verified | **partial** |
+| S24 | Microsoft 365 pricing updates 2026 · [link](https://www.microsoft.com/en-us/licensing/news/2026-m365-packaging-pricing-updates) | Business Basic/Standard prices from 1 Jul 2026 (primary). Exchange Online Plan 1 price is secondary, so the weaker status is taken. | **partial** |
+| S25 | WhatsApp Business Messaging Policy · [link](https://whatsappbusiness.com/hi/policy/) | Opt-in; opt-out; limits for blocks and reports; 24 h window | **primary** |
+| S26 | WhatsApp Business App Terms · [link](https://www.whatsapp.com/legal/WhatsApp-Terms-for-WhatsApp-Business-App) | No unauthorised automation; termination rules | **primary** |
+| S27 | Meta, WhatsApp messaging limits · [link](https://developers.facebook.com/docs/whatsapp/messaging-limits) | Portfolio-level tiers 250 → unlimited | **primary** |
+| S28 | Meta, message quality · [link](https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages) | 7-day recency-weighted quality signals | **primary** |
+| S29 | WhatsApp Help, restricted accounts · [link](https://faq.whatsapp.com/717472490411581/?cms_platform=web) | What a restriction blocks | **primary** |
+| S30 | WhatsApp Help, automated or bulk messaging · [link](https://faq.whatsapp.com/5957850900902049) | Bulk messaging violates terms; classifiers; legal action | **primary** |
+| S31 | WhatsApp Help, account bans · [link](https://faq.whatsapp.com/465883178708358) | One appeal per number | **primary** |
+| S32 | Press: WhatsApp cap on unanswered messages (Oct 2025) · [TechCrunch](https://techcrunch.com/2025/10/17/whatsapp-will-curb-the-number-of-messages-people-and-businesses-can-send-without-a-response) | Monthly cap test; no number (search results only) | **secondary** |
+| S33 | Unipile WhatsApp auth docs · [link](https://developer.unipile.com/docs/whatsapp) | QR or pairing-code connection | **primary** |
+| S34 | Unipile provider limits · [link](https://developer.unipile.com/docs/provider-limits-and-restrictions) | Vendor advice on WhatsApp, LinkedIn and email limits | **primary** |
+| S35 | Unipile LinkedIn auth docs · [link](https://developer.unipile.com/docs/linkedin) | Credentials or cookie; checkpoints solved by the user | **primary** |
+| S36 | Unipile invite users docs · [link](https://developer.unipile.com/docs/invite-users) | Invite endpoint and fields | **primary** |
+| S37 | LinkedIn User Agreement · [link](https://www.linkedin.com/legal/user-agreement) | No bots or automation; one real account | **primary** |
+| S38 | LinkedIn Help, automated activity · [link](https://www.linkedin.com/help/linkedin/answer/a1340567) | Automation tools not allowed; restrictions | **primary** |
+| S39 | LinkedIn Help, invitation limit reached · [link](https://www.linkedin.com/help/linkedin/answer/a550555) | No number published; ~1-week restriction; 5 notes/month | **primary** |
+| S40 | LinkedIn Help, invitation restriction types · [link](https://www.linkedin.com/help/linkedin/answer/a551012) | Three triggers; withdrawal cooldown | **primary** |
+| S41 | LinkedIn Help, personalise invitations · [link](https://www.linkedin.com/help/linkedin/answer/a563153) | 200 characters; 3 notes/month (conflicts with S39) | **primary** |
+| S42 | Sales Navigator InMail credits · [link](https://www.linkedin.com/help/sales-navigator/answer/a543695) | 50/month; 150 max; credit-back rules | **primary** |
+| S43 | Overloop blog, LinkedIn limits 2026 · [link](https://overloop.com/blog/linkedin-limits) | Community-reported ceilings (third-party) | **secondary** |
+| S44 | TDRA spam policy via Al Tamimi (2010) · [Legal500](https://www.legal500.com/intelligence/united-arab-emirates/media-telecoms-it-entertainment/new-electronic-marketing-consent-regime-for-the-uae) | UAE link; consent; opt-in default (law-firm commentary) | **secondary** |
+| S45 | TDRA instruments in search summaries · [DataGuidance](https://www.DataGuidance.com/opinion/uae-overview-direct-marketing-requirements) | Names and dates of TDRA policies (search results only) | **secondary** |
+| S46 | UAE VoIP restriction · [Khaleej Times 2017](https://www.khaleejtimes.com/uae/whatsapp-voice-video-calls-in-uae-tra-issues-statement) | 2017 statement read; the 2026 position comes only from secondary sources, so the weaker status is taken | **secondary** |
+| S47 | Paralax internal: SOP agent 10, PROJECT_CONTEXT, week-1 spec | Channel playbooks, guardrails, gates, UAE pack | **primary** |
+| S48 | Copywriter knowledge base v1.0 (internal) | CW rules the operators enforce at send time | **primary** |
+
+---
+
+## How this file is maintained
+
+- **Every new knowledge base, and every change to any `playbook/SOURCES.md`, must update this file in the same change.** That means a source added, removed or re-statused, or a new agent. Update the agent's table, the totals, and the "Last updated" date at the top.
+- Map each agent's own status wording with the four-level scale above. When unsure, take the weaker status, and say so in the row when it differs from the agent's label.
+- Never renumber an agent's sources. New sources take the next free number in that agent's file.
+- Keep quotes from any source under about 15 words; paraphrase everything else.
+- The key-book table above must change whenever a book's own text is read, or when a new author publication is added.
+
+Last updated: **9 Nov 2026**.

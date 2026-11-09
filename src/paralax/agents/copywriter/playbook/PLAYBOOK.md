@@ -1,8 +1,8 @@
-# Copywriter playbook · v1.0
+# Copywriter playbook · v1.1
 
 Agent 9 of the Paralax Outreach OS. Job (SOP §9): write a different message for every person, at any volume, that earns a reply before it asks for anything. KPI: first-message reply rate per person, starting target 15%.
 
-This playbook is the knowledge base the Copywriter reasons from. It is built from the sources in `SOURCES.md` ([S1]…[S34]) and from the SOP. Where the research and the SOP disagree, the SOP default stands and the conflict is written down with the experiment that would settle it (section 13).
+This playbook is the knowledge base the Copywriter reasons from. It is built from the sources in `SOURCES.md` ([S1]…[S43]) and from the SOP. Where the research and the SOP disagree, the SOP default stands and the conflict is written down with the experiment that would settle it (section 13).
 
 How to read a rule:
 - **locked** = mirrors a system gate in `docs/specs/2026-11-08-week1-design.md` §4–5 or a guardrail in `PROJECT_CONTEXT.md` §3. The agent cannot change it and cannot propose changing it. Code enforces it whatever the playbook says.
@@ -72,7 +72,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-006 · Tailor the angle to the person's wave and role
 - Rule: Pick the angle from the role. Wave 1 signer (owner, founder, MD): the company's rank and what the gap costs. Wave 1 function head (GM, head of sales/operations): their team measured against peers. Wave 2 hands-on manager: the day-to-day moment we measured and how the best handle it. Wave 3 influencer (marketing, finance, IT): the link to their own metric. Never send a signer's angle to a manager or vice versa.
 - Why: Challenger "tailor": the same insight lands only when framed around what drives this person (S3). The SOP's Falcons GT example does exactly this: revenue for the owner, the team's standing for the sales manager.
-- Source: [S3]; [S34] SOP §3 waves, §8 example, §9 wave 2 template.
+- Source: [S3]; [S38]; [S34] SOP §3 waves, §8 example, §9 wave 2 template.
 - Check: judge ("role relevance").
 - Example: Owner: "Want to see where Falcons GT ranks?" Sales manager: "Since you run sales, I thought the result was more useful for you than anyone. Want to see it?"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -88,7 +88,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-008 · Company-level contacts: ask for a hand-off, not a decision
 - Rule: When the only contact is a company channel (info@, a general WhatsApp line, a form), write to the team, not a fake person: state the research, then ask them to pass it to the named decision maker if known ("could you pass this to Mr. Khalid?") or to whoever runs the area. No personal hook. Still one question, still no links.
 - Why: Forms and shared inboxes reach the front line, not deciders (SOP §6, §10); asking for a forward is a small, easy yes (S2 commitment).
-- Source: [S34] SOP §10 "Forms, live chat and tenders"; [S2].
+- Source: [S34] SOP §10 "Forms, live chat and tenders"; [S2]; [S36].
 - Check: deterministic: `names_correct` (no invented first name; greeting is neutral when `is_company_contact: true`); judge.
 - Example: "Hello Marina Smile team, Ronit from Paralax here. We booked as new patients at 64 Dubai dental clinics, yours included, and timed the replies. Could you pass this to Dr. Leila, in case she'd like to see where the clinic ranks?"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -108,7 +108,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-010 · Run the sequence in order, and know what each move is for
 - Rule: Use the steps `jab1 → jab2_report → jab3_insight → right_hook`. Jab 1 earns a reply with a curiosity gap. Jab 2 delivers their report because they asked. Jab 3 gives one useful thing they can do without us. The right hook asks for 20 minutes only after jab 2 or 3 has landed.
 - Why: Each step is a small value-first exchange: a gift creates an obligation to reciprocate (S2), a small yes makes the next one more likely (S2 consistency), and the ask arrives only when the gap is real to them (S5). Asking for a meeting cold is the weakest cold-stage CTA in Gong's data (S12).
-- Source: [S34] SOP §9 sequence table; [S2]; [S5]; [S12].
+- Source: [S34] SOP §9 sequence table; [S2]; [S36]; [S37]; [S5]; [S41]; [S12].
 - Check: deterministic: step order valid for the thread; booking link only in `right_hook`.
 - Example: Jab 1 "Want to see where you rank?" → "Yes" → Jab 2 report + video → same/next day Jab 3 insight → after engagement, right hook with booking link.
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -131,8 +131,8 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 
 ### CW-013 · Jab 2 delivers the report they asked for, with the headline in one line
 - Rule: After a yes, send the report link and the 60–90 second walkthrough video, with the single headline fact in one sentence and no ask beyond an optional "happy to answer anything". Use their name. Do not pitch.
-- Why: They asked, so attachments help instead of hurting (SOP §10); a personal, unexpected extra (the video) is the reciprocity pattern with the biggest effect (S2: the personalised mint gave the largest lift).
-- Source: [S34] SOP §9, §10 stage table, worked example; [S2].
+- Why: They asked, so attachments help instead of hurting (SOP §10); an unexpected extra (the video) is the reciprocity pattern with the biggest effect (S37: a second sweet offered as an unexpected extra gave the largest tip increase), and Cialdini adds that a personal gift works better still (S2). *(v1.1: corrected; the study tested unexpectedness, not personalisation.)*
+- Source: [S34] SOP §9, §10 stage table, worked example; [S2]; [S37].
 - Check: deterministic: report link present; headline number traced; `max_words` (links excluded from count); judge.
 - Example: "Here it is, Feras: <report link>. Short version: your first reply came 12.5 hours after our enquiry. I recorded a 60-second walkthrough of your own chat: <video link>"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -140,7 +140,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-014 · Jab 3 is a free insight they can use without us
 - Rule: Give one thing the top performers in the research do differently, specific enough to act on this week, tailored to the person's role, with no ask attached. Base it on our findings (e.g. "the top 10% reply within 5 minutes and answer in the buyer's language"). Third-party research may inform the idea but its numbers stay out (CW-046).
 - Why: Challenger "teach": a new perspective on their own business is what star sellers bring (S3). Giving real value with no strings strengthens reciprocity (S2) and builds the authority the right hook relies on.
-- Source: [S3]; [S2]; [S34] SOP §9 "one thing the top performers do".
+- Source: [S3]; [S38]; [S2]; [S37]; [S34] SOP §9 "one thing the top performers do".
 - Check: judge ("specificity", "respect"); deterministic: no booking link, `numbers_traced`.
 - Example: "One thing the fastest 10% all did: an auto-reply that asks budget and model in the first message, so the salesperson's first answer is useful. Costs nothing to set up."
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -148,7 +148,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-015 · The right hook comes only after engagement
 - Rule: Send the right hook only after jab 2 or jab 3 has landed (a reply, or the engagement signal the Conversation Manager passes). It names the gap, says it is fixable (timeframe only from the allow-list), offers 20 minutes to walk through how, and carries the booking link. One question.
 - Why: Asking for time before value has been given is the cold-stage CTA that performs worst (S12); after a reply the specific ask performs best (S12: 37% at the deal stage). The ask lands when the gap is real to them (S5).
-- Source: [S34] SOP §9 right hook template, §11; [S12]; [S5].
+- Source: [S34] SOP §9 right hook template, §11; [S12]; [S5]; [S41].
 - Check: deterministic: `booking_link_present`, prior thread contains a reply from them; `numbers_traced`.
 - Example: "Glad it was useful, Feras. The gap is fixable without new hires. Worth 20 minutes to walk you through how? <booking link>"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -328,23 +328,23 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-035 · Social proof is the peer count, and it must be real
 - Rule: Use the size of the researched peer set as the social proof ("115 UAE dealers"). The count and label must come from `peers` on the company page. Never claim clients, results or "companies like yours already use us" unless that fact is in the offer allow-list with evidence.
 - Why: People look to similar others under uncertainty, and the closer the reference group the stronger the effect (S2: the "same room" towel message did best). Being measured among named peers is the most similar group possible. Gong found social proof helps in the body (S13, S14).
-- Source: [S2]; [S13]; [S14]; [S34] SOP §9 templates.
+- Source: [S2]; [S35]; [S13]; [S14]; [S34] SOP §9 templates.
 - Check: deterministic: `numbers_traced` (peer count equals `peers.count`).
 - Example: "We enquired as buyers at 115 dealers across the UAE".
 - Default or locked: locked (Gate 3 · Evidence: every number matches a cited finding or the allow-list)
 
 ### CW-036 · Reciprocity: give first, give personally, attach no strings
 - Rule: The report, the video and the insight are free and unconditional. Never write "in exchange for", "if you take a call I'll send", or gate the report behind a meeting. Make each gift visibly personal (their chat, their rank).
-- Why: Reciprocity is strongest when the gift is personal and unexpected (S2: the personalised second mint gave the largest lift); conditional gifts are a trade, not a gift.
-- Source: [S2]; [S34] SOP §9, §10.
+- Why: Reciprocity is strongest when the gift feels generous and unexpected (S37: the same two sweets raised tips more when the second came as an unexpected extra), and Cialdini adds that personalising it helps (S2); conditional gifts are a trade, not a gift. *(v1.1: corrected; the study tested unexpectedness, not personalisation.)*
+- Source: [S2]; [S37]; [S34] SOP §9, §10.
 - Check: judge ("respect"); deterministic: no booking ask in jab 2.
 - Example: "I recorded a 60-second walkthrough of your own chat."
 - Default or locked: default (agent may propose a change via Gate 4)
 
 ### CW-037 · Build a ladder of small yeses
 - Rule: Ask for the smallest next step each time: see the result → look at the report → take one idea → 20 minutes. Never jump two rungs.
-- Why: People act consistently with small commitments they have already made (S2: those who first agreed to a small sign were about four times as likely to accept a big one).
-- Source: [S2]; [S34] SOP §9.
+- Why: People act consistently with small commitments they have already made (S36: people first asked to show a small safe-driving sign agreed to a large one about four times as often as people not asked first, 76% vs 17%). *(v1.1: corrected; the figure compares everyone asked the small request, not only those who agreed.)*
+- Source: [S2]; [S36]; [S34] SOP §9.
 - Check: judge; deterministic: ask type matches step (interest ask in jab 1, booking only in right hook).
 - Example: Jab 1 asks to see the rank, not for a demo.
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -368,7 +368,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-040 · Teach something they didn't know about their own business
 - Rule: The insight (jab 3, and later angles) should reframe the problem using our research: what the best peers do differently, or a cost the person has not linked to the problem. Lead to the fix, not to our product.
 - Why: Challenger reps win by teaching a new perspective (reframe, then the cost of the status quo) rather than asking what the customer needs (S3). Gong found execs respond to benchmarks and peer comparisons (S14).
-- Source: [S3]; [S14].
+- Source: [S3]; [S38]; [S14].
 - Check: judge ("specificity", "clarity").
 - Example: "The 10 fastest clinics didn't have bigger teams. They had one person owning WhatsApp between 1 and 3pm, when the front desk is at lunch."
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -376,7 +376,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-041 · Implication belongs in follow-ups and replies, phrased as a question or label
 - Rule: Do not ask situation questions we can answer from research. In follow-ups and replies, connect the finding to its consequence for them (lost buyers, booked-elsewhere patients), preferably as an observation or one open question, never as a lecture.
 - Why: In large sales, exploring the consequences of a problem is what builds the need (S4); stating consequences for someone feels presumptuous, asking or labelling lets them own it (S10).
-- Source: [S4]; [S10].
+- Source: [S4]; [S40]; [S10].
 - Check: judge.
 - Example: "It looks like most after-hours enquiries wait until morning. How many of those buyers do you think call another dealer first?"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -384,7 +384,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-042 · The right hook names the gap: now, possible, and the distance
 - Rule: In the right hook, state their current state (the measured finding), the future state (what the top peers do, or the offer's allow-listed result), and that the gap is fixable, then ask. Let them describe what the future state is worth; don't assign them a revenue number.
 - Why: People change when the current state becomes untenable next to a better future; the gap is the reason to buy (S5). Numbers on the cost of inaction must come from our evidence (CW-045).
-- Source: [S5]; [S3] ("rational drowning"); [S34] SOP §9 right hook.
+- Source: [S5]; [S41]; [S3] ("rational drowning"); [S34] SOP §9 right hook.
 - Check: judge; deterministic: `numbers_traced`.
 - Example: "Your first reply came after 12.5 hours; the top 10% answered within 5 minutes. That gap is fixable without new hires. Worth 20 minutes to walk through how?"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -392,7 +392,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-043 · Make the yes low-risk: one recommendation, one option
 - Rule: In the right hook, recommend one next step (a 20-minute walkthrough on their own data), offer one booking link (or two times if they prefer to talk), and remove risk ("no prep needed", "we'll use your own chat"). Don't list packages or options.
 - Why: Most stalled deals die from indecision, not preference for the status quo; high performers counter it by recommending, limiting exploration and taking risk off the table (S7 JOLT; win rates with deeply indecisive buyers 31% vs 6%).
-- Source: [S7]; [S34] SOP §9, §11.
+- Source: [S7]; [S42]; [S34] SOP §9, §11.
 - Check: judge; deterministic: exactly one booking link.
 - Example: "Easiest next step: 20 minutes where I show the fix on your own chat. No prep. <booking link>. Does that work?"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -400,7 +400,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-044 · In follow-ups and replies, label before you ask
 - Rule: When responding to hesitation or silence after engagement, prefer a label ("It sounds like timing is tight right now.") followed by one calibrated "what/how" question, or a no-oriented question as a tested variant. Never argue with a no.
 - Why: Labels let people correct you without feeling cornered; calibrated questions open the conversation; no-oriented questions make people feel safe to answer (S10). The SOP forbids arguing with a no.
-- Source: [S10]; [S34] SOP §11 standards.
+- Source: [S10]; [S43]; [S34] SOP §11 standards.
 - Check: judge; ab_test for no-oriented variants.
 - Example: "It seems like this isn't a priority this quarter. Would it be a bad idea to check back in January?"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -575,6 +575,6 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 | C3 | ":)" in chat | in the template | Smileys raise warmth and lower perceived competence (S27 replication) | Keep for casual writers; drop for formal (CW-032). A/B with vs without for owners. |
 | C4 | Number of touches | 7 touches over 19 days across channels | 2–3 follow-ups optimal (S18); 4–7 touchpoints (S17); 3–5 email steps (S19); 4+ emails triple complaints (unverified) | Keep, with each touch adding something new. Test 5 vs 7 touches on replies and on complaint/block rate. |
 | C5 | Voice note as jab 3 | SOP §10 allows it | PROJECT_CONTEXT §3a lists voice notes as non-default | Treat as a proposal (CW-059) until approved as a default; flag the internal conflict. |
-| C6 | Cold WhatsApp first touch | WhatsApp first for dealers | WhatsApp policy requires the person's agreement before a business contacts them (S30) | Not a copy question: flagged for the owner and legal review; copy keeps it one-to-one, honest and opt-out-first. |
+| C6 | Cold WhatsApp first touch | WhatsApp first for dealers | WhatsApp policy requires the person's agreement before a business contacts them (S30) | Owner accepted the risk on 2026-11-09 (decision B1; per-campaign switch `whatsapp_cold_first_touch`). Copy stays one-to-one, honest and opt-out-first. |
 | C7 | Framing | not specified | Losses loom larger (S8, S9) but fear pushes backfire with indecisive buyers (S7) | Neutral jab 1; loss vs gain A/B in jab 3 and right hook (CW-033). |
 | C8 | Opt-out in LinkedIn notes | every message | Uses ~23 of ~200 characters (S33) | Locked rule kept; flag to owner whether a connection note counts as a "message". |
