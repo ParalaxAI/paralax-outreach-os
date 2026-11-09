@@ -99,7 +99,8 @@ def test_scheduler_tick_reaps_and_runs_watchdog(factory, clock) -> None:
     assert summary["leader"] is True and summary["reaped"] == 1 and summary["planned"] == 0
     assert summary["watchdog"]["down"] == ["worker:gone:1"]
     with factory() as s:
-        assert s.scalars(select(Job)).one().status == "queued"
+        assert s.scalars(select(Job).where(Job.kind != "inbox.poll")).one().status == "queued"
+        assert s.scalars(select(Job).where(Job.kind == "inbox.poll")).one()  # one poll per minute
         assert len(n.sent) == 1
         hb = s.scalars(select(Heartbeat).where(Heartbeat.process == "scheduler:a:1")).one()
         assert hb.role == "scheduler" and hb.last_beat_at == clock.now()

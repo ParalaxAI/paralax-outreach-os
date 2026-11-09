@@ -62,6 +62,7 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.email_smtp",
     "paralax.adapters.impl.inbox_fake",
     "paralax.adapters.impl.inbox_imap",
+    "paralax.adapters.impl.email_seed",
     "paralax.adapters.impl.chat_fake",
     "paralax.adapters.impl.unipile",
 )

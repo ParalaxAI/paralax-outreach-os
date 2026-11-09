@@ -108,10 +108,76 @@ def build_parser() -> argparse.ArgumentParser:
     )
     demo.add_argument("--db", default="var/demo.db")
     demo.set_defaults(func=_cmd_demo_seed)
+    sa = sub.add_parser(
+        "seed-account", help="create a local seed email account (no keys; mail goes to var/seed_mail)"
+    )
+    sa.add_argument("--address", default="ali@seed.paralax.local")
+    sa.add_argument("--name", default="Ali from Paralax")
+    sa.set_defaults(func=_cmd_seed_account)
+    sr = sub.add_parser("seed-reply", help="simulate a prospect replying to one of our seed-sent messages")
+    sr.add_argument("--message", required=True, help="our outbound message id")
+    sr.add_argument("--text", required=True)
+    sr.add_argument("--auto", action="store_true", help="mark as an out-of-office auto-reply")
+    sr.set_defaults(func=_cmd_seed_reply)
     ev = sub.add_parser("eval", help="run an agent's test set and record the eval run (paralax eval <agent>)")
     ev.add_argument("rest", nargs=argparse.REMAINDER)
     ev.set_defaults(func=_cmd_eval)
     return parser
+
+
+def _cmd_seed_account(args: argparse.Namespace) -> int:
+    from sqlalchemy import select
+
+    from paralax.db.models import AccountPool, SendingAccount
+    from paralax.db.session import session_scope
+
+    with session_scope() as s:
+        if s.scalars(select(SendingAccount).where(SendingAccount.address == args.address)).first():
+            print(f"Seed account {args.address} already exists.")
+            return 0
+        pool = s.scalars(select(AccountPool).where(AccountPool.name == "Seed pool (local)")).first()
+        if pool is None:
+            pool = AccountPool(channel="email", name="Seed pool (local)")
+            s.add(pool)
+            s.flush()
+        s.add(
+            SendingAccount(
+                pool_id=pool.id,
+                channel="email",
+                provider="seed",
+                address=args.address,
+                display_name=args.name,
+                status="active",
+                prewarmed=True,
+                timezone="Asia/Dubai",
+            )
+        )
+    print(f"Seed account {args.address} created. Mail it sends lands in var/seed_mail/sent/.")
+    return 0
+
+
+def _cmd_seed_reply(args: argparse.Namespace) -> int:
+    from paralax.adapters.impl.email_seed import write_reply
+    from paralax.db.models import ContactPoint, Message, SendingAccount
+    from paralax.db.session import session_scope
+
+    with session_scope() as s:
+        m = s.get(Message, args.message)
+        if m is None or m.direction != "out" or not m.provider_message_id:
+            print("No sent outbound message with that id.")
+            return 2
+        acc = s.get_one(SendingAccount, m.sending_account_id)
+        cp = s.get_one(ContactPoint, m.contact_point_id)
+        path = write_reply(
+            to_account=acc.address,
+            from_address=cp.value_normalized,
+            in_reply_to=m.provider_message_id,
+            subject=m.subject,
+            text=args.text,
+            auto_reply=args.auto,
+        )
+    print(f"Reply written to {path}. The next inbox poll picks it up.")
+    return 0
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:

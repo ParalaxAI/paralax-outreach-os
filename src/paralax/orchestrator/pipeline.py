@@ -323,6 +323,9 @@ def install() -> None:
         register_smtp_senders()
     except ImportError:
         pass
+    from paralax.adapters.impl.email_seed import register_seed_sender
+
+    register_seed_sender()
 
 
 install()

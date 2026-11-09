@@ -95,6 +95,13 @@ class Scheduler:
 
     # ------------------------------------------------------------------ tick
 
+    def schedule_inbox_poll(self, session: Session) -> bool:
+        """Queue one inbox poll per minute (idempotent per minute; reply speed is capability-bound)."""
+        now = self.clock.now()
+        key = f"inbox.poll:{now.strftime('%Y%m%dT%H%M')}"
+        job = queue.enqueue(session, kind="inbox.poll", idempotency_key=key, priority=10, clock=self.clock)
+        return job.idempotency_key == key
+
     def tick(self) -> dict[str, Any]:
         with self.factory() as s:
             beat(s, process=self.holder_id, role="scheduler", clock=self.clock)
@@ -115,6 +122,9 @@ class Scheduler:
             s.commit()
         with self.factory() as s:
             summary["planned"] = self.plan_sends(s)
+            s.commit()
+        with self.factory() as s:
+            summary["inbox_poll"] = self.schedule_inbox_poll(s)
             s.commit()
         return summary
 
