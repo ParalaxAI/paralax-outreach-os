@@ -84,6 +84,18 @@
   </form>
 </section>
 
+<section class="card">
+  <h2>Owner switches (accepted risks)</h2>
+  <p class="muted">Decision record 2026-11-09. Hard guardrails (opt-out line, STOP/do-not-contact, channel-health throttling, auto-rest, complaint-spike pause, no continuing a banned account's threads) stay on whatever these say.</p>
+  <form method="post" action="/campaigns/{{ campaign.id }}/options">
+    {{ csrf_field }}
+    {% for key, label in option_labels.items() %}
+    <label class="check"><input type="checkbox" name="{{ key }}" {% if options[key] %}checked{% endif %} {% if user.role != 'admin' %}disabled{% endif %}> {{ label }}</label><br>
+    {% endfor %}
+    {% if user.role == 'admin' %}<button type="submit">Save switches</button>{% else %}<p class="muted">Only an admin can change these.</p>{% endif %}
+  </form>
+</section>
+
 {% if briefs | length > 1 %}
 <section class="card">
   <h2>Brief history</h2>

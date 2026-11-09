@@ -7,6 +7,13 @@ from paralax.domain.suppression import suppress
 from paralax.orchestrator.gates.runner import build_context, run_send_gates
 from tests.guardrails.builders import build_world
 
+# Owner switches (decision record 2026-11-09) are always present in the gate policies.
+OWNER_SWITCHES = {
+    "campaign.whatsapp_cold_first_touch": True,
+    "campaign.linkedin_automation": True,
+    "campaign.review_scraping": True,
+    "campaign.arabic_auto_send": True,
+}
 
 def _gate_events(session, message_id):
     return session.scalars(
@@ -40,7 +47,7 @@ def test_blocked_message_gets_events_status_and_gate_results(session, clock):
     gr = w.message.gate_results
     assert gr["allowed"] is False
     assert {(b["gate"], b["reason"]) for b in gr["blocks"]} == {(b.gate, b.reason) for b in report.blocks}
-    assert gr["checked"] == report.checked and len(gr["checked"]) == 8
+    assert gr["checked"] == report.checked and len(gr["checked"]) == 9
     assert gr["checked_at"].startswith("2026-11-09T08:00")
     assert gr["note"] == "kept"  # existing keys survive
 
@@ -64,7 +71,7 @@ def test_all_gates_run_even_after_a_block(session, clock):
     w.cp.verification = "failed"
     report = run_send_gates(session, w.message, clock=clock)
     assert report.blocked_gates == {"approvals", "target"}
-    assert len(report.checked) == 8
+    assert len(report.checked) == 9
 
 
 def test_build_context_loads_everything(session, clock):
@@ -76,7 +83,7 @@ def test_build_context_loads_everything(session, clock):
     assert {(a.value, a.unit) for a in ctx.allowlist} >= {(2.0, "minutes"), (20.0, "minutes")}
     assert ctx.other_company_names == ["Zenith Autos"]
     assert ctx.is_first_touch and not ctx.is_reply
-    assert ctx.policies == {}
+    assert ctx.policies == OWNER_SWITCHES
 
 
 def test_policies_scope_and_campaign_override(session, clock):
@@ -106,4 +113,4 @@ def test_policies_scope_and_campaign_override(session, clock):
     )
     session.flush()
     ctx = build_context(session, w.message, clock=clock)
-    assert ctx.policies == {"content.max_words.email": 100}
+    assert ctx.policies == {"content.max_words.email": 100, **OWNER_SWITCHES}

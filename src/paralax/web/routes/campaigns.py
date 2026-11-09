@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from paralax.agents.market_mapper.brief_validation import ALLOWED_CHANNELS, ALLOWED_LANGUAGES
 from paralax.db.models import Approval, Brief, Campaign, User
+from paralax.services.campaign_options import DEFAULT_OPTIONS, LABELS, campaign_options, set_options
 from paralax.services.campaigns import create_campaign, latest_brief, submit_brief
-from paralax.web.auth import require_user
+from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
 from paralax.web.render import flash, redirect, render
 
@@ -89,8 +90,27 @@ async def campaign_detail(
             "raw": raw,
             "channels_all": ALLOWED_CHANNELS,
             "languages_all": ALLOWED_LANGUAGES,
+            "options": campaign_options(campaign),
+            "option_labels": LABELS,
         },
     )
+
+
+@router.post("/campaigns/{campaign_id}/options")
+async def campaign_options_update(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Owner switches for accepted risks. Admin only; every change is an event."""
+    campaign = _get_campaign(db, campaign_id)
+    form = await request.form()
+    changes = {key: form.get(key) == "on" for key in DEFAULT_OPTIONS}
+    set_options(db, campaign, changes, user_id=user.id, clock=request.app.state.clock)
+    db.commit()
+    flash(request, "Campaign switches saved.", "info")
+    return redirect(f"/campaigns/{campaign.id}")
 
 
 @router.post("/campaigns/{campaign_id}/brief")

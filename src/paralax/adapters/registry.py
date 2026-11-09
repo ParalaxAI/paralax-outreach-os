@@ -151,6 +151,24 @@ def candidates(
     return out
 
 
+# Review scrapers are only usable when the campaign's owner switch allows it (decision record 2026-11-09).
+REVIEW_SCRAPERS = frozenset({"apify", "outscraper"})
+
+
+def _owner_switch_blocks(capability: str, name: str, *, campaign_id: str | None, session: Any) -> str | None:
+    if capability != "reviews" or name not in REVIEW_SCRAPERS or not campaign_id:
+        return None
+    if session is None:
+        return "review_scraping switch can't be checked without a session (fail closed)"
+    from paralax.db.models import Campaign
+    from paralax.services.campaign_options import option
+
+    campaign = session.get(Campaign, campaign_id)
+    if campaign is None or not option(campaign, "review_scraping"):
+        return "review_scraping is off for this campaign"
+    return None
+
+
 def get_adapter(
     capability: str,
     implementation: str | None = None,
@@ -170,6 +188,10 @@ def get_adapter(
     )
     problems: list[str] = []
     for name, cfg in chain:
+        blocked = _owner_switch_blocks(capability, name, campaign_id=campaign_id, session=session)
+        if blocked:
+            problems.append(f"{name}: {blocked}")
+            continue
         factory = _IMPLS[capability].get(name)
         if factory is None:
             problems.append(f"{name}: not registered")

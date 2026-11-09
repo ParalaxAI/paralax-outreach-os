@@ -20,6 +20,8 @@ class Campaign(IdMixin, TimestampMixin, Base):
     target_countries: Mapped[list[Any]] = mapped_column(default=lambda: ["AE"])
     send_windows: Mapped[dict[str, Any]] = mapped_column(default=dict)
     lawful_basis: Mapped[str] = mapped_column(Text, default="")  # PDPL record
+    # Owner switches for accepted risks (services.campaign_options); {} = owner defaults.
+    options: Mapped[dict[str, Any]] = mapped_column(default=dict)
     owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
     approved_brief_id: Mapped[str | None] = mapped_column(String(36), default=None)
 

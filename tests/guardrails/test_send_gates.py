@@ -646,9 +646,24 @@ def test_sender_not_identified_blocks(w):
     assert_blocked(w.run(), "compliance", "compliance:sender_not_identified")
 
 
-def test_whatsapp_first_touch_to_non_public_number_blocks(wa):
+def test_whatsapp_cold_first_touch_switch_off_blocks_non_public_number(wa):
+    wa.campaign.options = {"whatsapp_cold_first_touch": False}
     wa.cp.publicly_listed = False
     assert_blocked(wa.run(), "compliance", "compliance:whatsapp_not_public_number")
+
+
+def test_whatsapp_cold_first_touch_on_by_owner_decision_allows_verified_number(wa):
+    # Owner decision 2026-11-09: cold WhatsApp first touch is allowed (switch on by default).
+    wa.cp.publicly_listed = False
+    assert_passes(wa.run())
+
+
+def test_whatsapp_cold_first_touch_never_skips_opt_out_line(wa):
+    wa.cp.publicly_listed = False
+    wa.set_body(wa.message.body.replace("Reply STOP to opt out.", ""))
+    report = wa.run()
+    assert not report.allowed
+    assert any(b.gate == "compliance" for b in report.blocks)
 
 
 def test_whatsapp_first_touch_with_attachment_blocks(wa):

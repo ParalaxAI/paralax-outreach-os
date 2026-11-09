@@ -165,7 +165,11 @@ class UAEPack(CompliancePack):
         prior = [m for m in ctx.prior_outbound_to_lead if (m.channel or "") == "whatsapp"]
         first = ctx.is_first_touch or not prior
         if first:
-            if r["first_touch_requires_publicly_listed"] and not (cp is not None and cp.publicly_listed):
+            # Owner switch (campaign option): cold first touch to any verified number is allowed.
+            require_public = r["first_touch_requires_publicly_listed"] and not ctx.policies.get(
+                "campaign.whatsapp_cold_first_touch", False
+            )
+            if require_public and not (cp is not None and cp.publicly_listed):
                 out.append("compliance:whatsapp_not_public_number")
             if r["first_touch_text_only"] and ctx.attachments:
                 out.append("compliance:whatsapp_first_touch_not_text_only")

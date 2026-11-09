@@ -54,6 +54,7 @@ LOCKED_KEYS: frozenset[str] = frozenset(
     }
 )
 LOCKED_PREFIXES: tuple[str, ...] = (
+    "campaign.",  # owner switches (services.campaign_options): never agent-proposable
     "evidence.",
     "dnc.",
     "compliance.",

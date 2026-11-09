@@ -1,0 +1,80 @@
+"""Per-campaign owner switches for risks the owner has accepted (decision record 2026-11-09).
+
+These are OWNER settings, not agent defaults: agents can never propose changes to them (the `campaign.`
+prefix is locked in services.decisions), and they never relax a hard guardrail. Opt-out line, STOP/DNC,
+channel-health throttling, auto-rest, the complaint-spike pause and the banned-thread rule stay locked
+whatever these say.
+
+Switches (on = owner default / off):
+- whatsapp_cold_first_touch: first touch to any verified number / only publicly listed numbers
+- linkedin_automation: automated invites and messages via Unipile / every LinkedIn send blocked
+- review_scraping: scrapers allowed after the official Places API / official API only
+- arabic_auto_send: Arabic messages send automatically / Arabic messages blocked (a human sends)
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from paralax.core.clock import Clock, SystemClock
+from paralax.db.events import record_event
+
+DEFAULT_OPTIONS: dict[str, bool] = {
+    "whatsapp_cold_first_touch": True,
+    "linkedin_automation": True,
+    "review_scraping": True,
+    "arabic_auto_send": True,
+}
+LABELS: dict[str, str] = {
+    "whatsapp_cold_first_touch": "Cold WhatsApp first touch (any verified number, not only listed ones)",
+    "linkedin_automation": "Automated LinkedIn invitations and messages (Unipile)",
+    "review_scraping": "Review scraping (Apify/Outscraper) when the Places API's 5 reviews aren't enough",
+    "arabic_auto_send": "Copywriter writes and sends Arabic messages automatically",
+}
+POLICY_PREFIX = "campaign."
+
+
+def campaign_options(campaign: Any) -> dict[str, bool]:
+    """Effective options: owner defaults overlaid with what is stored on the campaign."""
+    stored = (getattr(campaign, "options", None) or {}) if campaign is not None else {}
+    return {k: bool(stored.get(k, v)) for k, v in DEFAULT_OPTIONS.items()}
+
+
+def option(campaign: Any, key: str) -> bool:
+    if key not in DEFAULT_OPTIONS:
+        raise KeyError(key)
+    return campaign_options(campaign)[key]
+
+
+def as_policies(campaign: Any) -> dict[str, bool]:
+    """The options as gate-readable keys, e.g. {"campaign.linkedin_automation": True}."""
+    return {f"{POLICY_PREFIX}{k}": v for k, v in campaign_options(campaign).items()}
+
+
+def set_options(
+    session: Session, campaign: Any, changes: dict[str, bool], *, user_id: str, clock: Clock | None = None
+) -> dict[str, bool]:
+    unknown = set(changes) - set(DEFAULT_OPTIONS)
+    if unknown:
+        raise KeyError(f"unknown campaign option(s): {sorted(unknown)}")
+    before = campaign_options(campaign)
+    stored = dict(getattr(campaign, "options", None) or {})
+    stored.update({k: bool(v) for k, v in changes.items()})
+    campaign.options = stored
+    after = campaign_options(campaign)
+    diff = {k: {"from": before[k], "to": after[k]} for k in after if before[k] != after[k]}
+    if diff:
+        record_event(
+            session,
+            entity_type="campaign",
+            entity_id=campaign.id,
+            type="campaign.options_changed",
+            actor_type="user",
+            actor_id=user_id,
+            campaign_id=campaign.id,
+            payload={"changes": diff},
+            clock=clock or SystemClock(),
+        )
+    return after

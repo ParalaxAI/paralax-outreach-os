@@ -45,6 +45,7 @@ from paralax.orchestrator.gates import (
     dnc,
     evidence,
     health,
+    options,
     target,
 )
 from paralax.orchestrator.gates.base import GateBlock, GateReport, SendContext
@@ -61,6 +62,7 @@ GATES: tuple[tuple[str, Any], ...] = (
     ("content", content),
     ("decisions", decisions),
     ("compliance", compliance),
+    ("campaign_options", options),
 )
 
 ALREADY_SENT = ("sending", "sent", "delivered", "bounced")
@@ -97,9 +99,7 @@ def _load_policies(session: Session, campaign: Any, facts: Mapping[str, Any]) ->
     out: dict[str, Any] = {}
     # Same precedence as agents.defaults.effective_defaults: global < campaign, then a more specific
     # scope filter wins over a less specific one, then the newest wins.
-    for p in sorted(
-        rows, key=lambda p: (p.campaign_id is not None, len(p.scope_filter or {}), p.created_at)
-    ):
+    for p in sorted(rows, key=lambda p: (p.campaign_id is not None, len(p.scope_filter or {}), p.created_at)):
         if _policy_applies(p.scope_filter or {}, facts):
             out[p.default_key] = p.value
     return out
@@ -227,6 +227,10 @@ def build_context(
         "country": company.country if company is not None else None,
     }
     policies = _load_policies(session, campaign, facts)
+    # Owner switches (not agent policies): they always win over any stored policy with the same key.
+    from paralax.services.campaign_options import as_policies
+
+    policies.update(as_policies(campaign))
     kills = list(session.scalars(select(KillSwitch).where(KillSwitch.engaged.is_(True))))
 
     inv_today = ex.get("linkedin_invites_today")
