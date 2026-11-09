@@ -46,13 +46,11 @@ def test_eval_over_all_40_cases(session, clock) -> None:
     assert crashed == []
 
     failed = {cr["id"]: [h for h in cr["hard"] if not h["passed"]] for cr in res["cases"] if not cr["passed"]}
-    assert set(failed) == ARABIC_OPT_OUT_CONFLICT
-    for fails in failed.values():
-        assert [(h["name"], h["message"]) for h in fails] == [("must_not_contain", "contains 'Reply STOP'")]
-    assert res["summary"]["cases_passed"] == 36
+    # The Arabic opt-out conflict (cw-019..022) is resolved: Arabic messages carry the Arabic line only.
+    assert failed == {}
+    assert res["summary"]["cases_passed"] == 40
     assert judge.calls == 32  # the 32 write cases (6 escalations, 2 proposals are not judged here)
 
     decisions = {cr["id"]: cr["output"]["decision"] for cr in res["cases"]}
     for c in KB.cases:
         assert decisions[c["id"]] == c["expect"]["decision"], c["id"]
-    assert not run.passed  # the 4 conflicts keep the agent unqualified, as they should

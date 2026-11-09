@@ -78,6 +78,7 @@ _LEGAL_SUFFIXES = re.compile(
 # Only the greeting word is case-insensitive; the captured name must be a Capitalised word.
 _GREETING = re.compile(
     r"^\W*(?i:hi|hello|hey|dear|good\s+(?:morning|afternoon|evening)|salam|marhaba|ahlan)\b,?\s+"
+    r"(?:(?i:dr|mr|mrs|ms|miss|eng|engr|prof|sheikh|sheikha|sh)\.?\s+)?"
     r"(?P<name>[A-Z][\w'-]*)(?P<after>[^\n]{0,40})"
 )
 # "Hi, Ali from Paralax here." / "Hello Ali at Paralax": the captured word is the SENDER introducing
@@ -103,14 +104,18 @@ class ContentContext:
     attachments: Sequence[Any] = field(default_factory=list)
 
 
+_ARABIC_PUNCT = str.maketrans({c: " " for c in "،؛؟«»٫٬۔"})
+
+
 def norm_name(s: str) -> str:
     """Company/person name for matching: casefold, legal suffixes removed, punctuation -> space."""
-    s = _LEGAL_SUFFIXES.sub(" ", s or "")
+    s = _LEGAL_SUFFIXES.sub(" ", (s or "").translate(_ARABIC_PUNCT))
     s = re.sub(r"[^\w؀-ۿ]+", " ", s.casefold())
     return re.sub(r"\s+", " ", s).strip()
 
 
 def _norm_body(s: str) -> str:
+    s = (s or "").translate(_ARABIC_PUNCT)
     return " " + re.sub(r"[^\w؀-ۿ]+", " ", (s or "").casefold()).strip() + " "
 
 

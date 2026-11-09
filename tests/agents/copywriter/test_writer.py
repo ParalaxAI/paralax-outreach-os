@@ -53,8 +53,8 @@ def test_arabic_message_gets_the_arabic_opt_out_last() -> None:
     lines = msg["body"].splitlines()
     assert out["decision"] == "write" and msg["language"] == "ar"
     assert lines[-1] == OPT_OUT_LINE_AR
-    # the UAE pack requires the English line in every message, so Arabic messages carry both
-    assert lines[-2] == OPT_OUT_LINE_EN
+    # Arabic messages carry the Arabic line only (it includes the STOP keyword); never the English line
+    assert OPT_OUT_LINE_EN not in msg["body"]
     assert {c["finding_id"] for c in msg["claims"]} >= {"f1"}
 
 

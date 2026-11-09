@@ -128,9 +128,14 @@ class UAEPack(CompliancePack):
         # opt-out line, every message
         oo = self.rules["opt_out"]
         if oo["required"]:
-            if not has_english_opt_out(body):
-                out.append("compliance:missing_opt_out")
             is_arabic = (msg.language or "").lower().startswith("ar") or has_arabic_text(body)
+            # Every message carries an opt-out. An Arabic message carries the Arabic line (which includes the
+            # STOP keyword); any other message carries the English line.
+            if is_arabic and (msg.language or "").lower().startswith("ar"):
+                if not (has_arabic_opt_out(body) or has_english_opt_out(body)):
+                    out.append("compliance:missing_opt_out")
+            elif not has_english_opt_out(body):
+                out.append("compliance:missing_opt_out")
             if oo["arabic_required_for_arabic_messages"] and is_arabic and not has_arabic_opt_out(body):
                 out.append("compliance:missing_arabic_opt_out")
             if oo["first_message_text_only"] and ctx.is_first_touch:

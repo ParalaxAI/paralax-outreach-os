@@ -36,8 +36,9 @@ def to_ascii_digits(text: str) -> str:
 class NumberMention:
     value: float
     raw: str
-    unit: str  # canonical unit guess: minutes | hours | seconds | days | % | AED | USD | x | <word> | ""
+    unit: str  # canonical unit: minutes | hours | seconds | days | % | AED | USD | x | dealers | ... | ""
     span: tuple[int, int]
+    qualifier: str = ""  # ">=" (over, more than), "<=" (under, less than), "~" (about, around) or ""
 
 
 @dataclass(frozen=True)
@@ -158,7 +159,39 @@ def _unit_after(text: str, end: int) -> str:
     word = re.sub(r"\s+", " ", word)
     if word in _STOPWORDS:
         return ""
-    return canonical_unit(word)
+    # Only recognised units count; any other word ("40 UAE dealers") leaves the number unit-less.
+    first = re.split(r"[\s_(/-]+", word)[0]
+    if word in _UNIT_ALIASES or first in _UNIT_ALIASES:
+        return canonical_unit(word)
+    return ""
+
+
+# Links, email addresses and phone numbers are not claims: their digits are never checked.
+_NON_CLAIM_SPANS = re.compile(
+    r"https?://\S+|www\.\S+|\b[\w.-]+@[\w-]+(?:\.[\w-]+)+\b"
+    r"|\b[\w-]+\.(?:com|ae|net|org|io|co|me|app|info|biz)(?:/\S*)?"
+    r"|\+?\d[\d\s().-]{7,}\d",
+    re.IGNORECASE,
+)
+_QUALIFIER_BEFORE = (
+    (re.compile(r"(?:over|more than|above|at least|upwards of|أكثر من|اكثر من|فوق)\s*$", re.I), ">="),
+    (re.compile(r"(?:under|less than|below|within|at most|up to|أقل من|اقل من|خلال)\s*$", re.I), "<="),
+    (
+        re.compile(
+            r"(?:about|around|nearly|almost|roughly|approximately|approx\.?|~|حوالي|حوالى|نحو|تقريبا)\s*$",
+            re.I,
+        ),
+        "~",
+    ),
+)
+
+
+def _qualifier_before(text: str, start: int) -> str:
+    window = text[max(0, start - 20) : start]
+    for pattern, q in _QUALIFIER_BEFORE:
+        if pattern.search(window):
+            return q
+    return ""
 
 
 def extract_numbers(text: str) -> list[NumberMention]:
@@ -166,7 +199,7 @@ def extract_numbers(text: str) -> list[NumberMention]:
     number words zero..ninety/hundred/thousand). Numbers inside the standard opt-out line are ignored."""
     src = text or ""
     t = to_ascii_digits(src)
-    skip = opt_out_spans(t)
+    skip = opt_out_spans(t) + [m.span() for m in _NON_CLAIM_SPANS.finditer(t)]
 
     def skipped(s: int, e: int) -> bool:
         return any(a <= s and e <= b for a, b in skip)
@@ -184,7 +217,11 @@ def extract_numbers(text: str) -> list[NumberMention]:
             value *= 1000
         before = _CURRENCY_BEFORE.search(t[max(0, s - 5) : s])
         unit = canonical_unit(before.group(1)) if before else _unit_after(t, e)
-        found.append(NumberMention(value=value, raw=src[s:e], unit=unit, span=(s, e)))
+        found.append(
+            NumberMention(
+                value=value, raw=src[s:e], unit=unit, span=(s, e), qualifier=_qualifier_before(t, s)
+            )
+        )
 
     for m in _WORD_RE.finditer(t):
         s, e = m.span()
@@ -208,7 +245,11 @@ def extract_numbers(text: str) -> list[NumberMention]:
             and unit not in _MEASURE_UNITS
         ):
             continue
-        found.append(NumberMention(value=value, raw=src[s:e], unit=unit, span=(s, e)))
+        found.append(
+            NumberMention(
+                value=value, raw=src[s:e], unit=unit, span=(s, e), qualifier=_qualifier_before(t, s)
+            )
+        )
     found.sort(key=lambda n: n.span)
     return found
 
@@ -266,18 +307,30 @@ def _close(a: float, b: float) -> bool:
     return abs(a - b) <= TOLERANCE * abs(b) + 1e-9
 
 
-def number_matches(mention: NumberMention, value: float | None, unit: str | None) -> bool:
+def number_matches(
+    mention: NumberMention, value: float | None, unit: str | None, *, exact: bool = False
+) -> bool:
     """True if the mention equals `value` (+-0.5%) with a compatible unit (time units are converted)."""
     if value is None:
         return False
     mu, vu = canonical_unit(mention.unit), canonical_unit(unit)
     if mu in TIME_UNIT_SECONDS and vu in TIME_UNIT_SECONDS:
-        return _close(mention.value * TIME_UNIT_SECONDS[mu], float(value) * TIME_UNIT_SECONDS[vu])
-    if mu == "%" and vu == "ratio":
-        return _close(mention.value / 100.0, float(value))
-    if mu and vu and mu != vu:
+        said, actual = mention.value * TIME_UNIT_SECONDS[mu], float(value) * TIME_UNIT_SECONDS[vu]
+    elif mu == "%" and vu == "ratio":
+        said, actual = mention.value / 100.0, float(value)
+    elif mu and vu and mu != vu:
         return False
-    return _close(mention.value, float(value))
+    else:
+        said, actual = mention.value, float(value)
+    # Qualifiers only apply against measured findings; our own offer numbers must match exactly (exact=True).
+    q = "" if exact else getattr(mention, "qualifier", "")
+    if q == ">=":  # "over 5 hours": true only if the evidence is at least that
+        return actual >= said - 1e-9
+    if q == "<=":  # "under 2 minutes": true only if the evidence is at most that
+        return actual <= said + 1e-9
+    if q == "~":  # "about 2 hours": within 10%
+        return abs(actual - said) <= 0.10 * abs(said) + 1e-9
+    return _close(said, actual)
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -297,7 +350,9 @@ MEASURED_METHODS = frozenset(
     }
 )
 # An estimate must say so: "estimate", "estimated", "approx(imately)" or "around".
-_REQUIRED_ESTIMATE_LABEL = re.compile(r"\b(estimat\w*|approx\w*|around)\b", re.IGNORECASE)
+_REQUIRED_ESTIMATE_LABEL = re.compile(
+    r"\b(estimat\w*|approx\w*|around)\b|(تقدير\w*|تقريب\w*|حوالي|حوالى|نحو)", re.IGNORECASE
+)
 
 
 def finding_problems(
@@ -428,7 +483,7 @@ def check_evidence(
         return any(number_matches(n, _field(f, "value_num"), _field(f, "unit")) for f in valid_cited.values())
 
     def matches_allow(n: NumberMention) -> bool:
-        return any(number_matches(n, v, u) for v, u in allow)
+        return any(number_matches(n, v, u, exact=True) for v, u in allow)
 
     # 1. numbers inside declared prospect claims must match THAT claim's finding
     for n, f in prospect_claim_numbers:

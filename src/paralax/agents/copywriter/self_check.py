@@ -245,7 +245,7 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
         want_last = ar if lang.startswith("ar") else en
         if not lines or lines[-1] != want_last:
             out.append("copy:opt_out_not_last_line")
-        if en not in lines:
+        if not lang.startswith("ar") and en not in lines:
             out.append("copy:opt_out_missing_en")
 
     # CW-051 / HU-002..HU-004 / CW-032

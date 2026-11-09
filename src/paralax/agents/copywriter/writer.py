@@ -294,10 +294,10 @@ def opt_out_block(brief: CopyBrief, language: str) -> str:
     pack = get_pack(brief.country or "AE")
     if pack is None:
         raise ValueError(f"no compliance pack for {brief.country!r}")
-    en = pack.opt_out_line("en")
+    # Arabic messages carry the Arabic opt-out line (it includes the STOP keyword); others the English one.
     if language.startswith("ar"):
-        return f"{en}\n{pack.opt_out_line('ar')}"
-    return en
+        return pack.opt_out_line("ar")
+    return pack.opt_out_line("en")
 
 
 def resolve_claims(draft: MessageDraft, brief: CopyBrief, body: str) -> list[dict[str, Any]]:
