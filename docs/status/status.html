@@ -1,0 +1,427 @@
+<title>Paralax OS Build Status</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
+<style>
+/* Layout: a single reading column of numbered report sections, a summary ledger at the top, status chips in every table. */
+:root {
+  --bg: #f6f7f8;
+  --surface: #ffffff;
+  --ink: #17202a;
+  --muted: #5b6673;
+  --line: #dde2e7;
+  --accent: #1f4e79;
+  --accent-soft: #e6eef6;
+  /* semantic status colours */
+  --ok-fg: #13633a; --ok-bg: #e3f3e8;
+  --info-fg: #1d4f86; --info-bg: #e3edf8;
+  --warn-fg: #8a5300; --warn-bg: #fbefd9;
+  --bad-fg: #a1262b; --bad-bg: #fbe5e5;
+  --none-fg: #55606c; --none-bg: #eceff2;
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-body: "Public Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161c; --surface: #18202a; --ink: #e6ebf0; --muted: #9aa7b4; --line: #2b3643;
+    --accent: #8db8e3; --accent-soft: #1d2b3b;
+    --ok-fg: #7fd6a2; --ok-bg: #16301f;
+    --info-fg: #94c1f0; --info-bg: #182a40;
+    --warn-fg: #f0c06f; --warn-bg: #3a2a10;
+    --bad-fg: #f29a9a; --bad-bg: #3d1a1c;
+    --none-fg: #a6b1bc; --none-bg: #242d38;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161c; --surface: #18202a; --ink: #e6ebf0; --muted: #9aa7b4; --line: #2b3643;
+  --accent: #8db8e3; --accent-soft: #1d2b3b;
+  --ok-fg: #7fd6a2; --ok-bg: #16301f;
+  --info-fg: #94c1f0; --info-bg: #182a40;
+  --warn-fg: #f0c06f; --warn-bg: #3a2a10;
+  --bad-fg: #f29a9a; --bad-bg: #3d1a1c;
+  --none-fg: #a6b1bc; --none-bg: #242d38;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 40px; }
+h1, h2 { font-family: var(--font-display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.15; }
+h2 { font-size: 22px; line-height: 1.25; }
+h3 { font-size: 15px; margin: 0; font-weight: 700; }
+p { margin: 0; max-width: 72ch; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; font-weight: 600; color: var(--muted); }
+.muted { color: var(--muted); }
+small, .small { font-size: 13px; }
+header.top { display: grid; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 20px; }
+section { display: grid; gap: 14px; }
+.sec-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.sec-num { font-family: var(--font-display); color: var(--accent); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* summary ledger */
+.ledger { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.ledger > div { padding: 16px 18px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: grid; gap: 4px; min-width: 0; }
+.ledger .k { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+.ledger .v { font-family: var(--font-display); font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ledger .n { font-size: 13px; color: var(--muted); }
+.bar { height: 6px; background: var(--none-bg); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.bar > i { display: block; height: 100%; background: var(--accent); }
+.callout { background: var(--accent-soft); border-radius: 6px; padding: 14px 16px; display: grid; gap: 6px; }
+
+/* tables */
+.tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; background: var(--surface); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agents td:first-child { min-width: 150px; }
+.agents td:nth-child(2) { min-width: 220px; }
+.agents td:nth-child(6) { min-width: 220px; }
+.group td { background: var(--bg); font-weight: 700; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+/* status chips */
+.chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.ok { color: var(--ok-fg); background: var(--ok-bg); }
+.info { color: var(--info-fg); background: var(--info-bg); }
+.warn { color: var(--warn-fg); background: var(--warn-bg); }
+.bad { color: var(--bad-fg); background: var(--bad-bg); }
+.none { color: var(--none-fg); background: var(--none-bg); }
+.ladder { display: flex; gap: 3px; margin-top: 6px; }
+.ladder i { width: 18px; height: 5px; border-radius: 2px; background: var(--none-bg); }
+.ladder i.on { background: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--muted); }
+
+/* day plan */
+.days { display: grid; gap: 12px; }
+.day { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: grid; grid-template-columns: 120px 1fr; gap: 16px; }
+.day .when { display: grid; gap: 6px; align-content: start; }
+.day .when b { font-family: var(--font-display); font-size: 20px; font-weight: 600; }
+.day .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-width: 0; }
+.day ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.day .moved { grid-column: 1 / -1; font-size: 13.5px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+
+ol.path { margin: 0; padding: 0; list-style: none; display: grid; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; counter-reset: step; }
+ol.path li { counter-increment: step; display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); align-items: start; }
+ol.path li:last-child { border-bottom: 0; }
+ol.path li::before { content: counter(step); font-family: var(--font-display); font-weight: 600; font-size: 18px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.owner { justify-self: end; }
+.twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.card ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+
+@media (max-width: 760px) {
+  .day { grid-template-columns: 1fr; }
+  .day .cols, .twocol { grid-template-columns: 1fr; }
+  ol.path li { grid-template-columns: 28px 1fr; }
+  .owner { grid-column: 2; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+
+<header class="top">
+  <span class="eyebrow">Project status · Paralax Outreach OS</span>
+  <h1>Build status: Day 2 of 7 done, Day 3 waiting for your go-ahead</h1>
+  <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 9 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
+</header>
+
+<!-- 1. Summary -->
+<section aria-labelledby="s1">
+  <div class="sec-head"><span class="sec-num">1</span><h2 id="s1">Summary</h2></div>
+  <div class="ledger">
+    <div><span class="k">Build day</span><span class="v">2 of 7</span><span class="n">Day 2 finished on test data. Day 3 not started.</span></div>
+    <div><span class="k">Overall complete</span><span class="v">≈ 30%</span><div class="bar" aria-hidden="true"><i style="width:30%"></i></div><span class="n">Estimate, explained below</span></div>
+    <div><span class="k">Agents built</span><span class="v">5 of 12</span><span class="n">On test data. 10 of 12 have research done.</span></div>
+    <div><span class="k">Tests passing</span><span class="v">1,010</span><span class="n">185 of them are guardrail tests. 0 failing.</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">9 Nov 2026</span><span class="n">21:50 Dubai time</span></div>
+  </div>
+  <div class="callout">
+    <h3>Where things stand</h3>
+    <p>The full email campaign works end to end on test data: find companies, research them, write a one-page report, write messages, get your approvals, send, and handle replies and STOP requests. No real company has been contacted. That needs keys and accounts from you (section 5). Until then, real sending is blocked by the system's own safety check.</p>
+    <p class="small muted">How the percentage is estimated: Days 1 and 2 of the plan are built and tested on test data (about 2/7 of the work), and the research for Days 3 and 4 is done early. The Day 2 goal of a first real campaign is not met yet, so it is not counted.</p>
+  </div>
+</section>
+
+<!-- 2. Agents -->
+<section aria-labelledby="s2">
+  <div class="sec-head"><span class="sec-num">2</span><h2 id="s2">The 12 agents</h2></div>
+  <div class="legend">
+    <span>Status ladder:</span>
+    <span class="chip none">Not started</span>
+    <span class="chip info">Research done</span>
+    <span class="chip warn">Built on test data</span>
+    <span class="chip ok">Passed test with real AI model</span>
+    <span class="chip ok">Live</span>
+  </div>
+  <p class="small muted">Knowledge base: written rules · sources by how well they were checked (primary = the original was read; partial = read in part; secondary = known only through someone else's summary) · test cases. Source counts are from the research sources overview.</p>
+  <div class="tbl">
+  <table class="agents">
+    <thead><tr><th>Agent</th><th>What it does</th><th>Status</th><th>Knowledge base</th><th>Planned day</th><th>What's left</th></tr></thead>
+    <tbody>
+      <tr class="group"><td colspan="6">Research and targeting</td></tr>
+      <tr><td><b>1. Market Mapper</b></td><td>Finds every relevant company in the target market and removes duplicates.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>26 sources: 19 / 2 / 5<br>20 test cases</td><td>Day 2</td><td>Pass its test with the real AI model. Run on real UAE companies (needs the Google Places key).</td></tr>
+      <tr><td><b>2. Qualifier</b></td><td>Scores each company on size and buying signals, with evidence for every score, and sets its priority.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">38 rules<br>19 sources: 7 / 6 / 4 (+2 not verified)<br>24 test cases</td><td>Day 2</td><td>Pass its test with the real AI model.</td></tr>
+      <tr><td><b>3. Buyer Mapper</b></td><td>Finds the people at each company who own the problem and plans who is contacted first.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">40 rules<br>44 sources: 29 / 5 / 7 (+3 not verified)<br>20 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
+      <tr><td><b>4. Proxy Researcher</b></td><td>Measures how each company treats customers: review replies, response channels, booking.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">45 rules<br>35 sources: 10 / 11 / 13 (+1 not verified)<br>29 test cases</td><td>Day 2 (mystery-shop part: Day 6)</td><td>Pass its test with the real AI model. Real reviews need the review-scraper key. Mystery-shop checks on Day 6.</td></tr>
+      <tr><td><b>5. Report Builder</b></td><td>Turns the findings into a one-page report per company, ranked against its peers.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">28 rules<br>18 sources: 8 / 5 / 5<br>22 test cases</td><td>Day 2</td><td>Pass its test with the real AI model.</td></tr>
+      <tr class="group"><td colspan="6">Reach</td></tr>
+      <tr><td><b>6. Channel Strategist</b></td><td>Chooses the channel and order of contact for each person.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">39 rules<br>31 sources: 19 / 3 / 7 (+2 not verified)<br>20 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
+      <tr><td><b>7. Contact Finder</b></td><td>Finds and verifies each person's email, WhatsApp and LinkedIn, recording where each came from.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">45 rules<br>68 sources: 52 / 8 / 7 (+1 not verified)<br>25 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
+      <tr><td><b>8. Person Profiler</b></td><td>Writes a short card on each person with at least two sourced talking points.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">39 rules<br>24 sources: 10 / 7 / 5 (+2 not verified)<br>20 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
+      <tr><td><b>9. Copywriter</b></td><td>Writes each message from that company's own findings, with every claim tied to evidence.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">60 rules<br>51 sources: 32 / 11 / 8<br>40 test cases</td><td>Day 2 (person cards: Day 4)</td><td>Pass its test with the real AI model. Use person cards for messages to named people (Day 4).</td></tr>
+      <tr><td><b>10. Channel Operators</b></td><td>Deliver each approved message on its channel without harming account health.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">58 rules + 7 incident plans<br>48 sources: 34 / 9 / 5<br>32 test cases</td><td>Day 3</td><td>Email sending, account pools and the LinkedIn daily budget already work in code. Still to build: the agent itself, WhatsApp and LinkedIn sending through Unipile, account health checks.</td></tr>
+      <tr class="group"><td colspan="6">Conversion and learning</td></tr>
+      <tr><td><b>11. Conversation Manager</b></td><td>Reads replies, answers or hands over to a person, and books meetings.</td><td><span class="chip none">Not started</span><div class="ladder" aria-hidden="true"><i></i><i></i><i></i><i></i></div></td><td class="num">Not researched yet</td><td>Day 5 (research Day 4)</td><td>Research, then build. Needs a booking link.</td></tr>
+      <tr><td><b>12. Analyst</b></td><td>Tracks results for every agent, finds the weakest step and proposes one change at a time.</td><td><span class="chip none">Not started</span><div class="ladder" aria-hidden="true"><i></i><i></i><i></i><i></i></div></td><td class="num">Not researched yet</td><td>Day 6 (research Day 5)</td><td>Research, then build.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 3. System parts -->
+<section aria-labelledby="s3">
+  <div class="sec-head"><span class="sec-num">3</span><h2 id="s3">System parts</h2></div>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Part</th><th>Status</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr class="group"><td colspan="3">Core</td></tr>
+      <tr><td>Database, job queue, worker, scheduler, send log, lead stages, event history</td><td><span class="chip ok">Done</span></td><td>Runs on SQLite on the laptop (your decision); moves to Postgres on the server on Day 7.</td></tr>
+      <tr class="group"><td colspan="3">Safety gates (every message passes all of them before it is sent)</td></tr>
+      <tr><td>1. Approvals</td><td><span class="chip ok">Done</span></td><td>Approved brief, company on the approved target list, approved message sample.</td></tr>
+      <tr><td>2. Do not contact</td><td><span class="chip ok">Done</span></td><td>STOP requests, suppression list, company pause after any reply, do-not-target list.</td></tr>
+      <tr><td>3. Evidence</td><td><span class="chip ok">Done</span></td><td>Every claim about a company must point to a finding; every number must match one.</td></tr>
+      <tr><td>4. Channel health</td><td><span class="chip ok">Done</span></td><td>Daily volumes, platform limits, kill switches, resting accounts. Now also the LinkedIn daily budget, the 50-a-day profile-read cap and the InMail rules.</td></tr>
+      <tr><td>5. Target check</td><td><span class="chip ok">Done</span></td><td>Only verified contacts with a recorded source and date. Blocks when unsure.</td></tr>
+      <tr><td>6. Content</td><td><span class="chip ok">Done</span></td><td>No links or booking ask in the first message, names correct, one question, no other company named.</td></tr>
+      <tr><td>7. Agent decisions</td><td><span class="chip ok">Done</span></td><td>Any non-default action needs your approval. Work waits and resumes after you decide.</td></tr>
+      <tr><td>8. Compliance (UAE)</td><td><span class="chip warn">Done, legal review pending</span></td><td>Opt-out line, allowed hours (Mon–Fri 09:00–18:00 Dubai, provisional), STOP in English and Arabic, WhatsApp and LinkedIn rules.</td></tr>
+      <tr><td>Owner switches (added 9 Nov)</td><td><span class="chip ok">Done</span></td><td>Per-campaign on/off for each accepted risk.</td></tr>
+      <tr class="group"><td colspan="3">Dashboard pages</td></tr>
+      <tr><td>Sign-in, home, campaigns and brief, approvals, leads and timelines, research, pipeline, agents, alerts, suppression list</td><td><span class="chip ok">Done</span></td><td>Approval pages, timelines and research pages were rewritten in plain English on 9 Nov.</td></tr>
+      <tr><td>Reply inbox, sending accounts page</td><td><span class="chip none">Not started</span></td><td>Replies currently show on each lead's timeline. Accounts page comes with Day 3.</td></tr>
+      <tr><td>Results (KPI) cards</td><td><span class="chip none">Not started</span></td><td>Day 6, with the Analyst.</td></tr>
+      <tr class="group"><td colspan="3">Connectors</td></tr>
+      <tr><td>AI model (OpenAI)</td><td><span class="chip bad">Waiting on key</span></td><td>Built. Agents use a test model until the key arrives.</td></tr>
+      <tr><td>Company list (Google Places)</td><td><span class="chip bad">Waiting on key</span></td><td>Built and tested on test data.</td></tr>
+      <tr><td>Reviews (Apify or Outscraper)</td><td><span class="chip bad">Waiting on key</span></td><td>Both options built. Needed for owner-reply rates.</td></tr>
+      <tr><td>Company websites</td><td><span class="chip ok">Done</span></td><td>Needs no key.</td></tr>
+      <tr><td>Email verifier (NeverBounce or ZeroBounce)</td><td><span class="chip bad">Waiting on key</span></td><td>Both options built. No email can be sent without it.</td></tr>
+      <tr><td>Email sending and replies</td><td><span class="chip bad">Waiting on inboxes</span></td><td>Built. Tested end to end with a local test mailbox.</td></tr>
+      <tr><td>WhatsApp (Unipile)</td><td><span class="chip warn">Partly built</span></td><td>Client brought over from DubiCars and tested on test data, with a filter that ignores the DubiCars chats. Live sending is Day 3 work.</td></tr>
+      <tr><td>LinkedIn (Unipile, Sales Navigator)</td><td><span class="chip warn">Partly built</span></td><td>Invitations, messages, the daily budget and the read cap are in code. Sales Navigator limits and live sending are Day 3 work.</td></tr>
+      <tr class="group"><td colspan="3">Running the system</td></tr>
+      <tr><td>Alerts</td><td><span class="chip warn">Dashboard only</span></td><td>Alerts show on the dashboard. Alert emails are built but wait on the Gmail app password.</td></tr>
+      <tr><td>Automatic checks on every change (CI)</td><td><span class="chip ok">Done</span></td><td>Secret scan, code checks, guardrail tests, all tests and database migrations. Last run passed on 9 Nov.</td></tr>
+      <tr><td>Pre-send safety check</td><td><span class="chip warn">Built, not passed</span></td><td>Currently 8 items fail (missing keys, no real inboxes, agents not yet tested with the real model). Real sends cannot start until all pass.</td></tr>
+      <tr><td>Server (runs 24/7)</td><td><span class="chip none">Not started</span></td><td>Day 7. Needs a server and a domain.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 4. Day by day -->
+<section aria-labelledby="s4">
+  <div class="sec-head"><span class="sec-num">4</span><h2 id="s4">Day-by-day plan</h2></div>
+  <div class="days">
+    <div class="day">
+      <div class="when"><b>Day 1</b><span class="small muted">8 Nov</span><span class="chip ok">Done</span></div>
+      <div class="cols">
+        <div><h3>Planned</h3><ul><li>Core system, database and safety gates</li><li>Sign-in, brief form, approvals page</li><li>Email alerts, event history</li><li>Automatic checks (CI)</li></ul></div>
+        <div><h3>Actually done</h3><ul><li>All of the above built and tested</li><li>A test lead moves through every stage; a blocked lead is stopped</li></ul></div>
+        <p class="moved">Carried over: alert emails are built but can't be delivered until the Gmail app password arrives. Automatic checks were switched on the morning of Day 2.</p>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>Day 2</b><span class="small muted">9 Nov</span><span class="chip warn">Done on test data</span></div>
+      <div class="cols">
+        <div><h3>Planned</h3><ul><li>First real email campaign to UAE companies</li><li>Market Mapper, Qualifier, Proxy Researcher, Report Builder, Copywriter</li><li>Email verifier, sending and reply inbox</li><li>Approval pages; midday safety check</li></ul></div>
+        <div><h3>Actually done</h3><ul><li>All five agents built from their research</li><li>Full campaign end to end on test data and a local test mailbox, with a demo</li><li>Safety check command and red-team procedure written</li><li>Extra: readable dashboard, research, pipeline and agents pages; your decisions applied in code</li><li>Extra: research for five more agents finished early</li></ul></div>
+        <p class="moved">Carried over: the first real campaign and the red-team half of the safety check both wait on keys and inboxes (section 5).</p>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>Day 3</b><span class="small muted">Next</span><span class="chip none">Not started</span></div>
+      <div class="cols">
+        <div><h3>Planned</h3><ul><li>WhatsApp and LinkedIn sending through Unipile</li><li>Account pools on every channel, health checks, resting</li><li>Replies from both channels; ignore the DubiCars chats</li></ul></div>
+        <div><h3>Already done ahead</h3><ul><li>Unipile client and the DubiCars-chat filter</li><li>LinkedIn daily budget, 50-a-day read cap and InMail rules, with tests</li><li>Channel Operators research</li></ul></div>
+        <p class="moved">Waiting on your go-ahead, and on Unipile being renewed with the WhatsApp numbers and the Sales Navigator account connected.</p>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>Day 4</b><span class="small muted">Planned</span><span class="chip info">Research done</span></div>
+      <div class="cols">
+        <div><h3>Planned</h3><ul><li>Buyer Mapper, Contact Finder, Person Profiler, Channel Strategist</li><li>Copywriter writes to named people using their cards</li></ul></div>
+        <div><h3>Status</h3><ul><li>All four knowledge bases are written (planned for Day 3, done on Day 2)</li><li>Conversation Manager research is still to do</li></ul></div>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>Day 5</b><span class="small muted">Planned</span><span class="chip none">Not started</span></div>
+      <div class="cols">
+        <div><h3>Planned</h3><ul><li>Conversation Manager: replies, follow-ups, booking</li><li>Agent-decision approvals end to end</li><li>Full UAE compliance pack; 6-month data retention</li></ul></div>
+        <div><h3>Status</h3><ul><li>Agent-decision approvals already work end to end</li><li>Needs a booking link</li></ul></div>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>Day 6</b><span class="small muted">Planned</span><span class="chip none">Not started</span></div>
+      <div class="cols">
+        <div><h3>Planned</h3><ul><li>Analyst and results cards</li><li>Agents blocked from live work until they pass their tests</li><li>Google Sheets export; WhatsApp mystery-shop</li></ul></div>
+        <div><h3>Status</h3><ul><li>The test harness exists and already blocks untested agents</li><li>Needs the Google Sheet and service account</li></ul></div>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>Day 7</b><span class="small muted">Planned</span><span class="chip none">Not started</span></div>
+      <div class="cols">
+        <div><h3>Planned</h3><ul><li>Crash and restart tests (no duplicate sends)</li><li>Server with HTTPS, Postgres, nightly backups</li><li>Runbook and final demo</li></ul></div>
+        <div><h3>Status</h3><ul><li>Needs a server and a domain</li></ul></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Waiting on me -->
+<section aria-labelledby="s5">
+  <div class="sec-head"><span class="sec-num">5</span><h2 id="s5">Waiting on you</h2></div>
+  <p class="muted small">Every key goes into the project's private settings file on your laptop, never in chat. None of the keys below is set yet.</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Item</th><th>What it unblocks</th><th>First requested</th><th>Urgency</th></tr></thead>
+    <tbody>
+      <tr class="group"><td colspan="4">Keys and accounts</td></tr>
+      <tr><td><b>OpenAI API key</b></td><td>Every agent's real run, and the tests each agent must pass before live work.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Pre-warmed inboxes and sending domains</b> (with SPF, DKIM, DMARC set up)</td><td>Real email sending and real replies; the red-team safety check. I can compare providers and send you a cost proposal first.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Email verifier key</b> (NeverBounce or ZeroBounce)</td><td>Verified email contacts. Without it no email can be sent.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Google Places API key</b></td><td>The real list of UAE companies.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Review scraper key</b> (Apify or Outscraper)</td><td>Review data beyond Google's 5 reviews, including how often and how fast owners reply.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Alert Gmail account, app password and recipients</b></td><td>Critical alerts by email (worker down, account banned, sending paused).</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Unipile renewed</b>, WhatsApp numbers connected, the LinkedIn account connected as Sales Navigator</td><td>Day 3: WhatsApp and LinkedIn sending and replies. Day 6: mystery-shop.</td><td class="num">8 Nov (Sales Navigator: 9 Nov)</td><td><span class="chip warn">Needed for Day 3</span></td></tr>
+      <tr><td><b>Booking link</b> (Cal.com or Calendly)</td><td>Booking meetings from replies.</td><td class="num">8 Nov</td><td><span class="chip none">Day 5</span></td></tr>
+      <tr><td><b>Google Sheet</b> shared with the service account, and the service-account file</td><td>Sheets export of leads, findings and verdicts.</td><td class="num">8 Nov</td><td><span class="chip none">Day 6</span></td></tr>
+      <tr><td><b>Server and a domain</b> (Hetzner or DigitalOcean, about $10–25 a month)</td><td>Running 24/7 without the laptop, with HTTPS and Postgres.</td><td class="num">8 Nov</td><td><span class="chip none">Day 7</span></td></tr>
+      <tr><td><b>Docker Desktop</b> (optional)</td><td>Postgres on the laptop. SQLite works until the server.</td><td class="num">8 Nov</td><td><span class="chip none">Optional</span></td></tr>
+      <tr class="group"><td colspan="4">Decisions and approvals</td></tr>
+      <tr><td><b>Go-ahead for Day 3</b></td><td>Starting the WhatsApp and LinkedIn build.</td><td class="num">9 Nov</td><td><span class="chip warn">Needed for Day 3</span></td></tr>
+      <tr><td><b>Whose LinkedIn account it is</b></td><td>The research rules say profile reads never use the founder's personal account. If the one Sales Navigator account is yours, that rule must change or every read is blocked.</td><td class="num">9 Nov</td><td><span class="chip warn">Needed for Day 3</span></td></tr>
+      <tr><td><b>A real campaign brief</b> (offer, the numbers you're happy to claim, sender name and signature)</td><td>The first real campaign. So far only the demo brief exists.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Time for approvals</b>: the target list and the message sample</td><td>Nothing goes to a real company without both.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Two research questions</b>: what "activity known to be older than 90 days" should mean for a LinkedIn contact; whether a search engine's preview of a LinkedIn profile counts as reading the profile</td><td>How the Contact Finder treats LinkedIn contacts (Day 4).</td><td class="num">9 Nov</td><td><span class="chip none">Day 4</span></td></tr>
+      <tr><td><b>Lawyer review</b> of the UAE rules (sending hours, the 2024 marketing resolution and WhatsApp)</td><td>Scaling volume safely. Recommended before volume grows, not before the first small batch.</td><td class="num">8 Nov</td><td><span class="chip none">Before scaling</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 6. Decisions -->
+<section aria-labelledby="s6">
+  <div class="sec-head"><span class="sec-num">6</span><h2 id="s6">Decisions log</h2></div>
+  <p class="small muted">Full text: <a href="https://github.com/ronitpahuja08/paralax-os/blob/main/docs/decisions/2026-11-09-owner-decisions.md" target="_blank" rel="noopener">owner decisions record</a> and <a href="https://github.com/ronitpahuja08/paralax-os/blob/main/docs/BUILD_PLAN_7_DAYS.md" target="_blank" rel="noopener">7-day build plan</a> (private repository; open while signed in to GitHub).</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Date</th><th>Decision</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td class="num">8 Nov</td><td>7-day build plan approved: email first, then WhatsApp and LinkedIn, all 12 agents working by Day 7, every safety gate from Day 1.</td><td><span class="chip info">Plan</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>SQLite on the laptop until the server, then Postgres.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>UAE sending hours Mon–Fri 09:00–18:00 Dubai, provisional until legal review.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Figures from the paywalled HBR lead-response study are never used in messages.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>No recording in mystery-shopping; no staff named in findings.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Shared addresses like info@ count as verified only for company-level contacts, never for named people.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Cold WhatsApp first messages kept (each accepted risk has an on/off switch per campaign).</td><td><span class="chip warn">Risk accepted</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Automated LinkedIn invitations and messages kept.</td><td><span class="chip warn">Risk accepted</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Google review scraping used where the official 5 reviews aren't enough.</td><td><span class="chip warn">Risk accepted</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Arabic messages may be written and sent automatically without native review.</td><td><span class="chip warn">Risk accepted</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Hard guardrails stay locked whatever the switches say: opt-out in every message, STOP everywhere at once, evidence-only claims, verified contacts only, platform limits, allowed hours.</td><td><span class="chip ok">Locked</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>LinkedIn profiles may be read through our own account, Unipile first, Apify only as fallback.</td><td><span class="chip warn">Risk accepted</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Cold WhatsApp kept, with the 2024 UAE marketing resolution's rules applied as if they cover WhatsApp.</td><td><span class="chip warn">Legal review pending</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Bought contact data allowed under UAE data law; source and date stored for every contact; deletion requests honoured on every channel at once.</td><td><span class="chip warn">Risk accepted</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>A WhatsApp number counts as verified when it is live and comes from a source tied to the person or company. A name mismatch never blocks it.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>LinkedIn activity that can't be checked counts as unknown, not failed. The current-company match is still required.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Sender name and signature come from the brief; changing them needs a fresh brief approval.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>First messages keep the no-numbers rule. The Analyst may later propose a test of showing the company's own figure.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>One LinkedIn account on Sales Navigator both sends and reads, within one daily budget. No fake accounts, ever. InMail for top-priority people only.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>Profile reads capped at 50 a day, enforced in code. At the cap, wait; after 24 hours blocked, the system asks you about the Apify fallback.</td><td><span class="chip ok">Locked</span></td></tr>
+      <tr><td class="num">9 Nov</td><td>A WhatsApp account named after the company stays with the person unless it is the company's listed number.</td><td><span class="chip info">Operating</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 7. Issues and risks -->
+<section aria-labelledby="s7">
+  <div class="sec-head"><span class="sec-num">7</span><h2 id="s7">Known issues and risks</h2></div>
+  <div class="twocol">
+    <div class="card">
+      <h3><span class="chip warn">Open issues</span></h3>
+      <ul>
+        <li>The Day 2 goal of a first real campaign slipped. It waits on the keys and inboxes in section 5.</li>
+        <li>Finding text adds "'s" to company names ending in "s" (for example "Falcon Wheels's"). Small text fix.</li>
+        <li>The pipeline page counts STOP only from replies, not from opt-outs added by hand or imported.</li>
+        <li>The one-page report preview needs one check in a normal browser (the app's built-in browser blocks it).</li>
+        <li>Demo messages look alike because the demo's made-up dealer websites are all similar. Real companies will differ.</li>
+        <li>WhatsApp and LinkedIn replies aren't collected until Day 3.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="chip bad">Legal flags pending review</span></h3>
+      <ul>
+        <li>UAE sending hours are provisional.</li>
+        <li>Whether the 2024 UAE marketing resolution covers WhatsApp. We apply its rules as if it does.</li>
+        <li>The UAE compliance pack is our reading of the law and platform rules, not legal advice. Lawyer review recommended before volume grows.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3><span class="chip warn">Risks you accepted</span></h3>
+      <ul>
+        <li>Cold WhatsApp first messages (WhatsApp's policy expects opt-in).</li>
+        <li>Automated LinkedIn invitations, messages and profile reads (LinkedIn's terms forbid automation).</li>
+        <li>Google review scraping (Google's terms forbid scraping).</li>
+        <li>Arabic sent without native review.</li>
+        <li>Bought contact data under UAE data law.</li>
+      </ul>
+      <p class="small muted">Each can be switched off per campaign.</p>
+    </div>
+    <div class="card">
+      <h3><span class="chip info">Operating risks</span></h3>
+      <ul>
+        <li>One LinkedIn account is a single point of failure. A restriction stops all LinkedIn sending and reading; a second real team member's account can be added later.</li>
+        <li>The Unipile account and WhatsApp number also carry the old DubiCars chats. Those chats are recorded and ignored, never answered.</li>
+        <li>The Unipile subscription has lapsed and needs renewing before Day 3.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 8. Path to first campaign -->
+<section aria-labelledby="s8">
+  <div class="sec-head"><span class="sec-num">8</span><h2 id="s8">Path to the first real campaign</h2></div>
+  <ol class="path">
+    <li><div><b>Add the keys.</b> OpenAI, Google Places, a review scraper, an email verifier, and the alert Gmail app password.</div><span class="chip warn owner">You</span></li>
+    <li><div><b>Set up pre-warmed inboxes and sending domains.</b> I can compare providers and propose costs first.</div><span class="chip warn owner">You (I can propose)</span></li>
+    <li><div><b>Write and approve a real campaign brief:</b> direction, offer, the numbers you're happy to claim, sender name and signature.</div><span class="chip warn owner">You</span></li>
+    <li><div><b>Test the five built agents with the real AI model</b> and fix them until they pass.</div><span class="chip info owner">Claude</span></li>
+    <li><div><b>Register the inboxes</b> and confirm the domain settings pass.</div><span class="chip info owner">Claude</span></li>
+    <li><div><b>Run the automated safety check</b> until every item passes.</div><span class="chip info owner">Claude</span></li>
+    <li><div><b>Half-day red-team test:</b> attack-style sends to our own inboxes (STOP, suppression, evidence, hours, crash during send), then your sign-off.</div><span class="chip info owner">Claude, then you</span></li>
+    <li><div><b>Map and score real UAE companies,</b> then approve the target list.</div><span class="chip info owner">System, then you</span></li>
+    <li><div><b>Research, reports and message samples,</b> then approve the sample.</div><span class="chip info owner">System, then you</span></li>
+    <li><div><b>First small batch sent</b> within UAE hours. Replies and STOP requests appear on the dashboard.</div><span class="chip ok owner">System</span></li>
+  </ol>
+</section>
+
+<footer>
+  <span>Checked against the repository on 9 Nov 2026, 21:50 Dubai time: code, the test suite (1,010 passing), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
+  <span>Contains no keys, passwords or contact details.</span>
+</footer>
+
+</div>
