@@ -1,0 +1,121 @@
+"""Account pools: pick the sending account for a message (decisions #13/#14, guardrail 6).
+
+The healthiest account with spare capacity wins. Capacity today = min(the account's current adaptive
+volume, its domain's current volume share, the platform-reported daily limit) minus what it already sent
+today (in the account's time zone). Accounts that are resting, paused, suspended, banned or retired, in a
+pool paused for review, or whose subscription isn't active are never chosen. A banned account's threads are
+never moved (the health gate also blocks that); a lead already in a thread keeps its account if it's usable.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from paralax.db.models import AccountPool, Message, SendingAccount, SendingDomain, Thread
+
+USABLE = ("active", "warming")
+SENT = ("sent", "delivered")
+
+
+@dataclass(frozen=True)
+class Choice:
+    account: SendingAccount
+    headroom: int
+
+
+def _day_window(now: datetime, tz: str) -> tuple[datetime, datetime]:
+    try:
+        zone = ZoneInfo(tz or "Asia/Dubai")
+    except Exception:  # noqa: BLE001
+        zone = ZoneInfo("Asia/Dubai")
+    local = now.astimezone(zone)
+    start = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return start.astimezone(now.tzinfo), (start + timedelta(days=1)).astimezone(now.tzinfo)
+
+
+def sent_today(session: Session, account: SendingAccount, now: datetime) -> int:
+    start, end = _day_window(now, account.timezone)
+    return int(
+        session.scalar(
+            select(func.count(Message.id)).where(
+                Message.sending_account_id == account.id,
+                Message.status.in_(SENT),
+                Message.sent_at >= start,
+                Message.sent_at < end,
+            )
+        )
+        or 0
+    )
+
+
+def _domain_sent_today(session: Session, domain_id: str, now: datetime, tz: str) -> int:
+    start, end = _day_window(now, tz)
+    return int(
+        session.scalar(
+            select(func.count(Message.id))
+            .join(SendingAccount, SendingAccount.id == Message.sending_account_id)
+            .where(
+                SendingAccount.domain_id == domain_id,
+                Message.status.in_(SENT),
+                Message.sent_at >= start,
+                Message.sent_at < end,
+            )
+        )
+        or 0
+    )
+
+
+def headroom(session: Session, account: SendingAccount, now: datetime) -> int:
+    if account.status not in USABLE or account.subscription_status not in ("active", ""):
+        return 0
+    if account.rested_until is not None and account.rested_until > now:
+        return 0
+    pool = session.get(AccountPool, account.pool_id)
+    if pool is None or pool.status != "active":
+        return 0
+    used = sent_today(session, account, now)
+    room = max(0, int(account.current_daily_volume) - used)
+    daily_platform = (account.platform_limit or {}).get("daily")
+    if isinstance(daily_platform, int | float):
+        room = min(room, max(0, int(daily_platform) - used))
+    if account.domain_id:
+        dom = session.get(SendingDomain, account.domain_id)
+        if dom is None or dom.status != "active":
+            return 0
+        room = min(
+            room,
+            max(
+                0, int(dom.current_daily_volume) - _domain_sent_today(session, dom.id, now, account.timezone)
+            ),
+        )
+    return room
+
+
+def choose_account(session: Session, *, channel: str, lead_id: str, now: datetime) -> Choice | None:
+    # Continuity: a lead already in a thread stays on that thread's account while it is usable.
+    thread = session.scalars(
+        select(Thread)
+        .where(Thread.lead_id == lead_id, Thread.channel == channel)
+        .order_by(Thread.created_at.desc())
+    ).first()
+    if thread is not None and thread.sending_account_id:
+        acc = session.get(SendingAccount, thread.sending_account_id)
+        if acc is not None:
+            room = headroom(session, acc, now)
+            if room > 0:
+                return Choice(acc, room)
+            if acc.status == "banned":
+                return None  # never continue a banned account's thread elsewhere
+    best: Choice | None = None
+    for acc in session.scalars(select(SendingAccount).where(SendingAccount.channel == channel)):
+        room = headroom(session, acc, now)
+        if room <= 0:
+            continue
+        if best is None or (room, -acc.risk_score) > (best.headroom, -best.account.risk_score):
+            best = Choice(acc, room)
+    return best

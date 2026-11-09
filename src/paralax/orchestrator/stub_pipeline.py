@@ -79,7 +79,7 @@ def _fake_account(session, clock: Clock) -> SendingAccount:  # type: ignore[no-u
     return acc
 
 
-@handler("research.start")
+@handler("stub.research_start")
 def research_start(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore[no-untyped-def]
     s, clock = ctx.session, ctx.clock
     campaign = s.get_one(Campaign, job.payload.get("campaign_id") or job.campaign_id)

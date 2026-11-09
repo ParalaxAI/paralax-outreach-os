@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     heartbeat_stale_seconds: int = 120
 
     blob_dir: str = "var/blobs"
+    # real = the research agents run on research.start; stub = the Day-1 demo pipeline (demo DB, tests)
+    pipeline_mode: str = "real"
     default_timezone: str = Field(default="Asia/Dubai")
 
     @property

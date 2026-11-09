@@ -96,7 +96,10 @@ def seed(
         s.commit()
         admin_id = admin.id
 
-    worker = Worker(factory, worker_id="demo-worker", clock=clock)
+    from paralax.core.config import get_settings
+
+    settings = get_settings().model_copy(update={"pipeline_mode": "stub"})
+    worker = Worker(factory, worker_id="demo-worker", clock=clock, settings=settings)
     for kind in ("target_list", "message_sample"):
         _drain(factory, clock, worker)
         with factory() as s:

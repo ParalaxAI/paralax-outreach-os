@@ -94,6 +94,17 @@ def _scope_from_job(job: Any) -> dict[str, Any]:
     return scope
 
 
+# After-run hooks (pipeline glue): persist the agent's domain rows and enqueue the next step, in the SAME
+# transaction as the agent's result. Live mode only.
+AfterHook = Callable[[Any, Any, Any, dict[str, Any]], dict[str, Any] | None]
+_AFTER_HOOKS: dict[str, AfterHook] = {}
+
+
+def register_after_hook(agent_name: str, hook: AfterHook) -> None:
+    """hook(jctx, job, result: AgentResult, applied: dict) -> dict merged into the job result."""
+    _AFTER_HOOKS[agent_name] = hook
+
+
 def agent_job_handler(
     agent_name: str,
     *,
@@ -163,7 +174,11 @@ def agent_job_handler(
         pending = applied["decisions"].get("pending") or []
         if result.wait_for_decisions and pending:
             queue.set_waiting(session, job, f"decision:{pending[0]}")
-        return {"mode": "live", "output": result.output, "playbook_version": pv.version, **applied}
+        out = {"mode": "live", "output": result.output, "playbook_version": pv.version, **applied}
+        hook = _AFTER_HOOKS.get(agent_name)
+        if hook is not None and not (result.wait_for_decisions and pending):
+            out["pipeline"] = hook(jctx, job, result, applied) or {}
+        return out
 
     kind = f"agent.{agent_name}"
     unregister(kind)  # new factories replace the old closure for this kind

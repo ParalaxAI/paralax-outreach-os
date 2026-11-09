@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 
 from paralax.adapters.impl import email_fake
 from paralax.core.clock import FrozenClock
+from paralax.core.config import Settings
 from paralax.db.models import Approval, Event, Job, Lead, Message, SendAttempt, Suppression, User
 from paralax.orchestrator.worker import Worker
 
@@ -29,6 +30,7 @@ def _drain(factory, clock: FrozenClock, worker: Worker, max_rounds: int = 400) -
 
 def test_day1_golden_path(factory, monkeypatch) -> None:
     import paralax.orchestrator.inbound  # noqa: F401  (register handlers)
+    import paralax.orchestrator.pipeline  # noqa: F401
     import paralax.orchestrator.sends  # noqa: F401
     import paralax.orchestrator.stub_pipeline  # noqa: F401
     from paralax.services.campaigns import create_campaign, decide_approval, submit_brief
@@ -62,7 +64,7 @@ def test_day1_golden_path(factory, monkeypatch) -> None:
         s.commit()
         admin_id = admin.id
 
-    worker = Worker(factory, worker_id="test-worker", clock=clock)
+    worker = Worker(factory, worker_id="test-worker", clock=clock, settings=Settings(pipeline_mode="stub"))
     _drain(factory, clock, worker)
 
     with factory() as s:

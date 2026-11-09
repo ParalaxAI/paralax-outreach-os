@@ -77,12 +77,69 @@ def _last_second_recheck(factory: sessionmaker[Session], message_id: str, clock:
         raise Permanent(f"blocked at last-second recheck: {blocks}")
 
 
+NO_CAPACITY_RETRY = timedelta(minutes=30)
+
+
+def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Clock) -> bool:
+    """Give the message a sending account from the pool (if it has none). False = no capacity right now."""
+    from paralax.orchestrator.pools import choose_account
+
+    with factory() as s:
+        msg = s.get_one(Message, message_id)
+        if msg.sending_account_id:
+            return True
+        choice = choose_account(s, channel=msg.channel, lead_id=msg.lead_id, now=clock.now())
+        if choice is None:
+            from paralax.alerts.service import raise_alert
+
+            raise_alert(
+                s,
+                severity="warning",
+                kind="no_sending_capacity",
+                dedupe_key=f"no_sending_capacity:{msg.channel}",
+                subject=f"No {msg.channel} sending capacity right now",
+                message="Messages are waiting for an account with headroom (add accounts or wait).",
+                clock=clock,
+            )
+            s.commit()
+            return False
+        msg.sending_account_id = choice.account.id
+        record_event(
+            s,
+            entity_type="message",
+            entity_id=msg.id,
+            type="message.account_assigned",
+            actor_type="agent",
+            actor_id="channel_operator",
+            payload={"sending_account_id": choice.account.id, "headroom": choice.headroom},
+            clock=clock,
+        )
+        s.commit()
+        return True
+
+
 @handler("message.send")
 def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore[no-untyped-def]
     factory = ctx.factory
     if factory is None:
         raise Permanent("message.send needs a session factory (outbox commits on its own)")
     message_id = job.payload["message_id"]
+
+    # Channel Operator step: pick the sending account from the pool if the message has none yet.
+    if not _assign_account(factory, message_id, ctx.clock):
+        retry_at = ctx.clock.now() + NO_CAPACITY_RETRY
+        enqueue(
+            ctx.session,
+            kind="message.send",
+            payload={"message_id": message_id},
+            idempotency_key=f"message.send:{message_id}:{retry_at.isoformat()}",
+            run_after=retry_at,
+            lead_id=job.lead_id,
+            campaign_id=job.campaign_id,
+            company_id=job.company_id,
+            clock=ctx.clock,
+        )
+        return {"waiting_for_capacity": True, "retry_at": retry_at.isoformat()}
 
     allowed, blocks = run_gates_committed(factory, message_id, ctx.clock)
     if not allowed:
