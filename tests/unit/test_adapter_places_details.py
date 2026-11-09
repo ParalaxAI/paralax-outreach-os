@@ -19,7 +19,7 @@ DETAILS = {
         {
             "name": f"places/pl1/reviews/r{i}",
             "rating": 2 + (i % 3),
-            "publishTime": "2026-10-0%dT10:00:00Z" % (i + 1),
+            "publishTime": f"2026-10-0{i + 1}T10:00:00Z",
             "originalText": {"text": f"review {i}", "languageCode": "en"},
             "authorAttribution": {"displayName": "Someone Real"},
         }

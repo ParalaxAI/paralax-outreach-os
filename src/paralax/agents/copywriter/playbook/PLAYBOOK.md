@@ -1,8 +1,8 @@
-# Copywriter playbook · v1.1
+# Copywriter playbook · v1.3
 
 Agent 9 of the Paralax Outreach OS. Job (SOP §9): write a different message for every person, at any volume, that earns a reply before it asks for anything. KPI: first-message reply rate per person, starting target 15%.
 
-This playbook is the knowledge base the Copywriter reasons from. It is built from the sources in `SOURCES.md` ([S1]…[S43]) and from the SOP. Where the research and the SOP disagree, the SOP default stands and the conflict is written down with the experiment that would settle it (section 13).
+This playbook is the knowledge base the Copywriter reasons from. It is built from the sources in `SOURCES.md` ([S1]…[S51]) and from the SOP. Where the research and the SOP disagree, the SOP default stands and the conflict is written down with the experiment that would settle it (section 13).
 
 How to read a rule:
 - **locked** = mirrors a system gate in `docs/specs/2026-11-08-week1-design.md` §4–5 or a guardrail in `PROJECT_CONTEXT.md` §3. The agent cannot change it and cannot propose changing it. Code enforces it whatever the playbook says.
@@ -96,7 +96,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-009 · Referrals: name who sent you, first
 - Rule: When a colleague said "talk to <name>", open with the referrer's name and what they said, in one line, then the research line and the question. Use only words the referrer actually wrote.
 - Why: A referral from inside their own team is shared identity and an endorsement in one (S2 unity and liking); the SOP reply table prescribes "naming who referred us".
-- Source: [S2]; [S34] SOP §11 reply table.
+- Source: [S2]; [S45]; [S34] SOP §11 reply table.
 - Check: deterministic: referrer's name appears and matches the prior thread; judge.
 - Example: "Hi Rami, Feras suggested I speak with you. We enquired as buyers at 115 UAE dealers, Falcons GT included. Want to see where you rank?"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -148,7 +148,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-015 · The right hook comes only after engagement
 - Rule: Send the right hook only after jab 2 or jab 3 has landed (a reply, or the engagement signal the Conversation Manager passes). It names the gap, says it is fixable (timeframe only from the allow-list), offers 20 minutes to walk through how, and carries the booking link. One question.
 - Why: Asking for time before value has been given is the cold-stage CTA that performs worst (S12); after a reply the specific ask performs best (S12: 37% at the deal stage). The ask lands when the gap is real to them (S5).
-- Source: [S34] SOP §9 right hook template, §11; [S12]; [S5]; [S41].
+- Source: [S34] SOP §9 right hook template, §11; [S12]; [S5]; [S41]; [S48].
 - Check: deterministic: `booking_link_present`, prior thread contains a reply from them; `numbers_traced`.
 - Example: "Glad it was useful, Feras. The gap is fixable without new hires. Worth 20 minutes to walk you through how? <booking link>"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -216,7 +216,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-023 · One question, at the end, easy to say yes to
 - Rule: Jab 1, every follow-up and the right hook have exactly one question, and it is the last sentence before the opt-out line (a booking link may follow it in the right hook). Jab 2 and jab 3 have at most one. In jab 1 it is an interest question about seeing their result. A no-oriented version ("Would it be a bad idea if I sent where you rank?") is an A/B variant, not the default.
 - Why: Messages that ask a question get more replies than ones that ask none (S20: one to three questions, +50% vs none); one question keeps the next step obvious. No-oriented questions make people feel in control (S10) but can sound rehearsed when overused, so they are tested, not assumed.
-- Source: [S20]; [S12]; [S10]; [S34] SOP §9 checklist; spec Gate 6 default.
+- Source: [S20]; [S12]; [S10]; [S50]; [S34] SOP §9 checklist; spec Gate 6 default.
 - Check: deterministic: `single_question_at_end` (exactly one "?" or "؟", in the last sentence of the body, URLs ignored) or `max_one_question` for jab 2 and jab 3; A/B for the no-oriented variant.
 - Example: "Would you like to see where you rank?"
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -312,23 +312,23 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-033 · Loss vs gain framing is a test variable, not a belief
 - Rule: Jab 1 stays neutral (a rank, a comparison). In jab 3 and the right hook, frame the gap either as a loss ("buyers who waited 12.5 hours") or a gain ("answering in minutes, like the top 10%"), as set by `framing` in the campaign variant. The default is loss; gain is the A/B challenger. Either frame must state the same true facts.
 - Why: Losses loom larger than equal gains (S8 p. 279) and the frame alone can reverse choices (S9: 72% vs 78% on identical outcomes). But indecisive buyers freeze when fear is pushed (S7), so the right frame for cold B2B is an empirical question.
-- Source: [S8]; [S9]; [S7].
+- Source: [S8]; [S9]; [S7]; [S46].
 - Check: ab_test (`framing: loss | gain`, one variable at a time, ≥ 30 sends per version); deterministic: the framing tag is recorded on the message.
 - Example: Loss: "Every enquiry after 6pm waited until morning." Gain: "The fastest dealers answer after-hours enquiries in minutes."
 - Default or locked: default (agent may propose a change via Gate 4)
 
 ### CW-034 · No fear-mongering, no fake urgency, no fake scarcity
 - Rule: Never invent deadlines, limited spots, "last chance", or warnings about what will happen to them. Scarcity is allowed only when true and specific (e.g. "the report reflects data from 3 Nov; we re-test next month").
-- Why: Customers fear making a mistake more than missing out; pushing fear harder backfired in about 84% of cases in Dixon's data (S7). Scarcity persuades only when real, and false claims break the evidence-only rule (S2).
-- Source: [S7]; [S2]; [S34] PROJECT_CONTEXT §3.4.
+- Why: Customers fear making a mistake more than missing out (S47; 56% of no-decision losses come from fear-driven indecision, 44% from the status quo, S46); re-making the case for change to an indecisive buyer backfired 84% of the time in Dixon's data (S7, S46). Scarcity persuades only when real, and false claims break the evidence-only rule (S2).
+- Source: [S7]; [S46]; [S47]; [S2]; [S34] PROJECT_CONTEXT §3.4.
 - Check: deterministic: `banned_phrases_absent` (urgency list); judge ("respect").
 - Example: Not "Spots are filling fast!" but nothing at all, or the true data date.
 - Default or locked: default (agent may propose a change via Gate 4)
 
 ### CW-035 · Social proof is the peer count, and it must be real
 - Rule: Use the size of the researched peer set as the social proof ("115 UAE dealers"). The count and label must come from `peers` on the company page. Never claim clients, results or "companies like yours already use us" unless that fact is in the offer allow-list with evidence.
-- Why: People look to similar others under uncertainty, and the closer the reference group the stronger the effect (S2: the "same room" towel message did best). Being measured among named peers is the most similar group possible. Gong found social proof helps in the body (S13, S14).
-- Source: [S2]; [S35]; [S13]; [S14]; [S34] SOP §9 templates.
+- Why: People look to similar others under uncertainty, and the closer the reference group the stronger the effect (S2: the "same room" towel message did best). Being measured among named peers is the most similar group possible. Gong found social proof helps in the body (S13, S14). Cialdini also warns that calling a bad habit common spreads it (S44), so point to what the best peers do rather than to how many are slow. *(v1.3: added from S44.)*
+- Source: [S2]; [S35]; [S44]; [S13]; [S14]; [S34] SOP §9 templates.
 - Check: deterministic: `numbers_traced` (peer count equals `peers.count`).
 - Example: "We enquired as buyers at 115 dealers across the UAE".
 - Default or locked: locked (Gate 3 · Evidence: every number matches a cited finding or the allow-list)
@@ -359,8 +359,8 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 
 ### CW-039 · Liking and unity only from real common ground
 - Rule: Mention shared ground (same event, mutual connection, same community, same city) only if it is on the card with a source and is true for the sender. Never invent it or imply a relationship.
-- Why: Similarity and shared identity raise compliance (S2), and invented common ground is both a lie and easy to expose.
-- Source: [S2]; [S34] SOP §8 "Shared ground".
+- Why: Similarity and shared identity raise compliance (S2). In email negotiations between strangers from rival schools, a brief personal exchange first cut impasses from 29% to 6%, while pairs from the same school did as well without it (S45). Invented common ground is both a lie and easy to expose.
+- Source: [S2]; [S45]; [S34] SOP §8 "Shared ground".
 - Check: deterministic: shared-ground claim maps to a card hook of type `shared_ground`; judge.
 - Example: "We were both at the Dubai Property Show last month" only if the card shows the sender attended.
 - Default or locked: default (agent may propose a change via Gate 4)
@@ -384,23 +384,23 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 ### CW-042 · The right hook names the gap: now, possible, and the distance
 - Rule: In the right hook, state their current state (the measured finding), the future state (what the top peers do, or the offer's allow-listed result), and that the gap is fixable, then ask. Let them describe what the future state is worth; don't assign them a revenue number.
 - Why: People change when the current state becomes untenable next to a better future; the gap is the reason to buy (S5). Numbers on the cost of inaction must come from our evidence (CW-045).
-- Source: [S5]; [S41]; [S3] ("rational drowning"); [S34] SOP §9 right hook.
+- Source: [S5]; [S41]; [S48]; [S49]; [S3] ("rational drowning"); [S34] SOP §9 right hook.
 - Check: judge; deterministic: `numbers_traced`.
 - Example: "Your first reply came after 12.5 hours; the top 10% answered within 5 minutes. That gap is fixable without new hires. Worth 20 minutes to walk through how?"
 - Default or locked: default (agent may propose a change via Gate 4)
 
 ### CW-043 · Make the yes low-risk: one recommendation, one option
 - Rule: In the right hook, recommend one next step (a 20-minute walkthrough on their own data), offer one booking link (or two times if they prefer to talk), and remove risk ("no prep needed", "we'll use your own chat"). Don't list packages or options.
-- Why: Most stalled deals die from indecision, not preference for the status quo; high performers counter it by recommending, limiting exploration and taking risk off the table (S7 JOLT; win rates with deeply indecisive buyers 31% vs 6%).
-- Source: [S7]; [S42]; [S34] SOP §9, §11.
+- Why: Most no-decision losses come from indecision, not preference for the status quo (56% vs 44%, S46); the best sellers counter it by recommending, limiting exploration and taking risk off the table (S7 JOLT). With highly indecisive buyers, sellers using these JOLT behaviours won 31% vs 6% for core performers (S46). *(v1.3: corrected; v1.1 called the 31% group "high performers", but Dixon's deck labels them JOLT sellers and the 6% group core performers.)*
+- Source: [S7]; [S42]; [S46]; [S47]; [S34] SOP §9, §11.
 - Check: judge; deterministic: exactly one booking link.
 - Example: "Easiest next step: 20 minutes where I show the fix on your own chat. No prep. <booking link>. Does that work?"
 - Default or locked: default (agent may propose a change via Gate 4)
 
 ### CW-044 · In follow-ups and replies, label before you ask
 - Rule: When responding to hesitation or silence after engagement, prefer a label ("It sounds like timing is tight right now.") followed by one calibrated "what/how" question, or a no-oriented question as a tested variant. Never argue with a no.
-- Why: Labels let people correct you without feeling cornered; calibrated questions open the conversation; no-oriented questions make people feel safe to answer (S10). The SOP forbids arguing with a no.
-- Source: [S10]; [S43]; [S34] SOP §11 standards.
+- Why: Labels let people correct you without feeling cornered; calibrated questions open the conversation; no-oriented questions make people feel safe to answer (S10; in Voss's own words S50, S51). Voss uses "Have you given up on…?" for silence and sets no engagement condition; we use it only after engagement and never as fear pressure (CW-034). The SOP forbids arguing with a no.
+- Source: [S10]; [S43]; [S50]; [S51]; [S34] SOP §11 standards.
 - Check: judge; ab_test for no-oriented variants.
 - Example: "It seems like this isn't a priority this quarter. Would it be a bad idea to check back in January?"
 - Default or locked: default (agent may propose a change via Gate 4)

@@ -1,6 +1,6 @@
 # Copywriter knowledge base: sources
 
-Access date for every web source below: **8 Nov 2026**, except the v1.1 additions (S35–S43 and the "v1.1 check" notes inside S2, S3, S4, S5, S7, S10), which were accessed on **9 Nov 2026**.
+Access date for every web source below: **8 Nov 2026**, except the v1.1 additions (S35–S43 and the "v1.1 check" notes inside S2, S3, S4, S5, S7, S10) and the v1.3 additions (S44–S51 and the "v1.3 check" notes), which were accessed on **9 Nov 2026**.
 
 How to read the status field:
 - **primary read**: the paper, official page or dataset owner's own page was opened and the cited points were read in it.
@@ -45,7 +45,12 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - Commitment (sign): the study is S36. 76% of people first **asked** for a small safe-driving request agreed to the large sign, vs about 17% of people not asked first (about 4.5 times). The figure counts everyone asked, not only those who agreed to the small request.
   - Social proof (towels): the study is S35, co-authored by Cialdini. The "same room" norm gave 49.3% reuse vs 37.2% for the standard environmental card (about +33% relative), and beat the other norm messages combined. It is the most **situationally close** group (the authors call it the least meaningful identity), not the most personally similar one; the guest, citizen and gender norms did not differ from each other.
   - Not re-checked: the authority (estate agency), liking (negotiation 90% vs 55%) and Unity points stay on the author's page and the ASU article only.
-- Status: **partial** (author's company page and a university article; the book itself was not read). Unchanged in v1.1: the book is still unread, but the reciprocity, commitment and social-proof claims now also rest on primary-read studies S35–S37.
+- v1.3 check (authors' own complete texts S44, S45):
+  - Social proof: Cialdini's own 2007 congressional testimony (S44, read in full) restates the descriptive-norm effect in his words, and adds a warning the playbook now uses: describing an unwanted behaviour as common spreads it (Petrified Forest signs). Its towel figure (+34% vs the first three cards) comes from the then-unpublished manuscript; use the published S35 figures instead.
+  - Liking: the negotiation studies behind the 90% vs 55% example are by Morris, Nadler, Kurtzberg and Thompson. The only full text by one of those researchers that could be read is S45 (Nadler & Shestowsky 2006). It reports the same direction with **different numbers**: impasse 6% with a getting-to-know-you exchange vs 29% without (rival schools, Moore et al. 1999), and about 9% vs nearly 40% after a 5-minute phone chat (Nadler 2004, law students). The **90% vs 55% figure could not be matched** to any text read, so it stays unverified and must not be quoted. The direction (brief personal exchange before negotiating raises agreement) is now verified.
+  - S45 also reports that pairs from the **same school** reached agreement just as often without the personal exchange (impasse about 7–8% either way). Shared group membership did the same work as rapport, which supports the Unity idea that a real shared identity counts. No text by Cialdini himself on Unity was found in full (see "Sources tried").
+  - Authority (estate agency +20% appointments, +15% contracts): still on the author's company page only; no study or Cialdini text found.
+- Status: **partial** (author's company page and a university article; the book itself was not read). Unchanged in v1.1 and v1.3: the book is still unread, but the reciprocity, commitment and social-proof claims rest on primary-read studies S35–S37 and Cialdini's own testimony S44, and the direction of the liking claim on S45.
 
 ### [S8] Kahneman & Tversky (1979), prospect theory
 - Citation: Kahneman, D., & Tversky, A. (1979). Prospect theory: An analysis of decision under risk. *Econometrica*, 47(2), 263–291.
@@ -136,7 +141,8 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - The release adds a figure the playbook does not use: Relationship Builders were only 4% of stars in complex sales (the 7% on challengerinc.com is for high performers overall).
   - The challengerinc.com page (re-read) gives the profile split as Challenger 27%, Relationship Builder 21%, Hard Worker 21%, Lone Wolf 18%, Problem Solver 14%, and describes the "warmer" step as leading with insight rather than questions.
   - The authors' first HBR post on the study (S39) could not be read; figures attributed to it stay secondary.
-- Status: **partial** (authors' company and employer pages; book not read). Unchanged in v1.1: the book is still unread; the qualitative claims the playbook uses (teach, tailor, the teaching sequence) are now confirmed on two pages from the authors' side (challengerinc.com, S38).
+- v1.3 check: no new complete text by Dixon or Adamson on the Challenger research was found. The HBR 2011 and 2012 article bodies are still paywalled (re-tried), no official book excerpt was found, and no talk with a readable transcript turned up. Nothing changed.
+- Status: **partial** (authors' company and employer pages; book not read). Unchanged in v1.1 and v1.3: the book is still unread; the qualitative claims the playbook uses (teach, tailor, the teaching sequence) are now confirmed on two pages from the authors' side (challengerinc.com, S38).
 
 ### [S4] Rackham, *SPIN Selling* (1988)
 - Citation: Rackham, N. (1988). *SPIN Selling*. McGraw-Hill / Gower (Routledge).
@@ -153,7 +159,11 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - Huthwaite's whitepaper (S40, read in full) confirms the qualitative claim CW-041 relies on: in major sales, needs stated as a desire for a solution (explicit needs) go with success while stated dissatisfactions (implied needs) do not, and implication questions develop a problem by tracing its knock-on effects. It also says closing techniques hurt in major sales.
   - The Huthwaite blog item above is a transcript of a conversation between Rackham and Tony Hughes (23 Apr 2026); in it Rackham describes the research method (coached sales managers, Xerox, IBM, Motorola). He does not confirm the 35,000-call figure in that transcript; the question does.
   - Inconsistencies to note: the whitepaper describes an initial study of 6,000 salespeople and "35,000+" observations, and dates the book 1987; the publisher says 10,000 salespeople in 23 countries and 1988.
-- Status: **partial** (publisher and research-firm pages; book not read; the claim that implication questions are the strongest predictor is **unverified (secondary: agilebrandguide.com)** and not used as a number). Unchanged in v1.1: S40 is the research firm's document, not Rackham's own text.
+- v1.3 check:
+  - Huthwaite's "In conversation with Neil Rackham" series (11 short video posts, 2026) was checked. The posts read (hypothesis, eureka, data, acronym) carry only short transcript excerpts in Rackham's words. They cover how the research started, the coaching method and the naming of the question types (he wanted "value questions" instead of need-payoff). None says which question type predicts success. Too short to count as a source; not added.
+  - Keenan's own 2026 comparison article (S49) calls implication questions SPIN's highest-leverage move and attributes to Huthwaite a "four times more implication questions" figure for top reps. That is Keenan's attribution, not Rackham's text: **unverified (secondary)** and not used.
+  - No article, paper or full interview transcript by Rackham himself on the SPIN findings was found openly. The licensed e-book (O'Reilly) is paywalled.
+- Status: **partial** (publisher and research-firm pages; book not read; the claim that implication questions are the strongest predictor is **unverified (secondary: agilebrandguide.com; S49 attribution)** and not used as a number). Unchanged in v1.1 and v1.3: S40 is the research firm's document, not Rackham's own text.
 
 ### [S5] Keenan, *Gap Selling* (2018)
 - Citation: Keenan (2018). *Gap Selling: Getting the Customer to Yes*. A Sales Growth Company.
@@ -161,7 +171,10 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - Taken from it: current state (situation, problem, impact, root cause, emotion); future state (where they could be); the gap between them is the reason to buy; buyers only change when the current state becomes untenable; the product comes after the gap is understood.
 - Use: CW-010, CW-015, CW-042 (right hook built on current state → future state → gap).
 - v1.1 check: the author's own company pages (S41) confirm current state, future state and the gap between them; the solution is positioned only after the problem and its impact are diagnosed; people resist change until the better future outweighs the cost of staying where they are. The five-part breakdown of the current state (environment/situation, problem, impact, root cause, emotion) is not on those pages; it is seen only in summaries (Built In; Gong, which lists "environment" rather than "situation").
-- Status: **partial** (upgraded from secondary in v1.1: the author's own company pages S41 were read; book not read).
+- v1.3 check (Keenan's own words, S48 and S49):
+  - In a full podcast transcript (S48, 2023) Keenan says there are five elements to understand in the current state and names four of them: the "physical and literal" context (environment), the problem, its impact, and the root cause. He then moves on to the future state. **Emotion is not named** as an element in S48 or S49; in S48 it shows up only inside his impact example (a parent who would be "devastated"). So the current-state breakdown is now verified as environment, problem, impact, root cause; "emotion" as a separate fifth element stays **unverified (secondary: Built In, Gong summaries)**. "Situation" is the summaries' word; Keenan says "physical and literal" (environment).
+  - S48 also confirms, in his words: the future state minus the current state is the gap, and buyers "buy the gap"; no recommendation until the problem and its root causes are understood; selling is change management for the buyer.
+- Status: **partial** (upgraded from secondary in v1.1: the author's own company pages S41 were read; book not read). Unchanged in v1.3: the book is still unread, but the claims the playbook uses now rest on Keenan's own complete texts (S48, S49).
 
 ### [S7] Dixon & McKenna, *The JOLT Effect* (2022)
 - Citation: Dixon, M., & McKenna, T. (2022). *The JOLT Effect: How High Performers Overcome Customer Indecision*. Portfolio/Penguin.
@@ -174,7 +187,12 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - The authors' own HBR article (S42; only the opening is public) confirms more than 2.5 million recorded conversations and 40–60% of deals lost to customers who intend to buy but never act.
   - The interview (A. Swinscoe, CustomerThink, 12 Oct 2022) was re-read. The 87%, 31% vs 6%, and "status quo is less than half of no-decision losses" figures are in it. The 84% is phrased as the probability that using fear makes the customer **more indecisive**, which matches "backfires" in CW-034. The JOLT labels are Judging the indecision, Offering a personal recommendation, Limiting exploration, Taking risk off the table. These figures appear in the interview's highlight bullets summarising Dixon's answers, not in a verbatim transcript.
   - jolteffect.com (the authors' training site) repeats only the 2.5 million figure.
-- Status: **partial** (publisher page, the authors' HBR article in part, and the author's own interview; book not read). Unchanged in v1.1.
+- v1.3 check (Dixon's own deck S46, the authors' Q&A S47):
+  - Dixon's own webinar deck (S46, Feb 2023, all 27 slides read) shows: 2.5 million sales calls; 40–60% of deals lost to "no decision"; win rate 26% for average performers vs 59% for high performers; of no-decision losses, 44% come from preference for the status quo and **56% from indecision due to fear of failure**; 73% of sellers respond to indecision by re-making the case against the status quo, which "backfires 84% of the time"; win rates by level of indecision of 39% / 26% / 6% (low / moderate / high) for core performers vs 69% / 57% / **31%** for JOLT sellers.
+  - So **84% is verified** (it is the share of times re-making the case for change backfires with an indecisive buyer, which matches "pushing fear harder" in CW-034), and **31% vs 6% is verified** with one correction: the comparison is sellers using the JOLT behaviours vs core performers, both with highly indecisive buyers (see CW-043).
+  - The **87%** (share of opportunities with moderate or high indecision) is **not** in the deck, the HBR opening (S42) or the Q&A (S47). It stays sourced only to the interview's summary bullets. Lenny's Podcast show notes (30 May 2024, secondary) attach 87% to a different claim ("dialing up the FOMO backfires"), so the figure is inconsistent across secondary sources. The playbook does not use it.
+  - The Q&A (S47, Aug 2022) explains the mechanism in the authors' words: indecision is fear of being personally blamed for a mistake, unlike status-quo preference. It adds that more than 8,300 factors were tagged across the calls.
+- Status: **partial** (publisher page, the authors' HBR article in part, the author's own interview, deck and Q&A; book not read). Unchanged in v1.3: the book is still unread, but every JOLT figure the playbook uses (84%, 31% vs 6%, 2.5M, 40–60%) now rests on Dixon's own deck S46.
 
 ### [S10] Voss, *Never Split the Difference* (2016)
 - Citation: Voss, C., with Raz, T. (2016). *Never Split the Difference*. Harper Business.
@@ -187,7 +205,10 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - "Labels vs. Questions" is by Chris Voss himself (23 Dec 2019; the old blog. URL now redirects to www.blackswanltd.com). It says to prepare a label for each calibrated question, start with the label, then follow up with the question. Labels are tentative guesses that leave room to back off. This matches CW-044.
   - The no-oriented article is by Black Swan instructors (D. Gaunt, S. Hein, D. Fieselman, N. Peluso; 7 Jan 2025), not Voss. It gives protected autonomy and a feeling of control as the reasons it works. It warns that repeating the same no-oriented phrasing sounds rehearsed or robotic. It mentions a 23% conversion lift with no data; that figure is not used.
   - Voss's later article (S43, 2022) says labels can now **replace** both closed and calibrated questions. This refines rather than contradicts CW-044: a label alone, without the follow-up question, is a valid variant to test.
-- Status: **partial** (author's company articles; book not read). Unchanged in v1.1.
+- v1.3 check (Voss's own articles S50, S51):
+  - No-oriented questions are now backed by Voss's own bylined texts, not only his instructors'. S50 (2019) swaps yes-questions for no-questions, e.g. "Have you given up on this?" instead of "Would you still like to?", because saying no feels safe and protects autonomy. S51 (2025) builds a whole article on "Have you given up on ___?" as the follow-up for someone who has gone silent.
+  - Caution for our use: S51 explains the effect partly through loss aversion and uses it to push a silent person to take a position. Voss sets no condition that the person must have engaged first. Our rules add that condition (CW-044: only after engagement) and forbid fear pressure (CW-034). Neither article gives data; the "25% more opens" for no-oriented subject lines is in an instructor article (N. Peluso, 2023) and is the firm's own unquantified experience, so it is not used.
+- Status: **partial** (author's company articles; book not read). Unchanged in v1.1 and v1.3.
 
 ### [S6] Oldroyd, McElheran & Elkington (2011), "The Short Life of Online Sales Leads", HBR
 - Citation: Oldroyd, J. B., McElheran, K., & Elkington, D. (2011, March). The short life of online sales leads. *Harvard Business Review*, 89(3).
@@ -376,6 +397,77 @@ These were added on 9 Nov 2026 to back the key-book sources (S2, S3, S4, S5, S7,
 - Use: CW-044 (a label alone is a testable variant of label-then-question).
 - Status: **primary read**.
 
+## v1.3 additions: the authors' own complete texts
+
+Added on 9 Nov 2026. Each is a complete text by one of the book authors (an article, a slide deck, a Q&A, a full transcript or testimony), or, for S45, by one of the researchers behind a study a book reports. The book entries stay **partial** because no book text was read.
+
+### [S44] Cialdini (2007), testimony to the US House Subcommittee on Research and Science Education (backs S2 social proof)
+- Citation: Cialdini, R. B. (2007, 25 Sep). Testimony at the hearing "The Contribution of the Social Sciences to the Energy Challenge", Subcommittee on Research and Science Education, House Committee on Science and Technology.
+- URL used: https://science.house.gov/sites/republicans.science.house.gov/files/documents/hearings/092507_cialdini.pdf (official committee copy; text extracted and read in full, 11 pages incl. disclosure letter).
+- Taken from it:
+  - Descriptive norms (what most people do) steer behaviour strongly, and people underestimate their pull: a survey of nearly 2,500 Californians found almost all underestimated their neighbours' conservation, and in a door-hanger study only the "your neighbours conserve" message cut energy use (almost 2 kWh/day).
+  - Warning: a message that laments how common a bad behaviour is also tells people "everyone does it". A Petrified Forest sign showing many thieves more than doubled theft; one showing a lone thief nearly halved it.
+  - Towel cards: the social-norm card raised reuse by an average of 34% over the three other cards. This cites the 2007 manuscript; the published version (S35) has different figures and is the one to quote.
+  - Disclosure: Cialdini declared a paid consulting and equity link to Positive Energy (later Opower), which sells neighbour-comparison reports.
+- Use: CW-035 (point to what the best peers do; never present the weak behaviour as the norm).
+- Status: **primary read** (whole document; the author's own text).
+
+### [S45] Nadler & Shestowsky (2006), "Negotiation, information technology, and the problem of the faceless other" (backs S2 liking)
+- Citation: Nadler, J., & Shestowsky, D. (2006). In L. L. Thompson (Ed.), *Negotiation Theory and Research* (pp. 145–172). Psychology Press. Nadler co-authored the "Schmooze or Lose" study (Morris, Nadler, Kurtzberg & Thompson, 2002) that Cialdini's liking example draws on.
+- URL used: https://wwws.law.northwestern.edu/faculty/fulltime/nadler/nadler_shestowsky.pdf (author's faculty copy; text extracted and read in full).
+- Taken from it (pp. 161–163):
+  - Moore et al. (1999): MBA students negotiating by email with someone from a rival school reached impasse 6% of the time after exchanging photos, short bios and a getting-to-know-you email, vs 29% without. With someone from the same school the exchange made no difference (about 7–8% impasse either way).
+  - Morris et al. (2002) and Nadler (2004): a 5–10 minute personal phone chat before an email negotiation improved rapport, trust and feelings toward the other side.
+  - Nadler (2004, law students): about 9% of pairs who chatted failed to agree vs nearly 40% of those who did not, i.e. over four times as likely to agree. None of the chat pairs walked away from an offer better than their outside option; 64% of the no-chat impasses did.
+- What it does **not** show: the 90% vs 55% figure on Cialdini's company page. No text read gives those numbers.
+- Use: CW-009, CW-039 (real common ground, including real shared membership, lowers friction; it must never be invented).
+- Status: **primary read** (whole chapter; a researcher's own complete text, reporting studies by the authors' group).
+
+### [S46] Dixon (2023), "The JOLT Effect: How High Performers Overcome Customer Indecision", webinar slide deck (backs S7)
+- Citation: Dixon, M. (2023, 2 Feb). *The JOLT Effect* webinar deck, DCM Insights. 27 slides. The file name ("2.2.23_WBD_Jolt Webinar_Deck") suggests a Winning by Design webinar; the slides themselves name only Dixon and DCM Insights.
+- URL used: https://typo9demo.canto.com/fileadmin/canto/2.2.23_WBD_Jolt%20Webinar_Deck.pdf (text extracted and read in full; PDF dated 3 Feb 2023). Provenance note: the file sits on a third-party asset host, not the authors' site; it is a free webinar handout, not a paywalled text, and it carries Dixon's name and DCM Insights branding.
+- Taken from it:
+  - Study: 2.5 million sales calls, recorded, transcribed and analysed with machine learning. 40–60% of deals are lost to "no decision".
+  - Win rate 26% for average performers vs 59% for high performers; the biggest swing variable was how high performers handled "cold feet" moments.
+  - 73% of sellers respond to indecision by re-making the case against the status quo; this "backfires 84% of the time".
+  - No-decision losses: 44% preference for the status quo, 56% indecision due to fear of failure. Three sources of indecision: valuation problems, lack of information, outcome uncertainty.
+  - Win rates by indecision level (low / moderate / high): core performers 39% / 26% / 6%; JOLT sellers 69% / 57% / 31%.
+  - JOLT: Judge the level of indecision, Offer your recommendation, Limit the exploration, Take risk off the table.
+- Use: CW-033, CW-034, CW-043.
+- Status: **primary read** (whole deck). Slides only, no speaker notes, so definitions behind each figure (e.g. who counts as a "JOLT seller") are not stated.
+
+### [S47] Tethr (2022), "How Tethr helped uncover the secret reasons for lost sales: Q&A with Matt Dixon and Ted McKenna" (backs S7)
+- Citation: Dixon, M., & McKenna, T. (2022, 31 Aug). Q&A on the Tethr blog (byline Matt Dixon).
+- URL used: https://www.tethr.com/blog/jolt-effect-qa-with-matt-dixon-and-ted-mckenna (now redirects to capacity.com; read in full via the Internet Archive snapshot of 16 Jan 2026).
+- Taken from it: recordings from several dozen companies, transcribed and tagged for more than 8,300 factors; indecision comes from the buyer's fear of being personally responsible for a mistake, unlike status-quo preference; the four JOLT steps. No percentages.
+- Use: CW-034, CW-043.
+- Status: **primary read** (whole Q&A, the authors' own answers).
+
+### [S48] Keenan on "Pit Stop" (RevPartners podcast), "Close the gap, close the deal" (backs S5)
+- Citation: Tolleson, B. (host) (2023, 30 May). Podcast Pit Stop: Keenan on close the gap, close the deal. RevPartners blog (updated 26 Aug 2025).
+- URL used: https://blog.revpartners.io/en/revops-articles/podcast-pit-stop-keenan-on-close-the-gap-close-the-deal (full transcript read).
+- Taken from it, in Keenan's words: buying is change management for the buyer; the current state is where they are, what is going wrong and what happens if they don't change; future state minus current state is the gap, and that is what they buy; current-state elements named: physical and literal context, problem, impact, root cause (he says five but names these four before moving to the future state); no recommendation until the problem and its root causes are understood.
+- Use: CW-015, CW-042.
+- Status: **primary read** (full transcript).
+
+### [S49] Keenan (2026), "Gap Selling vs. SPIN Selling: How Two Diagnostic Methodologies Compare" (backs S5)
+- URL used: https://salesgrowth.com/gap-selling-vs-spin-selling/ (byline Keenan, 3 Jul 2026; read in full).
+- Taken from it: Gap Selling requires the current state, the root cause and a quantified cost of inaction before a future state is defined; root cause is what Gap Selling adds to SPIN. It attributes to Huthwaite a claim that top reps ask four times more implication questions; that attribution is **unverified (secondary)** and not used. It is the author's own comparison with a rival method, so it is promotional.
+- Use: CW-042 (supporting S48 only).
+- Status: **primary read** (author's own article).
+
+### [S50] Voss (2019), "How Expert Negotiators Use 'No' to Close", Black Swan Group (backs S10)
+- URL used: https://www.blackswanltd.com/newsletter/how-expert-negotiators-use-no-to-close (byline Chris Voss, 16 Sep 2019; read in full).
+- Taken from it: replace yes-oriented questions with no-oriented ones (e.g. "Have you given up on this?"); a no feels safe and protects the other side's autonomy, and listening costs them nothing. Anecdote: a two-line no-oriented email got a ticket commitment within a minute. No data.
+- Use: CW-023, CW-044.
+- Status: **primary read**.
+
+### [S51] Voss (2025), "The Magic Label: 'Have You Given Up On ___?'", Black Swan Group (backs S10)
+- URL used: https://www.blackswanltd.com/newsletter/the-magic-label-have-you-given-up-on-_____ (byline Chris Voss, 23 Oct 2025; read in full).
+- Taken from it: the question is a follow-up for someone who has gone silent; it works through the safety of saying no and through loss aversion, and pushes the person to take a position. It recommends pausing after asking. It gives no data and no condition about prior engagement.
+- Use: CW-044 (only after engagement, never as fear pressure; see S10 v1.3 check).
+- Status: **primary read**.
+
 ---
 
 ## Sources tried but not accessible
@@ -392,4 +484,11 @@ These were added on 9 Nov 2026 to back the key-book sources (S2, S3, S4, S5, S7,
   - Dixon & McKenna (HBR, 2022): opening only (S42).
   - Keenan's blog at asalesgrowthcompany.com/blog: 404. The company pages in S41 were used instead.
   - No recorded talk with a readable transcript (e.g. Talks at Google) was found for these authors in this pass.
+- v1.3 (9 Nov 2026), tried and not used:
+  - Cialdini et al. 1975 (door-in-the-face) and Cialdini 2003 ("Crafting normative messages"): only third-party uploads (Scribd, typeset.io, course sites) were found, which may not be authorised; not used. S44 covers the 2003 paper's main example in Cialdini's own words.
+  - Cialdini et al. 1997 ("oneness", the research behind Unity): no open full text found. Unity in Cialdini's own words was looked for in interviews; the pages found (CNBC 2021, Leading Learning 2017, Brainfluence ep. 134) are reporter or host summaries, not his complete text.
+  - Morris et al. "Schmooze or Lose" (Stanford GSB working paper 1639) and Moore et al. 1999 (CMU copy): download links failed (script-only page; HTTP 500). Nadler 2004 on CORE: HTTP 403. S45 used instead.
+  - JOLT: Lenny's Podcast transcript with Dixon (30 May 2024) is behind Lenny's paid archive; a mirrored copy was found and deliberately not used. thequota.co interview: connection failed. The HBR 2022 article body (S42) is still paywalled.
+  - Rackham: Huthwaite "In conversation" clips have short excerpts only (see S4 v1.3 check); the SPIN Selling e-book on O'Reilly is paywalled; unofficial PDF uploads of the book were found and deliberately not used.
+  - Lex Fridman #364 (Voss): no transcript published for that episode.
 - No credible primary source was found for Gulf-specific B2B **written** etiquette beyond S29. Rules CW-056 to CW-058 that go beyond S29 are marked "team judgement" and must be reviewed by a native Gulf Arabic speaker before Arabic sends scale.

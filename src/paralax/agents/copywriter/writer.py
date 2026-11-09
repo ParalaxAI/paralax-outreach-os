@@ -1,0 +1,388 @@
+"""The sales-copy skill (SOP §9): the LLM writes the message from the information skill's facts.
+
+The system prompt is the knowledge base (``KnowledgeBase.prompt_context()``: every CW/HM/HU rule with its id),
+the human-messaging skill in full, the effective defaults for this message (word limits, banned phrases,
+greetings... from ``ctx.defaults``, never hard-coded) and the channel and step guidance. The user prompt is a
+JSON document with only the facts this person should hear. The output is a strict ``MessageDraft``.
+
+``assemble`` then turns the draft into the message the gates see: claims mapped to finding ids / allow-list
+entries, and the opt-out line appended exactly as the compliance pack defines it (English, plus the
+Arabic line
+last for Arabic messages, as the UAE pack requires both).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Sequence
+from typing import Any
+
+from paralax.agents.copywriter.information import PEERS_ID, CopyBrief
+from paralax.agents.copywriter.schemas import TASK_REWRITE, TASK_WRITE, MessageDraft
+from paralax.agents.defaults import EffectiveDefaults
+from paralax.agents.knowledge import KnowledgeBase
+from paralax.compliance.base import get_pack
+from paralax.domain.checklist import word_count
+from paralax.domain.evidence import extract_numbers, number_matches
+from paralax.domain.optout import strip_opt_out
+
+STEP_GUIDE = {
+    "jab1": (
+        "Jab 1, the curiosity gap (CW-010, CW-011, CW-012, CW-019..CW-025). Say what we did (the "
+        "proof action) "
+        "among how many peers and that the company is included; optionally ONE sourced hook tied to why you "
+        "write; then ONE interest question whose easy answer is 'yes, show me'. Do NOT give the result (no "
+        "time, count or rank from the findings: the peer count only). No link, attachment, price or "
+        "meeting ask. "
+        "SOP templates: email 'Hi <first name>, We <proof action> at <number> <peers> across <geography>, "
+        "<company> included. <hook>. Your result surprised us. Want me to send where <company> ranks?' "
+        "chat 'Hi <first name>, <sender> from Paralax :) We <proof action> at <number> <peers> in "
+        "<geography>, <company> included. Would you like to see where you rank?' wave 2 'We've just finished "
+        "research on <number> <peers>, <company> included. Since you run <their area>, I thought the result "
+        "was more useful for you than anyone. Want to see it?'"
+    ),
+    "jab2_report": (
+        "Jab 2, the report they asked for (CW-013, CW-036). Their name, the report link, the single headline "
+        "fact in one sentence (exact value or exact unit conversion), the walkthrough video link if given. "
+        "No pitch, no booking ask; at most one question."
+    ),
+    "jab3_insight": (
+        "Jab 3, a free insight (CW-014, CW-040, CW-033). One thing the top performers in OUR research do "
+        "differently, specific enough to act on this week, tailored to the role, no ask attached; at most "
+        "one question. Use the framing given (loss or gain) for the gap. No booking link."
+    ),
+    "right_hook": (
+        "Right hook, the ask (CW-015, CW-042, CW-043). Current state (their finding), the future state (the "
+        "insight or an allow-listed offer value), that it is fixable, then ONE question offering the call "
+        "length from the defaults and the booking link exactly once after it. Offer numbers only in a "
+        "sentence about what we do ('we can ...', 'could we take 20 minutes ...')."
+    ),
+    "followup": (
+        "Follow-up (CW-016, CW-041, CW-044). Must add something new: cite at least one NEW fact (listed in "
+        "new_fact_ids). Never 'just following up' or a repeat. One question at the end. If close_out "
+        "is true, "
+        "write a polite close-out that makes 'no' easy (e.g. 'Shall I close this off?'), no guilt, "
+        "no urgency."
+    ),
+}
+
+CHANNEL_GUIDE = {
+    "email": (
+        "Email (CW-052): plain text, greeting line, 2-4 short paragraphs, sign-off '{sender}, "
+        "Paralax' on its "
+        "own line, no HTML. Subject (CW-026) like '{company} vs {peers}', under the subject limit, "
+        "no '?', no "
+        "emoji, no 'Re:'. In jab 1 no link anywhere, not even in the signature."
+    ),
+    "whatsapp": (
+        "WhatsApp (CW-053): one bubble, first line 'Hi <name>, <sender> from Paralax' (':)' only for casual "
+        "writers), short lines, under the word limit, text only until they say yes. No subject."
+    ),
+    "linkedin_note": (
+        "LinkedIn connection note (CW-054): one or two short sentences about the research or real shared "
+        "ground; no pitch, no link; must mention Paralax; end with ONE short question (the send gate "
+        "asks for "
+        "exactly one question in every message before a reply); the WHOLE note including the opt-out "
+        "line the "
+        "system adds must fit the character limit. No subject."
+    ),
+    "linkedin_message": (
+        "LinkedIn message (CW-055): only after they accepted; open by tying back to the note or their post, "
+        "then the step structure, under the word limit. No subject."
+    ),
+}
+
+GATE_NOTES = (
+    "How the send gates read your message (code, not judgement):\n"
+    "- Every number must equal a cited fact's value, or an exact unit conversion (750 minutes = 12.5 hours; "
+    "310 minutes is '310 minutes', never 'over 5 hours'), or the peer count. Numbers that only appear in a "
+    "fact's text are not traceable: use the value.\n"
+    "- An allow-listed offer number may appear only in a sentence about what WE do ('we can get that under "
+    "2 minutes'), never in a sentence about them.\n"
+    "- Each claim_text must be copied verbatim from the body. A first touch must cite the proof fact.\n"
+    "- In an English greeting, the first name comes right after 'Hi'/'Hello' (put a title elsewhere or "
+    "open without a greeting word); a company inbox gets '<company> team'.\n"
+    "- Name the company exactly as given (in Arabic text, follow it with a space or '.', not directly with "
+    "'،' or '؟'). Never name another company.\n"
+    "- Do NOT write the opt-out line: the system appends it.\n"
+)
+
+
+def _hm_section(kb: KnowledgeBase | None) -> str:
+    if kb is None:
+        return ""
+    lines = ["Human-messaging skill (HUMAN_MESSAGING.md), in full:"]
+    for r in kb.rules:
+        if r.id.startswith("HM-"):
+            lines.append(f"[{r.id}] {r.name}: {r.rule}")
+            if r.example:
+                lines.append(f"  Example: {r.example}")
+    return "\n".join(lines)
+
+
+def defaults_section(defaults: EffectiveDefaults, brief: CopyBrief) -> str:
+    lim = brief.limits
+    keys = [
+        f"content.max_words.{brief.channel}",
+        f"content.max_words.{lim['kind']}",
+        "content.max_chars.linkedin_note",
+        "content.max_chars.email_subject",
+        "content.target_words_jab1",
+        "content.single_question",
+        "content.question_style_jab1",
+        "content.max_hooks_per_message",
+        "content.reveal_result_in_jab1",
+        "evidence.stale_after_days",
+        "evidence.allow_estimates_in_jab1",
+        "humanizer.max_em_dashes",
+        "humanizer.max_exclamations",
+        "humanizer.max_emoji",
+        "tone.smiley_in_chat_greeting",
+        "tone.smiley_when_writer_formal",
+        "tone.greeting",
+        "tone.sign_off_email",
+        "subject.template",
+        "framing",
+        "right_hook.call_minutes",
+        "jab2.include_video",
+        "language.arabic_register",
+        "language.arabic_digits",
+        "language.keep_brand_names_latin",
+    ]
+    lines = ["Effective defaults for this message (value · source):"]
+    for k in keys:
+        if k in defaults:
+            lines.append(f"- {k} = {json.dumps(defaults.get(k), ensure_ascii=False)} · {defaults.source(k)}")
+    lines.append(
+        f"- word limit for this message: under {lim['max_words']} words (opt-out line and links excluded)"
+    )
+    if brief.channel == "linkedin_note":
+        lines.append(f"- character limit: {lim['max_chars_note']} including the opt-out line")
+    for k in ("content.banned_phrases", "content.banned_phrases_ar", "humanizer.ai_tells"):
+        v = defaults.get(k) or []
+        lines.append(f"- never use ({k}): {', '.join(map(str, v))}")
+    labels = defaults.get(f"evidence.estimate_labels.{'ar' if brief.is_arabic else 'en'}") or []
+    lines.append(f"- estimate labels (CW-047): {', '.join(map(str, labels))}")
+    return "\n".join(lines)
+
+
+def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, brief: CopyBrief) -> str:
+    parts = [
+        "You are the Copywriter (agent 9) of Paralax. You write ONE message from one real person to one real "
+        "person that earns a reply before it asks for anything. Every fact comes from the brief; an "
+        "empty field "
+        "means the line is cut, never guessed. Return JSON matching the schema.",
+        kb.prompt_context() if kb is not None else "",
+        _hm_section(kb),
+        defaults_section(defaults, brief),
+        "Step: " + STEP_GUIDE[brief.step],
+        "Channel: " + CHANNEL_GUIDE[brief.channel],
+        GATE_NOTES,
+        (
+            "Output: subject (email only, else ''), body (without the opt-out line), language, claims (every "
+            "sentence stating a fact or a number: claim_text verbatim, about prospect|offer, fact_id "
+            "from the "
+            "brief or allowlist_value/unit for offer numbers), rule_ids (the rule ids you applied), "
+            "hook_used "
+            "(the hook's source_url or null), angle, framing. Only if the research clearly calls for a "
+            "non-default move (a video, a voice note, another angle or length...) add 'deviation' with kind, "
+            "proposed_value, what, reasoning, evidence_finding_ids, expected_effect, cost, risk, confidence; "
+            "still write the DEFAULT message."
+        ),
+    ]
+    if brief.is_arabic:
+        parts.append(
+            "Arabic (CW-057, HM-012): write directly in clear, simple Modern Standard Arabic with a "
+            "light tone, "
+            "open with السلام عليكم or مرحباً plus the title and name, correct gender agreement, "
+            "Western digits, "
+            "brand and company names in Latin script exactly as given, question mark ؟ at the end."
+        )
+    return "\n\n".join(p for p in parts if p)
+
+
+def brief_payload(brief: CopyBrief) -> dict[str, Any]:
+    """Only what this person should hear (usable facts), with ids the claims must use."""
+    usable = brief.usable_facts()
+    facts = [f.prompt_view() for f in usable]
+    if brief.peers is not None:
+        facts.append(
+            {"id": PEERS_ID, "kind": "peer_count", "value": brief.peers.value, "text": brief.peer_label}
+        )
+    return {
+        "step": brief.step,
+        "channel": brief.channel,
+        "language": brief.language,
+        "is_first_touch": brief.is_first_touch,
+        "sender": {"name": brief.sender_name or None, "company": brief.sender_company},
+        "company": {
+            "name": brief.company_name,
+            "city": brief.city or None,
+            "country": brief.country,
+            "industry": brief.industry or None,
+        },
+        "person": {
+            "first_name": brief.first_name or None,
+            "title": brief.title or None,
+            "honorific": brief.honorific or None,
+            "wave": brief.wave,
+            "role": brief.role,
+            "is_company_contact": brief.is_company_contact,
+            "writes": brief.writes,
+        },
+        "peers": {"count": brief.peers.value if brief.peers else None, "label": brief.peer_label or None},
+        "facts": facts,
+        "headline_fact_id": brief.headline.id if brief.headline else None,
+        "proof_fact_id": brief.proof.id if brief.proof else None,
+        "insight_fact_id": brief.insight.id if brief.insight else None,
+        "new_fact_ids": [f.id for f in brief.new_facts],
+        "close_out": brief.closeout,
+        "hook": {"text": brief.hook.text, "source_url": brief.hook.source_url} if brief.hook else None,
+        "referrer": brief.referrer,
+        "offer": {
+            "text": brief.offer_text,
+            "allowlist": [{"value": a["value"], "unit": a["unit"]} for a in brief.allowlist],
+        },
+        "links": brief.links if brief.has_reply and brief.step != "jab1" else {},
+        "framing": brief.limits.get("framing") if brief.step in ("jab3_insight", "right_hook") else "neutral",
+        "word_limit": brief.limits["max_words"],
+        "char_limit_note": brief.limits["max_chars_note"] if brief.channel == "linkedin_note" else None,
+        "other_messages_same_company": brief.other_messages,
+        "prior_thread": [
+            {"from": t.who, "channel": t.channel, "step": t.step, "text": t.text} for t in brief.thread
+        ],
+        "cut_lines": brief.cut_lines,
+    }
+
+
+def build_user_prompt(
+    brief: CopyBrief, *, feedback: Sequence[str] = (), previous: MessageDraft | None = None
+) -> str:
+    payload = brief_payload(brief)
+    if feedback:
+        payload["rewrite"] = {
+            "previous_subject": previous.subject if previous else "",
+            "previous_body": previous.body if previous else "",
+            "fix_these": list(feedback),
+        }
+    return json.dumps(payload, ensure_ascii=False, indent=1, default=str)
+
+
+def write(
+    llm: Any,
+    *,
+    kb: KnowledgeBase | None,
+    defaults: EffectiveDefaults,
+    brief: CopyBrief,
+    feedback: Sequence[str] = (),
+    previous: MessageDraft | None = None,
+) -> MessageDraft:
+    return llm.complete_json(
+        TASK_REWRITE if feedback else TASK_WRITE,
+        system=build_system_prompt(kb, defaults, brief),
+        user=build_user_prompt(brief, feedback=feedback, previous=previous),
+        schema=MessageDraft,
+        model_tier="strong",
+    )
+
+
+# --------------------------------------------------------------------------------------------- assembly
+
+
+def opt_out_block(brief: CopyBrief, language: str) -> str:
+    pack = get_pack(brief.country or "AE")
+    if pack is None:
+        raise ValueError(f"no compliance pack for {brief.country!r}")
+    en = pack.opt_out_line("en")
+    if language.startswith("ar"):
+        return f"{en}\n{pack.opt_out_line('ar')}"
+    return en
+
+
+def resolve_claims(draft: MessageDraft, brief: CopyBrief, body: str) -> list[dict[str, Any]]:
+    """Claims as the gates and ``persist`` see them: finding id, or allow-list entry for offer numbers."""
+    out: list[dict[str, Any]] = []
+    for c in draft.claims:
+        item: dict[str, Any] = {"claim_text": c.claim_text.strip(), "about": c.about, "fact_id": c.fact_id}
+        fact = brief.fact(c.fact_id)
+        if c.about == "prospect":
+            item["finding_id"] = (fact.finding_id if fact is not None else c.fact_id) or None
+            if fact is not None and fact.scope == "peers":
+                item["fact_id"] = PEERS_ID
+        else:
+            item["finding_id"] = None
+            match = None
+            if c.allowlist_value is not None:
+                match = next(
+                    (
+                        a
+                        for a in brief.allowlist
+                        if abs(a["value"] - float(c.allowlist_value)) < 1e-9
+                        and (not c.allowlist_unit or a["unit"] == c.allowlist_unit)
+                    ),
+                    None,
+                )
+            if match is None:
+                for n in extract_numbers(c.claim_text):
+                    match = next(
+                        (a for a in brief.allowlist if number_matches(n, a["value"], a["unit"])), None
+                    )
+                    if match:
+                        break
+            item["allowlist_id"] = match.get("id") if match else None
+            item["allowlist_value"] = match["value"] if match else c.allowlist_value
+            item["allowlist_unit"] = match["unit"] if match else c.allowlist_unit
+        out.append(item)
+    # the peer count is evidence too: add its claim when the body states it and nothing cites it
+    if brief.peers is not None and not any(i.get("fact_id") == PEERS_ID for i in out):
+        for n in extract_numbers(body):
+            if number_matches(n, brief.peers.value, ""):
+                s, e = n.span
+                m = re.match(r"\s*[\w؀-ۿ-]+", body[e:])
+                text = body[s : e + (m.end() if m else 0)].strip()
+                out.append(
+                    {
+                        "claim_text": text,
+                        "about": "prospect",
+                        "fact_id": PEERS_ID,
+                        "finding_id": brief.peers.finding_id,
+                    }
+                )
+                break
+    for i in out:
+        if i.get("fact_id") == PEERS_ID:
+            i["finding_id"] = brief.peers.finding_id if brief.peers is not None else None
+    return out
+
+
+def assemble(
+    *, body: str, subject: str, draft: MessageDraft, brief: CopyBrief, claims: list[dict[str, Any]]
+) -> dict[str, Any]:
+    clean = strip_opt_out(body).rstrip()
+    language = draft.language or brief.language
+    full = f"{clean}\n{opt_out_block(brief, language)}"
+    return {
+        "channel": brief.channel,
+        "gate_channel": brief.gate_channel,
+        "step": brief.step,
+        "language": language,
+        "subject": subject.strip() if brief.channel == "email" else "",
+        "body": full,
+        "opt_out_line": opt_out_block(brief, language),
+        "claims": claims,
+        "attachments": [],
+        "hook_used": draft.hook_used,
+        "angle": draft.angle,
+        "framing": draft.framing,
+        "rule_ids": list(dict.fromkeys(draft.rule_ids)),
+        "is_first_touch": brief.is_first_touch,
+        "word_count": word_count(re.sub(r"https?://\S+", " ", strip_opt_out(full))),
+        "sender_name": brief.sender_name,
+        "variant_id": brief.variant_id,
+        "variant_tags": {
+            "step": brief.step,
+            "framing": draft.framing,
+            "question_style": brief.limits.get("question_style_jab1") if brief.step == "jab1" else None,
+        },
+    }

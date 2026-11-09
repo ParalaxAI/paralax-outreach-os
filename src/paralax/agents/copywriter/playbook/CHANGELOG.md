@@ -1,5 +1,52 @@
 # Copywriter playbook changelog
 
+## v1.3 · 9 Nov 2026 · second source pass: the authors' own complete texts
+No rule text, default, lock or check changed. Only sources, five "Why" lines and the playbook header changed. `defaults.yaml`, `testset/rubric.yaml` and `testset/pass.yaml` are unchanged.
+
+- **SOURCES.md: 8 new sources (S44–S51), no renumbering.** All primary (complete texts by a book author, or for S45 by a researcher behind the study the book reports):
+  - S44 Cialdini, US House testimony 2007 (social norms; warning against calling a bad habit common)
+  - S45 Nadler & Shestowsky 2006, book chapter (the email-negotiation rapport studies behind Cialdini's liking example)
+  - S46 Dixon, JOLT webinar deck, Feb 2023 (all JOLT figures; third-party file host noted)
+  - S47 Dixon & McKenna, Tethr Q&A, Aug 2022 (read via Internet Archive)
+  - S48 Keenan, full podcast transcript, RevPartners 2023
+  - S49 Keenan, "Gap Selling vs. SPIN Selling", 2026
+  - S50 Voss, "How Expert Negotiators Use 'No' to Close", 2019
+  - S51 Voss, "The Magic Label: 'Have You Given Up On ___?'", 2025
+- **Claims now verified (in the authors' own texts):**
+  - JOLT 84%: re-making the case for change to an indecisive buyer "backfires 84% of the time" (S46).
+  - JOLT 31% vs 6%: win rates with highly indecisive buyers, JOLT sellers vs core performers (S46). Also 56% vs 44% (indecision vs status quo share of no-decision losses), 26% vs 59% overall win rates, 2.5M calls, 40–60% lost to no decision (S46).
+  - Liking, direction only: a brief personal exchange before an email negotiation cut impasses (6% vs 29%; about 9% vs nearly 40%) (S45).
+  - Unity, indirectly: same-school pairs did as well without the personal exchange (S45). Cialdini's own Unity text was not found.
+  - Social proof: confirmed again in Cialdini's own words (S44).
+  - Gap Selling current state: environment ("physical and literal"), problem, impact and root cause, in Keenan's words (S48); future state minus current state is the gap; no recommendation before diagnosis (S48, S49).
+  - No-oriented questions: now in Voss's own bylined texts, not only instructors' (S50, S51).
+- **Claims corrected or narrowed:**
+  - CW-043: v1.1 said "high performers" won 31% vs 6% with deeply indecisive buyers. Dixon's deck labels the groups JOLT sellers (31%) and core performers (6%). Why line now says so, marked "v1.3: corrected".
+  - S2 liking: the 90% vs 55% figure on Cialdini's company page could not be matched in any text read; S45 gives different numbers for the same direction. The figure stays unverified and must not be quoted (no rule used it).
+  - S5: "emotion" as a fifth current-state element is not named by Keenan in S48 or S49; it stays secondary. "Situation" is the summaries' word; Keenan says "physical and literal".
+  - S7: the 87% (opportunities with moderate or high indecision) is not in any author text read; Lenny's Podcast show notes attach 87% to a different claim. Stays secondary-only; no rule uses it.
+  - S44's towel figure (+34%) is from a pre-publication manuscript; quote the published S35 figures instead.
+- **PLAYBOOK.md: "Why" lines changed.** CW-034 (adds the 56%/44% split and states what backfired 84% of the time), CW-035 (adds Cialdini's warning, "v1.3: added from S44"), CW-039 (adds S45 figures), CW-043 (corrected, see above), CW-044 (Voss's own words; our engagement condition stays).
+- **PLAYBOOK.md: new source ids on `- Source:` lines.**
+  - CW-009 +S45
+  - CW-015 +S48
+  - CW-023 +S50
+  - CW-033 +S46
+  - CW-034 +S46, S47
+  - CW-035 +S44
+  - CW-039 +S45
+  - CW-042 +S48, S49
+  - CW-043 +S46, S47
+  - CW-044 +S50, S51
+- **PLAYBOOK.md: header.** It now reads v1.3, with sources [S1]…[S51].
+- **Statuses:** no existing source changed status. All six book entries (S2, S3, S4, S5, S7, S10) stay **partial** because no book text was read; S39 stays secondary and S42 partial (HBR bodies still paywalled).
+- **Still unverified (would need the books):**
+  - Rackham: "implication questions are the strongest predictor" (no Rackham text found; Keenan's "four times more" attribution in S49 is secondary).
+  - Cialdini: the authority example (estate agency +20% / +15%), the liking figure 90% vs 55%, and Unity in his own complete words.
+  - JOLT 87%.
+  - Gap Selling's "emotion" element.
+  - No new Dixon & Adamson text on *The Challenger Sale* was found.
+
 ## v1.2 · 9 Nov 2026 · owner decisions
 
 - Conflict C6 (cold WhatsApp) resolved by the owner (risk accepted, decision B1; per-campaign switch). Arabic may be written and sent automatically (decision B4; switch `arabic_auto_send`). HBR lead-response figures stay banned from messages (decision A3).

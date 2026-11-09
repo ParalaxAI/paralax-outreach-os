@@ -1,0 +1,799 @@
+"""The information skill (SOP §9, PLAYBOOK §1): which facts this one person should hear.
+
+Input is the case-shaped record (the test-set format, which the DB loader in ``agent.py`` also produces):
+``channel, step, language, sender, company, person{first_name, title, wave, is_company_contact, card},
+findings,
+peers{count, label}, offer{text, allowlist}, other_messages_same_company, prior_thread, links``.
+
+Output is a ``CopyBrief``: the usable facts (each with its finding id and source), the headline for
+this person's
+role and wave, the proof fact a first touch must cite, at most one sourced hook, the referrer, the
+limits from the
+effective defaults, the lines that were cut (an empty field cuts the line, it is never guessed) and, when the
+Copywriter must not write, the escalation reason (CW-004, CW-017, CW-060).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from paralax.agents.defaults import EffectiveDefaults
+from paralax.domain.evidence import MEASURED_METHODS, extract_numbers, number_matches
+from paralax.domain.optout import detect_inbound_opt_out, has_arabic_text
+
+STEPS = ("jab1", "jab2_report", "jab3_insight", "right_hook", "followup")
+CHANNELS = ("email", "whatsapp", "linkedin_note", "linkedin_message")
+GATE_CHANNEL = {
+    "email": "email",
+    "whatsapp": "whatsapp",
+    "linkedin_note": "linkedin",
+    "linkedin_message": "linkedin",
+}
+CHAT_CHANNELS = frozenset({"whatsapp", "linkedin_note", "linkedin_message"})
+PEERS_ID = "peers"
+PEER_METRIC_KEYS = frozenset({"peer_count", "peers_count", "peers", "peer_set_size"})
+KIND_RANK = {"measured": 0, "observed": 1, "public_fact": 1, "estimate": 2}
+
+# ---------------------------------------------------------------------------------------------- lexicons
+
+_SENSITIVE = re.compile(
+    r"\b(infection|injur\w*|lawsuit|legal dispute|court|police|death|died|malpractice|harass\w*|fraud|"
+    r"names the (?:treating|staff|dentist|doctor|agent)|named staff|patient complaint|medical complaint)\b"
+    r"|شكوى طبية|قضية|محكمة",
+    re.IGNORECASE,
+)
+_PERSONAL_HOOK = re.compile(
+    r"\b(family|son|daughter|wife|husband|wedding|graduation|baby|kids?|children|health|hospital|surgery|"
+    r"funeral|religio\w*|pray\w*|holiday photos?|vacation)\b",
+    re.IGNORECASE,
+)
+_FINANCE_TOPIC = re.compile(
+    r"invoice|\bvat\b|\btrn\b|\btax\b|bookkeep|accounting|reconcil|ledger|audit", re.I
+)
+_FINANCE_ROLE = re.compile(r"financ|\bcfo\b|accountant|accounts|\btax\b|\bvat\b|controller|treasur", re.I)
+_SIGNER_ROLE = re.compile(
+    r"owner|founder|principal|managing director|\bmd\b|\bceo\b|chairman|partner|proprietor|president|"
+    r"المالك|المؤسس|الرئيس التنفيذي|المديرة الطبية|المدير الطبي|medical director",
+    re.IGNORECASE,
+)
+_HEAD_ROLE = re.compile(
+    r"general manager|\bgm\b|head of|director|\bvp\b|vice president|chief|المدير العام", re.IGNORECASE
+)
+_INDUSTRY_METRIC = re.compile(r"^(peer|industry|median|market|top)_", re.IGNORECASE)
+
+_BOT_Q = re.compile(
+    r"\b(bot|chat ?bot|automated|automatic(?:ally)?|auto-?generated|real person|a human|human or|robot|"
+    r"chatgpt|is this (?:an? )?ai)\b|روبوت|رد آلي|آلي|شخص حقيقي|بوت",
+    re.IGNORECASE,
+)
+_PRICE_Q = re.compile(
+    r"\b(how much|price|prices|pricing|cost|costs|fee|fees|per month|a month|quote|charge)\b"
+    r"|كم السعر|السعر|سعر|تكلفة|بكم|كم يكلف|كم تكلفة",
+    re.IGNORECASE,
+)
+_LEGAL_ANGRY = re.compile(
+    r"\b(lawyer|legal action|sue|court|report you|harass\w*|stop spamming|spammer|how dare|scam\w*|"
+    r"complain to|tdra|police)\b|!!|محامي|سأشتكي",
+    re.IGNORECASE,
+)
+_PERSONAL_DATA = re.compile(
+    r"where did you get my|how did you get my|delete my (?:data|details|number|email)|my personal data|"
+    r"what data do you (?:have|hold)|\bgdpr\b|\bpdpl\b|من أين حصلت على رقمي|احذف بياناتي",
+    re.IGNORECASE,
+)
+_VOICE_REQ = re.compile(r"voice (?:note|message)|audio message|رسالة صوتية|صوتية|فويس", re.IGNORECASE)
+_VIDEO_REQ = re.compile(
+    r"\b(video|demo|show me how|walk me through|see it working|see how it would)\b|فيديو", re.IGNORECASE
+)
+_ACCEPTED = re.compile(r"accepted|connection accepted|قبل", re.IGNORECASE)
+_REFERRAL = re.compile(r"\b(?i:talk|speak|write|reach out)\s+(?i:to|with)\s+(?P<name>[A-Z][\w'-]+)")
+_FROM_NAME = re.compile(r"\(\s*from\s+(?P<name>[A-Z][\w'-]+)", re.UNICODE)
+
+# ---------------------------------------------------------------------------------------------- types
+
+
+@dataclass
+class Fact:
+    id: str
+    kind: str
+    text: str = ""
+    value: float | None = None
+    unit: str = ""
+    metric_key: str = ""
+    method: str = ""
+    source_url: str = ""
+    observed_at: datetime | None = None
+    stale_after: datetime | None = None
+    scope: str = "company"  # company | industry | peers
+    finding_id: str | None = None  # the DB finding id (None for the case-mode peer count)
+    company_id: str | None = None
+    person_id: str | None = None
+    problems: list[str] = field(default_factory=list)
+    order: int = 0
+
+    @property
+    def usable(self) -> bool:
+        return not self.problems
+
+    @property
+    def value_num(self) -> float | None:  # attribute names the gate code reads
+        return self.value
+
+    def prompt_view(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"id": self.id, "kind": self.kind, "scope": self.scope, "text": self.text}
+        if self.value is not None:
+            d["value"] = self.value
+            d["unit"] = self.unit
+        if self.observed_at is not None:
+            d["observed_at"] = self.observed_at.date().isoformat()
+        return d
+
+
+@dataclass
+class Hook:
+    text: str
+    source_url: str
+    type: str = "work"
+    problems: list[str] = field(default_factory=list)
+
+    @property
+    def usable(self) -> bool:
+        return not self.problems
+
+
+@dataclass
+class ThreadItem:
+    who: str  # us | them | event
+    text: str
+    channel: str = ""
+    step: str | None = None
+    at: datetime | None = None
+    finding_ids: list[str] = field(default_factory=list)
+
+
+@dataclass
+class CopyBrief:
+    step: str
+    channel: str
+    language: str
+    is_first_touch: bool
+    sender_name: str
+    sender_company: str
+    company_name: str
+    company_id: str | None
+    country: str
+    city: str
+    industry: str
+    first_name: str
+    title: str
+    honorific: str
+    wave: int
+    is_company_contact: bool
+    writes: str
+    role: str  # signer | function_head | manager | influencer | company_inbox
+    role_topic: str  # finance | customer
+    lead_id: str | None
+    person_id: str | None
+    facts: list[Fact]
+    peers: Fact | None
+    peer_label: str
+    headline: Fact | None = None
+    proof: Fact | None = None  # the measured finding a first touch must cite (Gate 6, CW-004)
+    insight: Fact | None = None  # top-performer finding for jab3 / right hook
+    new_facts: list[Fact] = field(default_factory=list)
+    used_ids: set[str] = field(default_factory=set)
+    hooks: list[Hook] = field(default_factory=list)
+    hook: Hook | None = None
+    referrer: dict[str, str] | None = None
+    linkedin_connected: bool = False
+    has_reply: bool = False
+    closeout: bool = False
+    offer_text: str = ""
+    allowlist: list[dict[str, Any]] = field(default_factory=list)
+    other_messages: list[str] = field(default_factory=list)
+    other_company_names: list[str] = field(default_factory=list)
+    thread: list[ThreadItem] = field(default_factory=list)
+    links: dict[str, str] = field(default_factory=dict)
+    limits: dict[str, Any] = field(default_factory=dict)
+    cut_lines: list[str] = field(default_factory=list)
+    escalation: str | None = None
+    escalation_detail: str = ""
+    signals: list[dict[str, Any]] = field(default_factory=list)  # deviation signals from the thread
+    rule_ids: list[str] = field(default_factory=list)
+    variant_id: str = ""
+    batch_id: str | None = None
+
+    # ------------------------------------------------------------------ helpers
+
+    @property
+    def gate_channel(self) -> str:
+        return GATE_CHANNEL.get(self.channel, self.channel)
+
+    @property
+    def is_arabic(self) -> bool:
+        return self.language.startswith("ar")
+
+    def fact(self, fact_id: str | None) -> Fact | None:
+        if not fact_id:
+            return None
+        if fact_id == PEERS_ID or (self.peers is not None and fact_id == self.peers.finding_id):
+            return self.peers
+        for f in self.facts:
+            if f.id == fact_id or (f.finding_id and f.finding_id == fact_id):
+                return f
+        return None
+
+    def usable_facts(self) -> list[Fact]:
+        return [f for f in self.facts if f.usable]
+
+    def findings_by_id(self) -> dict[str, Fact]:
+        """Usable and unusable cited facts by the id the gate sees (the finding id)."""
+        out = {(f.finding_id or f.id): f for f in self.facts}
+        if self.peers is not None:
+            out[self.peers.finding_id or PEERS_ID] = self.peers
+        return out
+
+    def last_inbound(self) -> ThreadItem | None:
+        return next((t for t in reversed(self.thread) if t.who == "them"), None)
+
+    def prospect_names(self) -> list[str]:
+        names = [self.company_name]
+        if self.first_name and not self.is_company_contact:
+            names.append(self.first_name)
+        return names
+
+
+# ---------------------------------------------------------------------------------------------- parsing
+
+
+def parse_dt(v: Any) -> datetime | None:
+    if isinstance(v, datetime):
+        return v if v.tzinfo else v.replace(tzinfo=UTC)
+    if isinstance(v, str) and v.strip():
+        try:
+            d = datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        return d if d.tzinfo else d.replace(tzinfo=UTC)
+    return None
+
+
+def _m(x: Any) -> Mapping[str, Any]:
+    return x if isinstance(x, Mapping) else {}
+
+
+def _thread(raw: Sequence[Any]) -> list[ThreadItem]:
+    out = []
+    for item in raw or []:
+        if isinstance(item, str):
+            out.append(ThreadItem(who="us", text=item))
+            continue
+        it = _m(item)
+        who = str(it.get("from") or it.get("who") or "").lower()
+        direction = str(it.get("direction") or "").lower()
+        if who in ("us", "we", "ours", "out") or direction == "out":
+            who = "us"
+        elif who in ("them", "they", "prospect", "in") or direction == "in":
+            who = "them"
+        else:
+            who = "event"
+        text = str(it.get("text") or it.get("body") or "")
+        ids = [str(x) for x in it.get("finding_ids") or []]
+        ids += [str(_m(c).get("finding_id")) for c in it.get("claims") or [] if _m(c).get("finding_id")]
+        out.append(
+            ThreadItem(
+                who=who,
+                text=text,
+                channel=str(it.get("channel") or ""),
+                step=(str(it["step"]) if it.get("step") else None),
+                at=parse_dt(it.get("at") or it.get("sent_at") or it.get("received_at")),
+                finding_ids=ids,
+            )
+        )
+    return out
+
+
+def unanswered_inbound(thread: Sequence[ThreadItem]) -> list[ThreadItem]:
+    """The person's messages after our last outbound one."""
+    out: list[ThreadItem] = []
+    for t in reversed(thread):
+        if t.who == "us":
+            break
+        if t.who == "them":
+            out.append(t)
+    return list(reversed(out))
+
+
+def _is_acceptance(t: ThreadItem) -> bool:
+    return t.who in ("them", "event") and bool(_ACCEPTED.search(t.text or "")) and len(t.text) < 60
+
+
+def _limits(defaults: EffectiveDefaults, channel: str) -> dict[str, Any]:
+    kind = "chat" if channel in CHAT_CHANNELS else "email"
+    # an approved policy wins (channel key first, then the gate's chat/email key), then defaults.yaml
+    keys = [f"content.max_words.{channel}", f"content.max_words.{kind}"]
+    by_policy = [k for k in keys if defaults.source(k).startswith("policy:")]
+    max_words = None
+    for k in by_policy + keys:
+        v = defaults.get(k)
+        if isinstance(v, int) and not isinstance(v, bool):
+            max_words = v
+            break
+    if max_words is None:
+        max_words = 60 if kind == "chat" else 80
+    return {
+        "max_words": int(max_words),
+        "kind": kind,
+        "target_words_jab1": defaults.get("content.target_words_jab1", [25, 50]),
+        "max_chars_note": int(defaults.get("content.max_chars.linkedin_note", 200) or 200),
+        "max_chars_subject": int(defaults.get("content.max_chars.email_subject", 50) or 50),
+        "single_question": bool(defaults.get("content.single_question", True)),
+        "question_style_jab1": defaults.get("content.question_style_jab1", "interest"),
+        "reveal_result_in_jab1": bool(defaults.get("content.reveal_result_in_jab1", False)),
+        "max_hooks": int(defaults.get("content.max_hooks_per_message", 1) or 1),
+        "hook_max_age_days": int(defaults.get("content.hook_max_age_days", 90) or 90),
+        "stale_after_days": int(defaults.get("evidence.stale_after_days", 45) or 45),
+        "allow_estimates_in_jab1": bool(defaults.get("evidence.allow_estimates_in_jab1", False)),
+        "whatsapp_max_unanswered": int(
+            defaults.get("whatsapp.max_unanswered")
+            or defaults.get("locked_reference.whatsapp_max_unanswered", 2)
+            or 2
+        ),
+        "framing": defaults.get("framing", "loss"),
+        "include_video": bool(defaults.get("jab2.include_video", True)),
+        "booking_links": int(defaults.get("right_hook.booking_links", 1) or 1),
+        "call_minutes": defaults.get("right_hook.call_minutes", 20),
+        "smiley_in_chat": bool(defaults.get("tone.smiley_in_chat_greeting", True)),
+    }
+
+
+def _role(person: Mapping[str, Any], wave: int) -> str:
+    if person.get("is_company_contact"):
+        return "company_inbox"
+    title = str(person.get("title") or "")
+    if wave >= 3:
+        return "influencer"
+    if wave == 2:
+        return "manager"
+    if _HEAD_ROLE.search(title) and not re.search(
+        r"managing director|medical director|المديرة الطبية", title, re.I
+    ):
+        return "function_head"
+    return "signer"
+
+
+def _honorific(person: Mapping[str, Any]) -> str:
+    title = str(person.get("title") or "")
+    card = _m(person.get("card"))
+    if card.get("honorific"):
+        return str(card["honorific"])
+    m = re.search(r"\((Dr\.|Eng\.|Sheikh|Sheikha|د\.|م\.)\)", title)
+    return m.group(1) if m else ""
+
+
+def _fact_from(f: Mapping[str, Any], order: int, *, company_id: str | None) -> Fact:
+    metric = str(f.get("metric_key") or "")
+    scope = str(f.get("scope") or "")
+    if not scope:
+        scope = "industry" if _INDUSTRY_METRIC.match(metric) else "company"
+    value = f.get("value_num")
+    return Fact(
+        id=str(f.get("id")),
+        kind=str(f.get("kind") or "").lower(),
+        text=str(f.get("text") or ""),
+        value=float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None,
+        unit=str(f.get("unit") or ""),
+        metric_key=metric,
+        method=str(f.get("method") or ""),
+        source_url=str(f.get("source_url") or ""),
+        observed_at=parse_dt(f.get("observed_at")),
+        stale_after=parse_dt(f.get("stale_after")),
+        scope=scope,
+        finding_id=str(f.get("finding_id") or f.get("id")),
+        company_id=str(f.get("company_id")) if f.get("company_id") else company_id,
+        person_id=str(f.get("person_id")) if f.get("person_id") else None,
+        order=order,
+    )
+
+
+def _fact_problems(f: Fact, *, now: datetime, stale_days: int, extra: Mapping[str, Any]) -> list[str]:
+    out = []
+    if f.kind == "hook":
+        out.append("not_a_finding")
+    if f.observed_at is None:
+        out.append("undated")
+    elif f.observed_at > now + timedelta(minutes=5):
+        out.append("future_dated")
+    elif f.observed_at < now - timedelta(days=stale_days):
+        out.append("stale")
+    if f.stale_after is not None and f.stale_after < now:
+        out.append("stale")
+    if extra.get("superseded"):
+        out.append("superseded")
+    if extra.get("sensitive") or _SENSITIVE.search(f.text):
+        out.append("sensitive")
+    if not f.source_url.strip() and f.method not in MEASURED_METHODS:
+        out.append("unsourced")
+    return sorted(set(out), key=out.index)
+
+
+def _hook_from(h: Mapping[str, Any], *, now: datetime, max_age_days: int) -> Hook:
+    text = str(h.get("text") or "").strip()
+    url = str(h.get("source_url") or "").strip()
+    htype = str(
+        h.get("type") or ("shared_ground" if re.search(r"\bboth\b.*\battend", text, re.I) else "work")
+    )
+    problems = []
+    if not text:
+        problems.append("empty")
+    if not url:
+        problems.append("unsourced")
+    if _PERSONAL_HOOK.search(text):
+        problems.append("personal")
+    seen = parse_dt(h.get("date") or h.get("observed_at") or h.get("at"))
+    if seen is not None and seen < now - timedelta(days=max_age_days):
+        problems.append("old")
+    if htype == "shared_ground" and not (h.get("sender_attended") or re.search(r"confirmed", text, re.I)):
+        problems.append("shared_ground_unconfirmed")
+    return Hook(text=text, source_url=url, type=htype, problems=problems)
+
+
+def _fact_mentioned(f: Fact, text: str) -> bool:
+    if not text:
+        return False
+    if f.value is not None and f.value != 0:
+        for n in extract_numbers(text):
+            if number_matches(n, f.value, f.unit):
+                return True
+    core = re.sub(r"\s+", " ", f.text.casefold()).strip()
+    return bool(core) and core[:40] in re.sub(r"\s+", " ", text.casefold())
+
+
+def _fact_sort_key(f: Fact, *, role_topic: str, headline_id: str | None) -> tuple[Any, ...]:
+    finance_fact = bool(_FINANCE_TOPIC.search(f"{f.metric_key} {f.text}"))
+    role_fit = 0 if (finance_fact == (role_topic == "finance")) else 1
+    return (role_fit, KIND_RANK.get(f.kind, 3), 0 if f.id == headline_id else 1, f.order)
+
+
+def detect_language(raw: Mapping[str, Any], thread: Sequence[ThreadItem], defaults: EffectiveDefaults) -> str:
+    lang = str(raw.get("language") or "").lower()
+    if lang:
+        return "ar" if lang.startswith("ar") else "en"
+    if defaults.get("language.follow_thread_language", True):
+        last = next((t for t in reversed(thread) if t.who == "them" and t.text.strip()), None)
+        if last is not None:
+            return "ar" if has_arabic_text(last.text) else "en"
+    pref = str(_m(raw.get("person")).get("language_pref") or "").lower()
+    if pref:
+        return "ar" if pref.startswith("ar") else "en"
+    return str(defaults.get("language.default_when_unknown", "en") or "en")
+
+
+# ---------------------------------------------------------------------------------------------- the skill
+
+
+def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: datetime) -> CopyBrief:
+    """Choose this person's facts. Never invents a value: anything missing is recorded in ``cut_lines``."""
+    step = str(raw.get("step") or "jab1").lower()
+    channel = str(raw.get("channel") or "email").lower()
+    if step not in STEPS:
+        raise ValueError(f"unknown step {step!r}; expected one of {STEPS}")
+    if channel not in CHANNELS:
+        raise ValueError(f"unknown channel {channel!r}; expected one of {CHANNELS}")
+    company = _m(raw.get("company"))
+    person = _m(raw.get("person"))
+    card = _m(person.get("card"))
+    sender = _m(raw.get("sender"))
+    offer = _m(raw.get("offer"))
+    peers_raw = _m(raw.get("peers"))
+    limits = _limits(defaults, channel)
+    thread = _thread(raw.get("prior_thread") or [])
+    wave = int(person.get("wave") or 1)
+    role = _role(person, wave)
+    title = str(person.get("title") or "")
+    role_topic = "finance" if _FINANCE_ROLE.search(title) else "customer"
+    company_id = str(company.get("id")) if company.get("id") else "case-company"
+    cut: list[str] = []
+
+    first_name = "" if person.get("is_company_contact") else str(person.get("first_name") or "").strip()
+    if not first_name and not person.get("is_company_contact"):
+        cut.append("greeting name: the card has no first name")
+    sender_name = str(sender.get("name") or "").strip()
+    if not sender_name:
+        cut.append("sender name: no sender assigned, the line names Paralax only")
+
+    brief = CopyBrief(
+        step=step,
+        channel=channel,
+        language=detect_language(raw, thread, defaults),
+        is_first_touch=bool(raw.get("is_first_touch", step == "jab1")),
+        sender_name=sender_name,
+        sender_company=str(sender.get("company") or "Paralax"),
+        company_name=str(company.get("name") or "").strip(),
+        company_id=company_id,
+        country=str(company.get("country") or "AE").upper(),
+        city=str(company.get("city") or ""),
+        industry=str(company.get("industry") or ""),
+        first_name=first_name,
+        title=title,
+        honorific=_honorific(person),
+        wave=wave,
+        is_company_contact=bool(person.get("is_company_contact")),
+        writes=str(card.get("writes") or "casual").lower(),
+        role=role,
+        role_topic=role_topic,
+        lead_id=str(raw["lead_id"]) if raw.get("lead_id") else None,
+        person_id=str(person.get("id")) if person.get("id") else None,
+        facts=[],
+        peers=None,
+        peer_label=str(peers_raw.get("label") or ""),
+        offer_text=str(offer.get("text") or ""),
+        other_messages=[
+            str(_m(o).get("body") if isinstance(o, Mapping) else o)
+            for o in raw.get("other_messages_same_company") or []
+        ],
+        other_company_names=[str(x) for x in raw.get("other_company_names") or []],
+        thread=thread,
+        links={k: str(v) for k, v in _m(raw.get("links")).items() if v},
+        limits=limits,
+        cut_lines=cut,
+        variant_id=str(raw.get("variant_id") or ""),
+        batch_id=str(raw["batch_id"]) if raw.get("batch_id") else None,
+    )
+    brief.rule_ids += ["CW-001"]
+
+    # offer allow-list
+    for i, a in enumerate(offer.get("allowlist") or raw.get("allowlist") or []):
+        a = _m(a)
+        if a.get("value") is None:
+            continue
+        brief.allowlist.append(
+            {"value": float(a["value"]), "unit": str(a.get("unit") or ""), "id": a.get("id"), "index": i}
+        )
+
+    # findings
+    extras = {str(_m(f).get("id")): _m(_m(f).get("extra")) for f in raw.get("findings") or []}
+    for i, f in enumerate(raw.get("findings") or []):
+        f = _m(f)
+        if not f.get("id"):
+            continue
+        fact = _fact_from(f, i, company_id=company_id)
+        if fact.metric_key in PEER_METRIC_KEYS and fact.value is not None:
+            fact.scope = "peers"
+        fact.problems = _fact_problems(
+            fact, now=now, stale_days=limits["stale_after_days"], extra=extras.get(fact.id, {})
+        )
+        if fact.scope == "peers":
+            if brief.peers is None and fact.usable:
+                brief.peers = fact
+            continue
+        brief.facts.append(fact)
+
+    if brief.peers is None:
+        count = peers_raw.get("count")
+        traced = peers_raw.get("finding_id")
+        if (
+            isinstance(count, int | float)
+            and not isinstance(count, bool)
+            and (traced or raw.get("_case_mode"))
+        ):
+            brief.peers = Fact(
+                id=PEERS_ID,
+                kind="observed",
+                text=f"{count:g} {brief.peer_label}".strip(),
+                value=float(count),
+                unit="",
+                method="peer_set",
+                source_url="peers",
+                observed_at=now,
+                scope="peers",
+                finding_id=str(traced) if traced else None,
+                company_id=company_id,
+            )
+        elif isinstance(count, int | float):
+            cut.append("peer count: no finding backs it, the number is left out (Gate 3)")
+        else:
+            cut.append("peer count: unknown")
+    if not brief.peer_label:
+        cut.append("peer label: unknown")
+
+    for f in brief.facts:
+        if "stale" in f.problems:
+            brief.rule_ids.append("CW-003")
+            cut.append(f"finding {f.id}: stale, left out")
+        if "sensitive" in f.problems:
+            brief.rule_ids.append("CW-030")
+            cut.append(f"finding {f.id}: sensitive, left out")
+        if f.kind == "estimate" and step == "jab1" and not limits["allow_estimates_in_jab1"] and f.usable:
+            f.problems.append("estimate_in_jab1")
+            brief.rule_ids.append("CW-047")
+            cut.append(f"finding {f.id}: estimate, not used in jab 1")
+
+    # hooks (at most one, sourced, about work; none for a company inbox)
+    for h in card.get("hooks") or []:
+        hook = _hook_from(_m(h), now=now, max_age_days=limits["hook_max_age_days"])
+        brief.hooks.append(hook)
+        if not hook.usable:
+            cut.append(f"hook '{hook.text[:40]}': {', '.join(hook.problems)}")
+    if not brief.is_company_contact:
+        brief.hook = next((h for h in brief.hooks if h.usable), None)
+    if brief.hook is None:
+        cut.append("personal line: no usable hook, the line is cut")
+    brief.rule_ids += ["CW-005"]
+
+    # thread facts
+    brief.has_reply = any(t.who == "them" and not _is_acceptance(t) for t in thread)
+    brief.linkedin_connected = bool(raw.get("linkedin_connected")) or any(
+        _is_acceptance(t) or t.channel == "linkedin_message" for t in thread
+    )
+    brief.referrer = _referrer(raw, thread, first_name)
+
+    _choose(brief, raw)
+    _escalation(brief, raw)
+    _signals(brief)
+    if not brief.variant_id:
+        brief.variant_id = f"{step}:default"
+    brief.rule_ids = list(dict.fromkeys(brief.rule_ids))
+    return brief
+
+
+def _referrer(raw: Mapping[str, Any], thread: Sequence[ThreadItem], first_name: str) -> dict[str, str] | None:
+    if isinstance(raw.get("referrer"), Mapping) and raw["referrer"].get("name"):
+        return {"name": str(raw["referrer"]["name"]), "said": str(raw["referrer"].get("said") or "")}
+    if not first_name:
+        return None
+    for t in thread:
+        if t.who != "them":
+            continue
+        m = _REFERRAL.search(t.text)
+        if m and m.group("name").casefold() == first_name.casefold():
+            who = _FROM_NAME.search(t.text)
+            if who:
+                said = re.sub(r"\(\s*from[^)]*\)", "", t.text).strip()
+                return {"name": who.group("name"), "said": said}
+    return None
+
+
+def _choose(brief: CopyBrief, raw: Mapping[str, Any]) -> None:
+    usable = brief.usable_facts()
+    headline_id = str(raw.get("headline_finding_id") or "") or None
+    company = [f for f in usable if f.scope == "company"]
+    industry = [f for f in usable if f.scope == "industry"]
+
+    # what our earlier messages already used (explicit claims, or the fact visibly mentioned)
+    used: set[str] = set()
+    ranked_all = sorted(
+        [f for f in brief.facts if f.scope == "company"],
+        key=lambda f: _fact_sort_key(f, role_topic=brief.role_topic, headline_id=headline_id),
+    )
+    for t in brief.thread:
+        if t.who != "us":
+            continue
+        used.update(t.finding_ids)
+        for f in brief.facts:
+            if _fact_mentioned(f, t.text):
+                used.add(f.id)
+        if (t.step or "") == "jab1" and not t.finding_ids:
+            top = next((f for f in ranked_all if f.usable), None)
+            if top is not None:
+                used.add(top.id)  # a jab 1 is built on the headline finding
+    brief.used_ids = used
+
+    key = lambda f: _fact_sort_key(f, role_topic=brief.role_topic, headline_id=headline_id)  # noqa: E731
+    company.sort(key=key)
+    industry.sort(key=key)
+    brief.new_facts = [f for f in company + industry if f.id not in used]
+
+    if brief.step == "followup":
+        fresh_company = [f for f in company if f.id not in used]
+        brief.headline = (fresh_company or company or [None])[0]
+        brief.insight = next((f for f in industry if f.id not in used), None)
+        brief.closeout = not brief.new_facts
+        brief.rule_ids += ["CW-016"]
+    else:
+        brief.headline = company[0] if company else None
+        brief.insight = industry[0] if industry else None
+    measured = [f for f in company if f.kind == "measured"]
+    brief.proof = (
+        brief.headline
+        if brief.headline and brief.headline.kind == "measured"
+        else (measured[0] if measured else None)
+    )
+    brief.rule_ids += ["CW-002", "CW-006"]
+
+
+def _escalation(brief: CopyBrief, raw: Mapping[str, Any]) -> None:
+    def esc(reason: str, detail: str, *rules: str) -> None:
+        if brief.escalation is None:
+            brief.escalation, brief.escalation_detail = reason, detail
+            brief.rule_ids.extend(rules or ("CW-060",))
+
+    person = _m(raw.get("person"))
+    card = _m(person.get("card"))
+    state = str(raw.get("lead_state") or "").lower()
+    if raw.get("suppressed") or state == "do_not_contact" or person.get("erased_at"):
+        esc("suppressed", "the person or company is suppressed", "CW-060")
+    for t in unanswered_inbound(brief.thread):
+        if detect_inbound_opt_out(t.text):
+            esc("suppressed", f"they asked to stop: {t.text[:80]!r}", "CW-060")
+        if _BOT_Q.search(t.text):
+            esc("bot_question", f"they asked whether this is automated: {t.text[:80]!r}", "HM-008", "CW-060")
+        if _PRICE_Q.search(t.text):
+            esc("pricing_question", f"they asked about price: {t.text[:80]!r}", "CW-060")
+        if _LEGAL_ANGRY.search(t.text):
+            esc("legal_or_angry", f"legal or angry reply: {t.text[:80]!r}", "CW-060")
+        if _PERSONAL_DATA.search(t.text):
+            esc("personal_data_request", f"personal-data request: {t.text[:80]!r}", "CW-060")
+    if brief.channel == "whatsapp":
+        unanswered = 0
+        for t in reversed(brief.thread):
+            if t.who == "them":
+                break
+            if t.who == "us" and (t.channel or "whatsapp") == "whatsapp":
+                unanswered += 1
+        if unanswered >= brief.limits["whatsapp_max_unanswered"]:
+            esc(
+                "whatsapp_unanswered_cap",
+                f"{unanswered} unanswered WhatsApp messages: continue by email or LinkedIn per the "
+                f"channel plan",
+                "CW-017",
+            )
+    conf = card.get("identity_confidence")
+    if card.get("identity_uncertain") or (isinstance(conf, int | float) and conf < 0.7):
+        esc("identity_uncertain", "the name, title or company match is uncertain", "CW-031", "CW-060")
+    if not brief.company_name:
+        esc("identity_uncertain", "the company has no name on record", "CW-031", "CW-060")
+    if brief.channel == "linkedin_message" and not brief.linkedin_connected:
+        esc("linkedin_not_connected", "a LinkedIn message needs an accepted connection first", "CW-055")
+    if brief.step == "right_hook" and not brief.has_reply:
+        esc("right_hook_requires_engagement", "no reply to jab 2 or 3 yet", "CW-015")
+
+    company_all = [f for f in brief.facts if f.scope == "company"]
+    if brief.is_first_touch or brief.step == "jab1":
+        if brief.proof is None:
+            if not company_all:
+                esc("no_measured_finding", "no finding about this company: needs proxy research", "CW-004")
+            elif all("stale" in f.problems or "superseded" in f.problems for f in company_all):
+                esc("only_stale_findings", "every finding is older than the staleness window", "CW-003")
+            elif all(f.kind == "estimate" for f in company_all):
+                esc("only_estimate_findings", "only estimates: no measured proof", "CW-004", "CW-047")
+            elif (measured := [f for f in company_all if f.kind == "measured"]) and all(
+                "sensitive" in f.problems for f in measured
+            ):
+                esc("sensitive_finding", "the only measured finding is sensitive", "CW-030", "CW-060")
+            else:
+                esc("no_measured_finding", "no fresh measured finding to cite", "CW-004")
+    elif brief.headline is None and brief.insight is None and not brief.closeout:
+        if any("stale" in f.problems for f in company_all):
+            esc("only_stale_findings", "every finding is stale", "CW-003")
+        else:
+            esc("no_measured_finding", "no usable finding for this step", "CW-004")
+    if brief.step == "jab2_report" and not brief.links.get("report"):
+        esc("missing_report_link", "jab 2 needs the report link and none is on record", "CW-013")
+    if brief.step == "right_hook" and not brief.links.get("booking"):
+        esc("missing_booking_link", "the right hook needs a booking link and none is on record", "CW-015")
+
+
+def _signals(brief: CopyBrief) -> None:
+    """Non-default moves the thread asks for (CW-059). They become proposals, never actions."""
+    for t in unanswered_inbound(brief.thread):
+        if _VOICE_REQ.search(t.text):
+            brief.signals.append({"kind": "voice_note", "evidence": t.text[:200]})
+        elif _VIDEO_REQ.search(t.text) and brief.step != "jab2_report":
+            brief.signals.append({"kind": "personal_video_outside_jab2", "evidence": t.text[:200]})
+
+
+def fixture_links(company_name: str, sender_name: str) -> dict[str, str]:
+    """Links in the test-set fixture convention (``paralax.test``). Used only when there is no database,
+    i.e. in the eval harness; live jobs take links from the job input or the record."""
+    slug = re.sub(r"[^a-z0-9]+", "-", company_name.casefold()).strip("-") or "company"
+    who = re.sub(r"[^a-z0-9]+", "", sender_name.casefold()) or "team"
+    return {
+        "report": f"https://reports.paralax.test/{slug}",
+        "video": f"https://video.paralax.test/{slug}",
+        "booking": f"https://cal.paralax.test/{who}",  # no digits: Gate 3 reads digits in links as numbers
+    }

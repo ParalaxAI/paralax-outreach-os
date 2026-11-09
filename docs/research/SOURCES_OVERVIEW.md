@@ -2,8 +2,8 @@
 
 One place to see every source behind the six research-built knowledge bases, and how far each one was verified. The detail (page numbers, exact figures, caveats) stays in each agent's `playbook/SOURCES.md`; this file is the index and the honesty check.
 
-**Last updated: 9 Nov 2026** (Copywriter v1.1 source strengthening). Built from:
-- `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.1)
+**Last updated: 9 Nov 2026** (Copywriter v1.3: second source pass on the key books, the authors' own complete texts). Built from:
+- `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.3)
 - `src/paralax/agents/market_mapper/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/qualifier/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/proxy_researcher/playbook/SOURCES.md` (v1.0)
@@ -36,34 +36,46 @@ Every row where this file's status differs from the agent's own label says so in
 
 | Agent | primary | partial | secondary | not verified | Total |
 |---|---:|---:|---:|---:|---:|
-| Copywriter (v1.1) | 24 | 11 | 8 | 0 | 43 |
+| Copywriter (v1.3) | 32 | 11 | 8 | 0 | 51 |
 | Market Mapper | 19 | 2 | 5 | 0 | 26 |
 | Qualifier | 7 | 6 | 4 | 2 | 19 |
 | Proxy Researcher | 10 | 11 | 13 | 1 | 35 |
 | Report Builder | 8 | 5 | 5 | 0 | 18 |
 | Channel Operator | 34 | 9 | 5 | 0 | 48 |
-| **All agents** | **102** | **44** | **40** | **3** | **189** |
+| **All agents** | **110** | **44** | **40** | **3** | **197** |
 
 Notes on the totals:
 - Ids are per agent. The same work cited by two agents counts once for each: the HBR "Short Life of Online Sales Leads" is Copywriter S6, Proxy S5 and Report Builder S15. The WhatsApp Business Messaging Policy is Copywriter S30 and Channel Operator S25.
-- Before v1.1 the Copywriter had 34 sources: 17 primary, 9 partial, 8 secondary.
+- Before v1.1 the Copywriter had 34 sources: 17 primary, 9 partial, 8 secondary. v1.1 brought it to 43 (24 primary). v1.3 added 8 primary sources (S44–S51); no existing status changed.
 
 ## The key sales and persuasion books
 
-All six books are cited only by the Copywriter. No other agent cites them; Report Builder S8 has Cialdini as a co-author but is a different paper. No book text was read, so every book entry stays **partial**, or moves up to it. What v1.1 changed is that the specific claims the playbook uses now also rest on the authors' own publications or on the original studies.
+All six books are cited only by the Copywriter. No other agent cites them; Report Builder S8 has Cialdini as a co-author but is a different paper. No book text was read, so every book entry stays **partial**, or moves up to it. What v1.1 and v1.3 changed is that the specific claims the playbook uses now also rest on the authors' own complete texts (articles, a deck, a Q&A, transcripts, testimony) or on the original studies.
 
 | Book (Copywriter id) | Book status | What now backs the claims (status) |
 |---|---|---|
-| Cialdini, *Influence* (S2) | partial | Reciprocity: S37 (primary). Commitment: S36 (primary). Social proof: S35 (primary, Cialdini co-author). Authority, liking, Unity: author's page only. |
-| Dixon & Adamson, *The Challenger Sale* (S3) | partial | S38 CEB launch release (primary); challengerinc.com (partial); S39 HBR 2011 (secondary, body unreadable) |
-| Rackham, *SPIN Selling* (S4) | partial | S40 Huthwaite whitepaper (primary; the firm's text, not Rackham's) |
-| Keenan, *Gap Selling* (S5) | **secondary → partial** | S41 author's company pages (primary) |
-| Dixon & McKenna, *The JOLT Effect* (S7) | partial | S42 HBR 2022 (partial, opening only); author interview (in S7) |
-| Voss, *Never Split the Difference* (S10) | partial | Voss's own 2019 article (in S10); S43 Voss 2022 (primary) |
+| Cialdini, *Influence* (S2) | partial | Reciprocity: S37 (primary). Commitment: S36 (primary). Social proof: S35 (primary, Cialdini co-author); S44 Cialdini's own testimony (primary). Liking: direction verified by S45 (primary), but the 90% vs 55% figure was not found. Authority, Unity: author's page only. |
+| Dixon & Adamson, *The Challenger Sale* (S3) | partial | S38 CEB launch release (primary); challengerinc.com (partial); S39 HBR 2011 (secondary, body unreadable). Nothing new found in v1.3. |
+| Rackham, *SPIN Selling* (S4) | partial | S40 Huthwaite whitepaper (primary; the firm's text, not Rackham's). No complete Rackham text found in v1.3. |
+| Keenan, *Gap Selling* (S5) | **secondary → partial** (v1.1) | S41 author's company pages (primary); S48 Keenan full podcast transcript (primary); S49 Keenan article (primary) |
+| Dixon & McKenna, *The JOLT Effect* (S7) | partial | S46 Dixon's JOLT deck (primary: 84%, 31% vs 6%, 56% vs 44%); S47 authors' Q&A (primary); S42 HBR 2022 (partial, opening only); author interview (in S7) |
+| Voss, *Never Split the Difference* (S10) | partial | Voss's own 2019 article (in S10); S43 Voss 2022, S50 Voss 2019, S51 Voss 2025 (primary) |
+
+Verified in v1.3 from the authors' own texts:
+- JOLT 84% (re-making the case for change backfires with indecisive buyers) and 31% vs 6% (JOLT sellers vs core performers with highly indecisive buyers): S46. The playbook's CW-043 wording was corrected ("high performers" became JOLT sellers vs core performers).
+- Gap Selling current state: environment ("physical and literal"), problem, impact, root cause: S48.
+- Liking, direction only (a brief personal exchange cuts impasses: 6% vs 29%; about 9% vs nearly 40%): S45.
+
+Still unverified (would need the book texts):
+- JOLT 87% (opportunities with moderate or high indecision): only in an interview's summary bullets; secondary sources disagree on what the 87% refers to. Not used in any rule.
+- Rackham: "implication questions are the strongest predictor". No Rackham text found; Keenan's "four times more" attribution (S49) is secondary. Not used as a number.
+- Cialdini: liking 90% vs 55% (not matched; S45 gives different numbers), authority (estate agency +20% / +15%), and Unity in his own complete words.
+- Gap Selling: "emotion" as a fifth current-state element (Keenan does not name it in S48 or S49).
+- Challenger: no new Dixon & Adamson text; the HBR article bodies are paywalled.
 
 ---
 
-## Copywriter (agent 9) · `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.1)
+## Copywriter (agent 9) · `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.3)
 
 | # | Source (short citation + link) | What was taken from it | Status |
 |---|---|---|---|
@@ -110,6 +122,14 @@ All six books are cited only by the Copywriter. No other agent cites them; Repor
 | S41 | A Sales Growth Company (Keenan), Gap Selling pages · [method](https://salesgrowth.com/gap-selling-method/), [book](https://salesgrowth.com/gap-selling-book/) | Current state, future state, gap; diagnose before solution; resistance to change (new v1.1) | **primary** |
 | S42 | Dixon & McKenna 2022, "Stop Losing Sales to Customer Indecision", *HBR* · [HBR](https://hbr.org/2022/06/stop-losing-sales-to-customer-indecision) | 2.5M+ conversations; 40–60% lost to no decision (opening only; new v1.1) | **partial** |
 | S43 | Voss 2022, "Negotiator Concepts That Have Evolved…", Black Swan · [link](https://www.blackswanltd.com/newsletter/expert-negotiator-concepts-that-have-evolved-since-never-split-the-difference-was-published) | Labels can replace questions; accusation-audit phrasing (new v1.1) | **primary** |
+| S44 | Cialdini 2007, US House testimony on social norms · [House Science](https://science.house.gov/sites/republicans.science.house.gov/files/documents/hearings/092507_cialdini.pdf) | Descriptive norms; calling a bad habit common spreads it (Petrified Forest); its towel +34% is from a manuscript, so S35 figures are quoted instead (new v1.3) | **primary** |
+| S45 | Nadler & Shestowsky 2006, e-negotiation chapter · [Northwestern PDF](https://wwws.law.northwestern.edu/faculty/fulltime/nadler/nadler_shestowsky.pdf) | Rapport studies behind Cialdini's liking example: impasse 6% vs 29%, about 9% vs nearly 40%; 90%/55% not found (new v1.3) | **primary** |
+| S46 | Dixon 2023, JOLT webinar deck · [PDF](https://typo9demo.canto.com/fileadmin/canto/2.2.23_WBD_Jolt%20Webinar_Deck.pdf) | 2.5M calls; 84% backfire; 56% vs 44%; 31% vs 6% (JOLT vs core sellers); third-party file host (new v1.3) | **primary** |
+| S47 | Dixon & McKenna 2022, Tethr Q&A · [Tethr (archived)](https://www.tethr.com/blog/jolt-effect-qa-with-matt-dixon-and-ted-mckenna) | 8,300+ factors tagged; indecision is fear of personal blame; JOLT steps (new v1.3) | **primary** |
+| S48 | Keenan 2023, RevPartners podcast transcript · [link](https://blog.revpartners.io/en/revops-articles/podcast-pit-stop-keenan-on-close-the-gap-close-the-deal) | Current state: environment, problem, impact, root cause; buyers "buy the gap"; diagnose before recommending (new v1.3) | **primary** |
+| S49 | Keenan 2026, "Gap Selling vs. SPIN Selling" · [link](https://salesgrowth.com/gap-selling-vs-spin-selling/) | Root cause and cost of inaction before the future state; its SPIN figure is secondary and unused (new v1.3) | **primary** |
+| S50 | Voss 2019, "How Expert Negotiators Use 'No' to Close" · [link](https://www.blackswanltd.com/newsletter/how-expert-negotiators-use-no-to-close) | No-oriented question swaps; a "no" feels safe (new v1.3) | **primary** |
+| S51 | Voss 2025, "The Magic Label: Have You Given Up On ___?" · [link](https://www.blackswanltd.com/newsletter/the-magic-label-have-you-given-up-on-_____) | Follow-up for silence; loss-aversion rationale; no data (new v1.3) | **primary** |
 
 ## Market Mapper (agent 1) · `src/paralax/agents/market_mapper/playbook/SOURCES.md` (v1.0)
 
