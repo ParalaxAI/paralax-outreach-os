@@ -133,7 +133,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 
 <header class="top">
   <span class="eyebrow">Project status · Paralax Outreach OS</span>
-  <h1>Build status: Day 3 of 7 in progress</h1>
+  <h1>Build status: Day 3 of 7 done on test data, Day 4 next</h1>
   <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 9 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
 </header>
 
@@ -141,11 +141,11 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <section aria-labelledby="s1">
   <div class="sec-head"><span class="sec-num">1</span><h2 id="s1">Summary</h2></div>
   <div class="ledger">
-    <div><span class="k">Build day</span><span class="v">3 of 7</span><span class="n">Days 1–2 done on test data. Dashboard rework done; Day 3 (WhatsApp and LinkedIn) under way.</span></div>
-    <div><span class="k">Overall complete</span><span class="v">≈ 30%</span><div class="bar" aria-hidden="true"><i style="width:30%"></i></div><span class="n">Estimate, explained below</span></div>
-    <div><span class="k">Agents built</span><span class="v">5 of 12</span><span class="n">On test data. 10 of 12 have research done.</span></div>
-    <div><span class="k">Tests passing</span><span class="v">1,044</span><span class="n">187 of them are guardrail tests. 0 failing.</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">9 Nov 2026</span><span class="n">22:58 Dubai time</span></div>
+    <div><span class="k">Build day</span><span class="v">3 of 7</span><span class="n">Days 1–3 done on test data, plus the dashboard rework. Day 4 (reaching named people) is next.</span></div>
+    <div><span class="k">Overall complete</span><span class="v">≈ 42%</span><div class="bar" aria-hidden="true"><i style="width:42%"></i></div><span class="n">Estimate, explained below</span></div>
+    <div><span class="k">Agents built</span><span class="v">6 of 12</span><span class="n">On test data (Channel Operators added on Day 3). 10 of 12 have research done.</span></div>
+    <div><span class="k">Tests passing</span><span class="v">1,125</span><span class="n">242 of them are guardrail tests. 0 failing.</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">9 Nov 2026</span><span class="n">23:32 Dubai time</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
@@ -181,7 +181,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td><b>7. Contact Finder</b></td><td>Finds and verifies each person's email, WhatsApp and LinkedIn, recording where each came from.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">45 rules<br>68 sources: 52 / 8 / 7 (+1 not verified)<br>25 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
       <tr><td><b>8. Person Profiler</b></td><td>Writes a short card on each person with at least two sourced talking points.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">39 rules<br>24 sources: 10 / 7 / 5 (+2 not verified)<br>20 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
       <tr><td><b>9. Copywriter</b></td><td>Writes each message from that company's own findings, with every claim tied to evidence.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">85 rules: 60 writing,<br>13 sounding human,<br>12 human messaging<br>51 sources: 32 / 11 / 8<br>40 test cases</td><td>Day 2 (person cards: Day 4)</td><td>Pass its test with the real AI model. Use person cards for messages to named people (Day 4).</td></tr>
-      <tr><td><b>10. Channel Operators</b></td><td>Deliver each approved message on its channel without harming account health.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">58 rules + 7 incident plans<br>48 sources: 34 / 9 / 5<br>32 test cases</td><td>Day 3</td><td>Email sending, account pools and the LinkedIn daily budget already work in code. Still to build: the agent itself, WhatsApp and LinkedIn sending through Unipile, account health checks.</td></tr>
+      <tr><td><b>10. Channel Operators</b></td><td>Deliver each approved message on its channel without harming account health.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">58 rules + 7 incident plans<br>48 sources: 34 / 9 / 5<br>32 test cases</td><td>Day 3</td><td>Sending on all three channels, reading chat replies, account health checks, throttling and resting all work on test data. Left: run against the real Unipile account, and have reply reading report complaints and blocks (with the Conversation Manager, Day 5).</td></tr>
       <tr class="group"><td colspan="6">Conversion and learning</td></tr>
       <tr><td><b>11. Conversation Manager</b></td><td>Reads replies, answers or hands over to a person, and books meetings.</td><td><span class="chip none">Not started</span><div class="ladder" aria-hidden="true"><i></i><i></i><i></i><i></i></div></td><td class="num">Not researched yet</td><td>Day 5 (research Day 4)</td><td>Research, then build. Needs a booking link.</td></tr>
       <tr><td><b>12. Analyst</b></td><td>Tracks results for every agent, finds the weakest step and proposes one change at a time.</td><td><span class="chip none">Not started</span><div class="ladder" aria-hidden="true"><i></i><i></i><i></i><i></i></div></td><td class="num">Not researched yet</td><td>Day 6 (research Day 5)</td><td>Research, then build.</td></tr>
@@ -211,7 +211,8 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>Owner switches (added 9 Nov)</td><td><span class="chip ok">Done</span></td><td>Per-campaign on/off for each accepted risk.</td></tr>
       <tr class="group"><td colspan="3">Dashboard pages</td></tr>
       <tr><td>Sign-in, home, campaigns and brief, approvals, leads and timelines, research, pipeline, agents, alerts, suppression list</td><td><span class="chip ok">Done</span></td><td>Reworked before Day 3: a guided campaign form (countries by name, time zone set for you, goal dropdowns, a hint and plain-English error on every field), a progress tracker on each campaign, a home page that leads with what needs you, and plain English on every page with technical details tucked away.</td></tr>
-      <tr><td>Reply inbox, sending accounts page</td><td><span class="chip none">Not started</span></td><td>Replies currently show on each lead's timeline. Accounts page comes with Day 3.</td></tr>
+      <tr><td>Sending accounts page</td><td><span class="chip ok">Done</span></td><td>Every email inbox, WhatsApp number and LinkedIn account: state, today's use against its limit, LinkedIn profile reads against the 50-a-day cap, InMail credits, health.</td></tr>
+      <tr><td>Reply inbox</td><td><span class="chip none">Not started</span></td><td>Replies show on each person's history for now. A dedicated inbox comes with the Conversation Manager (Day 5).</td></tr>
       <tr><td>Results (KPI) cards</td><td><span class="chip none">Not started</span></td><td>Day 6, with the Analyst.</td></tr>
       <tr class="group"><td colspan="3">Connectors</td></tr>
       <tr><td>AI model (OpenAI)</td><td><span class="chip bad">Waiting on key</span></td><td>Built. Agents use a test model until the key arrives.</td></tr>
@@ -220,8 +221,8 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>Company websites</td><td><span class="chip ok">Done</span></td><td>Needs no key.</td></tr>
       <tr><td>Email verifier (NeverBounce or ZeroBounce)</td><td><span class="chip bad">Waiting on key</span></td><td>Both options built. No email can be sent without it.</td></tr>
       <tr><td>Email sending and replies</td><td><span class="chip bad">Waiting on inboxes</span></td><td>Built. Tested end to end with a local test mailbox.</td></tr>
-      <tr><td>WhatsApp (Unipile)</td><td><span class="chip warn">Partly built</span></td><td>Client brought over from DubiCars and tested on test data, with a filter that ignores the DubiCars chats. Live sending is Day 3 work.</td></tr>
-      <tr><td>LinkedIn (Unipile, Sales Navigator)</td><td><span class="chip warn">Partly built</span></td><td>Invitations, messages, the daily budget and the read cap are in code. Sales Navigator limits and live sending are Day 3 work.</td></tr>
+      <tr><td>WhatsApp (Unipile)</td><td><span class="chip bad">Built, waiting on Unipile</span></td><td>Sends, reads replies and checks account health on test data. Old DubiCars chats are ignored, and a first message to a number that already has a DubiCars chat is blocked before sending.</td></tr>
+      <tr><td>LinkedIn (Unipile, Sales Navigator)</td><td><span class="chip bad">Built, waiting on Unipile</span></td><td>Invitations, messages after acceptance, InMail with credit tracking, the daily budget and the read cap all work on test data. Three Sales Navigator settings must be checked once the account is connected.</td></tr>
       <tr class="group"><td colspan="3">Running the system</td></tr>
       <tr><td>Alerts</td><td><span class="chip warn">Dashboard only</span></td><td>Alerts show on the dashboard. Alert emails are built but wait on the Gmail app password.</td></tr>
       <tr><td>Automatic checks on every change (CI)</td><td><span class="chip ok">Done</span></td><td>Secret scan, code checks, guardrail tests, all tests and database migrations. Last run passed on 9 Nov.</td></tr>
@@ -253,11 +254,11 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       </div>
     </div>
     <div class="day">
-      <div class="when"><b>Day 3</b><span class="small muted">Started</span><span class="chip warn">In progress</span></div>
+      <div class="when"><b>Day 3</b><span class="small muted">9 Nov</span><span class="chip warn">Done on test data</span></div>
       <div class="cols">
         <div><h3>Planned</h3><ul><li>WhatsApp and LinkedIn sending through Unipile</li><li>Account pools on every channel, health checks, resting</li><li>Replies from both channels; ignore the DubiCars chats</li></ul></div>
-        <div><h3>Already done ahead</h3><ul><li>Unipile client and the DubiCars-chat filter</li><li>LinkedIn daily budget, 50-a-day read cap and InMail rules, with tests</li><li>Channel Operators research</li></ul></div>
-        <p class="moved">Waiting on your go-ahead, and on Unipile being renewed with the WhatsApp numbers and the Sales Navigator account connected.</p>
+        <div><h3>Actually done</h3><ul><li>WhatsApp and LinkedIn sending through the same safety gates as email</li><li>Replies collected from both; DubiCars chats ignored and never answered</li><li>Account health checks every 15 minutes: pause, throttle, rest, pool pause; volume raises only with your approval</li><li>Sending accounts page; a command to add a WhatsApp or LinkedIn account</li><li>Before Day 3: the dashboard rework</li></ul></div>
+        <p class="moved">Carried over: the live test needs Unipile renewed with the WhatsApp numbers and the Sales Navigator account connected. LinkedIn sends also need each person's LinkedIn ID, which the Contact Finder adds on Day 4.</p>
       </div>
     </div>
     <div class="day">
@@ -370,7 +371,8 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
         <li>The pipeline page counts STOP only from replies, not from opt-outs added by hand or imported.</li>
         <li>The one-page report preview needs one check in a normal browser (the app's built-in browser blocks it).</li>
         <li>Demo messages look alike because the demo's made-up dealer websites are all similar. Real companies will differ.</li>
-        <li>WhatsApp and LinkedIn replies aren't collected until Day 3.</li>
+        <li>WhatsApp and LinkedIn work only on test data until Unipile is renewed. Three Sales Navigator settings (InMail and credit balance) are best guesses until checked on the live account; if wrong, InMail stays blocked.</li>
+        <li>Complaints, blocks and LinkedIn acceptance rates feed account health only once reply reading classifies them (Conversation Manager, Day 5).</li>
       </ul>
     </div>
     <div class="card">
@@ -421,7 +423,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 </section>
 
 <footer>
-  <span>Checked against the repository on 9 Nov 2026, 22:58 Dubai time: code, the test suite (1,044 passing), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
+  <span>Checked against the repository on 9 Nov 2026, 23:32 Dubai time: code, the test suite (1,125 passing), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
   <span>Contains no keys, passwords or contact details.</span>
 </footer>
 
