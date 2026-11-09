@@ -55,9 +55,4 @@ The provider chain comes from `.env`: `LLM_CHAIN=openai,gemini,anthropic` by def
 
 ## CI (GitHub Actions)
 
-The workflow is kept at `ci/github-actions-ci.yml` because the GitHub CLI login lacks the `workflow` scope.
-To enable it (one time):
-
-1. `gh auth refresh -s workflow` (opens a browser sign-in)
-2. `mkdir -p .github/workflows && git mv ci/github-actions-ci.yml .github/workflows/ci.yml`
-3. Commit and push. CI then runs lint, the guardrail suite, all tests, the migration check and a gitleaks secrets scan on every push.
+Enabled 9 Nov 2026: `.github/workflows/ci.yml` runs on every push and pull request. It runs a gitleaks secrets scan, ruff, the guardrail suite, the full test suite, and an Alembic upgrade + drift check.
