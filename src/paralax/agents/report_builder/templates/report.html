@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% if content_hash %}<meta name="paralax-content-hash" content="{{ content_hash }}">{% endif %}
+<title>{{ page.company_name }}: {{ metric_plain }}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  :root { --ink: #1d232b; --muted: #5b6573; --line: #d9dee5; --accent: #0b5cad; --bg: #ffffff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", "Noto Sans", "Noto Sans Arabic", Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 20px; }
+  [dir="auto"] { unicode-bidi: plaintext; text-align: start; }
+  h1 { font-size: 21px; line-height: 1.35; margin: 0 0 6px; font-weight: 650; }
+  h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 18px 0 4px; }
+  p { margin: 0 0 6px; }
+  .data-date { color: var(--muted); font-size: 12px; margin-bottom: 14px; }
+  .rank { font-size: 16px; font-weight: 600; }
+  .label { display: inline-block; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; font-size: 12px; color: var(--muted); }
+  .estimate { border-left: 3px solid var(--line); padding-left: 10px; }
+  figure { margin: 8px 0; }
+  figcaption { font-size: 12px; color: var(--muted); }
+  .chart-title { font-weight: 600; margin: 0; }
+  ul.evidence { padding-left: 18px; margin: 0; font-size: 12px; color: var(--muted); word-break: break-all; }
+  footer { border-top: 1px solid var(--line); margin-top: 18px; padding-top: 8px; font-size: 12px; color: var(--muted); }
+  .change { font-size: 12px; color: var(--muted); }
+  @media print { main { padding: 0; } a { color: inherit; text-decoration: none; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="data-date">Data as of {{ data_date_text }} · v{{ page.version }}</p>
+  <h1 id="headline" dir="auto">{{ page.headline.text }}</h1>
+
+  <section id="your-result">
+    <h2>Your result</h2>
+    <p dir="auto">{{ page.your_result.text }}</p>
+  </section>
+
+  <section id="where-you-rank">
+    <h2>Where you rank</h2>
+    <p class="rank">{{ page.where_you_rank.text }}{% if page.where_you_rank.label %} <span class="label">{{ page.where_you_rank.label }}</span>{% endif %}</p>
+    {% if page.industry_view %}
+    <p>{% if page.industry_view.label %}<span class="label">{{ page.industry_view.label }}</span> {% endif %}Median: {{ page.industry_view.median_display }}{% if page.industry_view.non_replies %}; {{ page.industry_view.non_replies }} of {{ page.industry_view.n }} did not reply{% endif %}.</p>
+    {% endif %}
+    {% if chart_svg %}
+    <figure role="img" aria-label="{{ page.chart.alt_text }}">
+      <p class="chart-title">{{ page.chart.title }}</p>
+      {{ chart_svg | safe }}
+      <figcaption>{{ page.chart.subtitle }}</figcaption>
+    </figure>
+    {% endif %}
+  </section>
+
+  <section id="evidence">
+    <h2>Evidence</h2>
+    <ul class="evidence">
+      {% for e in page.evidence %}<li>{{ e.type }}: {% if e.ref.startswith('http') %}<a href="{{ e.ref }}">{{ e.ref }}</a>{% else %}{{ e.ref }}{% endif %}{% if e.sha256 %} (sha256 {{ e.sha256[:12] }}){% endif %}</li>{% endfor %}
+    </ul>
+  </section>
+
+  <section id="cost">
+    <h2>What the gap costs, in your terms</h2>
+    <p class="estimate">{{ page.cost_estimate.text }}</p>
+  </section>
+
+  <section id="best-peers">
+    <h2>How the best peers compare</h2>
+    <p dir="auto">{{ page.best_peers.text }}</p>
+  </section>
+
+  <section id="how-we-measured">
+    <h2>How we measured</h2>
+    <p>{{ page.how_we_measured }}</p>
+  </section>
+
+  {% if change_note %}<p class="change">Changes since the last version: {{ change_note }}</p>{% endif %}
+  <footer id="footer">{{ page.footer }}</footer>
+</main>
+</body>
+</html>
