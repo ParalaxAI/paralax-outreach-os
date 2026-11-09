@@ -1,0 +1,14 @@
+id: cf-good-06
+industry: used_car_dealers
+summary: A greylisted "unknown" is re-checked after 30 minutes and comes back valid.
+input:
+  candidates:
+    - id: C1
+      channel: email
+      value: "priya.nair@autonova.example"
+      verifier: {provider: zerobounce, status: unknown, sub_status: greylisted, checked_at: "2026-11-09T09:00:00Z"}
+      retries: [{at: "2026-11-09T09:31:00Z", status: valid}]
+output:
+  contact_points: [{id: C1, verification: verified, verified_at: "2026-11-09T09:31:00Z"}]
+why: [CF-010]
+explanation: 4xx/greylisting means "try later" (RFC 5321, RFC 6647), not invalid.

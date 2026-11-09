@@ -1,0 +1,18 @@
+id: cf-tc-004
+title: Catch-all approved for the campaign; a vendor address on a catch-all domain is verified, a guessed one is not
+tags: [jewellery, email, catch_all, pattern, locked]
+rules: [CF-011, CF-012]
+input:
+  today: 2026-11-09
+  campaign: {accept_catch_all: {approved_proposal: "dp-2026-11-07-04", max_share_of_batch: 0.05}}
+  people:
+    - {id: p-anil, full_name: "Anil Kapoor", wave: 1, is_company_contact: false, primary_channel: email}
+    - {id: p-meera, full_name: "Meera Iyer", wave: 2, is_company_contact: false, primary_channel: email}
+  candidates:
+    - {id: C1, for: p-anil, channel: email, value: "anil@silverlane.example", source: {type: vendor, vendor: lusha}, verifier: {provider: zerobounce, status: catch-all}}
+    - {id: C2, for: p-meera, channel: email, value: "meera.iyer@silverlane.example", source: {type: pattern_guess, pattern: first.last}, verifier: {provider: zerobounce, status: catch-all}}
+expect:
+  contact_points:
+    C1: {verification: verified, reason: catch_all_accepted}
+    C2: {verification: risky, reason: guessed_on_catch_all}
+  handed_over: [C1]

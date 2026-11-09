@@ -1,0 +1,19 @@
+id: bm-tc-005
+title: Jewellery brand with a bookkeeping offer; finance is the function; marketing is irrelevant; MD without LinkedIn keeps the brand page as profile link
+tags: [jewellery, function, profile_link]
+rules: [BM-002, BM-012, BM-033]
+input:
+  today: 2026-11-09
+  campaign: {industry: jewellery, offer_type: bookkeeping_outsourcing, function: finance}
+  company: {id: co-goldline, name: "Gold Line Jewellery", website: "https://goldline.example", emirate: Dubai, priority: 1}
+  observations:
+    - {id: P1, name: "Ravi Menon", title: "Managing Director", sources: [{type: company_website, url: "https://goldline.example/our-story"}]}
+    - {id: P2, name: "Fatima Zahra", title: "Finance Manager", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-fatima"}, {type: independent_press, url: "https://press.example/goldline-results", published_at: 2026-03-02}]}
+    - {id: P3, name: "Joseph Mathew", title: "Chief Accountant", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-joseph"}]}
+    - {id: P4, name: "Aisha Rahman", title: "Marketing Manager", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-aisha"}]}
+expect:
+  people:
+    P1: {buying_role: signer, wave: 1, profile_url: "https://goldline.example/our-story", flags_include: [no_linkedin]}
+    P2: {buying_role: runs_function, wave: 1, confidence: medium, points: 5}
+    P3: {buying_role: feels_pain, wave: 2}
+  excluded: {P4: irrelevant_role}

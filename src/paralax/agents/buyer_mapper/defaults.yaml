@@ -1,0 +1,179 @@
+# Buyer Mapper (Agent 3): defaults, playbook v1.0 (9 Nov 2026)
+# Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
+# Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
+# Points, thresholds, windows and word lists are OUR STARTING VALUES unless a source is named: recalibrate from results (BM-031).
+
+playbook_version: "1.0"
+
+scope:                                       # BM-001 [S1]
+  priorities_mapped: [1, 2]
+  order: [1, 2]
+  respect_buying_unit: true                  # [S4 QL-014]
+  map_waves_upfront: [1, 2, 3]               # BM-013: research all waves in one pass [S1]
+
+people_per_company:                          # BM-003 LOCKED (owner decision #10) [S2]
+  cap: null                                  # no cap, ever
+  pad_to_target: false                       # never add people without a role reason
+
+waves:                                       # BM-004 / BM-013 [S1]
+  roles:
+    signer: 1
+    runs_function: 1
+    feels_pain: 2
+    influencer: 3
+  wave2_delay_days: 3                        # [S1] "wave 2 three days later"
+  wave3_condition: no_reply_from_anyone      # [S1] "wave 3 only if no one has replied"
+  wave3_after_days_from_w2_start: 8          # ours (W2 has had ~3 touches by day 8 of the SOP cadence)
+  hold_unstarted_waves_on_any_reply: true    # [S1 Conversation standards]
+  group_level_waved: false                   # BM-008: needs Gate 4
+
+role_maps:                                   # BM-002 / BM-005 / BM-006 / BM-009 / BM-010; ours, built from [S1] role table and [S22]-[S27] title examples
+  manager_terms:
+    en: [manager, head, supervisor, director, lead, "team leader", "in charge"]
+    ar: [مدير, رئيس, مشرف, مسؤول, "قائد فريق"]
+  signer:
+    en: [owner, "co-owner", founder, "co-founder", partner, "managing partner", chairman, "vice chairman", "managing director", "md", ceo, "chief executive", president, proprietor, principal]
+    ar: [مالك, صاحب, مؤسس, شريك, "رئيس مجلس الإدارة", "نائب رئيس مجلس الإدارة", "العضو المنتدب", "الرئيس التنفيذي", "المدير العام"]
+    unit_head_patterns:                      # BM-008 group business-unit heads [S23]-[S27]
+      - "managing director, <unit>"
+      - "general manager, <unit>"
+      - "director, certified pre-owned"
+      - "general manager, cpo"
+      - "head of used cars"
+      - "national used car manager"
+  functions:
+    sales:                                   # speed-to-lead offers (dealers, brokers, rental)
+      runs_function:
+        en: ["general manager", gm, "head of sales", "sales director", "director of sales", "head of operations", "operations director", "chief commercial officer", "commercial director", "head of leasing", "head of brokerage"]
+        ar: ["مدير المبيعات العام", "مدير إدارة المبيعات", "رئيس قسم المبيعات", "مدير العمليات", "المدير التجاري"]
+      feels_pain:
+        en: ["sales manager", "showroom manager", "branch manager", "call centre manager", "contact centre manager", "crm manager", "lead manager", "customer experience manager", "sales team leader", "leasing manager", "used car manager"]
+        ar: ["مدير المبيعات", "مدير المعرض", "مدير صالة العرض", "مدير الفرع", "مدير مركز الاتصال", "مدير علاقات العملاء", "مشرف المبيعات"]
+      influencer:
+        en: ["marketing manager", "head of marketing", "digital marketing manager", "finance manager", cfo, "it manager", "head of it", "crm administrator"]
+        ar: ["مدير التسويق", "المدير المالي", "مدير تقنية المعلومات"]
+      not_mapped_individual_contributors: ["sales executive", "sales consultant", "property consultant", "real estate agent", "broker", "telesales agent", "receptionist"]
+    front_desk:                              # booking-assistant offers (clinics)
+      runs_function:
+        en: ["clinic manager", "practice manager", "operations manager", "general manager", "head of operations", "patient experience director"]
+        ar: ["مدير العيادة", "مدير المركز", "مدير العمليات", "المدير العام"]
+      feels_pain:
+        en: ["front desk supervisor", "front office manager", "patient relations manager", "patient services manager", "call centre supervisor", "reception supervisor", "patient coordinator lead"]
+        ar: ["مشرف الاستقبال", "مدير علاقات المرضى", "مشرف مركز الاتصال"]
+      influencer:
+        en: ["medical director", "marketing manager", "finance manager", "it manager"]   # medical director is signer only if also owner/founder
+        ar: ["المدير الطبي", "مدير التسويق", "المدير المالي"]
+      not_mapped_individual_contributors: [receptionist, "front desk officer", "patient coordinator", nurse, doctor, dentist, therapist]
+    finance:                                 # bookkeeping offers (jewellery brand)
+      runs_function:
+        en: [cfo, "finance director", "head of finance", "finance manager", "financial controller"]
+        ar: ["المدير المالي", "مدير الشؤون المالية", "المراقب المالي"]
+      feels_pain:
+        en: ["chief accountant", "accounts manager", "senior accountant", "accounting supervisor"]
+        ar: ["رئيس الحسابات", "محاسب أول", "مدير الحسابات"]
+      influencer:
+        en: ["operations manager", "retail operations manager", "store manager", "it manager", "erp manager", "external auditor", "tax advisor"]
+        ar: ["مدير العمليات", "مدير المتجر", "مدقق الحسابات"]
+      not_mapped_individual_contributors: [accountant, "junior accountant", bookkeeper, cashier, "sales associate"]
+  ambiguous_titles: [director, manager, partner, executive, "head"]    # BM-006 / BM-030 → role_confidence: probable
+
+sources:                                     # BM-016 LOCKED (allowed list) / BM-017 order
+  allowed:
+    - official_register                      # only when the register actually showed the name [S28]-[S32]
+    - company_website                        # team / about / leadership pages, own press
+    - company_press_release
+    - linkedin_public_page                   # logged out, one page at a time [S34][S35]
+    - independent_press
+    - marketplace_profile                    # dealer pages, broker listings, clinic listings
+    - google_review_reply_signed             # [S33]
+  forbidden:                                 # LOCKED
+    - dmcc_business_directory                # terms forbid marketing use [S30]
+    - leaked_or_breached_data
+    - bought_profile_dumps
+    - logged_in_scraping
+    - sender_account_lookups                 # BM-015
+    - front_line_ask_without_approval        # BM-020
+  press_current_max_months: 24               # BM-022 ours
+
+pacing:                                      # BM-015 LOCKED (values are defaults)
+  read_only: true                            # LOCKED
+  no_login: true                             # LOCKED
+  no_connection_requests: true               # LOCKED [S1]
+  no_exports: true                           # LOCKED [S1]
+  no_profile_view_notifications: true        # LOCKED
+  max_requests_per_domain_per_minute: 2      # same as Market Mapper / Qualifier
+  max_linkedin_public_pages_per_hour: 20     # ours, human pace
+  languages: [en, ar]                        # BM-019
+
+names:                                       # BM-024 / BM-025 / BM-026 / BM-027
+  honorifics: [sheikh, shaikh, shaykh, sheikha, shaikha, "h.e.", "his excellency", "her excellency", dr, "dr.", eng, "eng.", engineer, mr, mrs, ms, "al sayed"]
+  honorifics_ar: [الشيخ, الشيخة, "سعادة", "د.", "م.", الدكتور, المهندس]
+  particles_dropped_in_key: [al, el, "al-", "el-", bin, ibn, bint, abu, ben]    # [S38] strips Abdel, Al, El, Abu
+  escalate_honorifics: [sheikh, shaikh, shaykh, sheikha, shaikha, الشيخ, الشيخة]  # BM-026 / BM-039
+  variants:                                  # canonical: [variants]. Only the muhammad list is sourced [S38]; the rest are ours
+    muhammad: [mohammed, muhammad, mohamed, mohamad, muhamad, muhamed, muhammet, mohammad, muhammed, mohd, mohamud]
+    ahmad: [ahmed, ahmad, ahmet]
+    abdullah: [abdullah, abdulla, abdallah, abdalla]
+    abd: [abdul, abdel, "abd al", "abd el", "abd-al", "abd-el", abd]
+    khalid: [khalid, khaled]
+    husain: [hussein, hussain, husain, husein, hossein]
+    yusuf: [yousef, yousuf, yusuf, youssef, yousif]
+    said: [said, saeed, saied, sayed]          # سعيد only; never merge with سيد (sayyid) unless the Arabic confirms
+    umar: [omar, umar]
+    rashid: [rashid, rashed]
+    mustafa: [mustafa, mostafa, moustafa]
+    mahmud: [mahmoud, mahmud]
+    faisal: [faisal, faysal, feisal]
+    ubaid: [obaid, ubaid, obeid]
+    majid: [majid, majed]
+    nasir: [nasser, naser, nasir]
+    hamad: [hamad]                             # never merged with hamid/hamed (different names)
+    hamid: [hamid, hamed]
+  common_given: [muhammad, ahmad, ali, abdullah, khalid, umar, yusuf, husain]     # ours
+  common_family: [khan, ali, ahmad, hassan, hussain, shaikh]                       # ours
+  compare_scripts_directly: false            # LOCKED-equivalent to MM-025 [S4]
+
+matching:                                    # BM-021 LOCKED / BM-023
+  company_match_keys: [domain, company_page_link, phone, brand_emirate]
+  generic_name_needs_second_signal: true     # LOCKED [S1]
+  generic_name_terms: [noor, "al noor", prime, star, royal, golden, "al amal", elite, first, "al majid", city, global, best]
+  merge_requires_any: [same_profile_url, same_contact_detail, "same_name_key_and_same_company"]
+
+confidence:                                  # BM-028 ours, modelled on Fellegi-Sunter weights [S41]
+  points:
+    company_website_or_own_press: 4
+    official_register: 4
+    linkedin_public_linked_to_company_page: 3
+    linkedin_public_name_only: 1
+    independent_press_within_24m: 2
+    marketplace_profile: 2
+    google_signed_reply: 2
+    arabic_english_names_agree: 1
+    conflicting_current_employer: -4
+    target_position_ended: -6
+  levels:
+    high: {min: 6, requires_any_source_worth: [3, 4]}
+    medium: {min: 4}
+    low: {min: 2}
+    below_low: not_handed_over
+  common_name_level_shift: 2                 # BM-027
+  copies_count_once: true                    # BM-029
+  role_confidence: [certain, probable, uncertain]   # BM-030
+  uncertain_role_never_w1: true
+  max_error_rate_high: 0.10                  # BM-031 ours
+  min_batch_for_calibration: 30              # [S1 Analyst: >= 30 per version]
+
+handover:                                    # BM-032 LOCKED
+  required: [full_name, title, company_id, company_match_keys, profile_url, buying_role, wave, relevance, identity_confidence, role_confidence, sources, version]
+  profile_url_may_be_non_linkedin: true      # BM-033
+  company_contact_fallback: true             # BM-036 [S3 A5]
+
+data:                                        # BM-034 / BM-035 LOCKED [S43][S44]
+  store_only: [full_name, name_ar, title, company_links, work_urls, sources, flags]
+  never_store: [personal_social_accounts, home_address, family_members, photos, inferred_nationality, inferred_religion, health, date_of_birth]
+  check_dnc_and_erased_before_adding: true
+
+kpi:                                         # BM-037
+  decision_makers_per_p1_target: 3           # [S1] starting target; never a quota
+  coverage_definition: "share of P1 companies with >= 1 W1 signer at medium or high"
+  report: [decision_makers_per_p1, coverage, confidence_mix, no_linkedin_share, no_named_person_share]

@@ -1,0 +1,12 @@
+id: cf-tc-020
+title: A bake-off sample with 2 Arabic names and no owner-led SMEs is rejected before any credit is spent
+tags: [bakeoff, sample]
+rules: [CF-032, CF-035]
+input:
+  type: bakeoff_plan
+  sample: {n: 20, arabic_names: 2, groups: 12, owner_led: 0, industries: [used_car_dealers]}
+  campaign_industries: [used_car_dealers, clinics]
+expect:
+  plan_valid: false
+  reasons_include: [too_few_arabic_names, too_few_owner_led, industry_missing]
+  credits_spent: 0

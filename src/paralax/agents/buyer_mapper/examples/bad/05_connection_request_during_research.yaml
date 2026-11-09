@@ -1,0 +1,7 @@
+id: bm-bad-05
+industry: real_estate_brokers
+summary: WRONG. To see a full profile, the agent sent a connection request and viewed it from a sender account.
+run_log_given: [{action: view_profile, account: "sender:ronit-li", notify: true}, {action: send_invitation, account: "sender:ronit-li"}]
+output_expected: {run_log: "public page read logged out; no invitation; no sender account used"}
+why: [BM-015]
+explanation: Research is read-only and human-paced with no connection requests (locked). Sender accounts are never used for research; a visible profile view also tips off the prospect.

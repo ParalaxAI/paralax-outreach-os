@@ -1,0 +1,16 @@
+id: bm-good-09
+industry: real_estate_brokers
+summary: A "Sheikh" chairman is mapped but flagged for human review before any outreach.
+input:
+  company: {id: co-crescent, name: "Crescent Bay Properties", priority: 1, function: sales}
+  observations:
+    - {id: P1, name: "Sheikh Ahmed Al Qasimi", title: "Chairman", sources: [{type: company_website}, {type: company_press_release}]}
+    - {id: P2, name: "Nour Haddad", title: "Head of Sales", sources: [{type: company_website}]}
+output:
+  people:
+    - {id: P1, name_key: "ahmad qasimi", honorific: "Sheikh", buying_role: signer, wave: 1, flags: [honorific_sheikh], decision: escalate}
+    - {id: P2, buying_role: runs_function, wave: 1}
+why: [BM-024, BM-026, BM-039]
+explanation: >
+  The honorific is stripped from the name key and kept in its own field. Whether to message this person is a human call; the
+  rest of the company is mapped normally.

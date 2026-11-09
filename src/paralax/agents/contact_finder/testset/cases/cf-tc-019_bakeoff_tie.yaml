@@ -1,0 +1,21 @@
+id: cf-tc-019
+title: Bake-off 13 vs 11 verified mobiles on 20 names → tie under the margin; lower cost per verified wins
+tags: [bakeoff, cost, mixed]
+rules: [CF-031, CF-032, CF-033]
+input:
+  type: bakeoff
+  sample: {n: 20, arabic_names: 9, groups: 5, owner_led: 7, industries: [used_car_dealers, clinics, real_estate_brokers, jewellery]}
+  primary_channel: whatsapp
+  tools:
+    lusha:      {returned: 17, verified: 13, credits_used: 85, plan_usd: 49.90, plan_credits: 400}
+    signalhire: {returned: 15, verified: 11, credits_used: 15, plan_usd: 69.00, plan_credits: 435}
+expect:
+  verified_hits: {lusha: 13, signalhire: 11}
+  precision: {lusha: 0.765, signalhire: 0.733}
+  pooled_recall_reported: true
+  cost_per_verified_usd: {lusha: 0.816, signalhire: 0.216}
+  wilson_95: {lusha: [0.433, 0.819], signalhire: [0.342, 0.742]}
+  result: tie
+  winner: signalhire
+  rerun_planned_n: 50
+  tolerance: 0.005

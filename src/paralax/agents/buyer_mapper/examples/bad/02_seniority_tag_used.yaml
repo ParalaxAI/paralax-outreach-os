@@ -1,0 +1,8 @@
+id: bm-bad-02
+industry: used_car_dealers
+summary: WRONG. A search with an "Owner/CXO" seniority filter missed the real owner, whose title is "Partner".
+input: {search: "seniority filter = Owner, CXO", true_owner_title: "Partner"}
+output_given: {people: [], flags: [no_signer_found]}
+output_expected: {people: [{name: "Partner found by company-name search", buying_role: signer, wave: 1}]}
+why: [BM-005]
+explanation: The SOP says titles decide the role and seniority tags hide real owners. Search by company name with no seniority filter, then read titles.

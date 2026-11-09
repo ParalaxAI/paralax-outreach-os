@@ -1,0 +1,12 @@
+id: cf-good-10
+industry: clinics
+summary: A STOP and delete request removes every channel and keeps only suppression hashes.
+input:
+  person: {id: p-joy, contact_points: [whatsapp:+971561230003, email:joy.santos@pearlsmile.example, linkedin:fixture-joy]}
+  event: {type: erasure_request, channel: whatsapp, at: "2026-11-20T10:00:00+04:00", text: "please delete my number and stop"}
+output:
+  deleted: [whatsapp, email, linkedin]
+  suppression: ["sha256(+971561230003)", "sha256(joy.santos@pearlsmile.example)", "sha256(linkedin.com/in/fixture-joy)"]
+  person_erased_at: "2026-11-20T06:00:00Z"
+why: [CF-040]
+explanation: Deletion on request is a guardrail; the hashes stop Agent 3 or a vendor result from re-adding her.

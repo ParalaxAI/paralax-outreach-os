@@ -1,0 +1,18 @@
+id: cf-tc-002
+title: info@ is verified for the company contact and risky for the named owner
+tags: [clinics, email, role_address, locked]
+rules: [CF-005]
+input:
+  today: 2026-11-09
+  campaign: {accept_catch_all: false}
+  people:
+    - {id: co-cityphysio-contact, is_company_contact: true, primary_channel: email}
+    - {id: p-sana, full_name: "Dr Sana Malik", is_company_contact: false, wave: 1, primary_channel: email}
+  candidates:
+    - {id: C1, for: co-cityphysio-contact, channel: email, value: "info@cityphysio.example", source: {type: company_website, url: "https://cityphysio.example/contact"}, verifier: {provider: neverbounce, status: valid, flags: [role_account]}}
+    - {id: C2, for: p-sana, channel: email, value: "info@cityphysio.example", source: {type: company_website, url: "https://cityphysio.example/contact"}, verifier: {provider: neverbounce, status: valid, flags: [role_account]}}
+expect:
+  contact_points:
+    C1: {verification: verified}
+    C2: {verification: risky, reason: role_address_named_person}
+  handed_over: [C1]

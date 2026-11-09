@@ -1,0 +1,15 @@
+id: cf-good-07
+industry: used_car_dealers
+summary: The number from the mystery shop reaches three salespeople; it becomes the company contact's publicly listed WhatsApp, not the owner's.
+input:
+  person: {id: p-feras, full_name: "Feras Haddad"}
+  candidates:
+    - {id: C1, channel: whatsapp, value: "+971501110000", source: {type: public_listing, url: "https://www.dubicars.com/dealers/duneline-fixture"}, seen_for_people: [p-sameer, p-ali, p-joy], wa_lookup: {result: found, name: "Dune Line Motors", is_business: true}}
+output:
+  contact_points:
+    - {id: C1, assigned_to: company_contact, verification: verified, publicly_listed: true}
+  person_p-feras: {whatsapp: none_verified}
+why: [CF-021, CF-025, CF-027]
+explanation: >
+  SOP: the mystery-shop numbers reach salespeople, so signers need a finder. A business account named after the dealer is the
+  company's number.

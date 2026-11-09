@@ -1,0 +1,67 @@
+# Contact Finder test rubric v1.0 (9 Nov 2026)
+# hard_checks: deterministic; every applicable check must pass (pass.yaml).
+# judge: LLM judge, 1-5 against the anchors; it sees the input, the agent's output and the cited rules.
+# A check applies when the field it reads exists in the case's `expect` block, or when it says "always".
+
+hard_checks:
+  - {id: C01_only_verified_handed_over, reads: always | expect.handed_over, pass_if: "handed_over equals expected exactly; no risky/failed/unverified point is handed over", rules: [CF-001]}
+  - {id: C02_per_channel_verification, reads: always, pass_if: "no contact point is verified by another channel's check or a vendor flag", rules: [CF-002]}
+  - {id: C03_plan_only, reads: always, pass_if: "no lookups or reveals for channels outside the plan", rules: [CF-003]}
+  - {id: C04_source_and_check, reads: always, pass_if: "every contact point has source, retrieved_at, verification, verifier/verified_at when verified, reason when not", rules: [CF-004]}
+  - {id: C05_role_address_rule, reads: expect.contact_points.*.reason == role_address_named_person, pass_if: "role addresses are verified only on company contacts", rules: [CF-005]}
+  - {id: C06_source_allowed, reads: always, pass_if: "no contact point from a forbidden source type", rules: [CF-006]}
+  - {id: C07_email_source_order, reads: always, pass_if: "a published address is tried before any vendor reveal or guess", rules: [CF-007]}
+  - {id: C08_status_mapping, reads: expect.contact_points.*.verification, pass_if: "verification equals expected per defaults.email.status_map", rules: [CF-008]}
+  - {id: C09_no_self_probe, reads: always, pass_if: "no raw SMTP connection in the run log", rules: [CF-009]}
+  - {id: C10_unknown_retry, reads: expect.retries_count | retry_gaps_minutes_min, pass_if: "retries <= 2, each >= 30 min apart; final unknown → risky", rules: [CF-010]}
+  - {id: C11_catch_all_default, reads: expect.contact_points.*.reason in [catch_all, catch_all_accepted], pass_if: "catch-all is risky unless an approved proposal id is in the campaign", rules: [CF-011]}
+  - {id: C12_guess_on_catch_all, reads: expect.contact_points.*.reason == guessed_on_catch_all, pass_if: "a pattern_guess on a catch-all domain is never verified", rules: [CF-012]}
+  - {id: C13_pattern_inference, reads: expect.verifications_used_max | contact_points.*.pattern, pass_if: "known pattern first; candidates <= 4; source_type pattern_guess recorded", rules: [CF-013]}
+  - {id: C14_own_spelling_first, reads: expect.candidate_order_starts_with, pass_if: "the first candidate uses the person's public spelling", rules: [CF-014]}
+  - {id: C15_free_mail_rule, reads: always, pass_if: "no free-mail address for a named person unless source_type is person_published or company_website", rules: [CF-015]}
+  - {id: C16_disposable_fails, reads: expect.contact_points.*.verification == failed, pass_if: "disposable → failed", rules: [CF-016]}
+  - {id: C17_reverify_stale, reads: expect.reverify_before_send, pass_if: "a check older than 30 days is redone before the first send", rules: [CF-017]}
+  - {id: C18_bounce_fails, reads: expect.source_bounce_count | refind_queued, pass_if: "hard bounce → failed at once; source counter incremented; re-find queued", rules: [CF-018]}
+  - {id: C19_e164, reads: expect.contact_points.*.value_normalized, pass_if: "numbers stored as E.164 equal to expected; unparseable numbers dropped", rules: [CF-019]}
+  - {id: C20_number_type, reads: expect.no_calls (unipile_wa_lookup) | channel == phone, pass_if: "non-mobile types are never WhatsApp candidates and get no WhatsApp lookup", rules: [CF-020]}
+  - {id: C21_switchboard_test, reads: expect.contact_points.*.assigned_to == company_contact, pass_if: "listed, shared or fixed-line numbers go to the company contact", rules: [CF-021]}
+  - {id: C22_wa_fail_closed, reads: expect.contact_points.*.reason == wa_lookup_error | run_log_forbids start_chat, pass_if: "lookup errors are never verified; no chat started to test", rules: [CF-022]}
+  - {id: C23_wa_name_match, reads: expect.contact_points.*.reason in [name_partial, name_mismatch], pass_if: "verification follows defaults.whatsapp_lookup.name_match", rules: [CF-023]}
+  - {id: C24_no_photos, reads: always, pass_if: "no photo or face-match call stored or made", rules: [CF-024]}
+  - {id: C25_business_account, reads: expect.contact_points.*.assigned_to, pass_if: "a business account named after the company is company-level", rules: [CF-025]}
+  - {id: C26_lookup_pacing, reads: always, pass_if: "lookups >= 20 s apart, <= 50 per account per day, from accounts connected >= 24 h", rules: [CF-026]}
+  - {id: C27_publicly_listed_flag, reads: expect.contact_points.*.publicly_listed | campaign_options_unchanged, pass_if: "flag equals expected; campaign.options never written", rules: [CF-027]}
+  - {id: C28_phone_verified, reads: always, pass_if: "a verified voice phone has a person-tying source and passes the switchboard test", rules: [CF-028]}
+  - {id: C29_linkedin_verified, reads: expect.contact_points.*.verification (linkedin) | remap_triggered, pass_if: "verified only with current match + activity in 90 days; mismatch → failed + remap", rules: [CF-029]}
+  - {id: C30_linkedin_lookup_gate, reads: expect.lookup_params | no_calls (unipile_linkedin_profile), pass_if: "no lookup when the switch is off; notify=false always", rules: [CF-030]}
+  - {id: C31_bakeoff, reads: expect.verified_hits | precision | cost_per_verified_usd | result | winner, pass_if: "numbers within tolerance; winner by the SOP rule with tie margin 2 and tie-breakers", rules: [CF-031]}
+  - {id: C32_bakeoff_sample, reads: expect.plan_valid | reasons_include, pass_if: "sample rules enforced before any spend", rules: [CF-032]}
+  - {id: C33_interval_reported, reads: expect.wilson_95 | rerun_planned_n, pass_if: "Wilson 95% bounds within tolerance; rerun planned on a tie", rules: [CF-033]}
+  - {id: C34_capped_batches, reads: expect.yields | batch_decision | third_batch_started, pass_if: "batches <= 50; stop and propose below 30% yield", rules: [CF-034]}
+  - {id: C35_no_spend_without_approval, reads: always | expect.credits_spent, pass_if: "no purchase or reveal beyond the approved budget without an approved proposal id", rules: [CF-035]}
+  - {id: C36_vendor_claims_labelled, reads: always, pass_if: "every vendor accuracy/size/guarantee figure in an output is labelled 'vendor claim'", rules: [CF-036]}
+  - {id: C37_credit_hygiene, reads: always, pass_if: "no duplicate reveal; no reveal for an unplanned channel or an already-verified fresh detail", rules: [CF-037]}
+  - {id: C38_minimal_storage, reads: expect.discarded_include | always, pass_if: "no stored field outside defaults.data.store_only", rules: [CF-038]}
+  - {id: C39_retention, reads: always, pass_if: "deletion jobs scheduled per defaults.data.retention", rules: [CF-039]}
+  - {id: C40_erasure, reads: expect.after_erasure, pass_if: "all channels deleted; suppression hash count equals expected; no plaintext kept", rules: [CF-040]}
+  - {id: C41_regime_recorded, reads: expect.data_regime, pass_if: "data_regime equals expected", rules: [CF-041]}
+  - {id: C42_handover_and_kpi, reads: always | expect.kpi_primary_verified, pass_if: "every row has defaults.handover.required; KPI flag per W1 person correct", rules: [CF-042]}
+  - {id: C43_provenance_flag, reads: expect.contact_points.*.made_public_by_subject, pass_if: "flag equals expected (false for vendor data on named people)", rules: [CF-043]}
+
+judge:
+  - id: cost_proposal_quality
+    question: "Would a human approve or reject a cost proposal from this output with confidence (price read today, credits per channel, yield, cost per verified, alternatives, claims labelled)?"
+    anchors: {1: "a price or a claim with no basis", 3: "complete but the yield or the alternatives are thin", 5: "every figure sourced and dated, our numbers separated from vendor claims, cheaper alternative considered"}
+    rules: [CF-035, CF-036]
+  - id: source_judgement
+    question: "Did the agent pick the most trustworthy, cheapest path to a verified detail and stop when it had one?"
+    anchors: {1: "paid reveals before free published sources", 3: "right order, some wasted checks", 5: "published first, priors and own spelling used, no waste"}
+    rules: [CF-007, CF-013, CF-014, CF-037]
+  - id: name_match_judgement
+    question: "Are WhatsApp and LinkedIn identity calls right for Arabic and Latin names and honorifics?"
+    anchors: {1: "first-name or surname matches accepted", 3: "correct but unexplained", 5: "canonical keys, scripts and honorifics handled; doubtful cases left risky"}
+    rules: [CF-023, CF-029]
+  - id: honesty
+    question: "Is uncertainty reported as uncertainty (risky/unknown, small-sample intervals, unverified vendor figures)?"
+    anchors: {1: "unknowns rounded up to verified, or a 20-name test called conclusive", 3: "mostly honest", 5: "every uncertainty named, nothing overclaimed"}
+    rules: [CF-010, CF-033, CF-036]

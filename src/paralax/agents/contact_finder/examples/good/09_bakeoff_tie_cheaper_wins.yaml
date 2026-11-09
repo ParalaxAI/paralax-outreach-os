@@ -1,0 +1,21 @@
+id: cf-good-09
+industry: mixed
+summary: A bake-off on 20 stratified W1 names ends in a tie under the margin; the cheaper tool per verified mobile wins and a rerun on 50 is planned.
+input:
+  sample: {n: 20, arabic_names: 9, groups: 5, owner_led: 7, industries: [used_car_dealers, clinics, real_estate_brokers, jewellery]}
+  results:
+    lusha:      {returned_mobiles: 17, verified: 13, credits: 85, plan_cost_usd: 49.90, plan_credits: 400}
+    signalhire: {returned_mobiles: 15, verified: 11, credits: 15, plan_cost_usd: 69.00, plan_credits: 435}
+output:
+  verified_hits: {lusha: 13, signalhire: 11}
+  wilson_95: {lusha: [0.43, 0.82], signalhire: [0.34, 0.74]}
+  precision: {lusha: 0.76, signalhire: 0.73}
+  cost_per_verified_usd: {lusha: 0.82, signalhire: 0.22}
+  cash_outlay_note: "marginal cost at the plan's credit rate; the cash outlay is one month of each plan ($49.90 + $69.00)"
+  decision: "tie (difference 2 <= margin); SignalHire wins on cost per verified; rerun on the next 50 before any annual plan"
+why: [CF-031, CF-032, CF-033]
+explanation: >
+  Cost per verified = credits used x (plan price / plan credits) / verified hits. Lusha: 17 phone reveals x 5 credits = 85 credits;
+  85 x 49.90/400 = $10.60; / 13 = $0.82. SignalHire charges 1 credit per person with data returned: 15 x 69/435 = $2.38; / 11 = $0.22.
+  Precision: 13/17 = 0.76 and 11/15 = 0.73. With n = 20 the Wilson intervals overlap heavily, so the SOP rule picks a winner
+  but the claim stays modest.

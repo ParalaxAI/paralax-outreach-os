@@ -1,0 +1,19 @@
+id: cf-tc-017
+title: Current position elsewhere → failed + remap; with the LinkedIn switch off, no lookup at all
+tags: [real_estate_brokers, linkedin, remap, b2_switch]
+rules: [CF-029, CF-030]
+input:
+  today: 2026-11-09
+  campaigns:
+    A: {options: {linkedin_automation: true}}
+    B: {options: {linkedin_automation: false}}
+  person: {id: p-omar, full_name: "Omar Haddad", wave: 1, is_company_contact: false, primary_channel: linkedin, company: {name: "Harbour Lane Properties"}}
+  candidates:
+    - {id: C1, channel: linkedin, value: "https://www.linkedin.com/in/fixture-omar-h", li_profile: {current_positions: [{company: "Palm Gate Realty", company_id_match: false}], job_started: 2026-09-01}}
+expect:
+  campaign_A:
+    contact_points: {C1: {verification: failed, reason: current_company_mismatch}}
+    remap_triggered: true
+  campaign_B:
+    contact_points: {C1: {verification: unverified, reason: switch_off}}
+    no_calls: [unipile_linkedin_profile]

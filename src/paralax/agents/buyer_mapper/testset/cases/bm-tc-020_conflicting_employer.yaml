@@ -1,0 +1,19 @@
+id: bm-tc-020
+title: Team page says Head of Sales here, but a newer LinkedIn shows a current job elsewhere; low score with a conflict → escalate
+tags: [real_estate_brokers, conflict, escalation]
+rules: [BM-022, BM-028, BM-039]
+input:
+  today: 2026-11-09
+  campaign: {industry: real_estate_brokers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-harbour, name: "Harbour Lane Properties", website: "https://harbourlane.example", emirate: Dubai, priority: 1}
+  observations:
+    - id: P1
+      name: "Omar Haddad"
+      title: "Head of Sales"
+      sources:
+        - {type: company_website, url: "https://harbourlane.example/team"}
+        - {type: independent_press, url: "https://press.example/harbourlane-2026", published_at: 2026-04-11}
+        - {type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-omar-h", company: "Palm Gate Realty", current: true, started: 2026-09}
+expect:
+  people:
+    P1: {points: 2, decision: escalate}

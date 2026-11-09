@@ -1,0 +1,7 @@
+id: cf-bad-01
+industry: used_car_dealers
+summary: WRONG. A mobile marked "verified" by the vendor was handed over as a verified WhatsApp without a lookup.
+output_given: {contact_points: [{channel: whatsapp, value: "+971501230009", verification: verified, verifier: "lusha (vendor flag)"}]}
+output_expected: {contact_points: [{channel: whatsapp, verification: unverified, reason: no_wa_lookup}], handed_over: []}
+why: [CF-002, CF-036, CF-022]
+explanation: A vendor's "verified" is a vendor claim. WhatsApp is verified only by a live lookup plus a name match.

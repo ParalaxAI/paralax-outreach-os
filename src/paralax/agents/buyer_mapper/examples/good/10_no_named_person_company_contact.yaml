@@ -1,0 +1,15 @@
+id: bm-good-10
+industry: clinics
+summary: No person reaches low confidence, so a company-level contact is created instead of a placeholder.
+input:
+  company: {id: co-cityphysio, name: "City Physio Centre", website: "https://cityphysio.example", priority: 2, function: front_desk}
+  observations:
+    - {id: P1, name: "Dr. S.", title: "Physiotherapist", sources: [{type: google_review_reply_signed, excerpt: "Thanks! - Dr. S."}]}
+output:
+  people: []
+  excluded: [{observation_id: P1, reason: below_threshold}]
+  company_contact: {created: true, reason: no_named_person}
+why: [BM-018, BM-028, BM-036]
+explanation: >
+  A signed reply alone is 2 points with an incomplete name and a non-buying title, and the title is not a role in the map. The company
+  stays reachable through a company-level contact for role addresses (A5); nothing is invented.

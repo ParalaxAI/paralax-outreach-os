@@ -1,0 +1,17 @@
+id: cf-tc-013
+title: WhatsApp profile name is only the given name; vendor source → risky; same number self-published → verified
+tags: [real_estate_brokers, whatsapp, name_match]
+rules: [CF-023, CF-028]
+input:
+  today: 2026-11-09
+  people:
+    - {id: p-ahmed, full_name: "Ahmed Rahimi", wave: 1, is_company_contact: false, primary_channel: whatsapp}
+    - {id: p-omar, full_name: "Omar Haddad", wave: 1, is_company_contact: false, primary_channel: whatsapp}
+  candidates:
+    - {id: C1, for: p-ahmed, channel: whatsapp, value: "+971521230005", source: {type: vendor, vendor: kaspr}, wa_lookup: {via: unipile, result: found, name: "Ahmed", is_business: false}}
+    - {id: C2, for: p-omar, channel: whatsapp, value: "+971521230006", source: {type: person_published, url: "https://harbourlane.example/team/omar"}, wa_lookup: {via: unipile, result: found, name: "Omar", is_business: false}}
+expect:
+  contact_points:
+    C1: {verification: risky, reason: name_partial}
+    C2: {verification: verified, made_public_by_subject: true}
+  handed_over: [C2]

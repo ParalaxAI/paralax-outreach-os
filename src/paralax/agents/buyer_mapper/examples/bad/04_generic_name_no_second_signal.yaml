@@ -1,0 +1,7 @@
+id: bm-bad-04
+industry: clinics
+summary: WRONG. A "Clinic Manager at Al Noor Clinic" in Abu Dhabi was mapped to Al Noor Family Clinic in Dubai on the name alone.
+output_given: {people: [{name: "Mariam Yousef", buying_role: runs_function, identity_confidence: {level: low}}]}
+output_expected: {people: [], excluded: [{reason: generic_name_no_second_signal}]}
+why: [BM-021]
+explanation: Generic names need a second signal (website, area or phone). Location even contradicts the match. This is a locked rule.

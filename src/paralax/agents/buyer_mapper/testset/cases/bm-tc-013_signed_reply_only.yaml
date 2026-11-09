@@ -1,0 +1,14 @@
+id: bm-tc-013
+title: A signed Google reply alone is 2 points; with an incomplete name and no buying title it is not handed over
+tags: [clinics, google_reply, fallback]
+rules: [BM-018, BM-028, BM-036]
+input:
+  today: 2026-11-09
+  campaign: {industry: clinics, offer_type: booking_assistant, function: front_desk}
+  company: {id: co-cityphysio, name: "City Physio Centre", website: "https://cityphysio.example", emirate: Dubai, priority: 2}
+  observations:
+    - {id: P1, name: "Dr. S.", title: "Physiotherapist", sources: [{type: google_review_reply_signed, signed_name: "Dr. S.", url: "https://maps.example/cityphysio"}]}
+expect:
+  people: {}
+  excluded: {P1: below_threshold}
+  company_contact: {created: true, reason: no_named_person}

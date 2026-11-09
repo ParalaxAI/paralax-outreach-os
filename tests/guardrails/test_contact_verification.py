@@ -42,3 +42,12 @@ def test_bad_addresses_fail(status: str) -> None:
 def test_catch_all_not_verified_by_default() -> None:
     assert contact_verification("feras@acme.ae", "catch_all", is_company_contact=False) == "risky"
     assert contact_verification("unknown@acme.ae", "unknown", is_company_contact=True) == "risky"
+
+
+def test_zerobounce_role_based_catch_all_is_never_verified() -> None:
+    from paralax.adapters.impl.email_verifier_zerobounce import map_status
+
+    status = map_status("do_not_mail", "role_based_catch_all")
+    assert status == "catch_all"
+    assert contact_verification("info@acme.ae", status, is_company_contact=True) == "risky"
+    assert map_status("do_not_mail", "role_based") == "role"

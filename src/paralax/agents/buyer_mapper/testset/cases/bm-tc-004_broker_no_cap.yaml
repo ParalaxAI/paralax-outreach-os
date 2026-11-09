@@ -1,0 +1,26 @@
+id: bm-tc-004
+title: Broker with six relevant people; all six mapped, consultants excluded, "Sheikh" as a family name is not an honorific
+tags: [real_estate_brokers, no_cap, honorific]
+rules: [BM-003, BM-004, BM-009, BM-026]
+input:
+  today: 2026-11-09
+  campaign: {industry: real_estate_brokers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-skyline, name: "Skyline Keys Real Estate", website: "https://skylinekeys.example", emirate: Dubai, priority: 1}
+  observations:
+    - {id: P1, name: "Rashid Al Mansoori", title: "Founder & CEO", sources: [{type: company_website, url: "https://skylinekeys.example/team"}]}
+    - {id: P2, name: "Hannah Cole", title: "Head of Sales", sources: [{type: company_website, url: "https://skylinekeys.example/team"}]}
+    - {id: P3, name: "Imran Sheikh", title: "Sales Manager, Secondary Market", sources: [{type: company_website, url: "https://skylinekeys.example/team"}]}
+    - {id: P4, name: "Lina Barakat", title: "Sales Manager, Off-plan", sources: [{type: company_website, url: "https://skylinekeys.example/team"}]}
+    - {id: P5, name: "Tom Reed", title: "CRM Manager", sources: [{type: company_website, url: "https://skylinekeys.example/team"}]}
+    - {id: P6, name: "Sara Ahmed", title: "Marketing Manager", sources: [{type: company_website, url: "https://skylinekeys.example/team"}]}
+    - {id: P7, name: "Ben Ito", title: "Property Consultant", sources: [{type: company_website, url: "https://skylinekeys.example/team"}]}
+expect:
+  people:
+    P1: {buying_role: signer, wave: 1}
+    P2: {buying_role: runs_function, wave: 1}
+    P3: {buying_role: feels_pain, wave: 2, flags_exclude: [honorific_sheikh]}
+    P4: {buying_role: feels_pain, wave: 2}
+    P5: {buying_role: feels_pain, wave: 2}
+    P6: {buying_role: influencer, wave: 3}
+  excluded: {P7: individual_contributor}
+  people_count: 6

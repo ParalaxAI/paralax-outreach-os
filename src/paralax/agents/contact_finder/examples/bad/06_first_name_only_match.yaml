@@ -1,0 +1,8 @@
+id: cf-bad-06
+industry: real_estate_brokers
+summary: WRONG. A vendor mobile whose WhatsApp name is just "Ahmed" was verified for Ahmed Rahimi.
+input: {candidate: {source: vendor, wa_lookup: {result: found, name: "Ahmed"}}}
+output_given: {verification: verified}
+output_expected: {verification: risky, reason: name_partial}
+why: [CF-023]
+explanation: A given name alone matches thousands of people. Without the family or father's name, or a self-published source, it is not verified.

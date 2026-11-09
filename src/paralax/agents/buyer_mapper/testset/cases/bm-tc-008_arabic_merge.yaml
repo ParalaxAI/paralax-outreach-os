@@ -1,0 +1,16 @@
+id: bm-tc-008
+title: Arabic page and LinkedIn spell the owner differently; same name key and same company → one person, high
+tags: [used_car_dealers, arabic, merge]
+rules: [BM-019, BM-023, BM-024, BM-028]
+input:
+  today: 2026-11-09
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-sahara, name: "Sahara Cars", website: "https://saharacars.example", emirate: Ajman, priority: 2}
+  observations:
+    - {id: P1, name: "Mohamed El Sayed", title: "Owner", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-mohamed", company_link: true, current: true}]}
+    - {id: P2, name: "Muhammad Al-Sayed", name_ar: "محمد السيد", title: "المالك", sources: [{type: company_website, url: "https://saharacars.example/ar/about"}]}
+expect:
+  merged: [[P1, P2]]
+  people:
+    P1: {buying_role: signer, wave: 1, confidence: high, points: 8, name_key: "muhammad sayed", name_ar: "محمد السيد"}
+  languages_searched_include: [en, ar]

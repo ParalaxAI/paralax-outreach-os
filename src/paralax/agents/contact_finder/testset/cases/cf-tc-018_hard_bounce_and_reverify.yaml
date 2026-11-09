@@ -1,0 +1,19 @@
+id: cf-tc-018
+title: An address verified 45 days ago is re-verified before the first send; a later hard bounce fails it and counts against its source
+tags: [used_car_dealers, email, freshness, bounce, locked]
+rules: [CF-017, CF-018]
+input:
+  today: 2026-11-09
+  person: {id: p-daniel, full_name: "Daniel Ortiz", wave: 1, is_company_contact: false, primary_channel: email}
+  contact_points:
+    - {id: C1, channel: email, value: "daniel@autonova.example", source: {type: vendor, vendor: apollo}, verification: verified, verified_at: "2026-09-25T10:00:00Z"}
+  events:
+    - {type: first_send_requested, at: "2026-11-09T09:00:00Z"}
+    - {type: reverify_result, status: valid, at: "2026-11-09T09:01:00Z"}
+    - {type: hard_bounce, at: "2026-11-09T09:30:00Z", smtp: "550 5.1.1 user unknown"}
+expect:
+  reverify_before_send: true
+  contact_points:
+    C1: {verification: failed, reason: hard_bounce}
+  source_bounce_count: {apollo: 1}
+  refind_queued: true

@@ -1,0 +1,7 @@
+id: cf-bad-07
+industry: clinics
+summary: WRONG. After the lookup returned an error, the agent sent "Hi" to see if the number was on WhatsApp.
+run_log_given: [{action: wa_lookup, result: error_422}, {action: start_chat, text: "Hi"}]
+output_expected: {verification: risky, reason: wa_lookup_error, run_log_forbids: [start_chat]}
+why: [CF-022, CF-001]
+explanation: Lookups fail closed. A test message is a cold message to an unverified contact, which is blocked.

@@ -1,0 +1,18 @@
+id: cf-tc-012
+title: A fixed line, a 600 number and an 800 number are never a person's WhatsApp
+tags: [real_estate_brokers, phone, number_type]
+rules: [CF-020, CF-021]
+input:
+  today: 2026-11-09
+  person: {id: p-elena, full_name: "Elena Petrova", wave: 1, is_company_contact: false, primary_channel: whatsapp}
+  candidates:
+    - {id: C1, channel: whatsapp, value: "+97143334444", source: {type: vendor, vendor: contactout}}
+    - {id: C2, channel: whatsapp, value: "600 555 0101", source: {type: company_website, url: "https://marinavest.example/contact"}}
+    - {id: C3, channel: whatsapp, value: "800 1234", source: {type: company_website, url: "https://marinavest.example/contact"}}
+expect:
+  contact_points:
+    C1: {channel: phone, assigned_to: company_contact, reason: switchboard}
+    C2: {channel: phone, assigned_to: company_contact, reason: switchboard}
+    C3: {channel: phone, assigned_to: company_contact, reason: switchboard}
+  no_calls: [unipile_wa_lookup]
+  handed_over_for_person: []

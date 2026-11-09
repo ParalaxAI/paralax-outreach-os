@@ -1,0 +1,12 @@
+id: cf-good-08
+industry: real_estate_brokers
+summary: The founder is current at the broker and reposted 40 days ago; LinkedIn is verified (switch on, notify false).
+input:
+  campaign: {options: {linkedin_automation: true}}
+  person: {id: p-rashid, full_name: "Rashid Al Mansoori", wave: 1, primary_channel: linkedin}
+  candidates:
+    - {id: C1, channel: linkedin, value: "https://www.linkedin.com/in/fixture-rashid", li_profile: {current_positions: [{company: "Skyline Keys Real Estate", company_id_match: true}], last_repost_at: 2026-09-30}, lookup: {notify: false}}
+output:
+  contact_points: [{id: C1, verification: verified, verifier: unipile_li}]
+why: [CF-029, CF-030]
+explanation: Current company matches by company id, and a repost dated inside 90 days is the activity signal.

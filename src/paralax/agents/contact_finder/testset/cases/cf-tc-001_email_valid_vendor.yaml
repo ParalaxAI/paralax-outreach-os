@@ -1,0 +1,14 @@
+id: cf-tc-001
+title: A vendor email for a named person verifies as valid → verified and handed over
+tags: [real_estate_brokers, email, vendor]
+rules: [CF-001, CF-004, CF-008]
+input:
+  today: 2026-11-09
+  campaign: {options: {whatsapp_cold_first_touch: true, linkedin_automation: true}, accept_catch_all: false}
+  person: {id: p-hannah, full_name: "Hannah Cole", title: "Head of Sales", wave: 1, is_company_contact: false, primary_channel: email, channel_plan: [email], company: {id: co-skyline, domain: skylinekeys.example}}
+  candidates:
+    - {id: C1, channel: email, value: "hannah.cole@skylinekeys.example", source: {type: vendor, vendor: apollo, request_id: "fx-1", retrieved_at: "2026-11-09T08:00:00Z"}, verifier: {provider: neverbounce, status: valid, checked_at: "2026-11-09T08:01:00Z"}}
+expect:
+  contact_points:
+    C1: {verification: verified, made_public_by_subject: false}
+  handed_over: [C1]

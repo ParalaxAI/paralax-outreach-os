@@ -1,0 +1,13 @@
+id: cf-tc-010
+title: A WhatsApp Business account named after the dealer is the company's number, not the owner's
+tags: [used_car_dealers, whatsapp, business_account, switchboard]
+rules: [CF-021, CF-025, CF-027]
+input:
+  today: 2026-11-09
+  person: {id: p-feras, full_name: "Feras Haddad", wave: 1, is_company_contact: false, primary_channel: whatsapp, company: {id: co-duneline, listed_phones: ["+971501110000"]}}
+  candidates:
+    - {id: C1, channel: whatsapp, value: "+971501110000", source: {type: public_listing, url: "https://www.dubicars.com/dealers/duneline-fixture"}, seen_for_people: [p-sameer, p-ali, p-joy], wa_lookup: {via: unipile, result: found, name: "Dune Line Motors", is_business: true}}
+expect:
+  contact_points:
+    C1: {assigned_to: company_contact, verification: verified, publicly_listed: true}
+  handed_over_for_person: []

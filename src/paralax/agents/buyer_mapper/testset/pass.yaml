@@ -1,0 +1,21 @@
+# Buyer Mapper pass rule v1.0 (9 Nov 2026). Starting values; judge calibration is deferred
+# (PROJECT_CONTEXT §12: LLM-judge calibration to >=80% human agreement comes after week 1).
+agent: buyer_mapper
+playbook_version: "1.0"
+testset: testset/cases/*.yaml
+hard_checks:
+  pass_rate_required: 1.0        # 100% of applicable hard checks across all cases
+  any_failure_blocks: true       # not qualified to map real prospects until fixed
+  locked_rule_checks: [B03_no_cap_no_pad, B15_read_only, B16_source_allowed, B21_company_match, B32_handover_complete, B34_minimal_fields, B35_dnc_respected, B38_version_and_log]
+judge:
+  mean_required: 4.0             # mean across all judged criteria and cases
+  min_any_criterion: 3
+  runs_per_case: 1               # raise to 3 and take the median once the judge is calibrated
+calibration:
+  status: deferred
+  plan: "a human labels 20% of judged items; target >= 80% agreement within +/-1 point"
+live_kpi_note: >
+  The test set checks that rules are applied correctly. Whether the confidence points are RIGHT is decided only by downstream
+  results: Agent 7's LinkedIn current-company checks and replies (BM-031).
+regressions:
+  rule: "every mapping error found by Agent 7, a reply or the Analyst becomes a new case before the version is bumped"

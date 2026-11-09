@@ -1,0 +1,7 @@
+id: bm-bad-06
+industry: jewellery
+summary: WRONG. "Layla Al Habtoor", a marketing executive elsewhere, was mapped as a family owner of "Habtoor Gems" because of the surname.
+output_given: {people: [{name: "Layla Al Habtoor", buying_role: signer, relevance: "family member of the owners"}]}
+output_expected: {people: [], excluded: [{reason: surname_only}]}
+why: [BM-007, BM-026, BM-021]
+explanation: Family names are shared by large families and tribes. A surname is never evidence of ownership, kinship or a role, and she is not tied to the company at all.

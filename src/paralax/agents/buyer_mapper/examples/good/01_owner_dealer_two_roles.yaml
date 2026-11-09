@@ -1,0 +1,19 @@
+id: bm-good-01
+industry: used_car_dealers
+summary: Owner-led dealer. The owner signs and also runs sales; the sales manager is W2. Two people, no padding.
+input:
+  company: {id: co-duneline, name: "Dune Line Motors", website: "https://duneline.example", emirate: Sharjah, priority: 1, function: sales}
+  observations:
+    - {id: P1, name: "Feras Haddad", title: "Owner & General Manager", sources: [{type: company_website, url: "https://duneline.example/about"}, {type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-feras", company_link: true, current: true}]}
+    - {id: P2, name: "Nebras Haddad", title: "Sales Manager", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-nebras", company_link: true, current: true}]}
+    - {id: P3, name: "Sameer K.", title: "Sales Executive", sources: [{type: marketplace_profile, url: "https://www.dubicars.com/dealers/duneline-fixture"}]}
+output:
+  people:
+    - {id: P1, buying_role: signer, also_roles: [runs_function], wave: 1, identity_confidence: {level: high, points: 7}, role_confidence: certain, relevance: "Owns the dealer and runs its sales team, so slow WhatsApp replies cost him directly"}
+    - {id: P2, buying_role: feels_pain, wave: 2, identity_confidence: {level: low, points: 3}, role_confidence: certain, relevance: "Manages the salespeople who answer buyer enquiries daily"}
+  excluded: [{observation_id: P3, reason: individual_contributor}]
+why: [BM-003, BM-004, BM-005, BM-009, BM-028]
+explanation: >
+  The owner holds two roles, so he keeps wave 1 and lists runs_function in also_roles. The sales executive is front-line staff,
+  not a buyer. Two people is the real map; nothing is added to reach three. The shared surname is not used to infer anything
+  (BM-007); Nebras is mapped from his own title and one linked LinkedIn source (+3 = low).

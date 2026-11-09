@@ -1,0 +1,14 @@
+id: cf-tc-008
+title: No known pattern at a small company; candidates follow the size prior and stop at the cap of 4
+tags: [used_car_dealers, email, pattern, cost]
+rules: [CF-013, CF-014]
+input:
+  today: 2026-11-09
+  company: {id: co-sahara, domain: saharacars.example, size_band: "1-10", known_verified: [], catch_all: false}
+  person: {id: p-mohd, full_name: "Muhammad Al-Sayed", public_slug: "mohd-alsayed", wave: 1, is_company_contact: false, primary_channel: email}
+  verifier_responses: {default: invalid}
+expect:
+  candidate_order_starts_with: ["mohd@saharacars.example"]
+  verifications_used_max: 4
+  contact_points: {}
+  flags_include: [no_verified_email]

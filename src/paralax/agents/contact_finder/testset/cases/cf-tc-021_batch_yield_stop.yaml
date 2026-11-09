@@ -1,0 +1,15 @@
+id: cf-tc-021
+title: Batch 2 yields 22% verified (< 30%) → stop and propose; no third batch
+tags: [credits, cost]
+rules: [CF-034, CF-035]
+input:
+  type: credit_batches
+  approved_budget_usd: 150
+  batches:
+    - {n: 50, verified: 24}
+    - {n: 50, verified: 11}
+expect:
+  yields: [0.48, 0.22]
+  batch_decision: stop_and_propose
+  third_batch_started: false
+  proposal_options_include: [switch_tool, change_inputs, stop]

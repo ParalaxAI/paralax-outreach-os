@@ -1,0 +1,15 @@
+id: bm-tc-007
+title: Only a 2019 press quote names the pre-owned GM; not current, not handed over
+tags: [used_car_dealers, current, stale]
+rules: [BM-022, BM-028]
+input:
+  today: 2026-11-09
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-crescentmotors, name: "Crescent Motors CPO", priority: 1, group: "Crescent Motors", buying_unit: "certified pre-owned"}
+  observations:
+    - {id: P1, name: "Simon Hale", title: "General Manager, CPO", sources: [{type: independent_press, url: "https://press.example/crescent-cpo-2019", published_at: 2019-04-02}]}
+expect:
+  people: {}
+  excluded: {P1: not_current}
+  flags_include: [stale_only]
+  company_contact: {created: true, reason: no_named_person}

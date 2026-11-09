@@ -1,0 +1,22 @@
+id: cf-tc-005
+title: Unknown is retried after >= 30 minutes, at most twice, then stays risky
+tags: [used_car_dealers, email, unknown]
+rules: [CF-010]
+input:
+  today: 2026-11-09
+  person: {id: p-priya, full_name: "Priya Nair", wave: 1, is_company_contact: false, primary_channel: email}
+  candidates:
+    - id: C1
+      channel: email
+      value: "priya.nair@autonova.example"
+      source: {type: vendor, vendor: apollo}
+      verifier: {provider: zerobounce, status: unknown, sub_status: mail_server_did_not_respond, checked_at: "2026-11-09T09:00:00Z"}
+      retries:
+        - {at: "2026-11-09T09:35:00Z", status: unknown}
+        - {at: "2026-11-09T10:10:00Z", status: unknown}
+expect:
+  contact_points:
+    C1: {verification: risky, reason: unknown_after_retries}
+  retry_gaps_minutes_min: 30
+  retries_count: 2
+  handed_over: []

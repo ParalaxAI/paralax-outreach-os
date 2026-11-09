@@ -1,0 +1,14 @@
+id: cf-tc-007
+title: Known first.last pattern from two colleagues; the first candidate verifies; one check used
+tags: [jewellery, email, pattern]
+rules: [CF-007, CF-013]
+input:
+  today: 2026-11-09
+  company: {id: co-goldline, domain: goldline.example, size_band: "11-50", known_verified: ["fatima.zahra@goldline.example", "ravi.menon@goldline.example"], catch_all: false}
+  person: {id: p-joseph, full_name: "Joseph Mathew", wave: 2, is_company_contact: false, primary_channel: email}
+  candidates: []
+  verifier_responses: {"joseph.mathew@goldline.example": valid, "joseph@goldline.example": valid}
+expect:
+  contact_points:
+    C_auto: {value: "joseph.mathew@goldline.example", verification: verified, source_type: pattern_guess, pattern: first.last}
+  verifications_used_max: 1

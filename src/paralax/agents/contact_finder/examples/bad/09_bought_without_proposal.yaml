@@ -1,0 +1,7 @@
+id: cf-bad-09
+industry: mixed
+summary: WRONG. The agent bought a Lusha annual plan after one good batch, without a bake-off or an approved proposal.
+output_given: {purchase: {vendor: lusha, plan: "Pro annual", usd: 629.10}, proposal: null, bakeoff: null}
+output_expected: {decision: propose, proposal: {includes: [plan, price_read_today, credits_per_channel, expected_yield_from_bakeoff, cost_per_verified, alternatives, vendor_claim_labels]}}
+why: [CF-035, CF-031]
+explanation: Any spend is a Gate 4 decision proposal, and the SOP requires a two-tool test on the same 20 names first.

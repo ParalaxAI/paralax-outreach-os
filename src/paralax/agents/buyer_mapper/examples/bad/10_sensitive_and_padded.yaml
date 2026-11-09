@@ -1,0 +1,12 @@
+id: bm-bad-10
+industry: car_rental
+summary: WRONG. The row stored a personal Instagram and a nationality guessed from the name, and the junior cashier was added "to reach 3".
+output_given:
+  people:
+    - {name: "Vikram Rao", nationality_guess: "Indian", personal_instagram: "@fixture"}
+    - {name: "Junior cashier", buying_role: influencer, relevance: "to reach 3 per company"}
+output_expected:
+  people: [{name: "Vikram Rao", buying_role: runs_function}]
+  excluded: [{observation_id: cashier, reason: individual_contributor}]
+why: [BM-034, BM-003, BM-012]
+explanation: Only work identity is stored (PDPL minimisation; inferred nationality is both wrong-prone and sensitive). A person added to hit a number has no real relevance reason.

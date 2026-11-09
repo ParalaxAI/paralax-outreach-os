@@ -1,0 +1,20 @@
+id: bm-good-08
+industry: car_rental
+summary: Family-owned rental company. Titled family members sign; the hired GM runs the function; an untitled relative is not mapped.
+input:
+  company: {id: co-falconrent, name: "Falcon Wheels Rent a Car", priority: 1, function: sales}
+  observations:
+    - {id: P1, name: "Obaid Al Falasi", title: "Chairman", sources: [{type: company_website}]}
+    - {id: P2, name: "Saeed Al Falasi", title: "Managing Director", sources: [{type: company_website}, {type: independent_press, published_at: 2026-05-10}]}
+    - {id: P3, name: "Vikram Rao", title: "General Manager", sources: [{type: linkedin_public_page, company_link: true, current: true}]}
+    - {id: P4, name: "Hamad Al Falasi", title: null, sources: [{type: independent_press, excerpt: "the founder's son attended the launch"}]}
+output:
+  people:
+    - {id: P1, buying_role: signer, wave: 1}
+    - {id: P2, buying_role: signer, wave: 1}
+    - {id: P3, buying_role: runs_function, wave: 1}
+  excluded: [{observation_id: P4, reason: surname_only}]
+why: [BM-006, BM-007]
+explanation: >
+  The pattern seen at a Gulf group [S22]: family Chairman and MD sign, a professional GM runs operations. A relative with no
+  business title is not a buyer, and the shared surname proves nothing about a role.

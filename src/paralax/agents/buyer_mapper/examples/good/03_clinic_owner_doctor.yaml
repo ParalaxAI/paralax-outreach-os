@@ -1,0 +1,22 @@
+id: bm-good-03
+industry: clinics
+summary: Dental clinic. The founder-dentist signs; the clinic manager runs the front desk; the front-desk supervisor is W2; a non-owner medical director is W3.
+input:
+  company: {id: co-pearlsmile, name: "Pearl Smile Dental", website: "https://pearlsmile.example", emirate: Dubai, priority: 2, function: front_desk}
+  observations:
+    - {id: P1, name: "Dr Leila Haddad", title: "Founder & Lead Dentist", sources: [{type: company_website, url: "https://pearlsmile.example/team"}]}
+    - {id: P2, name: "Rania Saleh", title: "Clinic Manager", sources: [{type: company_website, url: "https://pearlsmile.example/team"}, {type: linkedin_public_page, company_link: true, current: true}]}
+    - {id: P3, name: "Joy Santos", title: "Front Desk Supervisor", sources: [{type: linkedin_public_page, company_link: true, current: true}]}
+    - {id: P4, name: "Dr Omar Fathi", title: "Medical Director", sources: [{type: company_website, url: "https://pearlsmile.example/team"}]}
+    - {id: P5, name: "Ana Cruz", title: "Receptionist", sources: [{type: company_website}]}
+output:
+  people:
+    - {id: P1, buying_role: signer, wave: 1, identity_confidence: {level: medium, points: 4}}
+    - {id: P2, buying_role: runs_function, wave: 1, identity_confidence: {level: high, points: 7}}
+    - {id: P3, buying_role: feels_pain, wave: 2, identity_confidence: {level: low, points: 3}}
+    - {id: P4, buying_role: influencer, wave: 3, identity_confidence: {level: medium, points: 4}}
+  excluded: [{observation_id: P5, reason: individual_contributor}]
+why: [BM-002, BM-004, BM-009, BM-010]
+explanation: >
+  For a booking offer the function is the front desk. "Founder" makes the dentist the signer; the medical director who does not
+  own the clinic would be asked for an opinion, so W3. The receptionist is not a buyer.

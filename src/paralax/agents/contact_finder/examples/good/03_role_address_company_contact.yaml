@@ -1,0 +1,15 @@
+id: cf-good-03
+industry: clinics
+summary: info@ is verified for the company-level contact and risky for the named owner.
+input:
+  people:
+    - {id: co-cityphysio-contact, is_company_contact: true}
+    - {id: p-owner, full_name: "Dr Sana Malik", is_company_contact: false}
+  candidates:
+    - {id: C1, for: co-cityphysio-contact, channel: email, value: "info@cityphysio.example", verifier: {provider: neverbounce, status: valid, flags: [role_account]}}
+    - {id: C2, for: p-owner, channel: email, value: "info@cityphysio.example", verifier: {provider: neverbounce, status: valid, flags: [role_account]}}
+output:
+  contact_points: [{id: C1, verification: verified}, {id: C2, verification: risky, reason: role_address_named_person}]
+  handed_over: [C1]
+why: [CF-005]
+explanation: Owner decision A5, enforced in domain/contacts.py.

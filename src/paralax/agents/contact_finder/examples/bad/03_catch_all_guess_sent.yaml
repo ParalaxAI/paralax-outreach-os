@@ -1,0 +1,8 @@
+id: cf-bad-03
+industry: jewellery
+summary: WRONG. With catch-all approved for the campaign, a guessed address on a catch-all domain was marked verified.
+input: {campaign: {accept_catch_all: approved}, candidate: {value: "a.kapoor@silverlane.example", source: pattern_guess, verifier: catch-all}}
+output_given: {verification: verified}
+output_expected: {verification: risky, reason: guessed_on_catch_all}
+why: [CF-012]
+explanation: On a catch-all domain nothing confirms that a guessed mailbox exists. Catch-all approval covers published or vendor addresses only.

@@ -1,0 +1,8 @@
+id: cf-bad-08
+industry: used_car_dealers
+summary: WRONG. LinkedIn was verified from a current-company match alone, with no dated activity.
+input: {li_profile: {current_positions: [{company: "Sahara Cars", company_id_match: true}], posts: []}}
+output_given: {verification: verified}
+output_expected: {verification: risky, reason: activity_unknown}
+why: [CF-029]
+explanation: The SOP needs activity in the last 90 days too. LinkedIn has no public last-active field, so no dated activity means unknown, not active.

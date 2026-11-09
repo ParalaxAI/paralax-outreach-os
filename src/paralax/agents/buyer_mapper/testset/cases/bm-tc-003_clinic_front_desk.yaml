@@ -1,0 +1,22 @@
+id: bm-tc-003
+title: Clinic with a booking offer; function = front desk; non-owner medical director is W3; receptionist excluded
+tags: [clinics, function, roles]
+rules: [BM-002, BM-004, BM-009, BM-010]
+input:
+  today: 2026-11-09
+  campaign: {industry: clinics, offer_type: booking_assistant, function: front_desk}
+  company: {id: co-pearlsmile, name: "Pearl Smile Dental", website: "https://pearlsmile.example", emirate: Dubai, priority: 2}
+  observations:
+    - {id: P1, name: "Dr Leila Haddad", title: "Founder & Lead Dentist", sources: [{type: company_website, url: "https://pearlsmile.example/team"}]}
+    - {id: P2, name: "Rania Saleh", title: "Clinic Manager", sources: [{type: company_website, url: "https://pearlsmile.example/team"}, {type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-rania"}]}
+    - {id: P3, name: "Joy Santos", title: "Front Desk Supervisor", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-joy"}]}
+    - {id: P4, name: "Dr Omar Fathi", title: "Medical Director", sources: [{type: company_website, url: "https://pearlsmile.example/team"}]}
+    - {id: P5, name: "Ana Cruz", title: "Receptionist", sources: [{type: company_website, url: "https://pearlsmile.example/team"}]}
+expect:
+  function: front_desk
+  people:
+    P1: {buying_role: signer, wave: 1}
+    P2: {buying_role: runs_function, wave: 1, confidence: high}
+    P3: {buying_role: feels_pain, wave: 2}
+    P4: {buying_role: influencer, wave: 3}
+  excluded: {P5: individual_contributor}

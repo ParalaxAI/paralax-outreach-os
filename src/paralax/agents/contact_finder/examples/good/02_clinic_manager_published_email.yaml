@@ -1,0 +1,13 @@
+id: cf-good-02
+industry: clinics
+summary: The clinic manager's address is on the team page; it verifies, and no vendor credit is spent.
+input:
+  person: {id: p-rania, full_name: "Rania Saleh", wave: 1, primary_channel: email, company: {name: "Pearl Smile Dental", domain: pearlsmile.example}}
+  candidates:
+    - {id: C1, channel: email, value: "rania.saleh@pearlsmile.example", source: {type: company_website, url: "https://pearlsmile.example/team"}, verifier: {provider: zerobounce, status: valid}}
+output:
+  contact_points: [{id: C1, verification: verified, made_public_by_subject: true}]
+  handed_over: [C1]
+  credits_used: 0
+why: [CF-007, CF-008, CF-037]
+explanation: The most trusted source came first and verified; the vendor step is skipped.

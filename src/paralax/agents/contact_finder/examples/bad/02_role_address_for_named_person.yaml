@@ -1,0 +1,7 @@
+id: cf-bad-02
+industry: real_estate_brokers
+summary: WRONG. sales@ was handed over as the founder's verified email.
+output_given: {person: p-rashid, contact_points: [{value: "sales@skylinekeys.example", verification: verified}]}
+output_expected: {contact_points: [{value: "sales@skylinekeys.example", verification: risky, reason: role_address_named_person}], handed_over: []}
+why: [CF-005]
+explanation: Owner decision A5. The address goes to the company-level contact instead.

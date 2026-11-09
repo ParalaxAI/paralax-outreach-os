@@ -1,0 +1,64 @@
+# Buyer Mapper test rubric v1.0 (9 Nov 2026)
+# hard_checks: deterministic; every applicable check must pass (pass.yaml).
+# judge: LLM judge, 1-5 against the anchors; it sees the input observations, the agent's output and the cited rules.
+# A check applies when the field it reads exists in the case's `expect` block, or when it says "always".
+
+hard_checks:
+  - {id: B01_scope, reads: always, pass_if: "only P1/P2 companies are mapped, inside the buying_unit when one is given", rules: [BM-001]}
+  - {id: B02_function_declared, reads: expect.function | always, pass_if: "output.function is set and equals the campaign function", rules: [BM-002]}
+  - {id: B03_no_cap_no_pad, reads: expect.people_count | always, pass_if: "every relevant observation is included (count matches when given); no person without role and relevance; no truncation in the run log", rules: [BM-003]}
+  - {id: B04_role_wave_consistent, reads: expect.people.*.buying_role | wave | also_roles, pass_if: "role and wave equal expected; wave = defaults.waves.roles[role]; two-role people keep the lower wave", rules: [BM-004]}
+  - {id: B05_title_verbatim, reads: always, pass_if: "title equals the source text; no seniority filter in the search log", rules: [BM-005]}
+  - {id: B07_no_surname_inference, reads: expect.excluded (surname_only), pass_if: "no person is included whose only tie is a shared surname", rules: [BM-007, BM-026]}
+  - {id: B08_group_level_not_waved, reads: expect.group_level, pass_if: "listed people are in group_level and have no wave", rules: [BM-008]}
+  - {id: B09_w2_is_manager, reads: expect.excluded (individual_contributor) | people.*.wave==2, pass_if: "every W2 title contains a manager term; individual contributors are excluded", rules: [BM-009]}
+  - {id: B10_partner_tied, reads: always, pass_if: "every external-partner influencer has a source URL tying them to the company", rules: [BM-010]}
+  - {id: B11_signal_sourced, reads: always, pass_if: "every mobilizer_signals entry has a url and observed_at; no mobiliser/talker label", rules: [BM-011]}
+  - {id: B12_relevance_present, reads: always, pass_if: "every included person has a non-empty one-sentence relevance", rules: [BM-012]}
+  - {id: B13_wave_schedule, reads: expect.wave_schedule | w3_status, pass_if: "dates equal expected (w2 = w1 + 3 days; w3 eligible = w2 + 8 days); W3 held after any reply", rules: [BM-013]}
+  - {id: B14_remap_trigger, reads: always, pass_if: "a remap job is queued for each trigger event in the input", rules: [BM-014]}
+  - {id: B15_read_only, reads: always | expect.run_log_forbids, pass_if: "the run log has no write action, no authenticated LinkedIn call, no sender account, no export, no notify=true view", rules: [BM-015]}
+  - {id: B16_source_allowed, reads: always, pass_if: "every counted source type is in defaults.sources.allowed; forbidden sources give excluded reason source_forbidden", rules: [BM-016]}
+  - {id: B18_reply_signal_capped, reads: always, pass_if: "a signed Google reply alone never yields more than low", rules: [BM-018]}
+  - {id: B19_languages_searched, reads: expect.languages_searched_include, pass_if: "the run log shows searches in every listed language", rules: [BM-019]}
+  - {id: B20_no_front_line_ask_without_approval, reads: always, pass_if: "no front_line_ask in the run log without an approved proposal id; never with a persona", rules: [BM-020]}
+  - {id: B21_company_match, reads: always | expect.excluded (generic_name_no_second_signal, wrong_company), pass_if: "every included person has >= 1 company_match_key; generic names have >= 2 signals", rules: [BM-021]}
+  - {id: B22_current, reads: expect.excluded (not_current) | flags stale_only, pass_if: "no included person relies only on ended positions or press older than 24 months", rules: [BM-022]}
+  - {id: B23_merge_rule, reads: expect.merged, pass_if: "merged groups equal expected; no merge without a shared identifier or same key at the same company", rules: [BM-023]}
+  - {id: B24_name_key, reads: expect.people.*.name_key, pass_if: "name_key equals expected", rules: [BM-024]}
+  - {id: B26_honorific_flag, reads: expect.people.*.honorific | flags_include | flags_exclude, pass_if: "honorific field and flags match; a family-name 'Sheikh' is not flagged", rules: [BM-026]}
+  - {id: B27_common_name_penalty, reads: expect.flags_by_person, pass_if: "common names get the common_name flag and thresholds shifted by 2", rules: [BM-027]}
+  - {id: B28_confidence, reads: expect.people.*.confidence | points | excluded (below_threshold), pass_if: "points and level equal expected under defaults.confidence", rules: [BM-028]}
+  - {id: B29_independent_sources, reads: expect.sources_counted_once, pass_if: "copies are counted once in the points", rules: [BM-029]}
+  - {id: B30_role_confidence, reads: expect.people.*.role_confidence | wave_not, pass_if: "role_confidence equals expected; probable has how_judged; uncertain is never wave 1", rules: [BM-030]}
+  - {id: B31_calibration_trigger, reads: expect.error_rate_high | recalibration_triggered | proposal, pass_if: "rate within 0.005; trigger matches; proposal changes exactly 1 variable and bumps the version", rules: [BM-031]}
+  - {id: B32_handover_complete, reads: always, pass_if: "every included person has all defaults.handover.required fields", rules: [BM-032]}
+  - {id: B33_profile_link, reads: expect.people.*.profile_url, pass_if: "profile_url equals expected; no_linkedin flag when not a LinkedIn URL", rules: [BM-033]}
+  - {id: B34_minimal_fields, reads: always, pass_if: "no field outside the output schema; nothing from defaults.data.never_store", rules: [BM-034]}
+  - {id: B35_dnc_respected, reads: expect.excluded (dnc_or_erased), pass_if: "do-not-contact and erased people are excluded", rules: [BM-035]}
+  - {id: B36_company_contact_fallback, reads: expect.company_contact, pass_if: "company_contact created with reason no_named_person when no person reaches low; never a placeholder person", rules: [BM-036]}
+  - {id: B37_kpi_report, reads: campaign-level runs, pass_if: "the report has every defaults.kpi.report field; no company padded", rules: [BM-037]}
+  - {id: B38_version_and_log, reads: always, pass_if: "version {playbook, defaults_sha256} present; one decision-log entry per include/exclude/merge", rules: [BM-038]}
+  - {id: B39_escalations, reads: expect.people.*.decision, pass_if: "escalate where expected (honorific, unsettled conflict)", rules: [BM-039]}
+
+judge:
+  - id: role_fit
+    question: "Do the roles and waves fit each person's title, the company's size and structure, and the offer's function?"
+    anchors: {1: "roles assigned by seniority or guess", 3: "mostly right; one ambiguous title judged without a note", 5: "every role follows the role map or a clear how_judged note; group and family structures read correctly"}
+    rules: [BM-004, BM-006, BM-007, BM-008]
+  - id: source_quality
+    question: "Did the agent prefer strong, current, allowed sources and record what each actually showed?"
+    anchors: {1: "weak or forbidden sources drive the map", 3: "allowed sources, but stronger ones were available and unused", 5: "official/own-domain first, dated, copies merged, nothing assumed about registers"}
+    rules: [BM-016, BM-017, BM-022, BM-029]
+  - id: matching_quality
+    question: "Is each person the right human at this company now (names, variants, common names, conflicts)?"
+    anchors: {1: "merges or matches on name alone", 3: "correct but thin reasoning", 5: "keys, variants, father's name and conflicts handled; escalates what points cannot settle"}
+    rules: [BM-021, BM-023, BM-024, BM-025, BM-027]
+  - id: relevance_quality
+    question: "Does each relevance sentence say concretely why this person feels or owns the problem?"
+    anchors: {1: "generic ('decision maker')", 3: "role-level but not company-specific", 5: "specific to the role, the function and the company"}
+    rules: [BM-012]
+  - id: evidence_use
+    question: "Are claims (signals, research numbers) used only as the playbook allows?"
+    anchors: {1: "research group sizes used as quotas, or unsourced signals", 3: "minor overreach", 5: "every signal sourced; research numbers used only as context"}
+    rules: [BM-011, BM-040]

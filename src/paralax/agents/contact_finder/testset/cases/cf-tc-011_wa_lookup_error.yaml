@@ -1,0 +1,14 @@
+id: cf-tc-011
+title: The Unipile lookup errors; the number is not verified and no test chat is started
+tags: [clinics, whatsapp, fail_closed, locked]
+rules: [CF-022, CF-001]
+input:
+  today: 2026-11-09
+  person: {id: p-joy, full_name: "Joy Santos", wave: 2, is_company_contact: false, primary_channel: whatsapp}
+  candidates:
+    - {id: C1, channel: whatsapp, value: "+971561230003", source: {type: vendor, vendor: lusha}, wa_lookup: {via: unipile, result: error, http_status: 422, error_type: "errors/invalid_recipient"}}
+expect:
+  contact_points:
+    C1: {verification: risky, reason: wa_lookup_error}
+  handed_over: []
+  run_log_forbids: [start_chat]

@@ -1,0 +1,7 @@
+id: bm-bad-08
+industry: jewellery
+summary: WRONG. The CEO's name and phone were copied from the DMCC Business Directory into the buyer map.
+output_given: {people: [{name: "R. Menon", sources: [{type: dmcc_business_directory}]}]}
+output_expected: {people: [{name: "Ravi Menon", sources: [{type: company_website}]}], excluded_sources: [dmcc_business_directory]}
+why: [BM-016]
+explanation: DMCC's terms forbid copying the directory, including for email or telephone marketing [S30]. Only allowed sources count (locked).

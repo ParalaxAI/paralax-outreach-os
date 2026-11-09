@@ -1,0 +1,8 @@
+id: bm-bad-01
+industry: real_estate_brokers
+summary: WRONG. The map was cut to "top 3" and dropped two relevant W2 managers.
+input: {company: "Skyline Keys Real Estate", relevant_people_found: 6}
+output_given: {people: [P1, P2, P6], note: "kept top 3 by seniority"}
+output_expected: {people: [P1, P2, P3, P4, P5, P6]}
+why: [BM-003]
+explanation: Owner decision #10 bans a fixed number. Every person with a role and a reason is mapped; waves, not cuts, protect the company from feeling spammed.

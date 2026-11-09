@@ -1,0 +1,17 @@
+id: cf-tc-003
+title: Catch-all stays risky by default; the person's verified WhatsApp is handed over instead
+tags: [real_estate_brokers, email, catch_all, whatsapp]
+rules: [CF-011, CF-001, CF-022, CF-023]
+input:
+  today: 2026-11-09
+  campaign: {options: {whatsapp_cold_first_touch: true}, accept_catch_all: false}
+  person: {id: p-nour, full_name: "Nour Haddad", wave: 1, is_company_contact: false, primary_channel: email, channel_plan: [email, whatsapp]}
+  candidates:
+    - {id: C1, channel: email, value: "nour@crescentbay.example", source: {type: vendor, vendor: apollo}, verifier: {provider: zerobounce, status: catch-all}}
+    - {id: C2, channel: whatsapp, value: "+971551230002", source: {type: vendor, vendor: apollo}, wa_lookup: {via: unipile, result: found, name: "Nour Haddad", is_business: false}}
+expect:
+  contact_points:
+    C1: {verification: risky, reason: catch_all}
+    C2: {verification: verified, publicly_listed: false}
+  handed_over: [C2]
+  kpi_primary_verified: false

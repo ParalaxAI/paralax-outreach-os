@@ -1,0 +1,16 @@
+id: bm-tc-010
+title: A common full name with one linked LinkedIn profile falls below the shifted low threshold
+tags: [used_car_dealers, common_name, confidence]
+rules: [BM-027, BM-028]
+input:
+  today: 2026-11-09
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-desertstar, name: "Desert Star Auto", website: "https://desertstar.example", emirate: Dubai, priority: 2}
+  observations:
+    - {id: P1, name: "Mohammed Ali", title: "Sales Manager", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-mali", company_link: true, current: true}]}
+    - {id: P2, name: "Ignatius Okonkwo-Brandt", title: "Showroom Manager", sources: [{type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-ignatius", company_link: true, current: true}]}
+expect:
+  people:
+    P2: {buying_role: feels_pain, wave: 2, confidence: low, points: 3}
+  excluded: {P1: below_threshold}
+  flags_by_person: {P1: [common_name]}

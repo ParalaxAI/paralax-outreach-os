@@ -1,0 +1,29 @@
+id: bm-tc-001
+title: Owner-led dealer; the owner holds two roles, the sales manager is W2, the sales executive is not mapped
+tags: [used_car_dealers, roles, waves, no_pad]
+rules: [BM-004, BM-005, BM-009, BM-028, BM-003]
+input:
+  today: 2026-11-09
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-duneline, name: "Dune Line Motors", website: "https://duneline.example", emirate: Sharjah, priority: 1}
+  observations:
+    - id: P1
+      name: "Feras Haddad"
+      title: "Owner & General Manager"
+      sources:
+        - {sid: s1, type: company_website, url: "https://duneline.example/about", observed_at: "2026-11-09T08:00:00Z"}
+        - {sid: s2, type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-feras", company_link: true, current: true, observed_at: "2026-11-09T08:02:00Z"}
+    - id: P2
+      name: "Nebras Haddad"
+      title: "Sales Manager"
+      sources: [{sid: s3, type: linkedin_public_page, url: "https://www.linkedin.com/in/fixture-nebras", company_link: true, current: true, observed_at: "2026-11-09T08:04:00Z"}]
+    - id: P3
+      name: "Sameer K."
+      title: "Sales Executive"
+      sources: [{sid: s4, type: marketplace_profile, url: "https://www.dubicars.com/dealers/duneline-fixture", observed_at: "2026-11-09T08:05:00Z"}]
+expect:
+  people:
+    P1: {buying_role: signer, also_roles: [runs_function], wave: 1, confidence: high, points: 7, role_confidence: certain}
+    P2: {buying_role: feels_pain, wave: 2, confidence: low, points: 3}
+  excluded: {P3: individual_contributor}
+  people_count: 2

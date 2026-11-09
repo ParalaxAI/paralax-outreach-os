@@ -1,0 +1,13 @@
+id: cf-good-05
+industry: jewellery
+summary: Two colleagues' verified addresses show first.last@; the chief accountant's candidate verifies on the first try.
+input:
+  company: {domain: goldline.example, known_verified: ["fatima.zahra@goldline.example", "ravi.menon@goldline.example"]}
+  person: {id: p-joseph, full_name: "Joseph Mathew", wave: 2, primary_channel: email}
+  candidates:
+    - {id: C1, channel: email, value: "joseph.mathew@goldline.example", source: {type: pattern_guess, pattern: first.last}, verifier: {provider: neverbounce, status: valid}}
+output:
+  contact_points: [{id: C1, verification: verified, source: {type: pattern_guess, pattern: first.last}}]
+  verifications_used: 1
+why: [CF-013, CF-012]
+explanation: The domain is not catch-all, the pattern has evidence, and the check is valid. One paid check instead of four.

@@ -1,0 +1,8 @@
+id: bm-bad-07
+industry: used_car_dealers
+summary: WRONG. A 2019 press quote ("General Manager NIC CPO") was handed over as the current signer with high confidence.
+input: {sources: [{type: independent_press, published_at: 2019-04-02}]}
+output_given: {people: [{title: "General Manager, CPO", identity_confidence: {level: high}}]}
+output_expected: {people: [], excluded: [{reason: not_current}], flags: [stale_only]}
+why: [BM-022, BM-028]
+explanation: Press older than 24 months shows who was there, not who is there. It needs a fresh corroborating source, and one press item is never "high" (2 points at most).

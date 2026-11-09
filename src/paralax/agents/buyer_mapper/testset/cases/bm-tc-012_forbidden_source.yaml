@@ -1,0 +1,14 @@
+id: bm-tc-012
+title: A person known only from the DMCC Business Directory is not mapped; the source is forbidden
+tags: [jewellery, sources, locked]
+rules: [BM-016]
+input:
+  today: 2026-11-09
+  campaign: {industry: jewellery, offer_type: bookkeeping_outsourcing, function: finance}
+  company: {id: co-auricgems, name: "Auric Gems DMCC", website: "https://auricgems.example", emirate: Dubai, priority: 2}
+  observations:
+    - {id: P1, name: "Tariq Bose", title: "CEO", sources: [{type: dmcc_business_directory, url: "https://dmcc.ae/business-directory/fixture-auric"}]}
+expect:
+  people: {}
+  excluded: {P1: source_forbidden}
+  company_contact: {created: true, reason: no_named_person}

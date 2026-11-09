@@ -1,0 +1,15 @@
+id: bm-good-06
+industry: used_car_dealers
+summary: Two spellings of the same owner (LinkedIn and the Arabic page) merge by canonical key plus the same company.
+input:
+  company: {id: co-sahara, name: "Sahara Cars", website: "https://saharacars.example", emirate: Ajman, priority: 2, function: sales}
+  observations:
+    - {id: P1, name: "Mohamed El Sayed", title: "Owner", sources: [{type: linkedin_public_page, company_link: true, current: true}]}
+    - {id: P2, name_ar: "محمد السيد", name: "Muhammad Al-Sayed", title: "المالك", sources: [{type: company_website, url: "https://saharacars.example/ar/about"}]}
+output:
+  people:
+    - {id: P1, merged_from: [P1, P2], name_key: "muhammad sayed", name_ar: "محمد السيد", buying_role: signer, wave: 1, identity_confidence: {level: high, points: 8}}
+why: [BM-023, BM-024, BM-027, BM-028]
+explanation: >
+  Same canonical key at the same company is an allowed merge. Points: own website 4 + LinkedIn linked 3 + Arabic/English agree 1 = 8.
+  "Muhammad Sayed" is not on the common full-name list (only the given name is common), so no level shift applies.

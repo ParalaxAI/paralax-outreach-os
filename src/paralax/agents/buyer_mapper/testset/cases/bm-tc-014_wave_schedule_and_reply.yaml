@@ -1,0 +1,15 @@
+id: bm-tc-014
+title: W2 starts 3 days after W1; W3 eligible 8 days after W2 starts; a reply holds W3
+tags: [used_car_dealers, waves, timing]
+rules: [BM-013]
+input:
+  today: 2026-11-16
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-duneline, name: "Dune Line Motors", priority: 1}
+  mapped_people: {P1: {wave: 1}, P2: {wave: 2}, P3: {wave: 3}}
+  events:
+    w1_first_touch: 2026-11-10
+    replies: [{person: P2, channel: whatsapp, at: "2026-11-15T10:12:00+04:00"}]
+expect:
+  wave_schedule: {w2_from: 2026-11-13, w3_eligible_from: 2026-11-21}
+  w3_status: held_reply_received

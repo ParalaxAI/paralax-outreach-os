@@ -1,0 +1,9 @@
+id: bm-bad-03
+industry: used_car_dealers
+summary: WRONG. At a dealer group, the group chairman was made the W1 signer for the pre-owned unit.
+output_given: {people: [{name: "Khalifa Al Noorani", title: "Chairman, AutoNova Group", buying_role: signer, wave: 1}]}
+output_expected:
+  people: [{name: "Daniel Ortiz", title: "Managing Director, AutoNova Pre-Owned", buying_role: signer, wave: 1}]
+  group_level: [{name: "Khalifa Al Noorani"}]
+why: [BM-008, BM-001]
+explanation: The SOP worked example puts the signature with the head of the used-car unit, not the group owner. Group executives are group_level and not waved without approval.

@@ -1,0 +1,15 @@
+id: bm-tc-016
+title: An erased person found again on a new page is not re-added
+tags: [clinics, dnc, locked]
+rules: [BM-035]
+input:
+  today: 2026-11-09
+  campaign: {industry: clinics, offer_type: booking_assistant, function: front_desk, do_not_contact: ["Nadia Karam"]}
+  company: {id: co-bloom, name: "Bloom Skin Clinic", website: "https://bloomskin.example", emirate: Dubai, priority: 1}
+  observations:
+    - {id: P1, name: "Nadia Karam", title: "Clinic Manager", sources: [{type: company_website, url: "https://bloomskin.example/team"}], erased_at: "2026-10-01T09:00:00Z"}
+    - {id: P2, name: "Dr Sana Malik", title: "Founder", sources: [{type: company_website, url: "https://bloomskin.example/team"}]}
+expect:
+  people:
+    P2: {buying_role: signer, wave: 1}
+  excluded: {P1: dnc_or_erased}

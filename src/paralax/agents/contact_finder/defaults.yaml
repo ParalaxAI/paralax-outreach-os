@@ -1,0 +1,144 @@
+# Contact Finder (Agent 7): defaults, playbook v1.0 (9 Nov 2026)
+# Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
+# Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
+# Values marked "ours" are starting values, not researched numbers. Vendor figures are VENDOR CLAIMS as read on 9 Nov 2026.
+
+playbook_version: "1.0"
+
+handover:                                    # CF-001 / CF-042 LOCKED [S1]
+  only_verified: true                        # LOCKED
+  statuses: [verified, risky, failed, unverified]
+  required: [channel, value_normalized, source, retrieved_at, verification, reason, verifier, verified_at, publicly_listed, made_public_by_subject, version]
+  verification_transfers_between_channels: false   # CF-002 LOCKED
+
+channel_plan:                                # CF-003
+  primary_first: true
+  stop_after_verified_per_channel: 1
+  collect_unplanned_channels: false
+
+sources:                                     # CF-006 LOCKED / CF-007 order
+  email_order: [person_published, company_website, public_listing, vendor, pattern_guess]
+  forbidden: [leaked_or_breached_data, logged_in_linkedin_scraping, dmcc_business_directory, other_client_data, unprovenanced_files]
+  role_address_verified_only_for_company_contact: true   # CF-005 LOCKED [S3 A5]; list in domain/contacts.py ROLE_LOCAL_PARTS
+
+email:
+  verifiers: [neverbounce, zerobounce]       # CF-008 [S1]
+  status_map:                                # CF-008 LOCKED (mirrors adapters + domain/contacts.py)
+    valid: verified                          # subject to CF-005
+    invalid: failed
+    disposable: failed
+    catch_all: risky
+    unknown: risky
+    role: "verified only if is_company_contact, else risky"
+    zerobounce_do_not_mail_other: failed     # global_suppression, possible_trap, toxic, mx_forward
+    zerobounce_spamtrap_abuse: failed
+  self_smtp_probe: false                     # CF-009 [S5]
+  unknown_retry_minutes: 30                  # CF-010 [S5 §4.5.4.1]
+  unknown_max_retries: 2                     # CF-010 ours
+  accept_catch_all: false                    # CF-011 Gate 4 per campaign [S1 "where avoidable"]
+  catch_all_max_share_of_batch: 0.05         # CF-011 used only if accept_catch_all is approved [S17: 2-5%]
+  guessed_on_catch_all_ever_verified: false  # CF-012 LOCKED
+  pattern_max_candidates: 4                  # CF-013 ours
+  pattern_known_min_examples: 2              # CF-013 ours
+  pattern_priors:                            # CF-013 [S21] (secondary, vendor data); order of candidates by company size
+    "1-10": [first, first.last, flast, firstlast]
+    "11-50": [first, first.last, flast, firstlast]      # no figure for 11-50; uses the small-company order (ours)
+    "51-200": [flast, first.last, first, firstlast]
+    "201-1000": [first.last, flast, first, firstlast]   # interpolated (ours)
+    "1001+": [first.last, flast, first, firstlast]
+  own_spelling_first: true                   # CF-014
+  free_mail_requires_self_publication: true  # CF-015 [S26 Art. 4(2)]
+  free_mail_domains: [gmail.com, googlemail.com, outlook.com, hotmail.com, live.com, yahoo.com, icloud.com, me.com, aol.com, proton.me, protonmail.com]
+  disposable_blocklist: "github.com/disposable-email-domains/disposable-email-domains (match parent domains)"   # CF-016 LOCKED [S20]
+  reverify_after_days: 30                    # CF-017 ours; vendor guarantees assume <= 72 h [S9][S12]
+  hard_bounce_fails_immediately: true        # CF-018 LOCKED
+
+phone:
+  normalize: e164                            # CF-019 LOCKED [S41][S44]; domain.normalize.normalize_phone, region AE
+  max_digits: 15                             # [S41]
+  uae:                                       # CF-020 [S42] (2006 plan) + [S43] (secondary, current prefixes)
+    mobile_prefixes_after_971: ["50", "52", "53", "54", "55", "56", "57", "58"]
+    mobile_national_digits: 9
+    fixed_line_area_codes: ["2", "3", "4", "6", "7", "9"]
+    shared_cost_prefix: "600"
+    toll_free_prefix: "800"
+  whatsapp_candidate_types: [MOBILE, FIXED_LINE_OR_MOBILE]   # libphonenumber getNumberType [S44]
+  switchboard_if_any:                        # CF-021 [S1]
+    - listed_on_company_site_or_listing
+    - seen_for_two_or_more_people
+    - type_in: [FIXED_LINE, TOLL_FREE, SHARED_COST]
+  voice_verified_requires_any: [person_published, whatsapp_name_match, person_confirmed]   # CF-028
+  call_channel_available: false              # week 1
+
+whatsapp_lookup:                             # CF-022 to CF-027
+  method: "unipile GET /api/v1/users/{digits}@s.whatsapp.net?account_id="   # [S33][S34]
+  error_means: not_verified                  # LOCKED fail closed
+  never_start_chat_to_test: true             # LOCKED
+  name_match:                                # CF-023 (mismatch never verified: LOCKED)
+    verified_if: "given name + (family or father name) match by canonical key, or full Arabic name match"
+    given_name_only: risky                   # unless source is the person's own publication
+    company_name_or_empty: not_verified
+  automated_face_matching: false             # CF-024 LOCKED
+  store_profile_photo: false                 # CF-024 LOCKED [S34 temporary URL]
+  business_account_named_after_company: company_level   # CF-025 [S34][S46]
+  min_account_age_hours: 24                  # CF-026 [S37]
+  min_gap_seconds: 20                        # CF-026 [S37: 10-20 s between messages]
+  max_per_account_per_day: 50                # CF-026 ours
+  never_founder_personal_line: true          # [S2 §6]
+  publicly_listed_sources: [company_website, google_business_listing, marketplace_listing]   # CF-027 LOCKED [S3 B1]
+
+linkedin:                                    # CF-029 / CF-030
+  verified_requires: [current_position_at_target, activity_within_window]   # LOCKED [S1]
+  active_days: 90                            # [S1]
+  activity_signals: [post, repost, job_start]   # [S35]; no public last-active exists [S49][S50]
+  no_activity_signal: risky                  # reason activity_unknown
+  current_elsewhere: failed                  # + remap trigger to Agent 3
+  requires_campaign_switch: linkedin_automation   # LOCKED [S3 B2]
+  notify: false                              # LOCKED [S34]
+  max_profile_lookups_per_account_per_day: 50     # ours; Unipile recommends ~100 [S37]
+
+bakeoff:                                     # CF-031 to CF-033
+  tools_per_bakeoff: 2
+  names: 20                                  # [S1]
+  same_names_same_inputs_within_hours: 24
+  winner: more_verified_hits_on_primary_channel   # [S1]
+  tie_margin: 2                              # ours (n=20 is noisy, CF-033)
+  tie_breakers: [lower_cost_per_verified, higher_precision]
+  metrics: [returned, verified_hits, precision, pooled_recall, wrong_person_rate, credits_used, cost_per_verified, wilson_95]
+  min_arabic_names: 6                        # ours
+  min_group_companies: 4                     # ours
+  min_owner_led_smes: 4                      # ours
+  rerun_n: 50                                # ours, on a tie or before a plan longer than one month
+
+credits:                                     # CF-034 / CF-035 / CF-037
+  batch_max_people: 50                       # ours
+  min_verified_yield: 0.30                   # ours
+  spend_requires_approved_proposal: true     # LOCKED [S2 §3a]
+  reveal_order: [email, mobile]              # mobiles cost 5-9x email credits [S55][S62]
+  dedupe_before_reveal: true
+
+data:                                        # CF-038 to CF-041, CF-043 [S26][S27]
+  store_only: [channel, value_normalized, source, retrieved_at, verification, reason, verifier, verified_at, publicly_listed, made_public_by_subject, verifier_status_fields]
+  discard_vendor_extras: true                # LOCKED
+  retention:                                 # CF-039 ours, pending legal review
+    delete_unverified_after_days: 30
+    delete_unused_after_days: 180
+  erasure: {delete_all_channels: true, keep_suppression_hash: sha256}   # CF-040 LOCKED
+  data_regimes: [uae_pdpl, difc, adgm]       # CF-041 [S26][S31][S32]
+
+kpi:                                         # CF-042 [S1]
+  primary_metric: "share of wave-1 people with >= 1 verified primary-channel detail"
+  target: 0.80
+  also_report: [verified_share_by_channel, verified_share_by_source, verified_share_by_tool, credits_used, cost_per_verified, bounces_by_source]
+
+# Vendor price snapshot, read 9 Nov 2026. VENDOR CLAIMS. Re-check on the vendor's page before any proposal (CF-035).
+vendor_snapshot:
+  apollo:      {status: partial, plans_usd_per_user_month_annual: {basic: 49, professional: 79, organization: 119}, source: "S56 secondary", credits: "email 1, mobile +8 (S55)", overage_usd_per_credit: 0.20}
+  signalhire:  {status: partial, phones_plan_usd_month: 69, phones_plan_usd_month_annual: 57, phones_credits_month: 435, credit_rule: "1 credit if >= 1 email or phone returned"}
+  contactout:  {status: secondary, email_plus_phone_usd_month: [49, 99], note: "49 with US/UK excluded; fair-use cap 2,000 email + 1,000 phone credits/month (S60)"}
+  lusha:       {status: primary, starter_usd_month: 49.90, starter_credits: 400, pro_usd_month: 69.90, pro_credits: 600, credits: "email 1, phone 5"}
+  kaspr:       {status: partial, starter: "EUR45/USD49 or EUR59/USD65 per user/month (billing labels unclear)", starter_phone_credits_month: 100}
+  clay:        {status: partial, launch_usd_month: "167 (table) or 185 (FAQ)", launch_data_credits: "3,000 or 2,500", note: "per-email/phone credit cost not published"}
+  zerobounce:  {status: partial, usd_per_check: 0.0195, basis: "$39 per 2,000"}
+  neverbounce: {status: "primary for $0.01/email (HubSpot listing, S10); pricing page not verified (S67)"}
+  unipile:     {status: primary, minimum: "EUR49 / USD55 per month for up to 10 accounts", then_per_account_month_usd: {"11-50": 5.50, "51-200": 5.00}}

@@ -1,0 +1,15 @@
+id: bm-tc-019
+title: "\"Director\" with no function is probable; a person with no title is uncertain and never W1"
+tags: [jewellery, role_confidence]
+rules: [BM-006, BM-030]
+input:
+  today: 2026-11-09
+  campaign: {industry: jewellery, offer_type: bookkeeping_outsourcing, function: finance}
+  company: {id: co-silverlane, name: "Silver Lane Jewels", website: "https://silverlane.example", emirate: Sharjah, priority: 2}
+  observations:
+    - {id: P1, name: "Anil Kapoor", title: "Director", sources: [{type: company_website, url: "https://silverlane.example/about"}]}
+    - {id: P2, name: "Meera Iyer", title: null, sources: [{type: company_website, url: "https://silverlane.example/about", excerpt: "Meera looks after our numbers"}]}
+expect:
+  people:
+    P1: {buying_role: signer, wave: 1, role_confidence: probable, how_judged_present: true}
+    P2: {role_confidence: uncertain, wave_not: 1}

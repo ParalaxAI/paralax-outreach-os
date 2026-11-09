@@ -1,0 +1,27 @@
+id: bm-good-04
+industry: real_estate_brokers
+summary: Mid-size broker. Everyone relevant is mapped (6 people); the consultants are not.
+input:
+  company: {id: co-skyline, name: "Skyline Keys Real Estate", website: "https://skylinekeys.example", emirate: Dubai, priority: 1, function: sales}
+  team_page: "https://skylinekeys.example/team (live today) lists P1-P6"
+  observations:
+    - {id: P1, name: "Rashid Al Mansoori", title: "Founder & CEO"}
+    - {id: P2, name: "Hannah Cole", title: "Head of Sales"}
+    - {id: P3, name: "Imran Sheikh", title: "Sales Manager, Secondary Market"}
+    - {id: P4, name: "Lina Barakat", title: "Sales Manager, Off-plan"}
+    - {id: P5, name: "Tom Reed", title: "CRM Manager"}
+    - {id: P6, name: "Sara Ahmed", title: "Marketing Manager"}
+    - {id: P7, name: "(12 people)", title: "Property Consultant"}
+output:
+  people:
+    - {id: P1, buying_role: signer, wave: 1}
+    - {id: P2, buying_role: runs_function, wave: 1}
+    - {id: P3, buying_role: feels_pain, wave: 2, honorific: null}
+    - {id: P4, buying_role: feels_pain, wave: 2}
+    - {id: P5, buying_role: feels_pain, wave: 2}
+    - {id: P6, buying_role: influencer, wave: 3}
+  excluded: [{observation_id: P7, reason: individual_contributor}]
+why: [BM-003, BM-004, BM-009, BM-026]
+explanation: >
+  No cap: six relevant people are mapped. In "Imran Sheikh", Sheikh is the family name (last position), not an honorific before
+  the name, so there is no honorific flag. The consultants are individual contributors.

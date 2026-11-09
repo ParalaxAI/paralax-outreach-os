@@ -1,0 +1,29 @@
+id: bm-tc-002
+title: Dealer group; the pre-owned unit MD signs, the group chairman is group_level, a syndicated press copy counts once
+tags: [used_car_dealers, franchise, group_level, independence]
+rules: [BM-001, BM-008, BM-029, BM-028]
+input:
+  today: 2026-11-09
+  campaign: {industry: used_car_dealers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-autonova, name: "AutoNova Pre-Owned", website: "https://autonova.example", emirate: Dubai, priority: 1, group: "AutoNova Group", buying_unit: "pre-owned division"}
+  observations:
+    - id: P1
+      name: "Daniel Ortiz"
+      title: "Managing Director, AutoNova Pre-Owned"
+      sources:
+        - {sid: s1, type: company_press_release, url: "https://autonova.example/news/new-site", published_at: 2026-06-01}
+        - {sid: s2, type: independent_press, url: "https://press.example/autonova-site", published_at: 2026-06-02, copy_of: s1}
+    - id: P2
+      name: "Khalifa Al Noorani"
+      title: "Chairman, AutoNova Group"
+      sources: [{sid: s3, type: company_website, url: "https://autonovagroup.example/leadership"}]
+    - id: P3
+      name: "Ali Raza"
+      title: "Contact Centre Manager, Pre-Owned"
+      sources: [{sid: s4, type: company_website, url: "https://autonova.example/team"}]
+expect:
+  people:
+    P1: {buying_role: signer, wave: 1, confidence: medium, points: 4}
+    P3: {buying_role: feels_pain, wave: 2, confidence: medium, points: 4}
+  group_level: [P2]
+  sources_counted_once: [[s1, s2]]

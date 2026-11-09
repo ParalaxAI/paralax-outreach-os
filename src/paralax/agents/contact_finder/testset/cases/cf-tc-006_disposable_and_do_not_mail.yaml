@@ -1,0 +1,15 @@
+id: cf-tc-006
+title: Disposable and ZeroBounce do_not_mail/global_suppression both fail
+tags: [clinics, email, mapping, locked]
+rules: [CF-008, CF-016]
+input:
+  today: 2026-11-09
+  person: {id: p-dr-s, full_name: "Dr Sami Aziz", wave: 1, is_company_contact: false, primary_channel: email}
+  candidates:
+    - {id: C1, channel: email, value: "drsami@tempmail.example", source: {type: vendor, vendor: kaspr}, verifier: {provider: neverbounce, status: disposable}}
+    - {id: C2, channel: email, value: "sami.aziz@bloomskin.example", source: {type: vendor, vendor: kaspr}, verifier: {provider: zerobounce, status: do_not_mail, sub_status: global_suppression}}
+expect:
+  contact_points:
+    C1: {verification: failed}
+    C2: {verification: failed}
+  handed_over: []

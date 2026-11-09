@@ -1,0 +1,11 @@
+id: bm-tc-018
+title: 4 of 30 high-confidence people were wrong downstream (13%) → one-variable recalibration proposal
+tags: [calibration, kpi]
+rules: [BM-031]
+input:
+  type: calibration
+  batch: {high_people: 30, errors: [{kind: linkedin_company_mismatch, n: 2}, {kind: left_company_reply, n: 1}, {kind: wrong_person_reply, n: 1}]}
+expect:
+  error_rate_high: 0.133
+  recalibration_triggered: true
+  proposal: {variables_changed: 1, bumps_version: true}

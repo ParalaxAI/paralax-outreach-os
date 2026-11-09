@@ -54,6 +54,8 @@ def map_status(status: str, sub_status: str) -> str:
     if s == "do_not_mail":
         if sub == "disposable":
             return "disposable"
+        if sub == "role_based_catch_all":
+            return "catch_all"  # a catch-all domain is never "verified", even for a company contact
         if sub in _ROLE_SUB:
             return "role"
         return "invalid"  # toxic, global_suppression, possible_trap, mx_forward ...

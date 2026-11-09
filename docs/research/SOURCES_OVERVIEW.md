@@ -1,13 +1,17 @@
 # Research sources overview
 
-One place to see every source behind the six research-built knowledge bases, and how far each one was verified. The detail (page numbers, exact figures, caveats) stays in each agent's `playbook/SOURCES.md`; this file is the index and the honesty check.
+One place to see every source behind the ten research-built knowledge bases, and how far each one was verified. The detail (page numbers, exact figures, caveats) stays in each agent's `playbook/SOURCES.md`; this file is the index and the honesty check.
 
-**Last updated: 9 Nov 2026** (Copywriter v1.3: second source pass on the key books, the authors' own complete texts). Built from:
+**Last updated: 9 Nov 2026** (Person Profiler v1.0 and Channel Strategist v1.0 added; Buyer Mapper v1.0 and Contact Finder v1.0 before that; before that, Copywriter v1.3: second source pass on the key books). Built from:
 - `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.3)
 - `src/paralax/agents/market_mapper/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/qualifier/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/buyer_mapper/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/proxy_researcher/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/report_builder/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/contact_finder/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/channel_strategist/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/person_profiler/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/channel_operator/playbook/SOURCES.md` (v1.0)
 
 ## Status scale
@@ -21,6 +25,7 @@ Each source gets exactly one of four statuses:
 **How the agents' own labels were mapped.** Each SOURCES.md uses its own wording.
 - Copywriter and Channel Operator use "primary read / partial / secondary".
 - Market Mapper and Qualifier use "verified (primary, read) / verified (primary, partial) / secondary / unverified".
+- Buyer Mapper and Contact Finder use this file's four-level scale directly (primary / partial / secondary / not verified), so no mapping was needed.
 - Proxy Researcher and Report Builder use "Primary-verified / Abstract-verified / Secondary-verified / Secondary-only / Internal / Not verifiable".
 
 These were mapped as follows; where the wording was unclear, the weaker status was taken:
@@ -39,13 +44,18 @@ Every row where this file's status differs from the agent's own label says so in
 | Copywriter (v1.3) | 32 | 11 | 8 | 0 | 51 |
 | Market Mapper | 19 | 2 | 5 | 0 | 26 |
 | Qualifier | 7 | 6 | 4 | 2 | 19 |
+| Buyer Mapper | 29 | 5 | 7 | 3 | 44 |
 | Proxy Researcher | 10 | 11 | 13 | 1 | 35 |
 | Report Builder | 8 | 5 | 5 | 0 | 18 |
+| Channel Strategist | 19 | 3 | 7 | 2 | 31 |
+| Contact Finder | 52 | 8 | 7 | 1 | 68 |
+| Person Profiler | 10 | 7 | 5 | 2 | 24 |
 | Channel Operator | 34 | 9 | 5 | 0 | 48 |
-| **All agents** | **110** | **44** | **40** | **3** | **197** |
+| **All agents** | **220** | **67** | **66** | **11** | **364** |
 
 Notes on the totals:
 - Ids are per agent. The same work cited by two agents counts once for each: the HBR "Short Life of Online Sales Leads" is Copywriter S6, Proxy S5 and Report Builder S15. The WhatsApp Business Messaging Policy is Copywriter S30 and Channel Operator S25.
+- Buyer Mapper and Contact Finder share works with other agents. The LinkedIn User Agreement is Buyer Mapper S35, Contact Finder S52 and Channel Operator S37. DLA Piper's UAE PDPL page is Buyer Mapper S43 and Contact Finder S27. Unipile's provider limits are Contact Finder S37 and Channel Operator S34, and Unipile's WhatsApp guide is Contact Finder S39 and Channel Operator S33. Google's sender guidelines are Contact Finder S23 and Channel Operator S1; Yahoo's best practices are Contact Finder S24 and Channel Operator S5. Brown, Cai & DasGupta is Contact Finder S68 and Qualifier S16. The u.ae National Economic Register page is Buyer Mapper S28 (partial: the register itself did not load) and Market Mapper S23 (primary for its narrower claim).
 - Before v1.1 the Copywriter had 34 sources: 17 primary, 9 partial, 8 secondary. v1.1 brought it to 43 (24 primary). v1.3 added 8 primary sources (S44–S51); no existing status changed.
 
 ## The key sales and persuasion books
@@ -186,6 +196,55 @@ Still unverified (would need the book texts):
 | S18 | Katz et al. 1978, risk-ratio interval | Standard log-method formula (cited, not read) | **not verified** |
 | S19 | Fleiss, Levin & Paik 2003, two-proportion sample size | Standard formula; values computed in-house (cited, not read) | **not verified** |
 
+## Buyer Mapper (agent 3) · `src/paralax/agents/buyer_mapper/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3 agent 3 + worked example | Roles and waves, standards, tools, acceptance rule, KPI 3+; dealer run 36/22/24, 33 not on LinkedIn | **primary** |
+| S2 | `docs/PROJECT_CONTEXT.md` | #9, #10 (no fixed number), #12; guardrails 5, 7, 8, 9, 11; §3a | **primary** |
+| S3 | Owner decisions 2026-11-09 | A4, A5, B2 (B2 does not mention research reads) | **primary** |
+| S4 | Internal code + Qualifier/Market Mapper rules | `Person`/`Lead` fields; QL-006, QL-008, QL-014; MM-025 | **primary** |
+| S5 | Gartner, B2B Buying Journey · [link](https://www.gartner.com/en/sales/insights/b2b-buying-journey) | "6 to 10 decision makers", six jobs, 17% (site returned 403) | **not verified** |
+| S6 | Growth Method summary of Gartner · [link](https://www.growthmethod.com/gartner-b2b-buying-journey/) | 17% / 5–6% / 6–10 as commonly quoted; no year or sample | **secondary** |
+| S7 | Gartner release 25 Jun 2025 (wire copy) · [MarketScreener](https://uk.marketscreener.com/quote/stock/GARTNER-INC-40311131/news/Gartner-Sales-Survey-Finds-61-of-B2B-Buyers-Prefer-a-Rep-Free-Buying-Experience-50340554/) | n = 632; 73% avoid suppliers sending irrelevant outreach | **secondary** |
+| S8 | Gartner release 9 Mar 2026 · [link](https://www.gartner.com/en/newsroom/press-releases/2026-03-09-gartner-sales-survey-finds-67-percent-of-b2b-buyers-prefer-a-rep-free-experience) | 67%, n = 646 (search summaries only; not used in rules) | **secondary** |
+| S9 | Adamson, Dixon & Toman 2012, *HBR* · [HBR](https://hbr.org/2012/07/the-end-of-solution-sales) | Opening only; profiles not in the readable part | **partial** |
+| S10 | Thoreson 2012 summary · [CustomerThink](https://customerthink.com/end_of_solution_sales/) | Seven stakeholder profiles; mobilisers | **secondary** |
+| S11 | Adamson 2012, CEB blog (author's post) · [Goodreads](https://www.goodreads.com/author_blog_posts/1985207-the-4-customer-contacts-that-waste-reps-time) | 3 mobilisers, 3 talkers, 1 blocker; talkers lead to dead ends | **primary** |
+| S12 | CEB release 20 Oct 2015 · [PR Newswire](https://www.prnewswire.com/news-releases/connecting-with-the-wrong-customer-can-kill-your-biggest-sale-300162516.html) | 5.4 stakeholders; likelihood 30% above five | **primary** |
+| S13 | CEB release 21 Nov 2016 · [PR Newswire](https://www.prnewswire.com/news-releases/leading-b2b-sales-organizations-challenge-align--prescribe-to-get-deals-done-300366247.html) | 5.4 (2014) → 6.8 (2016); 57% before engaging a rep | **primary** |
+| S14 | Toman, Adamson & Gomez 2017, *HBR* · [HBR](https://hbr.org/2017/03/the-new-sales-imperative) | Summary only; 6.8 cited from S13 | **partial** |
+| S15 | Forrester release 4 Dec 2024 · [link](https://www.forrester.com/press-newsroom/forrester-the-state-of-business-buying-2024/) | 13 people per decision; 89% cross-department | **primary** |
+| S16 | Forrester blog 4 Dec 2024 · [link](https://www.forrester.com/blogs/state-of-business-buying-2024/) | 16,000+ buyers; 13 people (stall figure conflicts with S15) | **primary** |
+| S17 | Forrester release 21 Jan 2026 · [link](https://www.forrester.com/press-newsroom/forrester-2026-the-state-of-business-buying/) | 13 internal + 9 external influencers | **primary** |
+| S18 | Forrester blog 14 Apr 2021 · [link](https://www.forrester.com/blogs/three-seismic-shifts-in-buying-behavior-from-forresters-2021-b2b-buying-survey/) | n > 950; 63% of purchases > 4 people (47% in 2017) | **primary** |
+| S19 | Dubai Media Office 2023, family business · [link](https://mediaoffice.ae/en/news/2023/July/23-07/Dubai-family-business-sector) | 90% of UAE private companies family-owned (underlying MoE report not found) | **primary** |
+| S20 | Clyde & Co 2023, Family Business Law · [link](https://www.clydeco.com/en/insights/2023/01/synopsis-of-new-uae-family-business-law) | Decree-Law 37/2022, in force 11 Jan 2023; opt-in | **primary** |
+| S21 | Tharawat, GCC succession · [link](https://www.tharawat-magazine.com/family-business-winning-strategies/succession-planning-gcc-family-business/) | Founders "not highly participatory"; eldest-son succession (qualitative) | **primary** |
+| S22 | Al Tayer Motors Kia release · [link](https://www.altayermotors.com/kia/news-events/al-tayer-motors-and-premier-motors-lead-kias-next-era-in-the-uae/) | Family Chairman/Vice-Chairman/MD + professional CEO (one example) | **primary** |
+| S23 | Al-Futtaim Automall brand page · [link](https://www.alfuttaim.com/?p=2060) | Separate used-car unit; 5 showrooms; 800+ staff | **primary** |
+| S24 | Automall release 2017 (Zawya) · [link](https://www.zawya.com/en/press-release/al-futtaim-automall-to-open-uaes-biggest-used-car-site-kauam1o8) | Unit has its own MD and Operations Director | **primary** |
+| S25 | Al-Futtaim Abu Dhabi Automall release (Zawya) · [link](https://www.zawya.com/en/press-release/companies-news/al-futtaim-automotive-strengthens-abu-dhabi-presence-with-new-automall-and-auto-center-exgi0gen) | Current named MD of Automall | **primary** |
+| S26 | The National 2011, Arabian Automobiles pre-owned · [link](https://thenationalnews.com/business/dealer-launches-uae-s-largest-used-car-business-1.596385) | Separate pre-owned operation; later CPO titles via snippets only | **secondary** |
+| S27 | Hyundai / Juma Al Majid CPO release 2013 (Zawya) · [link](https://www.zawya.com/en/press-release/hyundai-opens-certified-pre-owned-showroom-in-dubai-uae-kykymhw0) | Dedicated certified pre-owned showroom | **primary** |
+| S28 | u.ae, National Economic Register · [u.ae](https://u.ae/en/information-and-services/business/important-digital-services/national-economic-register) | Federal licence lookup; register did not load, so name fields unverified | **partial** |
+| S29 | Dubai DET licence search | Whether owner/manager names are public (blogs only, conflicting) | **not verified** |
+| S30 | DMCC Business Directory terms · [link](https://dmcc.ae/business-directory) | No copying, incl. for email or telephone marketing | **primary** |
+| S31 | ADGM public register | Whether directors are shown (403; third parties conflict) | **not verified** |
+| S32 | DIFC public register · [link](https://www.difc.com/public-register) | Title only; no field list | **partial** |
+| S33 | Google Business Profile Help, replies · [link](https://support.google.com/business/answer/3474050) | Replies show as the business; personal name not shown | **primary** |
+| S34 | LinkedIn Help, public profile visibility · [link](https://www.linkedin.com/help/linkedin/answer/a518980) | Member chooses public sections; full profile may need login | **primary** |
+| S35 | LinkedIn User Agreement §8.2 · [link](https://www.linkedin.com/legal/user-agreement) | No scraping, copying or bots | **primary** |
+| S36 | Proskauer 2022, hiQ v LinkedIn · [link](https://newmedialaw.proskauer.com/2022/12/08/hiq-and-linkedin-reach-proposed-settlement-in-landmark-scraping-case/) | Breach of User Agreement; $500k judgment; injunction (law-firm summary) | **secondary** |
+| S37 | IFLA 2018, Arabic names · [IFLA](https://repository.ifla.org/handle/20.500.14598/3933) | ism, nasab (bin), laqab, nisba, honorifics | **primary** |
+| S38 | Kay & Rineer 2012 (SAS), AMTA · [PDF](https://aclanthology.org/www.mt-archive.info/AMTA-2012-Kay.pdf) | 9 Latin spellings of محمد; strip Al/El/Abdel/Abu; canonical forms | **primary** |
+| S39 | Yousef 2013, cross-language name mapping · [arXiv](https://arxiv.org/abs/1405.6293) | Arabic Soundex + proximity matching (abstract) | **partial** |
+| S40 | Al Saloom 2012, *The National* · [link](https://thenationalnews.com/lifestyle/ask-ali-arabic-titles-and-respect-for-the-quran-1.392640) | Meanings of "Sheikh" (column) | **primary** |
+| S41 | Fellegi & Sunter 1969, *JASA* · [reprint](https://cs.cornell.edu/~shmat/courses/cs6434/fellegi-sunter.pdf) | Link / possible / non-link; m/u weights; rarer names weigh more | **primary** |
+| S42 | Winkler 2006, Census RRS 2006-02 · [PDF](https://www.census.gov/content/dam/Census/library/working-papers/2006/adrm/rrs2006-02.pdf) | Jaro / Jaro-Winkler for names | **primary** |
+| S43 | DLA Piper, UAE PDPL · [link](https://www.dlapiperdataprotection.com/countries/uae-general/law.html) | Arts. 4, 5, 15, 17; Executive Regulations unpublished (Jan 2025) | **primary** |
+| S44 | PDPL English text, unofficial · [link](https://www.privacyguide.in/UAELaw.html) | Art. 4(2) made public by the subject; Art. 5 wording | **secondary** |
+
 ## Proxy Researcher (agent 4) · `src/paralax/agents/proxy_researcher/playbook/SOURCES.md` (v1.0)
 
 | # | Source (short citation + link) | What was taken from it | Status |
@@ -248,6 +307,152 @@ Still unverified (would need the book texts):
 | S16 | InsideSales/MIT 2007 (= Proxy S6) | 100× / 21× odds (summary PDF) | **primary** |
 | S17 | Proserpio & Zervas 2017; Chevalier et al. 2018 (= Proxy S15, S16) | Mixed evidence on responding to reviews (abstracts) | **partial** |
 | S18 | ESOMAR 2005; MRS 2011 (= Proxy S8, S9) | No disadvantaging individuals; not "research" when used to approach | **primary** |
+
+## Channel Strategist (agent 6) · `src/paralax/agents/channel_strategist/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3, `docs/SOP-V3-snapshot.txt` | §6 job, acceptance rule, KPI ±25% and 200-send re-plan, channel table, standards; §3, §7, §10, §11, §12; dealer example | **primary** |
+| S2 | `docs/PROJECT_CONTEXT.md` | #2, #9, #12, #13, #14, #16; guardrails 5, 6, 7, 10; §3a; §4 brief | **primary** |
+| S3 | Owner decisions 2026-11-09 | A2 hours, A4 no recording, A5 role addresses; B1/B2 switches; C guardrails | **primary** |
+| S4 | Channel Operator KB v1.1 (playbook, defaults, `pricing/providers.md`, sources) | Per-account limits, caps, health rules, prices; reused, not duplicated | **primary** |
+| S5 | Copywriter KB v1.3 | CW-008, CW-017, CW-018; C4 touch counts | **primary** |
+| S6 | Instantly Cold Email Benchmark 2026 · [link](https://instantly.ai/cold-email-benchmark-report-2026) | Avg reply 3.43%, top 25% ≥5.5%, top 10% ≥10.7%; 42% of replies from follow-ups; sample undisclosed; vendor | **primary** |
+| S7 | Belkins follow-up statistics (2025 data) · [link](https://belkins.io/blog/sales-follow-up-statistics) | 7.53M emails, 112k LinkedIn sequences, 46k calls: reach 18.6% call / 5.04% LinkedIn / 0.45% email; appointments 50% email, 33.6% calling; note vs no note; vendor | **primary** |
+| S8 | Belkins cold-calling benchmarks (26 Jun 2026) · [link](https://belkins.io/blog/cold-calling-benchmarks) | 175k+ dials: connect 9.9%, conversation→meeting 4.6%, ~370 dials per meeting; no Middle East data; vendor | **primary** |
+| S9 | Cognism/WHAM State of Cold Calling 2025 · [link](https://www.cognism.com/cold-calling-report-2025) | 4.82% conversation→meeting (2024), 2025 "almost half"; 3 calls capture 93% of conversations; vendor | **primary** |
+| S10 | Expandi LinkedIn benchmarks (19 May 2026) · [link](https://expandi.io/blog/linkedin-outreach-benchmarks) | 13.2M requests: acceptance 28.5%, message reply 10.4%, note reply 3.0%; vendor | **primary** |
+| S11 | LinkedIn Sales Solutions InMail "3×" (2018) | Search results only; internally inconsistent; not used | **secondary** |
+| S12 | Gong, executives and cold email (29 Jan 2026) · [link](https://www.gong.io/blog/do-execs-really-reply-to-cold-email-here-s-what-the-data-says) | C-level 30.2% less likely to reply; reused from Copywriter S14; vendor | **primary** |
+| S13 | Backlinko × Pitchbox 2019 · [link](https://backlinko.com/email-outreach-study) | Multi-contact +93%, 3-step to several contacts +160%; vendor, SEO outreach | **primary** |
+| S14 | Edwards et al. 2023, Cochrane MR000008.pub5 · [doi](https://doi.org/10.1002/14651858.MR000008.pub5) | Telephone reminder OR 1.96; electronic reminders OR 1.60; choice of mode OR 1.76 (abstract via Europe PMC) | **partial** |
+| S15 | Multichannel lift claims ("287%", Smartlead 8.7% vs 2.3%, ColdIQ case) | No traceable study; not used | **not verified** |
+| S16 | RAIN Group, *Top Performance in Sales Prospecting* | Buyer channel preferences via third-party summaries; not used | **secondary** |
+| S17 | DataReportal, Digital 2026: UAE · [link](https://datareportal.com/reports/digital-2026-united-arab-emirates) | 11.3M internet users (99.0%); 23.0M mobile connections; LinkedIn 10.0M registered members (not active users); no WhatsApp figure | **primary** |
+| S18 | Khaleej Times on the Zbooni survey (6 Feb 2024) | 1,000 UAE residents: 85% want WhatsApp support; ~two-thirds used WhatsApp to contact businesses vs 48% email (B2C) | **secondary** |
+| S19 | UAE WhatsApp penetration claims (85–90%) | Vendor blogs without a traceable source; not used | **not verified** |
+| S20 | US ITA, UAE guide: Business Travel (25 Aug 2025) · [trade.gov](https://www.trade.gov/country-commercial-guides/united-arab-emirates-business-travel) | WhatsApp texting permitted, calls restricted; prompt replies; Mon–Fri week | **primary** |
+| S21 | Brown, Cai & DasGupta 2001, *Statistical Science* · [doi](https://doi.org/10.1214/ss/1009213286) | Wald unreliable; Wilson/Jeffreys for small n (abstract) | **partial** |
+| S22 | Paralax computations (9 Nov 2026) | Wilson intervals at n = 200; ~62 meetings for ±25%; sample sizes per arm; cost per send from S4 and S27 | **primary** |
+| S23 | UAE Ministry of Economy on Resolutions 56/57 of 2024 (29 Aug 2024) | 9 am–6 pm; ≤1 a day, ≤2 a week after refusal or no answer; DNCR; company-registered numbers; fines AED 10k–150k. Official summary, not the resolution text | **partial** |
+| S24 | Clyde & Co, UAE telemarketing (18 Jul 2024) | Effective 27 Aug 2024; TDRA prior approval; no call after rejection; DNCR fines 50k/75k/150k | **secondary** |
+| S25 | Middle East Briefing (9 Sep 2024) | Identify and ask to continue; disclose recording and data source; claim that social-media marketing messages are covered (single source) | **secondary** |
+| S26 | Press on the DNCR (Gulf News; Khaleej Times 2026) | TDRA registry; SMS registration; short code conflicting | **secondary** |
+| S27 | Unipile API pricing · [link](https://www.unipile.com/pricing-api/) | $55/month for ≤10 accounts; $5.50/account at 11–50; all providers one rate | **primary** |
+| S28 | Sales Navigator Core price (third-party guides) | ~$119.99/month monthly; LinkedIn's page not reached | **secondary** |
+| S29 | LinkedIn User Agreement (3 Nov 2025) · [link](https://www.linkedin.com/legal/user-agreement) | §8.2 bans bots, automated messaging, scraping, bypassing limits | **primary** |
+| S30 | Qualifier KB v1.0 | KPI status from intervals (pass/fail/inconclusive/insufficient) | **primary** |
+| S31 | DubiCars prototype results (PROJECT_CONTEXT §1; SOP example) | Dealers' enquiry channel is WhatsApp (115 measured); not a cold reply rate | **primary** |
+
+Verified in v1.0 from primary text: vendor channel benchmarks with their samples (S6–S10); the Ministry's summary of the UAE call rules (S23, partial); Unipile's price; DataReportal's UAE LinkedIn and internet figures.
+
+Still unverified: any cold B2B WhatsApp reply rate; UAE-specific channel data; sales multichannel lift figures; positive-reply and reply-to-meeting rates by channel; the text and B2B scope of Resolution 56/2024; SIM and verification-credit costs.
+
+## Contact Finder (agent 7) · `src/paralax/agents/contact_finder/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3 agent 7 + examples | Verified table, standards (20-name test, capped batches), tools, KPI 80% | **primary** |
+| S2 | `docs/PROJECT_CONTEXT.md` | #13, #14; guardrails 6, 7, 8; §3a paid tools as proposals | **primary** |
+| S3 | Owner decisions 2026-11-09 | A5, B1, B2; switches cannot be proposed | **primary** |
+| S4 | Internal code + Buyer Mapper rules | `contacts.py`, verifier adapters, `unipile.py`, `normalize_phone`, `ContactPoint` | **primary** |
+| S5 | RFC 5321 · [RFC](https://www.rfc-editor.org/rfc/rfc5321.html) | RCPT can accept then bounce; VRFY may be disabled; 4xx vs 5xx; retry ≥ 30 min | **primary** |
+| S6 | RFC 6647, greylisting · [RFC](https://www.rfc-editor.org/rfc/rfc6647.html) | Temporary failure; retry window 1 min–24 h | **primary** |
+| S7 | NeverBounce docs, verifying an email · [link](https://developers.neverbounce.com/docs/verifying-an-email) | Catchall "unverifiable"; signup-form advice not for outbound | **primary** |
+| S8 | NeverBounce API, single check · [link](https://developers.neverbounce.com/reference/single-check) | Five results; role, accept-all, free-host flags | **primary** |
+| S9 | NeverBounce guarantee · [link](https://neverbounce.com/help/getting-started/our-guarantee) | 3% bounce refund, valid only, 72 h (snippets; site 403) | **secondary** |
+| S10 | HubSpot NeverBounce listing · [link](https://ecosystem.hubspot.com/marketplace/listing/neverbounce) | "$0.01 per email"; 3% refund (vendor claims) | **primary** |
+| S11 | ZeroBounce status codes v2 · [link](https://www.zerobounce.net/docs/email-validation-api-quickstart/v2-status-codes) | Statuses and sub-statuses; role addresses do-not-mail; 80% of unknowns bad (vendor claim) | **primary** |
+| S12 | ZeroBounce guarantee · [link](https://www.zerobounce.net/docs/email-list-validation/the-zb-guarantee) | 99.6% claim; excludes purchased lists; 72 h | **primary** |
+| S13 | ZeroBounce pricing · [link](https://www.zerobounce.net/email-validation-pricing) | $39 / 2,000; ONE $99; unknowns free (volume table unreadable) | **partial** |
+| S14 | ZeroBounce catch-all FAQ · [link](https://www.zerobounce.net/docs/frequently-asked-questions/questions-about-our-services/what-are-catch-all-domains) | Many catch-alls now resolved; segment the rest | **primary** |
+| S15 | ZeroBounce greylisting · [link](https://www.zerobounce.net/docs/email-list-validation/greylisting-technologies) | Retries after 20 min; unknowns not charged | **primary** |
+| S16 | ZeroBounce AI Scoring · [link](https://www.zerobounce.net/docs/ai-scoring-api) | Not a validity check; third-party-use restriction | **primary** |
+| S17 | Hunter, accept-all guide (2025) · [link](https://hunter.io/email-verification-guide/accept-all-catch-all) | 38% accept-all; 27% vs 1% bounce in a 100 vs 100 test (vendor data) | **primary** |
+| S18 | BounceZero 2026 report · [link](https://bouncezero.io/inbox-infrastructure-report-2026) | 20.0% of 239,431 domains catch-all (vendor data) | **primary** |
+| S19 | Mailchimp, role-based addresses · [link](https://mailchimp.com/help/limits-on-role-based-addresses/) | Role addresses linked to bounces and complaints | **primary** |
+| S20 | disposable-email-domains (GitHub) · [link](https://github.com/disposable-email-domains/disposable-email-domains) | Blocklist; match parent domains | **primary** |
+| S21 | Interseller 2019 via Prospeo · [link](https://prospeo.io/s/email-permutation) | Pattern shares by company size (original not opened) | **secondary** |
+| S22 | VCbacked 2026, founder email formats · [link](https://www.vcbacked.co/blog/how-startup-founders-format-email-addresses) | 38,151 founders: first@ 66.2% (vendor data) | **primary** |
+| S23 | Google, email sender guidelines · [link](https://support.google.com/a/answer/81126) | Spam rate < 0.3%; no bounce number; don't buy addresses | **primary** |
+| S24 | Yahoo Sender Hub best practices · [link](https://senders.yahooinc.com/best-practices/) | Spam rate < 0.3%; remove invalid recipients | **primary** |
+| S25 | Amazon SES enforcement FAQ · [link](https://docs.aws.amazon.com/ses/latest/dg/faqs-enforcement.html) | Bounce < 2%; review 5%; pause 10% | **primary** |
+| S26 | PDPL English text, unofficial · [link](https://www.privacyguide.in/UAELaw.html) | Arts. 2, 4, 5, 15, 17; biometric-as-sensitive not re-checked | **secondary** |
+| S27 | DLA Piper, UAE PDPL · [link](https://www.dlapiperdataprotection.com/countries/uae-general/law.html) | No legitimate interests; Art. 5; Regulations unpublished (Jan 2025) | **primary** |
+| S28 | Clyde & Co 2021, PDPL · [link](https://www.clydeco.com/en/insights/2021/11/uae-issues-landmark-personal-data-protection-law) | Consent specific and clear; marketing needs consent + opt-out | **primary** |
+| S29 | u.ae, data protection laws · [link](https://u.ae/en/about-the-uae/digital-uae/data/data-protection-laws) | PDPL in force 2 Jan 2022; Data Office future tense | **primary** |
+| S30 | Morgan Lewis 2026, AI and Data authority · [link](https://www.morganlewis.com/pubs/2026/06/uae-establishes-federal-authority-for-artificial-intelligence-and-data) | Implementing Regulations still not issued (Jun 2026) | **primary** |
+| S31 | DLA Piper, DIFC · [link](https://www.dlapiperdataprotection.com/countries/uae-dubai-difc/law.html) | DP Law 2020; legitimate interests (Art. 10); objection (Art. 34) | **primary** |
+| S32 | ADGM DPR 2021 brochure · [PDF](https://assets.adgm.com/download/assets/Overview+of+the+ADGM+Data+Protection+Regulations+2021+Brochure.pdf/b131764858a111efb6605e7c57113ad4) | Separate ADGM regime and Commissioner | **primary** |
+| S33 | Unipile users overview · [link](https://developer.unipile.com/docs/users-overview) | Test WhatsApp with GET /users/{id}; no check endpoint | **primary** |
+| S34 | Unipile retrieve a profile · [link](https://developer.unipile.com/reference/userscontroller_getprofilebyidentifier.md) | WhatsApp name, photo (temporary), is_business; LinkedIn work_experience.current; notify | **primary** |
+| S35 | Unipile list posts · [link](https://developer.unipile.com/reference/userscontroller_listallposts.md) | Dated posts and reposts for the 90-day check | **primary** |
+| S36 | Unipile start a chat · [link](https://developer.unipile.com/reference/chatscontroller_startnewchat.md) | Attendee id; 422 error types | **primary** |
+| S37 | Unipile provider limits · [link](https://developer.unipile.com/docs/provider-limits-and-restrictions) | ~100 LinkedIn profiles/day; 10–20 s spacing; fresh accounts at risk (vendor advice) | **primary** |
+| S38 | Unipile pricing · [link](https://www.unipile.com/pricing/) | €49/$55 for ≤ 10 accounts; per-account tiers | **primary** |
+| S39 | Unipile WhatsApp guide · [link](https://developer.unipile.com/docs/whatsapp) | E.164 digits only | **primary** |
+| S40 | ITU-T E.164 page · [link](https://www.itu.int/rec/T-REC-E.164/en) | Version in force; 15-digit rule not in page text | **partial** |
+| S41 | Wikipedia, E.164 · [link](https://en.wikipedia.org/wiki/E.164) | Max 15 digits; "+" prefix | **secondary** |
+| S42 | ITU UAE numbering plan 2006 · [doc](https://www.itu.int/itudoc/itu-t/number/u/are/74497_ww9.doc) | Area codes; 8-digit geographic, 9-digit mobile | **primary** |
+| S43 | Wikipedia, UAE telephone numbers · [link](https://en.wikipedia.org/wiki/Telephone_numbers_in_the_United_Arab_Emirates) | Mobile prefixes 050–058; 600; 800; portability | **secondary** |
+| S44 | libphonenumber README · [link](https://github.com/google/libphonenumber) | Validation by length and prefix; number types | **primary** |
+| S45 | libphonenumber FAQ · [link](https://github.com/google/libphonenumber/blob/master/FAQ.md) | Valid ≠ assigned or reachable | **primary** |
+| S46 | WhatsApp Help, businesses · [link](https://faq.whatsapp.com/643460927283235) | Business accounts labelled | **primary** |
+| S47 | WhatsApp Help, verified business · [link](https://faq.whatsapp.com/794517045178057) | Verifies the business, not a person's number | **primary** |
+| S48 | Sales Navigator glossary · [link](https://www.linkedin.com/help/sales-navigator/answer/a122541) | 90-day job-change and 30-day posting filters | **primary** |
+| S49 | LinkedIn Help, active status · [link](https://www.linkedin.com/help/linkedin/answer/a553072) | Last-active only inside Messaging | **primary** |
+| S50 | LinkedIn Help, change active status · [link](https://www.linkedin.com/help/linkedin/answer/a553076) | No public last-active field | **primary** |
+| S51 | LinkedIn Help, Activity section · [link](https://www.linkedin.com/help/linkedin/answer/a1342513) | Hidden after 360 days inactive | **primary** |
+| S52 | LinkedIn User Agreement §8.2 · [link](https://www.linkedin.com/legal/user-agreement) | Automated access and scraping banned | **primary** |
+| S53 | Apollo pricing page · [link](https://www.apollo.io/pricing) | Plan names; credits pooled; prices unreadable (JS) | **partial** |
+| S54 | Apollo homepage · [link](https://www.apollo.io/) | "240M+ contacts" (vendor claim); no UAE claim | **primary** |
+| S55 | Apollo API credits · [link](https://docs.apollo.io/docs/api-pricing) | Email 1 credit; mobile +8 | **primary** |
+| S56 | Docket, Apollo pricing (Apr 2026) · [link](https://docket.io/resources/research/apollo-pricing) | $49/$79/$119 annual; overage $0.20 (third party) | **secondary** |
+| S57 | SignalHire pricing · [link](https://www.signalhire.com/pricing) | $69/$57; 435 phone credits; credit per person returned (layout ambiguous) | **partial** |
+| S58 | ContactOut pricing · [link](https://contactout.com/pricing) | US/UK-exclusion toggle; prices blank | **partial** |
+| S59 | ContactOut prices via third parties | $25 / $49 (US/UK excluded) (search results) | **secondary** |
+| S60 | ContactOut Terms §10 · [link](https://contactout.com/terms) | "Unlimited" = 2,000 email + 1,000 phone credits/month | **primary** |
+| S61 | ContactOut homepage · [link](https://contactout.com/) | "99% confidence"; database figures (vendor claims) | **primary** |
+| S62 | Lusha pricing · [link](https://www.lusha.com/pricing/) | Plans and credits; email 1, phone 5 credits | **primary** |
+| S63 | Lusha homepage · [link](https://www.lusha.com/) | "98% email accuracy" (vendor claim) | **primary** |
+| S64 | Kaspr pricing · [link](https://www.kaspr.io/pricing) | Plans and phone credits; billing labels and export limits conflict | **partial** |
+| S65 | Kaspr homepage · [link](https://www.kaspr.io/) | "200m+ profiles"; European focus | **primary** |
+| S66 | Clay pricing · [link](https://www.clay.com/pricing) | Launch/Growth prices and credits; page contradicts itself | **partial** |
+| S67 | NeverBounce pricing · [link](https://neverbounce.com/pricing) | Page returned 403 | **not verified** |
+| S68 | Brown, Cai & DasGupta 2001 (= Qualifier S16) | Wilson interval for small n (inherited, not re-read) | **partial** |
+
+## Person Profiler (agent 8) · `src/paralax/agents/person_profiler/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3, `docs/SOP-V3-snapshot.txt` | §8 job, card fields, acceptance rule, KPI 70%, standards; §7, §9, §10, §11; worked example (33 signers not on LinkedIn) | **primary** |
+| S2 | `docs/PROJECT_CONTEXT.md` | #9, #12, #13, #14; guardrails 4, 7, 8, 11, 12; §3a proposals and decision log | **primary** |
+| S3 | Owner decisions 2026-11-09 | B1–B4 switches (none covers LinkedIn profile scraping); C guardrails | **primary** |
+| S4 | Copywriter KB v1.3 and `information.py` | Hook rules CW-005/029/030/031/032/039/056–058/060; card keys read; `writes` falls back to "casual"; identity < 0.7 escalates | **primary** |
+| S5 | Channel Operator playbook v1.1, CO-057 | Sender accounts only for sending; no research scraping | **primary** |
+| S6 | Sahni, Wheeler & Chintagunta 2018, *Marketing Science* · [doi](https://doi.org/10.1287/mksc.2017.1066) | Name in subject line: opens 9.05%→10.80%, leads 0.39%→0.51%, unsubscribes 1.2%→1.0%; more processing of the message (abstract) | **partial** |
+| S7 | White et al. 2008, *Marketing Letters* · [doi](https://doi.org/10.1007/s11002-007-9027-9) | Reactance when personal detail's fit to the offer is not justified. Index record and search summary only; the Copywriter's S22 (release read) is partial | **secondary** |
+| S8 | Kim, Barasz & John 2019, *JCR* · [doi](https://doi.org/10.1093/jcr/ucy039) | Acceptable flows: within-context and stated > outside and inferred; revealing unacceptable flows cut ad effectiveness (abstract) | **partial** |
+| S9 | Aguirre et al. 2015, *J. Retailing* · [IDEAS](https://ideas.repec.org/a/eee/jouret/v91y2015i1p34-49.html) | Covert collection raises vulnerability and removes the personalisation benefit; trust cues offset (abstract) | **partial** |
+| S10 | Tene & Polonetsky, "A Theory of Creepy", *Yale JLT* | Creepiness as broken context norms (summaries only) | **secondary** |
+| S11 | Ireland et al. 2011, *Psych. Science* · [PDF](https://sites.socsci.uci.edu/~lpearl/courses/readings/IrelandEtAl2011_RelationshipPrediction.pdf) | LSM on 9 function-word categories; OR 3.05 (40 speed dates), 76.7% vs 53.5% (86 couples); correlational | **primary** |
+| S12 | Ludwig et al. 2013, *J. Marketing* · [doi](https://doi.org/10.1509/jm.11.0560) | Congruence with group's typical style raised conversion (abstract) | **partial** |
+| S13 | van Baaren et al. 2003, *JESP* | Verbal mimicry raised tips (search summaries); background only | **secondary** |
+| S14 | Hambrick & Fukutomi 1991, *AMR* · [PSU](https://pure.psu.edu/en/publications/the-seasons-of-a-ceos-tenure/) | Five seasons of tenure, distinct attention patterns (abstract) | **partial** |
+| S15 | Watkins, *The First 90 Days*, via CIO (2003) · [CIO](https://www.cio.com/article/2439902/) | New leaders break even after just over six months (no sample given) | **secondary** |
+| S16 | Vendor claims on new-executive buying (UserGems 70%/100 days; Gartner 93%/99%) | Could not be traced to a readable primary; not used as numbers | **not verified** |
+| S17 | Backlinko × Pitchbox 2019 · [link](https://backlinko.com/email-outreach-study) | 12M emails; personalised body +32.7%, subject +30.5%; vendor, correlational | **primary** |
+| S18 | US ITA, UAE Commercial Guide: Business Travel (25 Aug 2025) · [trade.gov](https://www.trade.gov/country-commercial-guides/united-arab-emirates-business-travel) | Titles matter; do not ask about a spouse; courtesy; prompt replies; working week | **primary** |
+| S19 | u.ae, "Data protection laws" · [u.ae](https://u.ae/en/about-the-uae/digital-uae/data/data-protection-laws) | PDPL in force 2 Jan 2022; consent with exceptions; right to correct, restrict, stop; UAE Data Office. Official summary, not the law text | **partial** |
+| S20 | Elhais, PDPL overview (Legal500/Mondaq, 23 Mar 2022) | Article 5 purpose; sensitive data categories; objection to direct marketing incl. profiling | **secondary** |
+| S21 | Reina Consulting PDPL brief (Primerus, Mar 2026) + search summaries | Consent exception for data made public; minimisation; executive regulations status conflicting. Secondary for the exceptions, not verified for the regulations; the weaker status is taken | **not verified** |
+| S22 | LinkedIn User Agreement (3 Nov 2025) · [link](https://www.linkedin.com/legal/user-agreement) | §1.2 applies to visitors; §8.2 bans scraping, bots, bypassing limits | **primary** |
+| S23 | Woodpecker cold email statistics (23 Jun 2026) · [link](https://woodpecker.co/blog/cold-email-statistics/) | Advanced personalisation ~17–18% vs ~7–9% replies; sample undisclosed; not used as a number | **primary** |
+| S24 | Edwards et al. 2023, Cochrane MR000008.pub5 · [doi](https://doi.org/10.1002/14651858.MR000008.pub5) | Personalised e-questionnaires OR 1.24; sensitive questions OR 0.94 (abstract via Europe PMC) | **partial** |
+
+Verified in v1.0 from primary text: Ireland et al. LSM figures (full paper); LinkedIn's terms apply to visitors and ban scraping; ITA etiquette points.
+
+Still unverified: the PDPL text and executive regulations; any controlled B2B study of personalisation; new-executive buying statistics; Watkins' break-even sample.
 
 ## Channel Operator (agent 10) · `src/paralax/agents/channel_operator/playbook/SOURCES.md` (v1.0)
 

@@ -1,0 +1,16 @@
+id: bm-good-07
+industry: clinics
+summary: A generic clinic name ("Al Noor") is matched only where a second signal (the same phone) exists.
+input:
+  company: {id: co-alnoor-jlt, name: "Al Noor Family Clinic", phones: ["+97140000111"], emirate: Dubai, area: JLT, priority: 2, function: front_desk}
+  observations:
+    - {id: P1, name: "Dr Hassan Qureshi", title: "Owner, Al Noor Clinic", sources: [{type: marketplace_profile, url: "https://clinics.example/al-noor-jlt", phone: "+97140000111"}]}
+    - {id: P2, name: "Mariam Yousef", title: "Clinic Manager at Al Noor Clinic", sources: [{type: linkedin_public_page, company_link: false, location: "Abu Dhabi"}]}
+output:
+  people:
+    - {id: P1, buying_role: signer, wave: 1, company_match_keys: [phone], identity_confidence: {level: low, points: 2}}
+  excluded: [{observation_id: P2, reason: generic_name_no_second_signal}]
+why: [BM-021, BM-028]
+explanation: >
+  The listing carries the clinic's own phone, which is the second signal. The LinkedIn profile names "Al Noor Clinic" in Abu Dhabi
+  with no company link: a different Al Noor until proven otherwise.

@@ -1,0 +1,17 @@
+id: cf-good-04
+industry: real_estate_brokers
+summary: The head of sales' email is on a catch-all domain; it stays risky and the verified WhatsApp carries the person.
+input:
+  campaign: {accept_catch_all: false}
+  person: {id: p-nour, full_name: "Nour Haddad", wave: 1, primary_channel: email, channel_plan: [email, whatsapp]}
+  candidates:
+    - {id: C1, channel: email, value: "nour@crescentbay.example", source: {type: vendor, vendor: apollo}, verifier: {provider: zerobounce, status: catch-all}}
+    - {id: C2, channel: whatsapp, value: "+971551230002", source: {type: vendor, vendor: apollo}, wa_lookup: {result: found, name: "Nour Haddad", is_business: false}}
+output:
+  contact_points: [{id: C1, verification: risky, reason: catch_all}, {id: C2, verification: verified}]
+  handed_over: [C2]
+  kpi_note: "primary channel (email) has no verified detail; counts against the 80% KPI"
+why: [CF-011, CF-001, CF-042]
+explanation: >
+  "Not a catch-all where avoidable": another channel exists, so catch-all is avoided. The KPI is honest: the primary channel missed,
+  and Agent 6 may propose switching the primary channel.

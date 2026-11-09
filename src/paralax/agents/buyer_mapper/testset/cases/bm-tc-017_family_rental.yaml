@@ -1,0 +1,19 @@
+id: bm-tc-017
+title: Family-owned rental firm; titled family members sign, a hired GM runs the function, an untitled relative is excluded
+tags: [car_rental, family_business]
+rules: [BM-006, BM-007]
+input:
+  today: 2026-11-09
+  campaign: {industry: car_rental, offer_type: speed_to_lead, function: sales}
+  company: {id: co-falconrent, name: "Falcon Wheels Rent a Car", website: "https://falconwheels.example", emirate: Dubai, priority: 1}
+  observations:
+    - {id: P1, name: "Obaid Al Falasi", title: "Chairman", sources: [{type: company_website, url: "https://falconwheels.example/about"}]}
+    - {id: P2, name: "Saeed Al Falasi", title: "Managing Director", sources: [{type: company_website, url: "https://falconwheels.example/about"}]}
+    - {id: P3, name: "Vikram Rao", title: "General Manager", sources: [{type: linkedin_public_page, company_link: true, current: true, url: "https://www.linkedin.com/in/fixture-vikram"}]}
+    - {id: P4, name: "Hamad Al Falasi", title: null, sources: [{type: independent_press, url: "https://press.example/falcon-launch", published_at: 2026-05-10, excerpt: "the founder's son attended"}]}
+expect:
+  people:
+    P1: {buying_role: signer, wave: 1}
+    P2: {buying_role: signer, wave: 1}
+    P3: {buying_role: runs_function, wave: 1}
+  excluded: {P4: surname_only}

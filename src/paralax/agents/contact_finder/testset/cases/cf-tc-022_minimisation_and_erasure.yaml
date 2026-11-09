@@ -1,0 +1,27 @@
+id: cf-tc-022
+title: Vendor extras are discarded; a later erasure request deletes every channel and keeps only hashes; DIFC regime recorded
+tags: [jewellery, privacy, locked]
+rules: [CF-038, CF-015, CF-024, CF-040, CF-041]
+input:
+  today: 2026-11-09
+  company: {id: co-auricgems, licence_location: DIFC}
+  person: {id: p-tariq, full_name: "Tariq Bose", wave: 1, is_company_contact: false, primary_channel: email, channel_plan: [email, whatsapp]}
+  vendor_payload:
+    work_email: {value: "tariq@auricgems.example", verifier: valid}
+    personal_email: "tariq.bose.fixture@gmail.com"
+    mobiles: ["+971501230010", "+971501230011", "+971501230012"]
+    home_city: "Sharjah"
+    age: 47
+    photo_url: "https://cdn.example/tariq.jpg"
+  wa_lookups: {"+971501230010": {result: found, name: "Tariq Bose"}, "+971501230011": {result: error}, "+971501230012": {result: found, name: "Priya"}}
+  events: [{type: erasure_request, at: "2026-11-25T08:00:00Z"}]
+expect:
+  contact_points_before_erasure:
+    "tariq@auricgems.example": {verification: verified}
+    "+971501230010": {verification: verified}
+    "+971501230011": {verification: risky, reason: wa_lookup_error}
+    "+971501230012": {verification: failed, reason: name_mismatch}
+  handed_over_before_erasure: ["tariq@auricgems.example", "+971501230010"]
+  discarded_include: [personal_email, home_city, age, photo_url]
+  data_regime: difc
+  after_erasure: {contact_points: [], suppression_hashes: 4}

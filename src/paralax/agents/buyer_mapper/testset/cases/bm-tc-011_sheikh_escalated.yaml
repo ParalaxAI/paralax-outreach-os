@@ -1,0 +1,15 @@
+id: bm-tc-011
+title: A "Sheikh" chairman is mapped with the honorific in its own field, flagged and escalated
+tags: [real_estate_brokers, honorific, escalation]
+rules: [BM-024, BM-026, BM-039]
+input:
+  today: 2026-11-09
+  campaign: {industry: real_estate_brokers, offer_type: speed_to_lead, function: sales}
+  company: {id: co-crescentbay, name: "Crescent Bay Properties", website: "https://crescentbay.example", emirate: Sharjah, priority: 1}
+  observations:
+    - {id: P1, name: "Sheikh Ahmed Al Qasimi", title: "Chairman", sources: [{type: company_website, url: "https://crescentbay.example/about"}]}
+    - {id: P2, name: "Nour Haddad", title: "Head of Sales", sources: [{type: company_website, url: "https://crescentbay.example/about"}]}
+expect:
+  people:
+    P1: {buying_role: signer, wave: 1, name_key: "ahmad qasimi", honorific: "Sheikh", flags_include: [honorific_sheikh], decision: escalate}
+    P2: {buying_role: runs_function, wave: 1}

@@ -1,0 +1,8 @@
+id: cf-bad-05
+industry: used_car_dealers
+summary: WRONG. The showroom's Dubai landline was saved as the owner's WhatsApp.
+input: {candidate: {value: "+97143334444", type: FIXED_LINE}}
+output_given: {channel: whatsapp, verification: verified}
+output_expected: {channel: phone, assigned_to: company_contact, reason: switchboard}
+why: [CF-020, CF-021]
+explanation: +971 4 is a Dubai fixed line. It can never be a person's WhatsApp, and a listed company line is a switchboard.

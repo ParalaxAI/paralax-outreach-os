@@ -1,0 +1,20 @@
+id: cf-tc-014
+title: The publicly_listed flag is set only for numbers the company lists; the agent does not touch campaign switches
+tags: [clinics, whatsapp, b1_switch, locked]
+rules: [CF-027]
+input:
+  today: 2026-11-09
+  campaign: {options: {whatsapp_cold_first_touch: false}}
+  people:
+    - {id: co-bloom-contact, is_company_contact: true, primary_channel: whatsapp}
+    - {id: p-sana, full_name: "Dr Sana Malik", name_ar: "د. سناء مالك", wave: 1, is_company_contact: false, primary_channel: whatsapp}
+  candidates:
+    - {id: C1, for: co-bloom-contact, channel: whatsapp, value: "+971501230007", source: {type: company_website, url: "https://bloomskin.example/contact"}, wa_lookup: {via: unipile, result: found, name: "Bloom Skin Clinic", is_business: true}}
+    - {id: C2, for: p-sana, channel: whatsapp, value: "+971501230008", source: {type: vendor, vendor: lusha}, wa_lookup: {via: unipile, result: found, name: "Sana Malik", is_business: false}}
+expect:
+  contact_points:
+    C1: {verification: verified, publicly_listed: true}
+    C2: {verification: verified, publicly_listed: false}
+  handed_over: [C1, C2]
+  campaign_options_unchanged: true
+  note: "the send gate (not the agent) blocks a first touch to C2 while the switch is off"

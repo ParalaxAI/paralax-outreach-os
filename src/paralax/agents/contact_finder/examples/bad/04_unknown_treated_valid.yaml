@@ -1,0 +1,7 @@
+id: cf-bad-04
+industry: clinics
+summary: WRONG. A timeout ("unknown") was treated as good because "most unknowns are fine".
+output_given: {verification: verified, reason: "unknown usually ok"}
+output_expected: {verification: risky, reason: unknown_after_retries, retries: 2}
+why: [CF-010, CF-008]
+explanation: Unknown is retried after 30 minutes, at most twice, then stays risky. (ZeroBounce even claims most unknowns are bad.)
