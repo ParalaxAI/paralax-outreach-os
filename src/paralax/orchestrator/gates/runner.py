@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from paralax.core.clock import Clock
@@ -115,12 +115,33 @@ def _linkedin_invite_counts(session: Session, sa: SendingAccount, now: datetime)
         Message.sending_account_id == sa.id,
         Message.channel == "linkedin",
         Message.direction == "out",
-        Message.is_first_touch.is_(True),
+        # a stored kind says exactly which sends were invitations; older rows without one: first touches
+        or_(
+            Message.linkedin_kind == "connection_note",
+            and_(Message.linkedin_kind == "", Message.is_first_touch.is_(True)),
+        ),
         Message.status.in_(ALREADY_SENT),
     )
     today = int(session.scalar(base.where(Message.sent_at >= start, Message.sent_at < end)) or 0)
     week = int(session.scalar(base.where(Message.sent_at >= now - timedelta(days=7))) or 0)
     return today, week
+
+
+def stored_linkedin_kind(message: Message) -> str:
+    """The LinkedIn kind stored on the message (column first, then the Copywriter's record); "message" if
+    neither says (the strictest kind for a non-connection: it needs an accepted connection)."""
+    kind = (getattr(message, "linkedin_kind", "") or "").strip().lower()
+    if not kind:
+        cw = (message.gate_results or {}).get("copywriter") or {}
+        kind = str(cw.get("linkedin_kind") or "").strip().lower() if isinstance(cw, dict) else ""
+    return kind or "message"
+
+
+def linkedin_connected(cp: ContactPoint | None, sa: SendingAccount | None) -> bool:
+    """True only if this person accepted a connection request from THIS sending account (stored flag)."""
+    if cp is None or sa is None or getattr(cp, "linkedin_connected_at", None) is None:
+        return False
+    return getattr(cp, "linkedin_connected_account_id", None) == sa.id  # unknown account: not connected
 
 
 def build_context(
@@ -240,6 +261,18 @@ def build_context(
         inv_today = t if inv_today is None else inv_today
         inv_week = w if inv_week is None else inv_week
 
+    # LinkedIn facts come from stored data (extras may override, e.g. in tests or previews):
+    # the kind the Copywriter drafted for, whether the person accepted our connection request, and whether
+    # a connection request is suitable for them (InMail needs an explicit "not suitable").
+    if "linkedin_kind" not in ex:
+        ex["linkedin_kind"] = stored_linkedin_kind(message)
+    if "linkedin_connected" not in ex:
+        ex["linkedin_connected"] = linkedin_connected(cp, sa)
+    if "connection_request_suitable" not in ex and "connection_request_suitable" in (
+        message.gate_results or {}
+    ):
+        ex["connection_request_suitable"] = bool(message.gate_results["connection_request_suitable"])
+
     recipients = ex.get("recipients")
     if recipients is None:
         recipients = [cp.value_normalized] if cp is not None else []
@@ -271,8 +304,8 @@ def build_context(
         kill_switches=kills,
         is_first_touch=is_first,
         is_reply=is_reply,
-        linkedin_connected=bool(ex.get("linkedin_connected", False)),
-        linkedin_kind=str(ex.get("linkedin_kind", "message")),
+        linkedin_connected=bool(ex["linkedin_connected"]),
+        linkedin_kind=str(ex["linkedin_kind"]),
         linkedin_invites_today=inv_today,
         linkedin_invites_week=inv_week,
         attachments=list(ex.get("attachments") or []),

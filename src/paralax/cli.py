@@ -139,8 +139,28 @@ def build_parser() -> argparse.ArgumentParser:
         "seed-account", help="create a local seed email account (no keys; mail goes to var/seed_mail)"
     )
     sa.add_argument("--address", default="ali@seed.paralax.local")
-    sa.add_argument("--name", default="Ali from Paralax")
+    sa.add_argument("--name", default="Paralax AI test inbox")
     sa.set_defaults(func=_cmd_seed_account)
+    ca = sub.add_parser(
+        "add-chat-account",
+        help="register a real WhatsApp number or LinkedIn account connected through Unipile (no secrets)",
+        description=(
+            "Register a WhatsApp number or LinkedIn account already connected in Unipile. "
+            "The Unipile API key stays in .env; nothing secret goes on the command line. "
+            "Default daily limit: WhatsApp 20 messages; LinkedIn 60 actions, which covers messages, "
+            "invitations and InMails PLUS profile reads and Sales Navigator searches "
+            "(one budget; reads also capped at 50 a day)."
+        ),
+    )
+    ca.add_argument("--channel", required=True, choices=sorted(CHAT_DEFAULT_DAILY))
+    ca.add_argument("--address", required=True, help="E.164 number (WhatsApp) or LinkedIn handle")
+    ca.add_argument("--name", required=True, help="whose account it is, e.g. the founder's name")
+    ca.add_argument("--provider-account-ref", required=True, help="the account id Unipile shows")
+    ca.add_argument("--roles", default="send,read", help="LinkedIn only: send,read (default) or read")
+    ca.add_argument("--pool", default=None, help='pool name (default "<Channel> pool"); created if missing')
+    ca.add_argument("--daily", type=int, default=None, help="daily limit (default: WhatsApp 20, LinkedIn 60)")
+    ca.add_argument("--database-url", default=None, help="override DATABASE_URL")
+    ca.set_defaults(func=_cmd_add_chat_account)
     sr = sub.add_parser("seed-reply", help="simulate a prospect replying to one of our seed-sent messages")
     sr.add_argument("--message", required=True, help="our outbound message id")
     sr.add_argument("--text", required=True)
@@ -194,6 +214,97 @@ def _cmd_seed_account(args: argparse.Namespace) -> int:
             )
         )
     print(f"Seed account {args.address} created. Mail it sends lands in var/seed_mail/sent/.")
+    return 0
+
+
+# Starting daily limits for a newly connected chat account. LinkedIn's is the account's ONE activity budget:
+# messages, invitations and InMails plus profile reads and Sales Navigator searches (owner decision
+# 2026-11-09; reads are separately capped at 50 a day inside it). Raising either is a Gate 4 decision.
+CHAT_DEFAULT_DAILY = {"whatsapp": 20, "linkedin": 60}
+CHAT_ROLES = frozenset({"send", "read"})
+
+
+def _cmd_add_chat_account(args: argparse.Namespace) -> int:
+    import os
+
+    if args.database_url:
+        os.environ["DATABASE_URL"] = args.database_url
+        from paralax.core.config import get_settings
+
+        get_settings.cache_clear()
+    from sqlalchemy import select
+
+    from paralax.db.models import AccountPool, SendingAccount
+    from paralax.db.session import session_scope
+
+    channel = args.channel
+    address = (args.address or "").strip()
+    name = (args.name or "").strip()
+    ref = (args.provider_account_ref or "").strip()
+    if not address or not name or not ref:
+        print("--address, --name and --provider-account-ref must not be empty.", file=sys.stderr)
+        return 2
+    roles = [r.strip() for r in (args.roles or "").split(",") if r.strip()]
+    if not roles or not set(roles) <= CHAT_ROLES:
+        print("--roles must be send,read or read.", file=sys.stderr)
+        return 2
+    if channel == "whatsapp" and set(roles) != CHAT_ROLES:
+        print("--roles only applies to LinkedIn accounts.", file=sys.stderr)
+        return 2
+    daily = args.daily if args.daily is not None else CHAT_DEFAULT_DAILY[channel]
+    if daily < 1:
+        print("--daily must be at least 1.", file=sys.stderr)
+        return 2
+    pool_name = (args.pool or "").strip() or f"{'WhatsApp' if channel == 'whatsapp' else 'LinkedIn'} pool"
+    label = "WhatsApp number" if channel == "whatsapp" else "LinkedIn account"
+
+    with session_scope() as s:
+        existing = s.scalars(
+            select(SendingAccount).where(SendingAccount.channel == channel, SendingAccount.address == address)
+        ).first()
+        if existing is not None:
+            print(f"{label} {address} already exists; nothing changed.")
+            return 0
+        pool = s.scalars(
+            select(AccountPool).where(AccountPool.name == pool_name, AccountPool.channel == channel)
+        ).first()
+        if pool is None:
+            pool = AccountPool(channel=channel, name=pool_name)
+            s.add(pool)
+            s.flush()
+            print(f"Created pool {pool_name}.")
+        from paralax.orchestrator.account_health import PoolPausedForReview, ensure_pool_accepts_accounts
+
+        try:
+            ensure_pool_accepts_accounts(
+                s, pool.id
+            )  # locked: a complaint spike is never answered with accounts
+        except PoolPausedForReview:
+            print(
+                f"{pool_name} is paused for review after a complaint spike; no account can be added.",
+                file=sys.stderr,
+            )
+            return 2
+        config: dict[str, object] = {}
+        if channel == "linkedin":
+            config["roles"] = [r for r in ("send", "read") if r in roles]
+        s.add(
+            SendingAccount(
+                pool_id=pool.id,
+                channel=channel,
+                provider="unipile",
+                address=address,
+                display_name=name,
+                provider_account_ref=ref,
+                config=config,
+                status="active",
+                timezone="Asia/Dubai",
+                default_daily_volume=daily,
+                current_daily_volume=daily,
+            )
+        )
+    what = "actions a day (messages + profile reads)" if channel == "linkedin" else "messages a day"
+    print(f"{label} {address} ({name}) added to {pool_name}: up to {daily} {what}.")
     return 0
 
 

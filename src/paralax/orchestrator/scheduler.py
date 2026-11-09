@@ -102,6 +102,22 @@ class Scheduler:
         job = queue.enqueue(session, kind="inbox.poll", idempotency_key=key, priority=10, clock=self.clock)
         return job.idempotency_key == key
 
+    def schedule_chat_poll(self, session: Session) -> bool:
+        """Queue one WhatsApp/LinkedIn inbound poll per minute (``orchestrator/chat_poll.py``)."""
+        now = self.clock.now()
+        key = f"chat.poll:{now.strftime('%Y%m%dT%H%M')}"
+        job = queue.enqueue(session, kind="chat.poll", idempotency_key=key, priority=10, clock=self.clock)
+        return job.idempotency_key == key
+
+    def schedule_account_health(self, session: Session) -> bool:
+        """Queue one account health check per 15 minutes (``orchestrator/account_health.py``)."""
+        now = self.clock.now()
+        key = f"accounts.health:{now.strftime('%Y%m%dT%H')}{now.minute // 15}"
+        job = queue.enqueue(
+            session, kind="accounts.health", idempotency_key=key, priority=20, clock=self.clock
+        )
+        return job.idempotency_key == key
+
     def tick(self) -> dict[str, Any]:
         with self.factory() as s:
             beat(s, process=self.holder_id, role="scheduler", clock=self.clock)
@@ -125,6 +141,10 @@ class Scheduler:
             s.commit()
         with self.factory() as s:
             summary["inbox_poll"] = self.schedule_inbox_poll(s)
+            s.commit()
+        with self.factory() as s:
+            summary["chat_poll"] = self.schedule_chat_poll(s)
+            summary["account_health"] = self.schedule_account_health(s)
             s.commit()
         with self.factory() as s:
             from paralax.orchestrator.linkedin_budget import review_all_blocked_reads

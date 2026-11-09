@@ -1,0 +1,165 @@
+"""Accounts: the sending accounts and pools on email, WhatsApp and LinkedIn. Read-only.
+
+Shows, in plain words, each account's state, how much of today's limit it has used and its health. For
+LinkedIn the one daily budget covers sends AND profile reads (owner decision 2026-11-09), with the separate
+50-reads-a-day cap shown alongside.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from paralax.db.models import AccountPool, SendingAccount, SendingDomain, User
+from paralax.orchestrator import linkedin_budget as lb
+from paralax.orchestrator.pools import sent_today
+from paralax.web.auth import require_user
+from paralax.web.deps import get_db
+from paralax.web.render import render
+
+router = APIRouter()
+
+CHANNEL_NAMES = {"email": "Email", "whatsapp": "WhatsApp", "linkedin": "LinkedIn"}
+CHANNEL_ORDER = {"email": 0, "whatsapp": 1, "linkedin": 2}
+STATUS_WORDS = {
+    "active": ("Active", "ok"),
+    "warming": ("Warming up", "warn"),
+    "resting": ("Resting", "warn"),
+    "paused": ("Paused", "warn"),
+    "suspended": ("Suspended by the provider", "crit"),
+    "banned": ("Banned", "crit"),
+    "retired": ("Retired", "muted"),
+}
+# health keys we can put in plain words; anything else stays behind "Details"
+HEALTH_WORDS = {
+    "bounces": lambda v: f"{v} bounced email{'s' if v != 1 else ''}",
+    "complaints": lambda v: f"{v} spam complaint{'s' if v != 1 else ''}",
+    "foreign_snapshot_count": lambda v: f"{v} existing chat{'s' if v != 1 else ''} left alone (not ours)",
+}
+
+
+@dataclass
+class AccountRow:
+    account: SendingAccount
+    channel_name: str
+    state: str
+    state_tone: str
+    state_until: datetime | None
+    state_note: str
+    used: int
+    limit: int
+    usage_label: str
+    reads: int | None = None
+    read_cap: int | None = None
+    roles_label: str = ""
+    inmail: dict[str, Any] | None = None
+    domain: SendingDomain | None = None
+    pool: AccountPool | None = None
+    notes: list[str] = field(default_factory=list)
+    other_health: dict[str, Any] = field(default_factory=dict)
+
+
+def _state(acc: SendingAccount, now: datetime) -> tuple[str, str, datetime | None, str]:
+    """(words, tone, until, note). A rest date in the future wins over the stored status."""
+    health = acc.health or {}
+    reason = str(health.get("reason") or health.get("ban_reason") or "").strip()
+    if acc.rested_until is not None and acc.rested_until > now and acc.status not in ("banned", "retired"):
+        return "Resting until", "warn", acc.rested_until, reason
+    words, tone = STATUS_WORDS.get(acc.status, (str(acc.status).replace("_", " ").capitalize(), "muted"))
+    if acc.subscription_status and acc.subscription_status != "active" and acc.status == "active":
+        return "Subscription not active", "crit", None, ""
+    return words, tone, None, reason if acc.status in ("banned", "suspended", "paused") else ""
+
+
+def _health_notes(health: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
+    notes: list[str] = []
+    other: dict[str, Any] = {}
+    for key, val in (health or {}).items():
+        if key in ("reason", "ban_reason"):
+            continue
+        if key in ("notes", "warnings", "issues"):
+            items = val if isinstance(val, list) else [val]
+            notes.extend(str(x) for x in items if x)
+        elif key in HEALTH_WORDS and isinstance(val, int):
+            if val:
+                notes.append(HEALTH_WORDS[key](val))
+        else:
+            other[key] = val
+    return notes, other
+
+
+def _row(db: Session, acc: SendingAccount, now: datetime) -> AccountRow:
+    state, tone, until, note = _state(acc, now)
+    notes, other = _health_notes(acc.health or {})
+    limit = int(acc.current_daily_volume or 0)
+    row = AccountRow(
+        account=acc,
+        channel_name=CHANNEL_NAMES.get(acc.channel, acc.channel.capitalize()),
+        state=state,
+        state_tone=tone,
+        state_until=until,
+        state_note=note,
+        used=0,
+        limit=limit,
+        usage_label="sent today",
+        notes=notes,
+        other_health=other,
+        pool=db.get(AccountPool, acc.pool_id),
+    )
+    if acc.channel == "linkedin":
+        row.used = lb.activity_today(db, acc, now)
+        row.usage_label = "messages and profile reads today"
+        row.reads = lb.reads_today(db, acc, now)
+        row.read_cap = lb.PROFILE_READ_DAILY_CAP
+        roles = lb.account_roles(acc)
+        row.roles_label = (
+            "Sends and reads"
+            if {"send", "read"} <= roles
+            else "Reads only"
+            if "read" in roles
+            else "Sends only"
+        )
+        row.inmail = lb.inmail_credits(acc)
+    else:
+        row.used = sent_today(db, acc, now)
+    if acc.domain_id:
+        row.domain = db.get(SendingDomain, acc.domain_id)
+    return row
+
+
+def accounts_overview(db: Session, now: datetime) -> dict[str, Any]:
+    accounts = db.scalars(select(SendingAccount)).all()
+    rows = sorted(
+        (_row(db, a, now) for a in accounts),
+        key=lambda r: (CHANNEL_ORDER.get(r.account.channel, 9), r.account.address),
+    )
+    counts: dict[str, int] = {
+        pool_id: int(n)
+        for pool_id, n in db.execute(
+            select(SendingAccount.pool_id, func.count(SendingAccount.id)).group_by(SendingAccount.pool_id)
+        )
+    }
+    pools = sorted(
+        db.scalars(select(AccountPool)).all(), key=lambda p: (CHANNEL_ORDER.get(p.channel, 9), p.name)
+    )
+    return {
+        "read_cap": lb.PROFILE_READ_DAILY_CAP,
+        "rows": rows,
+        "pools": [
+            (p, CHANNEL_NAMES.get(p.channel, p.channel.capitalize()), counts.get(p.id, 0)) for p in pools
+        ],
+    }
+
+
+@router.get("/accounts")
+async def accounts_page(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_user),  # noqa: B008
+):
+    return render(request, db, "accounts.html", accounts_overview(db, request.app.state.clock.now()))

@@ -108,6 +108,8 @@ def persist(
         "playbook_version_id": output.get("playbook_version_id"),
         "batch_id": output.get("batch_id") or None,
         "is_first_touch": step == "jab1",
+        # stored on the row so the send gates check the same kind at send time
+        "linkedin_kind": meta["linkedin_kind"] or "",
         "applied_decision_ids": list(output.get("applied_decision_ids") or []),
     }
 

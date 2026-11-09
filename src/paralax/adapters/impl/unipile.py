@@ -24,6 +24,13 @@ API reference (checked 2026-11-08, https://developer.unipile.com):
   ``already_invited_recently``, ``already_connected``, ``cannot_invite_attendee``, ``invalid_recipient``,
   ``limit_exceeded``, ``connection_limit_reached``, ``invalid_account``; 429 with ``retry_after``.
 - Limits: https://developer.unipile.com/docs/provider-limits-and-restrictions (see ``*_PLATFORM_LIMIT``).
+- LinkedIn InMail (Sales Navigator): the same ``POST /api/v1/chats`` with the LinkedIn options
+  ``linkedin[api]=sales_navigator`` and ``linkedin[inmail]=true`` plus an optional ``subject``
+  (see ``INMAIL_CHAT_FIELDS``). NOT verified against the live API yet: verify on connect.
+- Account limits: ``GET /api/v1/accounts/{id}``: Sales Navigator / Premium shows in
+  ``connection_params.im.premiumFeatures`` (field name from doc examples, unverified). InMail credit balance:
+  ``GET /api/v1/linkedin/inmail_balance?account_id=`` (``INMAIL_BALANCE_PATH``; path and response shape
+  unverified: parsed defensively, and an unreadable balance is reported as unknown = no InMail).
 
 Error mapping (same taxonomy as SMTP):
 - 401, 403, account 404, ``invalid_account``, provider limit reached (422 cannot_resend_yet / limit_exceeded /
@@ -76,6 +83,21 @@ LINKEDIN_PLATFORM_LIMIT: dict[str, Any] = {
     },
     "limit_error": "422 errors/cannot_resend_yet (appears only at the final send step)",
 }
+# --- InMail / account limits: names below are from Unipile's docs as we know them; verify against live API on
+# connect (a wrong name fails safe: no InMail is sent with an unknown balance, and an unknown option makes the
+# chat-start request fail with a 4xx -> Permanent, so nothing is sent as a plain message instead).
+INMAIL_CHAT_FIELDS: dict[str, str] = {"linkedin[api]": "sales_navigator", "linkedin[inmail]": "true"}
+INMAIL_SUBJECT_FIELD = "subject"
+INMAIL_BALANCE_PATH = "/linkedin/inmail_balance"
+# where premium features may appear in GET /accounts/{id} (first found wins)
+PREMIUM_FEATURE_PATHS: tuple[tuple[str, ...], ...] = (
+    ("connection_params", "im", "premiumFeatures"),
+    ("connection_params", "im", "premium_features"),
+    ("connection_params", "premiumFeatures"),
+)
+# keys an InMail balance response may use, most specific first (Sales Navigator credits are what we spend)
+INMAIL_BALANCE_KEYS: tuple[str, ...] = ("sales_navigator", "salesNavigator", "premium", "balance", "credits")
+
 _LIMIT_TYPES = {"cannot_resend_yet", "limit_exceeded", "connection_limit_reached", "invalid_account"}
 _SOURCE_STATUS = {
     "OK": "ok",
@@ -163,13 +185,22 @@ class UnipileClient:
     def get_account(self, account_id: str) -> dict[str, Any]:
         return self._request("GET", f"/accounts/{account_id}", account_ref=account_id)
 
-    def start_chat(self, account_id: str, attendee_id: str, text: str) -> dict[str, Any]:
+    def start_chat(
+        self, account_id: str, attendee_id: str, text: str, *, extra: dict[str, str] | None = None
+    ) -> dict[str, Any]:
         files = {
             "account_id": (None, account_id),
             "attendees_ids": (None, attendee_id),
             "text": (None, text),
         }
+        for k, v in (extra or {}).items():
+            files[k] = (None, v)
         return self._request("POST", "/chats", send=True, account_ref=account_id, files=files)
+
+    def inmail_balance(self, account_id: str) -> dict[str, Any]:
+        return self._request(
+            "GET", INMAIL_BALANCE_PATH, account_ref=account_id, params={"account_id": account_id}
+        )
 
     def send_message(self, chat_id: str, text: str, *, account_ref: str | None = None) -> dict[str, Any]:
         return self._request(
@@ -245,6 +276,46 @@ def parse_message(it: dict[str, Any], chat_id: str) -> ChatMessage | None:
         sent_at=sent,
         is_from_us=bool(it.get("is_sender")),
     )
+
+
+def _dig(d: Any, path: tuple[str, ...]) -> Any:
+    for k in path:
+        if not isinstance(d, dict):
+            return None
+        d = d.get(k)
+    return d
+
+
+def premium_features(acc: dict[str, Any]) -> list[str] | None:
+    """Premium features listed on the account (lower-case), or None if the account doesn't say."""
+    for path in PREMIUM_FEATURE_PATHS:
+        v = _dig(acc, path)
+        if isinstance(v, list):
+            return [str(x).strip().lower() for x in v if str(x).strip()]
+    return None
+
+
+def parse_inmail_balance(data: Any) -> int | None:
+    """The Sales Navigator InMail credit balance from a balance response, or None if it isn't readable."""
+    if isinstance(data, bool):
+        return None
+    if isinstance(data, int):
+        return data if data >= 0 else None
+    if not isinstance(data, dict):
+        return None
+    for key in INMAIL_BALANCE_KEYS:
+        if key in data:
+            v = data[key]
+            if isinstance(v, dict):  # e.g. {"sales_navigator": {"balance": 42}}
+                v = next((v[k] for k in ("balance", "credits", "remaining") if k in v), None)
+            if isinstance(v, str) and v.strip().isdigit():
+                v = int(v.strip())
+            if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+                return v
+    for nested in ("data", "balance", "inmail"):
+        if isinstance(data.get(nested), dict):
+            return parse_inmail_balance(data[nested])
+    return None
 
 
 def health_from_account(acc: dict[str, Any]) -> AccountHealth:
@@ -327,6 +398,32 @@ class UnipileLinkedIn(_Base):
         return InvitationSent(
             invitation_id=str(res["invitation_id"]), usage_percent=float(usage) if usage else None
         )
+
+    def send_inmail(self, account_id: str, attendee_id: str, text: str, *, subject: str = "") -> ChatSent:
+        if not attendee_id or not text.strip():
+            raise Permanent("attendee and text are required")
+        extra = dict(INMAIL_CHAT_FIELDS)
+        if subject.strip():
+            extra[INMAIL_SUBJECT_FIELD] = subject.strip()
+        res = self.client.start_chat(account_id, attendee_id, text, extra=extra)
+        if not res.get("chat_id"):
+            raise OutcomeUnknown("unipile: InMail returned no chat id")
+        return ChatSent(chat_id=str(res["chat_id"]), message_id=res.get("message_id"))
+
+    def account_limits(self, account_id: str) -> dict[str, Any]:
+        """Reads the account (and its InMail balance). Unknown values are None, never guessed."""
+        acc = self.client.get_account(account_id)
+        features = premium_features(acc)
+        sales_nav = None if features is None else "sales_navigator" in features
+        credits: dict[str, Any] | None = None
+        if sales_nav is not False:
+            try:
+                balance = parse_inmail_balance(self.client.inmail_balance(account_id))
+            except Permanent:  # endpoint missing / not available for this account: balance unknown
+                balance = None
+            if balance is not None:
+                credits = {"balance": balance, "reported_at": datetime.now(UTC).isoformat(timespec="seconds")}
+        return {"sales_navigator": sales_nav, "premium_features": features or [], "inmail_credits": credits}
 
     def platform_limit(self) -> dict[str, Any]:
         tier = "paid" if self.premium else "free"

@@ -6,6 +6,9 @@ Order matters:
    do-not-contact and kill-switch checks run once more, immediately before the network call.
 3. Only after a confirmed send does the lead move (New/Cold → Contacted).
 A send that is blocked only by the country's allowed hours is rescheduled to the next allowed time.
+
+Dispatch is by ``Message.channel``: email below; WhatsApp and LinkedIn in ``orchestrator.chat_sends`` (same
+gates, same outbox, same lead movement).
 """
 
 from __future__ import annotations
@@ -22,6 +25,14 @@ from paralax.core.clock import Clock
 from paralax.db.events import record_event, transition_lead
 from paralax.db.models import CampaignCompany, Company, ContactPoint, Lead, Message, SendingAccount
 from paralax.domain.lead_states import LeadState
+from paralax.orchestrator.chat_sends import (
+    CHAT_CHANNELS,
+    after_confirmed_send,
+    attach_thread,
+    chat_sender_for,
+)
+from paralax.orchestrator.chat_sends import execute as execute_chat
+from paralax.orchestrator.chat_sends import prepare as prepare_chat
 from paralax.orchestrator.errors import Permanent
 from paralax.orchestrator.handlers import JobContext, handler
 from paralax.orchestrator.outbox import send_via_outbox
@@ -80,6 +91,15 @@ def _last_second_recheck(factory: sessionmaker[Session], message_id: str, clock:
 NO_CAPACITY_RETRY = timedelta(minutes=30)
 
 
+def _attach_chat_thread(s: Session, msg: Message) -> bool:
+    """Chat channels: link our existing thread with this lead (before the gates, so gate 5 checks it)."""
+    if msg.channel not in CHAT_CHANNELS:
+        return False
+    before = msg.thread_id
+    attach_thread(s, msg)
+    return msg.thread_id != before
+
+
 def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Clock) -> bool:
     """Give the message a sending account from the pool (if it has none). False = no capacity right now."""
     from paralax.orchestrator.pools import choose_account
@@ -104,6 +124,8 @@ def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Cloc
                 msg.contact_point_id = cp.id
                 s.commit()
         if msg.sending_account_id:
+            if _attach_chat_thread(s, msg):
+                s.commit()
             return True
         choice = choose_account(s, channel=msg.channel, lead_id=msg.lead_id, now=clock.now())
         if choice is None:
@@ -121,6 +143,7 @@ def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Cloc
             s.commit()
             return False
         msg.sending_account_id = choice.account.id
+        _attach_chat_thread(s, msg)
         record_event(
             s,
             entity_type="message",
@@ -189,8 +212,18 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
                 return {"rescheduled_to": nxt.isoformat(), "reason": "outside allowed hours"}
         return {"blocked": blocks}
 
-    def send_fn(mid: str, key: str) -> dict[str, str]:
+    def send_fn(mid: str, key: str) -> dict[str, Any]:
         _last_second_recheck(factory, mid, ctx.clock)
+        with factory() as s:
+            msg = s.get_one(Message, mid)
+            account = s.get_one(SendingAccount, msg.sending_account_id)
+            if msg.channel in CHAT_CHANNELS:
+                call = prepare_chat(s, msg)
+                chat_sender = chat_sender_for(account)
+            else:
+                call = None
+        if call is not None:
+            return execute_chat(chat_sender, call)
         with factory() as s:
             msg = s.get_one(Message, mid)
             account = s.get_one(SendingAccount, msg.sending_account_id)
@@ -232,6 +265,11 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
 
     # Confirmed sent: advance the lead (first touch, or a recycled Cold lead).
     msg = ctx.session.get_one(Message, message_id)
+    ctx.session.refresh(msg)  # the outbox committed on its own session
+    if msg.channel in CHAT_CHANNELS:
+        after_confirmed_send(
+            ctx.session, msg, dict(attempt.provider_response or {}), clock=ctx.clock, job_id=job.id
+        )
     lead = ctx.session.get_one(Lead, msg.lead_id)
     if lead.state in (LeadState.NEW.value, LeadState.COLD.value):
         was_cold = lead.state == LeadState.COLD.value

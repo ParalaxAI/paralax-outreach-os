@@ -102,8 +102,16 @@ class LinkedInSender(Protocol):
     def start_chat(self, account_id: str, attendee_id: str, text: str) -> ChatSent: ...
     def send_in_chat(self, chat_id: str, text: str, *, account_id: str | None = None) -> ChatSent: ...
     def send_invitation(self, account_id: str, provider_id: str, note: str = "") -> InvitationSent: ...
+    def send_inmail(self, account_id: str, attendee_id: str, text: str, *, subject: str = "") -> ChatSent:
+        """Sales Navigator InMail to a non-connection (starts a new conversation)."""
+        ...
+
     def account_status(self, account_id: str) -> AccountHealth: ...
     def platform_limit(self) -> dict[str, Any]: ...
+    def account_limits(self, account_id: str) -> dict[str, Any]:
+        """What is knowable about THIS account: ``{"sales_navigator": bool | None, "premium_features": [...],
+        "inmail_credits": {"balance": int, "reported_at": iso} | None}``. None = unknown (fail closed)."""
+        ...
 
 
 @runtime_checkable
@@ -159,8 +167,29 @@ def snapshot_foreign_threads(
 
     from paralax.db.models import ForeignThread, Thread
 
-    chat_ids = list(dict.fromkeys(inbox.snapshot_chat_ids(account.provider_account_ref)))
+    attendees: dict[str, str] = {}
+    chat_ids: list[str] = []
+    if hasattr(inbox, "list_chats"):
+        # page through the chat list so we also learn who each existing chat is with
+        cursor: str | None = None
+        for _ in range(1000):
+            page = inbox.list_chats(account.provider_account_ref, limit=100, cursor=cursor)
+            for chat in page.items:
+                chat_ids.append(chat.chat_id)
+                vals = [] if chat.is_group else _contact_values(chat)
+                if vals:
+                    attendees[chat.chat_id] = vals[0]
+            cursor = page.cursor
+            if not cursor or not page.items:
+                break
+    else:
+        chat_ids = list(inbox.snapshot_chat_ids(account.provider_account_ref))
+    chat_ids = list(dict.fromkeys(chat_ids))
+    stamp = (clock.now() if clock else datetime.now(UTC)).isoformat(timespec="seconds")
     if not chat_ids:
+        # an empty account is still "snapshotted": otherwise our own first chats would later look foreign
+        account.health = {**(account.health or {}), "foreign_snapshot_at": stamp, "foreign_snapshot_count": 0}
+        session.flush()
         return []
     ours = set(
         session.scalars(
@@ -188,11 +217,12 @@ def snapshot_foreign_threads(
                     provider_account_ref=account.provider_account_ref,
                     provider_thread_id=cid,
                     note=note,
+                    attendee_value=attendees.get(cid, ""),
                 )
             )
     account.health = {
         **(account.health or {}),
-        "foreign_snapshot_at": (clock.now() if clock else datetime.now(UTC)).isoformat(timespec="seconds"),
+        "foreign_snapshot_at": stamp,
         "foreign_snapshot_count": len(foreign),
     }
     session.flush()
@@ -213,7 +243,7 @@ def _contact_values(chat: ChatSummary) -> list[str]:
 
 def filter_inbound(session: Any, chats: list[ChatSummary]) -> list[ChatMatch]:
     """Only chats that are ours (see module docstring). Everything else is dropped."""
-    from sqlalchemy import select
+    from sqlalchemy import or_, select
 
     from paralax.db.models import ContactPoint, ForeignThread, Message, SendingAccount, Thread
 
@@ -241,7 +271,7 @@ def filter_inbound(session: Any, chats: list[ChatSummary]) -> list[ChatMatch]:
             session.scalars(
                 select(ContactPoint.id).where(
                     ContactPoint.channel == chat.channel,
-                    ContactPoint.value_normalized.in_(values),
+                    or_(ContactPoint.value_normalized.in_(values), ContactPoint.provider_ref.in_(values)),
                     ContactPoint.erased_at.is_(None),
                 )
             )

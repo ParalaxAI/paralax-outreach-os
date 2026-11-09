@@ -84,7 +84,22 @@ def check(ctx: SendContext) -> list[GateBlock]:
                 r.append("target:foreign_thread")
             if ctx.provider_thread_id and ctx.provider_thread_id != th.provider_thread_id:
                 r.append("target:provider_thread_mismatch")
-    elif ctx.provider_thread_id:
+    elif msg.channel in PLATFORM_CHANNELS and cp is not None:
+        # starting a NEW chat: if the recipient already has a pre-existing (e.g. DubiCars) chat on this
+        # provider account, the platform would put our message inside it. Fail closed.
+        if ctx.session is None:
+            r.append("target:foreign_chat_unchecked")
+        else:
+            vals = [v for v in (cp.value_normalized, getattr(cp, "provider_ref", "") or "") if v]
+            q = select(ForeignThread.id).where(
+                ForeignThread.channel == msg.channel, ForeignThread.attendee_value.in_(vals)
+            )
+            ref = getattr(ctx.sending_account, "provider_account_ref", "") or ""
+            if ref:
+                q = q.where(ForeignThread.provider_account_ref.in_((ref, "")))
+            if vals and ctx.session.scalar(q.limit(1)) is not None:
+                r.append("target:recipient_has_foreign_chat")
+    if not msg.thread_id and ctx.provider_thread_id:
         # sending into an existing platform chat that is not linked to this message: it must be OURS
         if ctx.session is None:
             r.append("target:provider_thread_not_ours")

@@ -36,6 +36,10 @@ class FakeChatProvider:
         self.chats: dict[str, ChatSummary] = {}
         self.messages: dict[str, list[ChatMessage]] = {}
         self.invitations: list[tuple[str, str, str]] = []
+        self.inmails: list[tuple[str, str, str, str]] = []  # (account, attendee, subject, text)
+        # account id -> what account_limits reports (tests set it); default: Sales Navigator, 10 credits
+        self.limits: dict[str, dict[str, Any]] = {}
+        self.calls: list[tuple[str, str]] = []  # (method, account or chat id): every provider call, in order
         self.fail_next: Exception | None = None
 
     # ------------------------------------------------------------ test helpers
@@ -90,6 +94,7 @@ class FakeChatProvider:
     # ------------------------------------------------------------ senders
 
     def start_chat(self, account_id: str, attendee: str, text: str) -> ChatSent:
+        self.calls.append(("start_chat", account_id))
         self._check(account_id)
         if not text.strip():
             raise Permanent("empty message")
@@ -111,6 +116,7 @@ class FakeChatProvider:
         return ChatSent(chat_id=chat.chat_id, message_id=m.message_id)
 
     def send_in_chat(self, chat_id: str, text: str, *, account_id: str | None = None) -> ChatSent:
+        self.calls.append(("send_in_chat", chat_id))
         self._check(account_id)
         if chat_id not in self.chats:
             raise Permanent("unknown chat")
@@ -120,6 +126,7 @@ class FakeChatProvider:
         return ChatSent(chat_id=chat_id, message_id=m.message_id)
 
     def send_invitation(self, account_id: str, provider_id: str, note: str = "") -> InvitationSent:
+        self.calls.append(("send_invitation", account_id))
         self._check(account_id)
         try:
             note = check_linkedin_note(note)
@@ -127,6 +134,33 @@ class FakeChatProvider:
             raise Permanent(str(exc)) from exc
         self.invitations.append((account_id, provider_id, note))
         return InvitationSent(invitation_id=f"inv-{next(_ids)}")
+
+    def send_inmail(self, account_id: str, attendee_id: str, text: str, *, subject: str = "") -> ChatSent:
+        self.calls.append(("send_inmail", account_id))
+        self._check(account_id)
+        if not attendee_id or not text.strip():
+            raise Permanent("attendee and text are required")
+        credits = (self.account_limits(account_id).get("inmail_credits") or {}).get("balance")
+        if isinstance(credits, int) and credits <= 0:
+            raise Permanent("no InMail credits left")
+        chat = self.seed_chat(account_id, attendee_id)  # an InMail is always a new conversation
+        m = self._add_msg(chat.chat_id, text, from_us=True, sender=None)
+        self.inmails.append((account_id, attendee_id, subject, text))
+        if isinstance(credits, int):
+            rec = self.limits.setdefault(account_id, self.account_limits(account_id))
+            rec["inmail_credits"] = {**rec["inmail_credits"], "balance": credits - 1}
+        return ChatSent(chat_id=chat.chat_id, message_id=m.message_id)
+
+    def account_limits(self, account_id: str) -> dict[str, Any]:
+        if account_id in self.limits:
+            return self.limits[account_id]
+        if self.channel != "linkedin":
+            return {}
+        return {
+            "sales_navigator": True,
+            "premium_features": ["sales_navigator"],
+            "inmail_credits": {"balance": 10, "reported_at": self.now.isoformat()},
+        }
 
     def account_status(self, account_id: str) -> AccountHealth:
         if account_id not in self.accounts:

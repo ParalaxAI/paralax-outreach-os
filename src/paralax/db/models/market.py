@@ -103,3 +103,11 @@ class ContactPoint(IdMixin, TimestampMixin, Base):
     verifier: Mapped[str] = mapped_column(String(64), default="")
     publicly_listed: Mapped[bool] = mapped_column(Boolean, default=False)  # WhatsApp first-touch rule
     erased_at: Mapped[datetime | None] = mapped_column(default=None)
+    # The platform's own id for this contact (Unipile LinkedIn ``provider_id``, e.g. "ACoAA..."): invitations,
+    # chats and InMails are addressed to it, not to the profile URL in ``value_normalized``.
+    provider_ref: Mapped[str] = mapped_column(String(128), default="")
+    # LinkedIn: set when this person ACCEPTED our connection request (orchestrator.chat_sends.
+    # mark_linkedin_connected), with the sending account they are connected to. Gates read it as
+    # ``linkedin_connected``; a plain LinkedIn message is blocked until it is set.
+    linkedin_connected_at: Mapped[datetime | None] = mapped_column(default=None)
+    linkedin_connected_account_id: Mapped[str | None] = mapped_column(String(36), default=None)

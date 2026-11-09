@@ -19,3 +19,15 @@ main > details.tech, .content > details.tech { margin: 1rem 0; }
 
 /* Playbook text wraps instead of scrolling the page. */
 pre.playbook { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Accounts page: state pills, email-domain ticks, today's use. */
+.pill-ok { background: var(--ok-bg); color: var(--ok); }
+.pill-crit { background: var(--crit-bg); color: var(--crit); }
+.pill-muted { background: var(--line); color: var(--muted); }
+.dns-check { display: inline-block; margin-right: 0.5rem; font-weight: 600; white-space: nowrap; }
+.dns-ok { color: var(--ok); }
+.dns-bad { color: var(--crit); }
+.accounts-table td.usage { white-space: nowrap; }
+.accounts-empty ul { margin: 0.5rem 0 1rem; padding-left: 1.25rem; }
+.accounts-empty li { margin: 0.25rem 0; }
+.tech td.mono { font-family: var(--mono); }

@@ -45,6 +45,9 @@ class Message(IdMixin, TimestampMixin, Base):
     playbook_version_id: Mapped[str | None] = mapped_column(String(36), default=None)
     batch_id: Mapped[str | None] = mapped_column(ForeignKey("message_batches.id"), default=None)
     is_first_touch: Mapped[bool] = mapped_column(Boolean, default=False)
+    # LinkedIn only: connection_note | message | inmail. Stored so the send gates see the same kind the
+    # Copywriter drafted for (empty = not LinkedIn / unknown; the gates then treat it as "message").
+    linkedin_kind: Mapped[str] = mapped_column(String(24), default="")
     # draft | checked | in_sample | approved | scheduled | sending | sent | delivered
     # | failed | bounced | blocked
     status: Mapped[str] = mapped_column(String(16), default="draft")
@@ -99,5 +102,8 @@ class ForeignThread(IdMixin, TimestampMixin, Base):
     provider_account_ref: Mapped[str] = mapped_column(String(128), default="")
     provider_thread_id: Mapped[str] = mapped_column(String(300))
     note: Mapped[str] = mapped_column(Text, default="")
+    # who the chat is with (normalised phone, LinkedIn handle or provider id): a first message to that person
+    # from this account would land inside the existing chat, so the target gate refuses it
+    attendee_value: Mapped[str] = mapped_column(String(300), default="", index=True)
 
     __table_args__ = (UniqueConstraint("channel", "provider_thread_id", name="uq_foreign_threads_pair"),)

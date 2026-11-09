@@ -107,6 +107,7 @@ def erase(
         person.erased_at = now
         for cp in session.scalars(select(ContactPoint).where(ContactPoint.person_id == pid)):
             cp.value_normalized = f"erased:{cp.id}"
+            cp.provider_ref = ""  # the platform id identifies the person too
             cp.erased_at = now
             res.contact_points += 1
         for f in session.scalars(select(Finding).where(Finding.person_id == pid)):

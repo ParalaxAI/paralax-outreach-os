@@ -67,7 +67,7 @@ def _fake_account(session, clock: Clock) -> SendingAccount:  # type: ignore[no-u
         channel="email",
         provider="fake",
         address="ali@paralax-demo.example",
-        display_name="Ali from Paralax",
+        display_name="Paralax AI test inbox",
         status="active",
         prewarmed=True,
         timezone="Asia/Dubai",
