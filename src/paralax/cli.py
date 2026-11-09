@@ -119,6 +119,9 @@ def build_parser() -> argparse.ArgumentParser:
     sr.add_argument("--text", required=True)
     sr.add_argument("--auto", action="store_true", help="mark as an out-of-office auto-reply")
     sr.set_defaults(func=_cmd_seed_reply)
+    sc = sub.add_parser("safety-check", help="automated part of the half-day safety check before real sends")
+    sc.add_argument("--no-tests", action="store_true", help="skip running the guardrail suite")
+    sc.set_defaults(func=_cmd_safety_check)
     ev = sub.add_parser("eval", help="run an agent's test set and record the eval run (paralax eval <agent>)")
     ev.add_argument("rest", nargs=argparse.REMAINDER)
     ev.set_defaults(func=_cmd_eval)
@@ -178,6 +181,29 @@ def _cmd_seed_reply(args: argparse.Namespace) -> int:
         )
     print(f"Reply written to {path}. The next inbox poll picks it up.")
     return 0
+
+
+def _cmd_safety_check(args: argparse.Namespace) -> int:
+    from paralax.core.config import get_settings
+    from paralax.db.session import session_scope
+    from paralax.services.safety_check import run_all
+
+    with session_scope() as s:
+        checks = run_all(s, get_settings(), run_tests=not args.no_tests)
+    width = max(len(c.name) for c in checks)
+    for c in checks:
+        print(f"{c.status:4}  {c.name.ljust(width)}  {c.detail}")
+    fails = [c for c in checks if c.status == "FAIL"]
+    print()
+    print(
+        f"{len(fails)} FAIL. "
+        + (
+            "Real sends must NOT start."
+            if fails
+            else "Automated part passed; complete the manual red-team steps in docs/safety/SAFETY_CHECK.md."
+        )
+    )
+    return 1 if fails else 0
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:
