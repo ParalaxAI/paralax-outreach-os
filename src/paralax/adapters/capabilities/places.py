@@ -12,7 +12,7 @@ result cap, and dedupes by place id.
 from __future__ import annotations
 
 import math
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel, Field
 
@@ -56,6 +56,8 @@ class Place(BaseModel):
     location: LatLng | None = None
     google_maps_uri: str | None = None
     business_status: str | None = None  # OPERATIONAL | CLOSED_TEMPORARILY | CLOSED_PERMANENTLY
+    # Filled by details(): up to 5 reviews from the official API (reviews.Review objects; no author names).
+    reviews: list[Any] = Field(default_factory=list)
 
 
 class PlacesPage(BaseModel):
@@ -82,6 +84,10 @@ class PlacesSearch(Protocol):
     ) -> PlacesPage: ...
 
     def tile_search(self, query: str, *, bbox: Rect, cell_km: float = 5.0) -> TileSearchResult: ...
+
+    def details(self, place_id: str) -> Place:
+        """One place with rating, rating count and up to 5 official reviews (Place Details)."""
+        ...
 
 
 def haversine_m(a: LatLng, b: LatLng) -> float:

@@ -50,6 +50,15 @@ from paralax.adapters.impl._common import (
 from paralax.orchestrator.errors import Permanent
 
 URL = "https://places.googleapis.com/v1/places:searchText"
+DETAILS_URL = "https://places.googleapis.com/v1/places/{place_id}"
+# Place Details (New): GET with a field mask WITHOUT the "places." prefix. `reviews` returns at most 5
+# (Google's cap) and has no owner-reply field, so owner-response metrics still need the reviews scraper.
+# Requesting `reviews` bills a higher Place Details tier: the per-request cost below is an ESTIMATE to
+# confirm on https://developers.google.com/maps/billing-and-pricing/pricing before relying on it.
+DETAILS_FIELDS = ("id", "displayName", "rating", "userRatingCount", "googleMapsUri", "reviews")
+DETAILS_USD_PER_REQUEST_ESTIMATE = 25.00 / 1000
+# Cheapest discovery: IDs only (free) when the caller only needs place ids for later details calls.
+IDS_ONLY_FIELDS = ("places.id", "nextPageToken")
 
 FIELDS = (
     "places.id",
@@ -153,10 +162,19 @@ class GooglePlaces:
         location_restriction: Circle | Rect | None = None,
         language: str = "en",
         page_token: str | None = None,
+        fields: tuple[str, ...] | None = None,
+        included_type: str | None = None,
     ) -> PlacesPage:
+        """``fields`` overrides the field mask for this call (and so the billed SKU); ``included_type`` is a
+        Places type (e.g. "car_dealer") that narrows a category search."""
         if not query.strip():
             raise Permanent("places: empty query")
+        mask = tuple(fields) if fields else self.fields
+        if "nextPageToken" not in mask:
+            mask = (*mask, "nextPageToken")
         body: dict[str, Any] = {"textQuery": query, "pageSize": PAGE_SIZE_MAX, "languageCode": language}
+        if included_type:
+            body["includedType"] = included_type
         if self.region_code:
             body["regionCode"] = self.region_code
         if isinstance(location_restriction, Rect):
@@ -173,7 +191,14 @@ class GooglePlaces:
             body["pageToken"] = page_token
 
         def call() -> PlacesPage:
-            r = read_request(self._client, "POST", URL, "google_places", json=body)
+            r = read_request(
+                self._client,
+                "POST",
+                URL,
+                "google_places",
+                json=body,
+                headers={"X-Goog-FieldMask": ",".join(mask)},
+            )
             data = json_or_empty(r)
             places = [parse_place(p) for p in data.get("places") or [] if p.get("id")]
             if isinstance(location_restriction, Circle):
@@ -183,7 +208,44 @@ class GooglePlaces:
                 ]
             return PlacesPage(places=places, next_page_token=data.get("nextPageToken") or None)
 
-        return self.meter.call("places", self.name, call, cost_usd=self.cost_per_request_usd, units=1)
+        return self.meter.call("places", self.name, call, cost_usd=USD_PER_REQUEST[sku_for(mask)], units=1)
+
+    def details(self, place_id: str) -> Place:
+        if not place_id.strip():
+            raise Permanent("places: empty place id")
+        from paralax.adapters.capabilities.reviews import Review
+
+        def call() -> Place:
+            r = read_request(
+                self._client,
+                "GET",
+                DETAILS_URL.format(place_id=place_id),
+                "google_places",
+                headers={"X-Goog-FieldMask": ",".join(DETAILS_FIELDS)},
+            )
+            data = json_or_empty(r)
+            place = parse_place({**data, "id": data.get("id") or place_id})
+            reviews = []
+            for i, rv in enumerate((data.get("reviews") or [])[:5]):
+                rating, published = rv.get("rating"), rv.get("publishTime")
+                if not rating or not published:
+                    continue
+                text = rv.get("originalText") or rv.get("text") or {}
+                reviews.append(
+                    Review(
+                        review_id=rv.get("name") or f"{place_id}:{i}",
+                        place_id=place_id,
+                        author_name=None,
+                        rating=int(rating),
+                        text=text.get("text", ""),
+                        language=text.get("languageCode"),
+                        published_at=published,
+                        source_url=place.google_maps_uri or "",
+                    )
+                )
+            return place.model_copy(update={"reviews": reviews})
+
+        return self.meter.call("places", self.name, call, cost_usd=DETAILS_USD_PER_REQUEST_ESTIMATE, units=1)
 
     def tile_search(self, query: str, *, bbox: Rect, cell_km: float = 5.0) -> TileSearchResult:
         return tile_search(self, query, bbox=bbox, cell_km=cell_km)

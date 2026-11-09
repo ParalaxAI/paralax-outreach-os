@@ -45,6 +45,8 @@ class FakePlaces:
         location_restriction: Circle | Rect | None = None,
         language: str = "en",
         page_token: str | None = None,
+        fields: tuple[str, ...] | None = None,
+        included_type: str | None = None,
     ) -> PlacesPage:
         if not query.strip():
             raise Permanent("places: empty query")
@@ -58,6 +60,12 @@ class FakePlaces:
 
     def tile_search(self, query: str, *, bbox: Rect, cell_km: float = 5.0) -> TileSearchResult:
         return tile_search(self, query, bbox=bbox, cell_km=cell_km)
+
+    def details(self, place_id: str) -> Place:
+        for p in self.places:
+            if p.id == place_id:
+                return p
+        raise Permanent(f"places: unknown place id {place_id!r}")
 
 
 from paralax.adapters.registry import register_impl  # noqa: E402
