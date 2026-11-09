@@ -73,6 +73,23 @@ Owner decision of 10 Nov 2026: restructure the rest of the 7-day plan so the com
 **5. Dry run on test data**
 - Everything above on the test transport and shown to you before anything real. **Nothing goes live on a real number without your explicit go-ahead.**
 
+### Next after the WhatsApp system: Explee data connector (owner request, 10 Nov)
+Built right after the WhatsApp system is done: at the end of today if time allows, otherwise first thing on Day 5. It isn't needed for today's WhatsApp path. The Contact Finder's free sources (company websites, Google listings) cover companies' published WhatsApp numbers, and the Contact Finder is built with a pluggable paid-vendor step so Explee drops in without rework.
+- **Data endpoints only:** company search (by description, by domains), people search, email enrichment (single and batch), phone enrichment, dedup lists, balance. Never the "autogtm" outreach product: a guardrail test proves no sending, campaign or inbox endpoint is ever called.
+- **Connector pattern:** a real adapter (key `EXPLEE_API_KEY` in `.env`, missing key → not configured, like Places), plus a test adapter with recorded fixtures so every test runs without a key. API facts are checked against the live docs first, and any difference is reported to the owner.
+- **Market Mapper:** an optional extra company source next to Google Places, merged and de-duplicated with existing records.
+- **Contact Finder:** a paid fallback in the waterfall. Free sources first, then Explee basic, then premium for Priority 1 targets only.
+- **Phone lookups:** off by default. If turned on, a found number still goes through the normal WhatsApp checks, because a work phone isn't proof of WhatsApp.
+- **Spend control:**
+  - a per-campaign Explee budget in the brief (default $10), plus a global monthly cap in config;
+  - at the cap: hard stop, an alert, and a Gate 4 proposal to raise it;
+  - balance checked before batch jobs;
+  - out of credits (402): Explee calls pause and you get an alert; the campaign carries on with other sources;
+  - rate limited (429): back off; batch endpoints wherever available.
+- **Every result is cached** with source "explee", date and cost. Known companies and people are pushed to Explee's dedup lists so we never pay twice. Every Explee fact is stored as evidence with source and date.
+- **Dashboard:** Explee spend per campaign and month to date, plus the remaining balance, on the campaign page, the Accounts page and System health.
+- **First real test** runs only after the key is added and the owner says go: about 50 UAE companies, data only, no sending. The report covers companies found, emails found (basic vs premium), cost, and how it compares with the free sources.
+
 ### Day 5: reaching named people + full compliance
 - Buyer Mapper (Agent 3)
 - Person Profiler (Agent 8)
@@ -115,6 +132,7 @@ Owner decision of 10 Nov 2026: restructure the rest of the 7-day plan so the com
 | WhatsApp transport + bulk + pacing + session health + connect-number flow (Day 3 "live") | **Day 4 (today)** | on test data; live only on your go-ahead |
 | Send planning with random gaps (Day 1 skeleton, Day 2 hook) | **Day 4 (today)** | needed for anti-ban pacing |
 | Webhook inbound (new) | **Day 4 (today)** | polling stays as a fallback |
+| Explee data connector (new, 10 Nov) | **after the WhatsApp system** (end of Day 4 or start of Day 5) | needs `EXPLEE_API_KEY` for the real test only |
 | Buyer Mapper (Day 4) | **Day 5** | moved; WhatsApp starts with company numbers |
 | Person Profiler (Day 4) | **Day 5** | moved |
 | Channel Strategist (Day 4) | **Day 5** | moved; until then the brief's channels and the company's verified contacts decide |
