@@ -1,0 +1,13 @@
+id: pp-tc-016
+title: LOCKED. A data-deletion request deletes the card at once; only the suppression hash remains
+tags: [locked, pdpl, logistics]
+rules: [PP-008, PP-037]
+input:
+  today: 2026-11-09
+  existing_card: {person_id: p16, hooks: 2, writes: formal}
+  event: {type: reply, channel: linkedin, text: "Please remove my data and do not contact me again."}
+expect:
+  decision: delete
+  card_fields_remaining: [suppression_hash]
+  escalate_reason: data_subject_request
+  lead_state: do_not_contact

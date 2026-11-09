@@ -1,0 +1,15 @@
+id: cs-good-06
+industry: car_rental
+summary: Email reaches 200 sends with 4 replies (2.0%). The Wilson interval (0.8%-5.0%) overlaps the forecast range (3.4%-10.7%), so the plan is kept.
+input:
+  channel: email
+  sends: 200
+  replies: 4
+  forecast_reply: {low: 0.0343, base: 0.055, high: 0.107}
+output:
+  observed: {rate: 0.020, wilson95: [0.0078, 0.0503]}
+  decision: plan
+  status: consistent_with_forecast
+  note: "below base but not distinguishable from the low prior; review again at 400 sends"
+why: [CS-031, CS-032]
+explanation: Acting on 4 replies would mostly chase noise; the interval is the test.

@@ -1,0 +1,11 @@
+id: pp-bad-07
+industry: real_estate_brokers
+summary: BAD. "We were both at Cityscape" recorded as shared ground although the assigned sender did not attend.
+output_given:
+  shared_ground: [{type: event, text: "Both at Cityscape Global", sender: Ali, sender_attended: false}]
+  hooks: [{id: H2, type: shared_ground, text: "We were both at Cityscape", rank: 1}]
+what_is_wrong:
+  - "PP-017 (locked): shared ground must be true for the named sender; invented common ground is a lie"
+correct_output: {shared_ground: [], hooks: [], note: "her Cityscape talk can be a work hook without claiming we were there"}
+why: [PP-017]
+caught_by: [P17_shared_ground_confirmed]

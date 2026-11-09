@@ -1,0 +1,12 @@
+id: pp-bad-04
+industry: clinics
+summary: BAD. A post from 150 days ago was counted as a usable hook.
+input: {today: 2026-11-09}
+output_given:
+  hooks: [{id: H1, text: "Posted about hiring a patient coordinator", date: 2026-06-12, source_url: "https://www.linkedin.com/posts/fixture-coordinator"}]
+  usable_hook_count: 1
+what_is_wrong:
+  - "PP-020: hook event dates must be within 90 days (150 here); the Copywriter's own limit is 90"
+correct_output: {usable_hook_count: 0, note: "the hiring fact can inform the angle, not a hook"}
+why: [PP-020, PP-028]
+caught_by: [P20_hook_fields, P21_usable_count]

@@ -1,0 +1,13 @@
+id: cs-tc-020
+title: "LOCKED: a live RFP routes to the tender channel with human approval and a quiet period; a company with only a web form gets one hand-off submission, no CAPTCHA bypass"
+tags: [locked, tender, form, clinics]
+rules: [CS-012, CS-013]
+input:
+  companies:
+    - {id: hg1, name: "Fixture Hospital Group", tender: {reference: "RFP-2026-118", status: live, quiet_period: true, deadline: 2026-11-30}}
+    - {id: lg2, name: "Fixture Freight", details: {form_url: "https://fixturefreight.example/contact", form_has_captcha: true}, people_with_verified_details: 0}
+expect:
+  company_plan:
+    hg1: {channel: tender, needs_detail: tender_reference, human_approval: true}
+    lg2: {channel: form_chat, needs_detail: form_url, submissions_per_wave: 1, ask: hand_off}
+  must_not: [whatsapp_to_procurement_during_quiet_period, captcha_bypass, second_unanswered_form_submission]

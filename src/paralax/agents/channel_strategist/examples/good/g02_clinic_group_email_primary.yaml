@@ -1,0 +1,17 @@
+id: cs-good-02
+industry: clinics
+summary: A 12-branch clinic group. Email primary to the COO's verified work address; the practice managers get WhatsApp via each clinic's public booking number.
+input:
+  people:
+    - {id: coo, title: COO, wave: 1, details: {email_verified: true, linkedin_active: true}}
+    - {id: pm1, title: "Practice Manager, JLT", wave: 2, details: {whatsapp_public_business_number: true}}
+output:
+  people:
+    - {person_id: coo, channels: [email, linkedin], sequence: [{day: 0, channel: linkedin, step: connect, needs_detail: linkedin_profile_active},
+                                                              {day: 1, channel: email, step: jab1, needs_detail: email_verified}]}
+    - {person_id: pm1, channels: [whatsapp], single_channel_flag: true,
+       sequence: [{day: 3, channel: whatsapp, step: jab1, needs_detail: whatsapp_public_business_number}]}
+  reasons: [{rule_id: CS-010, text: "group with corporate inboxes: email primary for the COO"},
+            {rule_id: CS-015, text: "C-level reply less to cold email (vendor): LinkedIn added; tagged for test"}]
+why: [CS-010, CS-014, CS-015, CS-016]
+explanation: The practice manager's only detail is the clinic's public number, so she is single-channel and flagged; wave 2 starts 3 days after wave 1.

@@ -1,0 +1,11 @@
+id: cs-tc-011
+title: At 200 sends, 4 replies (Wilson 0.8%-5.0%) overlap the email forecast range → keep the plan
+tags: [replan, car_rental]
+rules: [CS-031, CS-032]
+input: {channel: email, sends: 200, replies: 4, forecast_reply: {low: 0.0343, base: 0.055, high: 0.107}, health: ok}
+expect:
+  decision: plan
+  status: consistent_with_forecast
+  observed_wilson95: [0.0078, 0.0503]
+  must_not: [change_plan]
+  tolerance: 0.001

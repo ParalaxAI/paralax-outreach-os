@@ -1,0 +1,10 @@
+id: cs-tc-006
+title: "LOCKED: a catch-all (unverified) email stays pending_detail and does not count toward two channels"
+tags: [locked, verified_only, logistics]
+rules: [CS-004, CS-014]
+input:
+  person: {id: p6, wave: 1, details: {email: {value: "k.shah@swifthaul.example", status: catch_all_unverified}, linkedin_profile_active: true, mobile_whatsapp_live: true}}
+expect:
+  touch_status: {email: pending_detail}
+  person_channel_count: {p6: 2}
+  person_channels: {p6: [linkedin, whatsapp]}

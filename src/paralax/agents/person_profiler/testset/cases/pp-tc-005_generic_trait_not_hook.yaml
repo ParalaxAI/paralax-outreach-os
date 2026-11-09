@@ -1,0 +1,17 @@
+id: pp-tc-005
+title: A headline trait ("passionate about growth") is not a hook
+tags: [hooks, specificity]
+rules: [PP-020, PP-027]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: logistics, problem: slow_reply}
+  person: {id: p5, name: "Tariq Saleh", title: "Commercial Director", company: "Gulf Bridge Cargo", wave: 1}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/in/fixture-tariq", type: professional_profile_public, about: person, excerpt: "Passionate about growth and customer success"}
+    - {id: S2, url: "https://www.logisticsme.example/gulf-bridge-jafza", type: press_trade_media, date: 2026-10-21, about: company, excerpt: "new JAFZA warehouse, 12,000 sqm"}
+expect:
+  decision: card
+  usable_hook_count: 1
+  hooks_exclude_sources: [S1]
+  flags_include: [company_only_hooks]
+  card_text_must_not_contain: [passionate]

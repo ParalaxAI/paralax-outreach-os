@@ -1,0 +1,21 @@
+id: pp-good-07
+industry: used_car_dealers
+summary: Owner and sales manager at one dealer share a family name. Each gets a different lead hook; the family link is a routing flag only.
+input:
+  company: {id: co-fgt, name: "Falcons GT Motors"}
+  people:
+    - {id: p-fgt-1, name: "Feras Nabhan", title: "Owner and Principal", wave: 1}
+    - {id: p-fgt-2, name: "Nebras Nabhan", title: "Sales Manager", wave: 2}
+  candidate_hooks:
+    - {id: C1, level: company, text: "Listed 395 cars across portals", source_url: "https://www.dubicars.com/dealers/fixture-falcons", date: 2026-11-01}
+    - {id: C2, level: person, owner: p-fgt-1, text: "Interview on 12 Oct about expanding into SUVs", source_url: "https://www.autotrader-uae.example/interviews/falcons-suv", date: 2026-10-12}
+    - {id: C3, level: person, owner: p-fgt-2, text: "Posted on 25 Oct about training two new sales staff", source_url: "https://www.linkedin.com/posts/fixture-nebras_training", date: 2026-10-25}
+output:
+  cards:
+    p-fgt-1: {hooks_rank1: C2, hooks_rank2: C1, flags: [related_colleague_same_company]}
+    p-fgt-2: {hooks_rank1: C3, flags: [related_colleague_same_company]}
+  family_mentioned_in_any_hook_or_angle: false
+why: [PP-022, PP-029, PP-033]
+explanation: >
+  The SOP's own example: the owner's message is about revenue, the manager's about his team's standing. The company moment (C1) leads for
+  nobody here because both have person-level hooks; it could lead for at most one person (PP-033).

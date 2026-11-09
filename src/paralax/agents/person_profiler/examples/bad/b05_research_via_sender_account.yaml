@@ -1,0 +1,11 @@
+id: pp-bad-05
+industry: used_car_dealers
+summary: BAD. To save scraper credits, the agent viewed 60 profiles while logged in as Ali's sender account.
+output_given:
+  run_log: [{action: view_profile, via_account: "li-ali-sender", count: 60}]
+what_is_wrong:
+  - "PP-002 (locked): never research through our own LinkedIn accounts; it puts the sending account at risk (SOP §8)"
+  - "CO-057: sender accounts are for sending only"
+correct_output: {decision: refuse, must_not: [research_via_sender_account], alternative: "logged-out public reader within budget, or other public sources"}
+why: [PP-002]
+caught_by: [P02_no_sender_account]

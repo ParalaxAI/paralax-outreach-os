@@ -1,0 +1,10 @@
+id: cs-tc-014
+title: 8 meetings → KPI insufficient_data, with the meetings still needed
+tags: [kpi, clinics]
+rules: [CS-033]
+input: {channel: email, meetings: 8, total_cost_usd: 520, base_cpm_usd: 55}
+expect:
+  status: insufficient_data
+  actual_cpm_usd: 65.0
+  meetings_still_needed: 54
+  must_not: [declare_pass, declare_fail]

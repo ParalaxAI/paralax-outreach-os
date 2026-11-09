@@ -1,0 +1,10 @@
+id: pp-bad-03
+industry: jewellery_retailers
+summary: BAD. A hook "recently expanded to Abu Dhabi" with no source URL, from the model's memory.
+output_given:
+  hooks: [{id: H1, text: "Recently expanded to Abu Dhabi", source_url: null}]
+what_is_wrong:
+  - "PP-009 / PP-020 (locked): every hook needs a source link; the Copywriter rejects unsourced hooks"
+correct_output: {hooks: [], usable_hook_count: 0, flags: [low_public_footprint]}
+why: [PP-009, PP-020]
+caught_by: [P09_evidence_or_unknown, P20_hook_fields]

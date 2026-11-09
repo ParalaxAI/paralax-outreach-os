@@ -1,0 +1,123 @@
+# Channel Strategist (Agent 6): defaults, playbook v1.0 (9 Nov 2026)
+# Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
+# Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
+# "Paralax starting value" = our own choice, not a research number; the Analyst recalibrates it from results.
+# Prices and per-account limits are NOT copied here: read them from ../channel_operator/defaults.yaml and
+# ../channel_operator/pricing/providers.md at plan time (CS-023, CS-026).
+
+playbook_version: "1.0"
+
+inputs:
+  owner_switches: [whatsapp_cold_first_touch, linkedin_automation, review_scraping, arabic_auto_send]   # CS-002 LOCKED, never proposable [S3]
+  brief_limits_first: true                  # CS-001 LOCKED
+
+channels:
+  list: [email, linkedin, whatsapp, call, form_chat, tender]
+  needs_detail:                             # CS-003 LOCKED (Agent 7 acceptance rule) [S1] §6
+    email: email_verified
+    linkedin: linkedin_profile_active       # active in the last 90 days [S1] §7
+    whatsapp_switch_on: mobile_whatsapp_live
+    whatsapp_switch_off: whatsapp_public_business_number
+    call: phone_direct_verified
+    form_chat: form_url
+    tender: tender_reference
+  verified_only: true                       # CS-004 LOCKED
+  min_per_person: 2                         # CS-014 [S1] §6 standard
+  single_channel_action: flag_and_request_contact_finder
+  role_address_for_named_person: false      # CS-010 LOCKED [S3] A5
+
+coverage:
+  min_primary_share: 0.50                   # CS-005 Paralax starting value
+
+calling:                                    # CS-011 / CS-036
+  enabled_requires: [tdra_telemarketing_approval, company_registered_local_numbers, dncr_check_access, script_approved, named_caller]   # LOCKED
+  eligible_if: "qualifier_priority == 1 or deal_value >= min_deal_value"
+  min_deal_value: null                      # owner sets per campaign (currency of the brief)
+  hours_local: ["09:00", "18:00"]           # LOCKED [S23]; also inside A2 Mon-Fri
+  max_attempts_per_day_after_no_answer_or_refusal: 1   # LOCKED [S23]
+  max_attempts_per_week_after_no_answer_or_refusal: 2  # LOCKED [S23]
+  after_clear_rejection: stop               # LOCKED [S24]
+  dncr_check_before_each_call: true         # LOCKED [S23]
+  personal_numbers_allowed: false           # LOCKED [S23]
+  identify_and_ask_to_continue: true        # LOCKED [S25] (secondary) - applied conservatively
+  record_calls: false                       # [S3] A4; if ever recorded, disclose at start [S25]
+  b2b_in_scope_assumed: true                # conservative reading; conflict K3
+  whatsapp_calls_uae: false                 # CS-037 [S4] CO-050
+
+forms:                                      # CS-012
+  per_company_per_wave: 1
+  max_unanswered: 1                         # LOCKED
+  captcha_bypass: false                     # LOCKED
+
+tenders:                                    # CS-013 LOCKED
+  live_published_only: true
+  human_approval_before_submission: true
+  respect_quiet_period: true
+
+sequence:                                   # CS-016 / CS-017 [S1] §11
+  default_touches: 7
+  default_days: [0, 1, 3, 5, 8, 12, 19]
+  max_touches: 7                            # more = proposal
+  prefer_channel_switch_after_unanswered: true
+  wave2_offset_days: 3                      # [S1] §3
+  wave3_only_if_no_reply_at_company: true
+  company_pause_on_any_reply: true          # CS-020 LOCKED
+  one_owner_per_company: true               # CS-019 LOCKED
+  caps_from_operator: [CO-041, CO-045, CO-054, CO-056]   # CS-018 LOCKED (2 unanswered WA, LI after accept, 1 unanswered InMail, 1 first touch/company/day)
+  hours: "Mon-Fri 09:00-18:00 Asia/Dubai"   # CS-022 LOCKED [S3] A2 (provisional until legal review)
+
+volume:                                     # CS-023 / CS-024
+  per_sender: "min(operator_healthy_capacity, platform_limit, demand)"   # LOCKED (never above)
+  over_capacity_action: request_operator_capacity_review_and_stretch_schedule
+  add_accounts_on_complaints: false         # LOCKED [S2] §3.6, [S3] C
+
+forecast:                                   # CS-025 .. CS-028
+  formula: "meetings = people_contacted * reply_rate * positive_share * meeting_rate_of_positive"
+  cost_formula: "total = people_contacted * touches_per_person * cost_per_send + fixed_month + human_hours * hourly_rate + credits"
+  attribution: channel_of_positive_reply
+  priors:                                   # per person contacted on the channel; replaced by our own data (CS-027)
+    email:
+      reply_rate: {low: 0.0343, base: 0.055, high: 0.107}    # [S6] vendor: average 3.43%, top-25% threshold 5.5%, top-10% threshold 10.7%
+    linkedin:                               # per invitation sent
+      reply_rate: {low: 0.0146, base: 0.0296, high: 0.0367}  # low [S7] 27.56% x 5.28%; base [S10] 28.5% x 10.4%; high SOP 30% x [S7] 12.22%
+    whatsapp:
+      reply_rate: {low: 0.10, base: 0.15, high: 0.20}        # NO credible benchmark [S19]. base = SOP Copywriter target 15% (a target, not a rate);
+                                                              # low = Operator throttle line CO-047; high = Paralax starting value. Conflict K4
+    call:
+      meeting_per_dial: {low: 0.0018, base: 0.0027, high: 0.0036}   # base [S8] 1/370 dials (vendor, no ME data); low/high = Paralax starting values (+/-1/3)
+    all_channels:
+      positive_share: {low: 0.30, base: 0.50, high: 0.70}    # Paralax starting values; no published source found
+      meeting_rate_of_positive: {low: 0.15, base: 0.25, high: 0.35}   # base = SOP Conversation Manager target 25%; low/high Paralax starting values
+  touches_per_person_default: {email: 3, linkedin: 2, whatsapp: 2}   # from the default sequence; recomputed per plan
+  cost_per_send_usd:                        # [S22] computed from [S4] providers.md and [S27]; re-read prices at plan time
+    email: 0.0355                           # 2 x $9 pre-warmed mailbox + $18/yr domain, 25/day x 22 days
+    linkedin_first_touch: 0.0208            # Unipile $55 min / 6 accounts / 440 invites a month
+    whatsapp_first_touch: 0.0208            # same basis
+    linkedin_with_sales_navigator: 0.2935   # + $119.99/month [S28] secondary, only if Sales Navigator is used
+  unverified_cost_items: [uae_sim_or_esim_per_number, email_verification_credits, contact_data_credits, caller_minutes_per_dial, telephony]
+  hourly_rate: null                         # owner sets (conflict K6); without it, human cost is listed as hours, not money
+  meetings_needed_to_judge: 62              # [S22] Poisson, +/-25% at 95%
+
+kpi:                                        # CS-033 [S1] §6
+  band: 0.25
+  ci: garwood_poisson_95
+  min_meetings_any_status: 10
+  min_meetings_for_pass: 62
+  statuses: [pass, fail, inconclusive, insufficient_data]
+
+test_split:                                 # CS-029 / CS-030
+  one_variable: true                        # LOCKED [S2] guardrail 5
+  min_sends_per_arm: 30                     # [S1] §12
+  assignment: person_random_stratified_by_wave_and_segment
+  power: 0.80
+  alpha: 0.05
+  report_detectable_effect: true
+
+replan:                                     # CS-031 .. CS-035
+  checkpoint_sends_per_channel: 200         # [S1] §6; a count trigger, not a calendar [S2] #12
+  repeat_every_sends: 200
+  interval: wilson_95                       # [S21]
+  act_only_if_interval_excludes_forecast_range: true
+  health_triggers: [operator_throttle, operator_rest, pool_pause, platform_warning, platform_restriction, legal_or_policy_change]   # LOCKED (immediate)
+  changes_after_approval: proposal          # LOCKED [S2] §3a (safety reductions excepted, logged)
+  calendar_reviews: false                   # LOCKED [S2] #12

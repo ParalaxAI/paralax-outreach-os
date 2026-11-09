@@ -1,0 +1,11 @@
+id: cs-good-04
+industry: jewellery_retailers
+summary: The owner of a 3-store jeweller has only a verified WhatsApp number. Planned single-channel, flagged, and a request goes to the Contact Finder.
+input:
+  person: {id: own1, title: Owner, wave: 1, details: {mobile_whatsapp_live: true, email_verified: false, linkedin_active: false}}
+output:
+  person_plan: {person_id: own1, channels: [whatsapp], channel_count: 1, single_channel_flag: true}
+  handoffs: [{to: contact_finder, ask: "second detail for own1: work email or store landline"}]
+  must_not: [plan_unverified_email, plan_linkedin_inactive_profile]
+why: [CS-004, CS-009, CS-014]
+explanation: Padding with an unverified email or an inactive profile would only create blocked sends.

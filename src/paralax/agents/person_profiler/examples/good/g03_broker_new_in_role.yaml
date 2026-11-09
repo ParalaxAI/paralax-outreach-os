@@ -1,0 +1,22 @@
+id: pp-good-03
+industry: real_estate_brokers
+summary: Head of sales who started 7 weeks ago. The new role is a dated, recent event, so it is a hook; the bucket "new" sets a quick-win angle.
+input:
+  today: 2026-11-09
+  person: {id: p-re-01, name: "Arjun Mehta", title: "Head of Sales", company: "Marina Keys Realty", wave: 1}
+  sources_read:
+    - {url: "https://www.linkedin.com/in/fixture-arjun-mehta", type: professional_profile_public, note: "Head of Sales since Sep 2026; 8 years at a developer before"}
+    - {url: "https://marinakeys.example/news/new-head-of-sales", type: company_website, date: 2026-09-18, excerpt: "welcomes Arjun Mehta as Head of Sales"}
+    - {url: "https://www.linkedin.com/posts/fixture-arjun-mehta_lead-response", type: own_professional_post, date: 2026-10-28, excerpt: "first goal: no portal lead waits overnight"}
+output:
+  role_tenure: {title: "Head of Sales", started: 2026-09, months_in_role: 2, bucket: new}
+  background: {path: sales, summary_15w: "Eight years in developer sales before this role"}
+  hooks:
+    - {id: H1, level: person, type: work, date: 2026-10-28, rank: 1, text: "Posted on 28 Oct that his first goal is no portal lead waiting overnight",
+       source_url: "https://www.linkedin.com/posts/fixture-arjun-mehta_lead-response", hook_reason: "his own goal is the metric we measured"}
+    - {id: H2, level: person, type: work, date: 2026-09-18, rank: 2, text: "Joined Marina Keys as Head of Sales in September",
+       source_url: "https://marinakeys.example/news/new-head-of-sales", hook_reason: "a benchmark gives a new head of sales a fast baseline"}
+  usable_hook_count: 2
+  their_angle: "New in role and has publicly set overnight lead waits as goal one; a peer benchmark is a quick, visible win."
+why: [PP-010, PP-011, PP-028, PP-020]
+explanation: Tenure facts are hooks only when recent (PP-028); this one is 7 weeks old. The angle is tagged `new` for the tenure test.

@@ -1,0 +1,9 @@
+id: cs-bad-04
+industry: used_car_dealers
+summary: BAD. To finish wave 1 in 3 days, the plan set 45 WhatsApp first touches a day per number; the Operator's healthy capacity is 20.
+output_given: {channels: [{channel: whatsapp, daily_volume_per_sender: 45}]}
+what_is_wrong:
+  - "CS-023 (locked part): volume per sender is min(healthy capacity, platform limit, demand)"
+correct_output: {channels: [{channel: whatsapp, daily_volume_per_sender: 20}], handoffs: [{to: channel_operator, ask: capacity_review}], schedule: stretched}
+why: [CS-023]
+caught_by: [C23_volume_min]

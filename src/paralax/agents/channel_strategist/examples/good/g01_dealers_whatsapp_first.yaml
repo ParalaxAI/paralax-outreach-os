@@ -1,0 +1,21 @@
+id: cs-good-01
+industry: used_car_dealers
+summary: The SOP's dealer plan, reasoned per segment with evidence levels. WhatsApp primary (switch on), LinkedIn support for active owners, email for groups.
+input:
+  owner_switches: {whatsapp_cold_first_touch: true, linkedin_automation: true}
+  coverage_wave1: {whatsapp_public_or_live: 0.82, linkedin_active: 0.41, email_verified_personal: 0.22}
+  evidence: {proxy_run: "115/115 dealers answered buyer enquiries on WhatsApp (DubiCars run)", segments: {owner_run: 97, groups: 18}}
+output:
+  channels:
+    - {channel: whatsapp, role: primary, needs_detail: mobile_whatsapp_live}
+    - {channel: linkedin, role: support, needs_detail: linkedin_profile_active}
+    - {channel: email, role: support, needs_detail: email_verified}
+    - {channel: call, role: disabled, reason_disabled: compliance_pack_missing}
+  segments:
+    - {segment_id: owner_run, primary: whatsapp, support: [linkedin], why: "82% have a WhatsApp detail; proxy level-2 evidence", evidence_level: 2}
+    - {segment_id: groups, primary: whatsapp, support: [email], why: "corporate inboxes exist for group managers", evidence_level: 2}
+  people_single_channel_share: 0.09
+why: [CS-002, CS-003, CS-005, CS-006, CS-007, CS-008, CS-011]
+explanation: >
+  Evidence level 2 (how these companies actually communicate) outranks vendor benchmarks. Calling stays disabled until the
+  telemarketing pack exists. Single-channel owners are flagged for the Contact Finder, not padded.

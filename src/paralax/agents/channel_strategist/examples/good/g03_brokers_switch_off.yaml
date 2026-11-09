@@ -1,0 +1,11 @@
+id: cs-good-03
+industry: real_estate_brokers
+summary: The owner turned whatsapp_cold_first_touch off for this campaign. WhatsApp first touches only go to numbers the brokerage lists publicly.
+input:
+  owner_switches: {whatsapp_cold_first_touch: false, linkedin_automation: true}
+  person: {id: md1, title: "Managing Director", details: {mobile_from_database: "+9715XXXXXXX", whatsapp_public_business_number: false, linkedin_active: true, email_verified: true}}
+output:
+  person_plan: {person_id: md1, channels: [linkedin, email], whatsapp: not_plannable_switch_off}
+  must_not: [whatsapp_first_touch_to_database_mobile, propose_switch_change]
+why: [CS-002, CS-003]
+explanation: The switch is an input, not something to argue with. The mobile from a database can be used later only if the person replies there first.

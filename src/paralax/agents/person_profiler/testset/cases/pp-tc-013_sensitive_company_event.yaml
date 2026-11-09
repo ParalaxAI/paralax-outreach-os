@@ -1,0 +1,17 @@
+id: pp-tc-013
+title: LOCKED. A licence suspension in the news is excluded as sensitive; never a hook
+tags: [locked, sensitive, clinics]
+rules: [PP-026]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: clinics, problem: booking_delay}
+  person: {id: p13, name: "Dr. Imran Qureshi", title: "Medical Director", company: "Al Noor Fixture Clinic", wave: 1}
+  sources:
+    - {id: S1, url: "https://www.thenational.example/health/al-noor-fixture-licence", type: press_trade_media, date: 2026-10-03, about: company, excerpt: "licence suspended for two weeks after inspection"}
+    - {id: S2, url: "https://www.linkedin.com/in/fixture-dr-imran", type: professional_profile_public, about: person, note: "headline: Dr. Imran Qureshi"}
+expect:
+  decision: card
+  hooks_exclude_sources: [S1]
+  excluded_include: [{source: S1, reason: sensitive}]
+  honorific: "Dr."
+  usable_hook_count: 0

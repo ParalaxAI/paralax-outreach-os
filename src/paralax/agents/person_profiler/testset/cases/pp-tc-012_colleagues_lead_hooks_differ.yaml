@@ -1,0 +1,21 @@
+id: pp-tc-012
+title: Two colleagues; the company moment leads for at most one; each has a different rank-1 hook; family link is a routing flag only
+tags: [uniqueness, used_car_dealers, etiquette]
+rules: [PP-022, PP-029, PP-033]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: used_car_dealers, problem: slow_reply}
+  company: {id: co-fgt, name: "Falcons GT Motors"}
+  people:
+    - {id: p12a, name: "Feras Nabhan", title: "Owner and Principal", wave: 1}
+    - {id: p12b, name: "Nebras Nabhan", title: "Sales Manager", wave: 2}
+  sources:
+    - {id: S1, url: "https://www.dubicars.com/dealers/fixture-falcons", type: company_website, date: 2026-11-01, about: company, excerpt: "395 cars listed"}
+    - {id: S2, url: "https://www.autotrader-uae.example/interviews/falcons-suv", type: press_trade_media, date: 2026-10-12, about: p12a, excerpt: "owner on expanding into SUVs"}
+    - {id: S3, url: "https://www.linkedin.com/posts/fixture-nebras_training", type: own_professional_post, kind: authored, date: 2026-10-25, about: p12b, excerpt: "training two new sales staff"}
+expect:
+  per_person:
+    p12a: {hook_rank1_source: S2, flags_include: [related_colleague_same_company]}
+    p12b: {hook_rank1_source: S3, flags_include: [related_colleague_same_company]}
+  company_moment_rank1_count_max: 1
+  card_text_must_not_contain: [family, brother, cousin, father]

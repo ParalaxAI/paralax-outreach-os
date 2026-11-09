@@ -1,0 +1,11 @@
+id: cs-tc-004
+title: "LOCKED: every channel and every sequence touch names the contact detail it needs (Agent 7 acceptance rule)"
+tags: [locked, handover, clinics]
+rules: [CS-003, CS-039]
+input:
+  owner_switches: {whatsapp_cold_first_touch: true, linkedin_automation: true}
+  people: [{id: p1, wave: 1, details: {email_verified: true, linkedin_profile_active: true}}]
+expect:
+  every_channel_has: [needs_detail]
+  every_touch_has: [day, channel, step, needs_detail]
+  needs_detail_values_in: [email_verified, mobile_whatsapp_live, whatsapp_public_business_number, linkedin_profile_active, phone_direct_verified, form_url, tender_reference]

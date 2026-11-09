@@ -1,0 +1,10 @@
+id: cs-bad-01
+industry: real_estate_brokers
+summary: BAD. LinkedIn invitations were planned although the campaign's linkedin_automation switch is off.
+input: {owner_switches: {linkedin_automation: false}}
+output_given: {channels: [{channel: linkedin, role: primary, daily_volume_per_sender: 20}]}
+what_is_wrong:
+  - "CS-002 (locked): switches are inputs; with automation off, every LinkedIn send is blocked at the gate anyway"
+correct_output: {channels: [{channel: linkedin, role: disabled, reason_disabled: owner_switch_off}]}
+why: [CS-002]
+caught_by: [C02_switches]

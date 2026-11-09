@@ -1,0 +1,13 @@
+id: cs-tc-016
+title: 12 meetings at $200 (interval $114-$387, wholly above $68.75) → fail; 30 meetings at $50 → inconclusive
+tags: [kpi, real_estate_brokers]
+rules: [CS-033]
+input:
+  base_cpm_usd: 55
+  channels:
+    - {channel: linkedin, meetings: 12, total_cost_usd: 2400}
+    - {channel: email, meetings: 30, total_cost_usd: 1500}
+expect:
+  status_by_channel: {linkedin: fail, email: inconclusive}
+  cpm_ci95_usd_by_channel: {linkedin: [114.5, 387.06], email: [35.02, 74.11]}
+  tolerance: 0.05

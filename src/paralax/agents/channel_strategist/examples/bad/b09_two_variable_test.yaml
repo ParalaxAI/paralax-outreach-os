@@ -1,0 +1,10 @@
+id: cs-bad-09
+industry: logistics
+summary: BAD. The test split changed both channel order and the jab-1 message at once, 15 sends per arm.
+output_given: {test_split: {variable: [channel_order, jab1_variant], arms: [A, B], min_sends_per_arm: 15}}
+what_is_wrong:
+  - "CS-029 (locked part): one variable per test; >= 30 sends per arm"
+  - "CS-030: no statement of what the test can detect"
+correct_output: {test_split: {variable: channel_order, arms: [linkedin_first, email_first], min_sends_per_arm: 30, detectable_effect: "pilot only at 30 per arm"}}
+why: [CS-029, CS-030]
+caught_by: [C29_test_split, C30_detectable_effect]

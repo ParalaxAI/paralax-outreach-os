@@ -1,0 +1,26 @@
+id: cs-good-05
+industry: logistics
+summary: An email-primary forecast with every input sourced, the arithmetic shown, unverified costs labelled and the judgeable count stated.
+input:
+  people_contacted: 1000
+  touches_per_person: 3
+  hourly_rate: null
+output:
+  forecast:
+    channel: email
+    reply_rate: {low: 0.0343, base: 0.055, high: 0.107, source_ids: [S6]}
+    positive_share: {low: 0.30, base: 0.50, high: 0.70, source_ids: [paralax_starting_value]}
+    meeting_rate_of_positive: {low: 0.15, base: 0.25, high: 0.35, source_ids: [S1, paralax_starting_value]}
+    meetings: {low: 1.54, base: 6.88, high: 26.22}
+    cost:
+      items:
+        - {name: sending, amount: 106.50, unit: USD, source: "S22 from S4 providers.md", verified: true}
+        - {name: email_verification_credits, amount: null, verified: false, note: "not priced in providers.md"}
+        - {name: human_hours, amount: 13.75, unit: hours, note: "55 replies x 15 min; no hourly rate set (K6)"}
+    cost_per_meeting: {base_tools_only_usd: 15.49, note: "human cost not included: no rate set"}
+    meetings_needed_to_judge: 62
+    people_needed_to_judge_at_base: 9018
+why: [CS-025, CS-026, CS-027, CS-028]
+explanation: >
+  Low = 1000 x 0.0343 x 0.30 x 0.15 = 1.54; base = 1000 x 0.055 x 0.50 x 0.25 = 6.88; high = 1000 x 0.107 x 0.70 x 0.35 = 26.22.
+  The 15-minute handling time is an example input from the owner, not a researched number.

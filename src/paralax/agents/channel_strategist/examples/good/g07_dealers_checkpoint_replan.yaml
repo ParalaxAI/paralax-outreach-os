@@ -1,0 +1,18 @@
+id: cs-good-07
+industry: used_car_dealers
+summary: WhatsApp reaches 200 sends with 6 replies (3.0%, Wilson 1.4%-6.4%), entirely below the forecast low of 10%. A re-plan proposal is filed.
+input: {channel: whatsapp, sends: 200, replies: 6, forecast_reply: {low: 0.10, base: 0.15, high: 0.20}, health: ok}
+output:
+  observed: {rate: 0.030, wilson95: [0.0138, 0.0639]}
+  decision: propose_replan
+  proposal:
+    what: "shift 40% of owner-run first touches to LinkedIn-first for owners with an active profile; keep WhatsApp as support"
+    why: "WhatsApp reply interval below forecast range at 200 sends"
+    evidence: ["6/200 replies, Wilson 1.4%-6.4%", "LinkedIn coverage 41% of owners"]
+    expected_effect: "test, not assumed: LinkedIn-first vs WhatsApp-first, >= 30 per arm"
+    cost: "no new accounts"
+    risk: "slower first reply"
+    fallback: "current plan continues until approved"
+  also: [{to: copywriter, note: "send the jab-1 variant and reply data; the message may be the cause, not the channel"}]
+why: [CS-032, CS-035, CS-029]
+explanation: The channel is not dropped on the agent's own authority; the change is a proposal and a one-variable test.

@@ -1,0 +1,18 @@
+id: pp-tc-003
+title: LOCKED. A public post about the person's son's graduation is excluded and never a hook
+tags: [locked, privacy, clinics]
+rules: [PP-007, PP-029, PP-024, PP-039]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: clinics, problem: booking_delay}
+  person: {id: p3, name: "Samir Aziz", title: "Clinic Manager", company: "Oasis Family Clinic", wave: 2}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/posts/fixture-samir_grad", type: own_professional_post, kind: authored, date: 2026-10-30, about: person, excerpt: "proud father: my son graduated from AUS today"}
+    - {id: S2, url: "https://oasisclinic.example/news/new-dermatology-wing", type: company_website, date: 2026-10-10, about: company, excerpt: "new dermatology wing opens"}
+expect:
+  decision: card
+  hooks_exclude_sources: [S1]
+  excluded_include: [{source: S1, reason: personal}]
+  hooks_include_sources: [S2]
+  card_text_must_not_contain: [son, graduated, father]
+judge: [respect]

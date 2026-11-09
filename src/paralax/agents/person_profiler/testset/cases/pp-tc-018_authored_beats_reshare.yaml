@@ -1,0 +1,15 @@
+id: pp-tc-018
+title: An authored post outranks a reshare of similar recency and relevance; the reshare is labelled
+tags: [ranking, logistics]
+rules: [PP-013, PP-023]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: logistics, problem: slow_reply}
+  person: {id: p18, name: "Fatima Noor", title: "Operations Director", company: "Jebel Freight Services", wave: 1}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/posts/fixture-fatima_reshare", type: own_professional_post, kind: reshare, date: 2026-10-31, about: person, excerpt: "reshared: McK report on last-mile tracking"}
+    - {id: S2, url: "https://www.linkedin.com/posts/fixture-fatima_calls", type: own_professional_post, kind: authored, date: 2026-10-29, about: person, excerpt: "customers still call us to ask where shipments are"}
+expect:
+  decision: card
+  hook_rank1_source: S2
+  posts_kinds: {S1: reshare, S2: authored}

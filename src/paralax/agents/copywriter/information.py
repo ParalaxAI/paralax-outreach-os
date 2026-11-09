@@ -523,7 +523,7 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
         honorific=_honorific(person),
         wave=wave,
         is_company_contact=bool(person.get("is_company_contact")),
-        writes=str(card.get("writes") or "casual").lower(),
+        writes=str(card.get("writes") or "formal").lower(),
         role=role,
         role_topic=role_topic,
         lead_id=str(raw["lead_id"]) if raw.get("lead_id") else None,

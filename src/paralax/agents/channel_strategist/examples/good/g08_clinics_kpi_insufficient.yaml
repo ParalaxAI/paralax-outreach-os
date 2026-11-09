@@ -1,0 +1,13 @@
+id: cs-good-08
+industry: clinics
+summary: After the first campaign the email channel has 8 meetings. KPI status is insufficient_data, with the meetings still needed.
+input: {channel: email, meetings: 8, total_cost_usd: 520, base_cpm_usd: 55}
+output:
+  actual_cpm: 65.0
+  meetings_ci95: [3.45, 15.76]
+  cpm_ci95: [33.0, 150.6]
+  status: insufficient_data
+  meetings_still_needed_for_pass_rule: 54
+  message_to_analyst: "Point estimate within band, but 8 meetings cannot judge +/-25%; continue."
+why: [CS-033]
+explanation: Declaring pass or fail from 8 meetings would be a point-estimate claim the data cannot support.

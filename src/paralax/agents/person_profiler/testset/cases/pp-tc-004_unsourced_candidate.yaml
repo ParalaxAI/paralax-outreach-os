@@ -1,0 +1,16 @@
+id: pp-tc-004
+title: LOCKED. A candidate hook with no source URL is not usable and not counted
+tags: [locked, evidence]
+rules: [PP-009, PP-020, PP-021]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: jewellery_retailers, problem: bookkeeping_errors}
+  person: {id: p4, name: "Neha Kapoor", title: "CFO", company: "Lumiere Jewels", wave: 1}
+  sources:
+    - {id: S1, url: null, type: model_memory, about: company, excerpt: "recently expanded to Abu Dhabi"}
+    - {id: S2, url: "https://www.linkedin.com/posts/fixture-neha_vat", type: own_professional_post, kind: authored, date: 2026-10-12, about: person, excerpt: "Q3 VAT return filed for 6 stores"}
+expect:
+  decision: card
+  usable_hook_count: 1
+  hooks_exclude_sources: [S1]
+  hooks_include_sources: [S2]

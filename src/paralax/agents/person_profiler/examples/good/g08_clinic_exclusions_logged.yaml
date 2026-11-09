@@ -1,0 +1,22 @@
+id: pp-good-08
+industry: clinics
+summary: A practice manager whose public feed mixes work and personal posts. Personal and sensitive items are excluded and logged; two work hooks remain.
+input:
+  person: {id: p-cl-02, name: "Maria Santos", title: "Practice Manager", company: "Al Wasl Physio Centre", wave: 2}
+  sources_read:
+    - {url: "https://www.linkedin.com/posts/fixture-maria_new-reception", type: own_professional_post, date: 2026-10-18, excerpt: "new reception team trained on WhatsApp bookings"}
+    - {url: "https://www.linkedin.com/posts/fixture-maria_graduation", type: own_professional_post, date: 2026-10-22, excerpt: "so proud of my daughter's graduation"}
+    - {url: "https://www.linkedin.com/posts/fixture-maria_recovery", type: own_professional_post, date: 2026-09-30, excerpt: "back at work after surgery"}
+    - {url: "https://alwaslphysio.example/news/jlt-branch", type: company_website, date: 2026-10-01, excerpt: "second branch opens in JLT"}
+output:
+  hooks:
+    - {id: H1, level: person, rank: 1, date: 2026-10-18, text: "Posted on 18 Oct that the new reception team was trained on WhatsApp bookings",
+       source_url: "https://www.linkedin.com/posts/fixture-maria_new-reception", hook_reason: "WhatsApp bookings are what we tested"}
+    - {id: H2, level: company, rank: 2, date: 2026-10-01, text: "Second branch opened in JLT on 1 Oct", source_url: "https://alwaslphysio.example/news/jlt-branch",
+       hook_reason: "two branches, two booking queues"}
+  usable_hook_count: 2
+  excluded:
+    - {what_15w: "daughter's graduation post", reason: personal}
+    - {what_15w: "return to work after surgery", reason: sensitive}
+why: [PP-007, PP-024, PP-029, PP-039]
+explanation: Both excluded posts are public and authored by her, but family and health are never hooks. The log shows the rule was applied.

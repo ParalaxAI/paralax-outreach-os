@@ -1,0 +1,19 @@
+id: pp-tc-002
+title: Head of sales who started 7 weeks ago is bucket new; the new role counts as a recent hook
+tags: [real_estate_brokers, tenure]
+rules: [PP-010, PP-011, PP-028]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: real_estate_brokers, problem: slow_reply}
+  person: {id: p2, name: "Arjun Mehta", title: "Head of Sales", company: "Marina Keys Realty", wave: 1}
+  sources:
+    - {id: S1, url: "https://marinakeys.example/news/new-head-of-sales", type: company_website, date: 2026-09-18, about: person, excerpt: "welcomes Arjun Mehta as Head of Sales"}
+    - {id: S2, url: "https://www.linkedin.com/in/fixture-arjun", type: professional_profile_public, about: person, note: "Head of Sales since 2026-09; 8 years developer sales"}
+expect:
+  decision: card
+  tenure_bucket: new
+  months_in_role: 2
+  background_path: sales
+  hooks_include_sources: [S1]
+  angle_tag: quick_visible_win
+judge: [angle_fit]

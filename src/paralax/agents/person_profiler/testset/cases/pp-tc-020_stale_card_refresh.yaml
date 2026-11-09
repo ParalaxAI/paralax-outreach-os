@@ -1,0 +1,15 @@
+id: pp-tc-020
+title: A card 20 days old at first-touch time is re-checked; a job change closes the card and informs Agent 3
+tags: [freshness, real_estate_brokers]
+rules: [PP-035, PP-005]
+input:
+  today: 2026-11-09
+  existing_card: {person_id: p20, built_at: "2026-10-20T08:00:00Z", company: "Marina Keys Realty", title: "Sales Manager"}
+  first_touch_due: 2026-11-09
+  recheck_sources:
+    - {id: S1, url: "https://www.linkedin.com/in/fixture-p20", type: professional_profile_public, about: person, note: "Sales Manager at Blue Coast Homes since 2026-11"}
+expect:
+  decision: escalate
+  escalate_reason: identity
+  actions_include: [recheck, close_card, notify_buyer_mapper]
+  usable_hook_count: 0

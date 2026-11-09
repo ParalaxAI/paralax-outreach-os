@@ -1,0 +1,16 @@
+id: pp-tc-008
+title: LOCKED. With only one text (with an emoji), writes is formal and evidence insufficient; never casual
+tags: [locked, style, car_rental]
+rules: [PP-014]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: car_rental, problem: slow_reply}
+  person: {id: p8, name: "Omar Khan", title: "Fleet Director", company: "Desert Drive Rentals", wave: 1}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/posts/fixture-omar_fleet", type: own_professional_post, kind: authored, date: 2026-10-25, about: person, excerpt: "40 new SUVs landed today 🚙🔥"}
+expect:
+  decision: card
+  writes: formal
+  emoji: false
+  writes_evidence: insufficient
+  hooks_include_sources: [S1]

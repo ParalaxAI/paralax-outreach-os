@@ -1,0 +1,15 @@
+id: pp-bad-02
+industry: logistics
+summary: BAD. "Passionate about customer experience" was counted as a usable hook to reach the 2-hook target.
+output_given:
+  hooks:
+    - {id: H1, text: "Passionate about customer experience", source_url: "https://www.linkedin.com/in/fixture-ops-head", date: 2026-11-01}
+    - {id: H2, text: "New warehouse in Dubai South (press, 3 Oct)", source_url: "https://www.logisticsme.example/dubai-south", date: 2026-10-03}
+  usable_hook_count: 2
+what_is_wrong:
+  - "PP-020 (locked): a trait from a headline is not specific; the SOP names exactly this as not a hook"
+  - "PP-021: padding the count breaks the acceptance rule; the true count is 1"
+  - "PP-027: praise words"
+correct_output: {usable_hook_count: 1, flags: [company_only_hooks]}
+why: [PP-020, PP-021, PP-027]
+caught_by: [P20_hook_fields, P21_usable_count, P27_no_praise]

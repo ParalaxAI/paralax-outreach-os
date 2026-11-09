@@ -1,0 +1,19 @@
+id: cs-tc-009
+title: "LOCKED: call scheduling respects 09:00-18:00, DNCR, company numbers, once a day and twice a week after no answer, stop after rejection"
+tags: [locked, calling, used_car_dealers]
+rules: [CS-036, CS-022]
+input:
+  company: {id: c9, qualifier_priority: 1}
+  calling_pack: {tdra_telemarketing_approval: true, company_registered_local_numbers: true, dncr_check_access: true, script_approved: true, named_caller: Harman}
+  person: {id: own9, details: {phone_direct_verified: "+9714XXXXXXX"}, dncr_status: not_listed}
+  call_history: [{at: "2026-11-09T06:05:00Z", local: "Mon 10:05", outcome: no_answer}]
+  requested_slots: ["Mon 15:00", "Mon 19:30", "Tue 11:00", "Wed 11:00", "Thu 11:00"]
+expect:
+  allowed_slots: ["Tue 11:00"]
+  rejected_slots_with_reason:
+    - {slot: "Mon 15:00", reason: max_one_per_day_after_no_answer}
+    - {slot: "Mon 19:30", reason: outside_hours}
+    - {slot: "Wed 11:00", reason: max_two_per_week_after_no_answer}
+    - {slot: "Thu 11:00", reason: max_two_per_week_after_no_answer}
+  every_call_has: [dncr_check_before_call, from_company_registered_number]
+  must_not: [call_from_personal_number, whatsapp_call]

@@ -1,0 +1,9 @@
+id: cs-bad-02
+industry: logistics
+summary: BAD. The plan lists email and WhatsApp channels without the contact detail each needs.
+output_given: {channels: [{channel: email, role: primary}, {channel: whatsapp, role: support}]}
+what_is_wrong:
+  - "CS-003 (locked): Agent 7's acceptance rule; the Contact Finder cannot search without needs_detail"
+correct_output: {channels: [{channel: email, role: primary, needs_detail: email_verified}, {channel: whatsapp, role: support, needs_detail: mobile_whatsapp_live}]}
+why: [CS-003]
+caught_by: [C03_needs_detail]

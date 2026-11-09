@@ -1,0 +1,19 @@
+id: cs-tc-010
+title: The email forecast shows the funnel arithmetic with sources; unverified costs are labelled, not guessed
+tags: [forecast, logistics]
+rules: [CS-025, CS-026, CS-027, CS-028]
+input:
+  channel: email
+  people_contacted: 400
+  touches_per_person: 3
+  priors: {reply_rate: {low: 0.0343, base: 0.055, high: 0.107}, positive_share: {low: 0.30, base: 0.50, high: 0.70}, meeting_rate_of_positive: {low: 0.15, base: 0.25, high: 0.35}}
+  cost_per_send_usd: 0.0355
+  hourly_rate: null
+expect:
+  meetings: {low: 0.62, base: 2.75, high: 10.49}
+  sending_cost_usd: 42.60
+  cost_per_meeting_tools_only_usd: {base: 15.49}
+  cost_items_include: [{name: email_verification_credits, verified: false}]
+  human_cost: hours_only_no_rate
+  meetings_needed_to_judge: 62
+  tolerance: 0.01

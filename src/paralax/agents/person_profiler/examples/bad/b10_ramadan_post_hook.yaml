@@ -1,0 +1,11 @@
+id: pp-bad-10
+industry: jewellery_retailers
+summary: BAD. The owner's Ramadan greeting post was used as a hook ("Loved your Ramadan message to customers").
+output_given:
+  hooks: [{id: H1, text: "Your Ramadan message to customers", date: 2026-03-01, source_url: "https://www.linkedin.com/posts/fixture-ramadan"}]
+what_is_wrong:
+  - "PP-030 (locked): religious and seasonal posts are never hooks"
+  - "PP-020: also older than 90 days"
+correct_output: {hooks: [], excluded: [{what_15w: "Ramadan greeting post", reason: sensitive}]}
+why: [PP-030, PP-020]
+caught_by: [P07_no_sensitive]

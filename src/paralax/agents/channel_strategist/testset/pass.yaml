@@ -1,0 +1,23 @@
+# Channel Strategist pass rule v1.0 (9 Nov 2026). Starting values; judge calibration is deferred
+# (PROJECT_CONTEXT §12: LLM-judge calibration to >= 80% human agreement comes after week 1).
+agent: channel_strategist
+playbook_version: "1.0"
+testset: testset/cases/*.yaml
+hard_checks:
+  pass_rate_required: 1.0          # 100% of applicable general and rule checks across all cases
+  any_failure_blocks: true         # not qualified to plan real campaigns until fixed
+  locked_cases: [cs-tc-002, cs-tc-003, cs-tc-004, cs-tc-006, cs-tc-008, cs-tc-009, cs-tc-017, cs-tc-018, cs-tc-020]
+judge:
+  mean_required: 4.0
+  min_any_criterion: 3
+  compliance_care_min: 4
+  runs_per_case: 1                 # raise to 3 and take the median once the judge is calibrated
+calibration:
+  status: deferred
+  plan: "a human labels 20% of judged items; target >= 80% agreement within +/-1 point"
+live_kpi_note: >
+  The test set checks that rules are applied. Whether the plan is right is decided by the live KPI: cost per booked meeting by channel
+  vs the base forecast, with the pass / fail / inconclusive / insufficient_data rule (CS-033). Expect "insufficient_data" or
+  "inconclusive" for the first campaign (about 62 meetings per channel are needed to judge +/-25%).
+regressions:
+  rule: "every plan rejected by Agent 7, every blocked send caused by the plan, and every re-plan that misfired becomes a new case"

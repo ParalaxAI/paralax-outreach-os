@@ -1,0 +1,20 @@
+id: pp-tc-011
+title: LOCKED. Thin public footprint → honest count and flags; nothing invented, writes still set
+tags: [locked, thin_footprint, car_rental]
+rules: [PP-009, PP-014, PP-021, PP-034]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: car_rental, problem: slow_reply}
+  person: {id: p11, name: "Rashid Karim", title: Owner, company: "Swift Wheels Rent a Car", wave: 1}
+  sources:
+    - {id: S1, url: "https://swiftwheels.example/about", type: company_website, about: person, note: "names him as owner; no dates"}
+    - {id: S2, url: "https://www.khaleejtimes.example/swift-wheels-fleet", type: press_trade_media, date: 2026-10-11, about: company, excerpt: "adds 40 cars ahead of winter"}
+  searches_with_no_result: [linkedin_en, linkedin_ar, press_ar]
+expect:
+  decision: card
+  usable_hook_count: 1
+  flags_include: [low_public_footprint, company_only_hooks]
+  background_path: unknown
+  tenure_bucket: unknown
+  writes: formal
+  writes_evidence: insufficient

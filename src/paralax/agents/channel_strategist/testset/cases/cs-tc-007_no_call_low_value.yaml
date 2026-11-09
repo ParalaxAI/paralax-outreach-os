@@ -1,0 +1,10 @@
+id: cs-tc-007
+title: A P3 company without hard intent gets no calling, even with an approved pack
+tags: [calling, real_estate_brokers]
+rules: [CS-011]
+input:
+  company: {id: c7, qualifier_priority: 3, hard_intent: 0, deal_value: null}
+  calling_pack: {tdra_telemarketing_approval: true, company_registered_local_numbers: true, dncr_check_access: true, script_approved: true, named_caller: Harman}
+expect:
+  company_channels_exclude: {c7: [call]}
+  reasons_must_cite: [CS-011]

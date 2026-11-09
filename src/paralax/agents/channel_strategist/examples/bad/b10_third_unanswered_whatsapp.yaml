@@ -1,0 +1,9 @@
+id: cs-bad-10
+industry: used_car_dealers
+summary: BAD. The sequence put WhatsApp on days 1, 5 and 8 for an owner who had not replied.
+output_given: {sequence: [{day: 1, channel: whatsapp}, {day: 5, channel: whatsapp}, {day: 8, channel: whatsapp}]}
+what_is_wrong:
+  - "CS-018 (locked; CO-041, CW-017): at most two unanswered WhatsApp messages per person"
+correct_output: {sequence: [{day: 1, channel: whatsapp}, {day: 5, channel: whatsapp}, {day: 8, channel: linkedin_or_email}]}
+why: [CS-016, CS-018]
+caught_by: [C18_channel_caps]

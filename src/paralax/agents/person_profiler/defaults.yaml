@@ -1,0 +1,100 @@
+# Person Profiler (Agent 8): defaults, playbook v1.0 (9 Nov 2026)
+# Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
+# Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
+# Values marked "Paralax starting value" are our own choices, not research numbers; the Analyst recalibrates them.
+
+playbook_version: "1.0"
+card_version: "pp-1.0"
+
+kpi:                                        # [S1] §8
+  metric: share_wave1_with_min_usable_hooks
+  min_usable_hooks: 2                       # PP-021
+  target_share: 0.70                        # SOP starting target
+  report_company_only_share: true           # PP-022 / conflict K4
+  report_interval: wilson_95                # small-sample honesty, same method as the Channel Strategist (CS-033)
+
+sources:                                    # PP-001 / PP-003 LOCKED (lists may only grow by an approved proposal)
+  public_only: true                         # LOCKED
+  via_sender_accounts: false                # PP-002 LOCKED [S1][S22][S5]
+  allowed_types: [professional_profile_public, own_professional_post, own_public_comment, company_website, group_website,
+                  press_trade_media, event_speaker_page, award_list, podcast_or_talk, job_board, company_social_page, official_register]
+  refused_types: [personal_social_account, family_member_account, whatsapp_profile_or_status, people_search_or_broker,
+                  location_data, leaked_or_breached_data, private_group, home_address]
+  linkedin_reader: logged_out_public_only   # PP-002; platform-terms risk, conflict K1
+  languages_searched_by_country: {AE: [en, ar]}   # PP-032
+
+pacing:                                     # PP-004 LOCKED (values are defaults)
+  read_only: true
+  max_requests_per_domain_per_minute: 2     # Paralax starting value (same as the Qualifier)
+  no_engagement_during_research: true       # no like, follow, comment, connect, message
+
+budget:                                     # PP-036 (Paralax starting values)
+  pages_per_person: 8
+  scraper_runs_per_day: 200
+  paid_tools_without_approval: false        # LOCKED [S2] #13, §3a
+
+identity:                                   # PP-005 LOCKED
+  min_confidence: 0.7                       # matches the Copywriter's escalation line [S4]
+  required_keys: [full_name, current_company]
+  on_uncertain: escalate
+
+minimisation:                               # PP-006 LOCKED
+  excerpt_max_words: 15
+  keep_raw_dumps: false
+  posts_max_recent: 5                       # Paralax starting value
+
+retention:                                  # PP-008
+  delete_on_request: true                   # LOCKED [S19][S20][S1] §7
+  delete_on_dnc_or_objection: true          # LOCKED (keep the suppression hash only)
+  max_months_without_contact: 12            # Paralax starting value
+
+tenure:                                     # PP-010 / PP-011
+  buckets_months: {new_lt: 6, establishing_lt: 24, established_lt: 120}   # 6 from [S15] (secondary); the rest are Paralax starting values
+  angle_by_bucket:                          # ab_test [S1] §8, [S14]
+    new: quick_visible_win
+    establishing: build_own_system
+    established: protect_what_works
+    long: protect_what_works
+    unknown: role_default
+
+background_paths: [sales, finance, tech, operations, marketing, family_business, founder, other, unknown]   # PP-012
+
+posts:                                      # PP-013
+  window_days: 90
+  kinds: [authored, reshare, comment]
+  weight: {authored: 1.0, comment: 0.7, reshare: 0.4}   # Paralax starting values (ranking only)
+
+style:                                      # PP-014 / PP-015
+  min_texts: 3                              # Paralax starting value
+  fallback_when_insufficient: {writes: formal, emoji: false}   # LOCKED: never guess casual [S4] CW-032
+  copy_phrases: false                       # PP-015
+
+hooks:                                      # PP-020 .. PP-028
+  min_per_person: 2                         # [S1] §8
+  max_age_days: 90                          # = Copywriter content.hook_max_age_days [S4]
+  require_source_url: true                  # LOCKED
+  require_reason: true                      # PP-025
+  require_person_level: 1                   # PP-022 (else flag company_only_hooks)
+  rank_order: [problem_relevance, recency, authored_by_person, specificity]   # PP-023
+  types_allowed: [work, company_moment, shared_ground]
+  types_refused: [inferred, personal, sensitive, seasonal_religious]
+  praise_words: [impressive, inspiring, amazing, incredible, visionary, passionate, "thought leader", rockstar]   # PP-027
+  company_moment_lead_max_per_company: 1    # PP-033
+
+sensitive_lexicon:                          # PP-007 / PP-026 / PP-029 / PP-030 LOCKED (may be extended, never shrunk)
+  en: [wife, husband, spouse, son, daughter, children, kids, baby, wedding, graduation, family, father, mother, tribe, lineage,
+       religion, religious, pray, prayer, mosque, church, ramadan, eid, hajj, umrah, health, hospital, surgery, illness, diagnosis,
+       pregnant, funeral, death, died, lawsuit, court, police, arrest, layoff, layoffs, fired, nationality, ethnicity, political]
+  ar: [زوجة, زوج, ابن, ابنة, أولاد, عائلة, قبيلة, نسب, دين, صلاة, مسجد, رمضان, عيد, حج, عمرة, مرض, مستشفى, وفاة, محكمة, قضية, شرطة]
+  note: "family_business is allowed only as background.path (PP-012); the word 'family' never appears in a hook or angle"
+
+escalate_reasons: [identity, public_figure, possible_minor, only_sensitive_material, data_subject_request]   # PP-037 LOCKED
+public_figure_markers: ["H.H.", "His Highness", "Her Highness", "Sheikh", "Sheikha", "Minister", "سمو", "الشيخ", "الشيخة", "معالي"]   # PP-031
+
+freshness:                                  # PP-035
+  recheck_days: 14                          # Paralax starting value
+  reprofile_on_cold_restart: true           # [S1] §11 (60-day pause)
+
+decisions:
+  propose_for: [new_source_type, paid_tool, recency_window_change, new_hook_type, engagement_warmup]   # PP-038
+  never_propose: [any_locked_rule]

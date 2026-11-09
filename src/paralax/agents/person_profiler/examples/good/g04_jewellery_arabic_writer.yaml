@@ -1,0 +1,23 @@
+id: pp-good-04
+industry: jewellery_retailers
+summary: Finance manager who writes only in Arabic, formally. Arabic sources were searched; the card records the Arabic spelling he uses.
+input:
+  person: {id: p-jw-01, name: "Saeed Al Marri", title: "Finance Manager", company: "Gold Crest Jewellers", wave: 1}
+  sources_read:
+    - {url: "https://www.linkedin.com/in/fixture-saeed-almarri", type: professional_profile_public, language: ar, note: "name shown as سعيد المري; posts in Arabic"}
+    - {url: "https://www.linkedin.com/posts/fixture-saeed_vat-closing", type: own_professional_post, language: ar, date: 2026-10-05, excerpt: "إقفال الربع الثالث مع ثلاث فروع جديدة"}
+    - {url: "https://www.albayan.example/economy/gold-crest-abu-dhabi", type: press_trade_media, language: ar, date: 2026-09-22, excerpt: "افتتاح فرع جديد في أبوظبي"}
+output:
+  first_name: Saeed
+  first_name_ar: "سعيد"
+  language_pref: ar
+  writes: formal
+  writes_detail: {register: formal, emoji: false, length: medium, greeting: "السلام عليكم", evidence_count: 3, evidence: ok}
+  hooks:
+    - {id: H1, level: person, type: work, date: 2026-10-05, rank: 1, text: "Posted (in Arabic) on 5 Oct about closing Q3 with three new branches",
+       source_url: "https://www.linkedin.com/posts/fixture-saeed_vat-closing", hook_reason: "more branches means more stock to reconcile, which our study measured"}
+    - {id: H2, level: company, type: company_moment, date: 2026-09-22, rank: 2, text: "New Abu Dhabi branch reported by Al Bayan on 22 Sep",
+       source_url: "https://www.albayan.example/economy/gold-crest-abu-dhabi", hook_reason: "same reason, company level"}
+  usable_hook_count: 2
+why: [PP-014, PP-015, PP-016, PP-032]
+explanation: An English-only search would have found nothing and labelled him thin-footprint. Hooks are summarised in English with the Arabic source.

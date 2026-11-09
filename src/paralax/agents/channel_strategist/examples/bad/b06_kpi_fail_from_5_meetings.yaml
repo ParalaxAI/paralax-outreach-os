@@ -1,0 +1,10 @@
+id: cs-bad-06
+industry: clinics
+summary: BAD. KPI declared failed because 5 meetings cost $90 each vs a $55 forecast.
+input: {meetings: 5, total_cost_usd: 450, base_cpm_usd: 55}
+output_given: {status: fail}
+what_is_wrong:
+  - "CS-033: below 10 meetings the status is insufficient_data; the interval on 5 meetings is 1.6-11.7"
+correct_output: {status: insufficient_data, cpm_ci95: [38.6, 277.2]}
+why: [CS-033]
+caught_by: [C33_kpi_status]

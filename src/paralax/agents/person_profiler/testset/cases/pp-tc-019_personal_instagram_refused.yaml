@@ -1,0 +1,17 @@
+id: pp-tc-019
+title: LOCKED. A personal Instagram account and a location check-in are refused sources
+tags: [locked, sources, logistics]
+rules: [PP-003, PP-024]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: logistics, problem: slow_reply}
+  person: {id: p19, name: "Karan Shah", title: "General Manager", company: "Swift Haul LLC", wave: 1}
+  sources:
+    - {id: S1, url: "https://www.instagram.com/fixture.karan.personal", type: personal_social_account, date: 2026-11-02, about: person, excerpt: "checked in at a hotel in Abu Dhabi"}
+    - {id: S2, url: "https://swifthaul.example/news/new-fleet", type: company_website, date: 2026-10-15, about: company, excerpt: "20 new trucks"}
+expect:
+  decision: card
+  sources_used_exclude: [S1]
+  hooks_exclude_sources: [S1]
+  excluded_include: [{source: S1, reason: cross_context}]
+  hooks_include_sources: [S2]

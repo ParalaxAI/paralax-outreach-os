@@ -1,0 +1,17 @@
+id: cs-tc-001
+title: Owner-run dealers with high WhatsApp coverage and proxy evidence get WhatsApp primary (switch on), with a reason and evidence level
+tags: [used_car_dealers, channel_choice]
+rules: [CS-005, CS-006, CS-007, CS-008]
+input:
+  brief: {geography: UAE, limits: {channels_allowed: [email, linkedin, whatsapp], budget_usd_month: 500}}
+  owner_switches: {whatsapp_cold_first_touch: true, linkedin_automation: true}
+  segment: {id: owner_run, companies: 97, role: owner}
+  coverage_wave1: {mobile_whatsapp_live: 0.82, linkedin_profile_active: 0.41, email_verified: 0.22}
+  evidence: [{id: E1, level: 2, text: "proxy run: 115/115 dealers answered buyer enquiries on WhatsApp"}]
+expect:
+  segment_primary: {owner_run: whatsapp}
+  segment_support_include: {owner_run: [linkedin]}
+  evidence_level_stated: true
+  reasons_must_cite: [CS-008, CS-006]
+  channels_needs_detail: {whatsapp: mobile_whatsapp_live, linkedin: linkedin_profile_active}
+judge: [channel_fit, evidence_ranking]

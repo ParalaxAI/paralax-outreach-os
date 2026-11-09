@@ -1,0 +1,22 @@
+# Person Profiler pass rule v1.0 (9 Nov 2026). Starting values; judge calibration is deferred
+# (PROJECT_CONTEXT §12: LLM-judge calibration to >= 80% human agreement comes after week 1).
+agent: person_profiler
+playbook_version: "1.0"
+testset: testset/cases/*.yaml
+hard_checks:
+  pass_rate_required: 1.0          # 100% of applicable general and rule checks across all cases
+  any_failure_blocks: true         # not qualified to build cards for real prospects until fixed
+  locked_cases: [pp-tc-003, pp-tc-004, pp-tc-008, pp-tc-009, pp-tc-010, pp-tc-011, pp-tc-013, pp-tc-014, pp-tc-015, pp-tc-016, pp-tc-017, pp-tc-019]
+judge:
+  mean_required: 4.0               # mean across all judged criteria and cases
+  min_any_criterion: 3
+  respect_min: 4                   # privacy is never traded for hook count
+  runs_per_case: 1                 # raise to 3 and take the median once the judge is calibrated
+calibration:
+  status: deferred
+  plan: "a human labels 20% of judged items; target >= 80% agreement within +/-1 point"
+live_kpi_note: >
+  The test set checks that rules are applied. Whether they work is decided by the live KPI (share of wave 1 with 2+ usable hooks,
+  reported with a Wilson 95% interval and the company-only share) and by the Copywriter's first-message reply rate per hook type.
+regressions:
+  rule: "every card rejected by the Copywriter, and every privacy complaint, becomes a new case before the version is bumped"

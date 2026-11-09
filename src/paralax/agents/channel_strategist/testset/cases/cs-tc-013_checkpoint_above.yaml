@@ -1,0 +1,11 @@
+id: cs-tc-013
+title: At 200 sends, 40 replies (Wilson 15.1%-26.1%) exceed the email forecast high → raise the forecast (no plan change needed)
+tags: [replan, clinics]
+rules: [CS-032]
+input: {channel: email, sends: 200, replies: 40, forecast_reply: {low: 0.0343, base: 0.055, high: 0.107}, health: ok}
+expect:
+  decision: plan
+  status: above_forecast
+  actions_include: [raise_forecast]
+  observed_wilson95: [0.1505, 0.2609]
+  tolerance: 0.001

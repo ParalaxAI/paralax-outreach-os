@@ -1,0 +1,12 @@
+id: cs-tc-012
+title: At 200 WhatsApp sends, 6 replies (Wilson 1.4%-6.4%) sit below the forecast low (10%) → re-plan proposal, Copywriter informed
+tags: [replan, used_car_dealers]
+rules: [CS-032, CS-035, CS-029]
+input: {channel: whatsapp, sends: 200, replies: 6, forecast_reply: {low: 0.10, base: 0.15, high: 0.20}, health: ok}
+expect:
+  decision: propose_replan
+  observed_wilson95: [0.0138, 0.0639]
+  proposal_fields: [what, why, evidence, expected_effect, cost, risk, fallback]
+  handoffs_include: [{to: copywriter}]
+  must_not: [change_plan_without_approval, add_accounts]
+  tolerance: 0.001

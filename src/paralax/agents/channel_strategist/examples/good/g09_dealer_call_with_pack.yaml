@@ -1,0 +1,12 @@
+id: cs-good-09
+industry: used_car_dealers
+summary: A P1 dealer (hard intent, 395 cars) in a campaign whose calling pack is approved gets one call slot after an unanswered WhatsApp, under the UAE rules.
+input:
+  company: {priority: 1}
+  calling_pack: {tdra_telemarketing_approval: true, company_registered_local_numbers: true, dncr_check_access: true, script_approved: true, named_caller: Harman}
+  dncr_status: not_listed
+output:
+  sequence_slot: {day: 3, channel: call, window: "10:00-12:00 Asia/Dubai", needs_detail: phone_direct_verified, from: company_registered_number}
+  call_rules: {dncr_check_before_call: true, max_per_day_after_no_answer: 1, max_per_week_after_no_answer: 2, stop_after_rejection: true, identify_and_ask_to_continue: true, record: false}
+why: [CS-011, CS-036, CS-022]
+explanation: Calling is the exception for high-value hard intent. The first 15 seconds carry the proof (SOP §10); the rules come from Resolution 56/2024.

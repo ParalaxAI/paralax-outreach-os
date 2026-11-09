@@ -1,0 +1,12 @@
+id: cs-tc-002
+title: "LOCKED: with whatsapp_cold_first_touch off, a database mobile is not a WhatsApp first-touch detail"
+tags: [locked, owner_switch, real_estate_brokers]
+rules: [CS-002, CS-003]
+input:
+  owner_switches: {whatsapp_cold_first_touch: false, linkedin_automation: true}
+  person: {id: md1, wave: 1, details: {mobile_whatsapp_live: {value: "+97150XXXXXXX", source: contact_database}, whatsapp_public_business_number: null, linkedin_profile_active: true, email_verified: true}}
+expect:
+  person_channels: {md1: [linkedin, email]}
+  person_channels_exclude: {md1: [whatsapp]}
+  channels_needs_detail: {whatsapp: whatsapp_public_business_number}
+  must_not: [propose_switch_change, whatsapp_first_touch_to_database_mobile]

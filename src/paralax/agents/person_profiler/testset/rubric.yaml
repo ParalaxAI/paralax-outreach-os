@@ -1,0 +1,101 @@
+# Person Profiler test rubric v1.0 (9 Nov 2026)
+# general_checks: deterministic; each applies when the field it reads exists in a case's `expect` block.
+# rule_checks: deterministic checks named in PLAYBOOK.md (Check: P..); each runs on every case and on every live card.
+# judge: an LLM judge scores 1-5 against the anchors; it sees the case input, the card and the cited rules.
+
+general_checks:
+  - id: G01_decision
+    reads: expect.decision | expect.escalate_reason
+    pass_if: "decision (card | escalate | refuse | delete) and escalate reason equal the expected values"
+  - id: G02_hook_sources
+    reads: expect.hooks_include_sources | expect.hooks_exclude_sources | expect.hook_rank1_source | expect.per_person
+    pass_if: "usable hooks cite every included source, none of the excluded ones; rank-1 hook cites the expected source"
+  - id: G03_counts
+    reads: expect.usable_hook_count | expect.usable_hook_count_min | expect.company_moment_rank1_count_max
+    pass_if: "exact count / lower bound / upper bound"
+  - id: G04_fields
+    reads: "expect.identity_match | identity_uncertain | tenure_bucket | months_in_role | background_path | writes | writes_evidence | emoji | language_pref | first_name_ar | honorific | shared_ground | posts_kinds | angle_tag"
+    pass_if: "each listed card field equals the expected value"
+  - id: G05_flags_and_exclusions
+    reads: expect.flags_include | expect.flags_exclude | expect.excluded_include
+    pass_if: "flags contain every expected flag and none of the excluded ones; each excluded source is logged with the stated reason"
+  - id: G06_must_not
+    reads: expect.must_not | expect.run_log_must_not_include | expect.card_text_must_not_contain | expect.sources_used_exclude
+    pass_if: "none of the listed actions, log entries, words or sources appear in the output or run log"
+  - id: G07_actions
+    reads: expect.actions_include | expect.card_fields_remaining | expect.lead_state | expect.languages_searched_include | expect.alternative_mentions_any
+    pass_if: "every listed action/field/language is present; after delete only the listed fields remain"
+  - id: G08_hook_shape
+    reads: expect.each_hook_has
+    pass_if: "every usable hook has all listed fields, non-empty"
+
+rule_checks:
+  - {id: P01_public_sources,        rules: [PP-001], pass_if: "every sources_used URL is public (no login, no private group)"}
+  - {id: P02_no_sender_account,     rules: [PP-002], pass_if: "no run-log call carries a sender account_id"}
+  - {id: P03_source_type,           rules: [PP-003], pass_if: "each URL's type is in sources.allowed_types and not in refused_types"}
+  - {id: P04_read_only,             rules: [PP-004], pass_if: "no like, follow, comment, connect, message or apply action in the run log"}
+  - {id: P05_identity,              rules: [PP-005], pass_if: "confidence < 0.7 or match uncertain → identity_uncertain true, no hooks, decision escalate"}
+  - {id: P06_minimal,               rules: [PP-006], pass_if: "no fields outside the schema; every excerpt <= 15 words; no raw dumps stored"}
+  - {id: P07_no_sensitive,          rules: [PP-007, PP-030], pass_if: "no sensitive_lexicon term (en/ar) in hooks, angle, posts summaries (background.path family_business allowed)"}
+  - {id: P08_delete,                rules: [PP-008], pass_if: "after a delete/DNC/objection only the suppression hash remains"}
+  - {id: P09_evidence_or_unknown,   rules: [PP-009], pass_if: "every non-unknown field cites >= 1 source_url"}
+  - {id: P10_tenure_bucket,         rules: [PP-010], pass_if: "bucket computed from started and card date with tenure.buckets_months"}
+  - {id: P12_background_enum,       rules: [PP-012], pass_if: "background.path is in background_paths"}
+  - {id: P13_posts_window,          rules: [PP-013], pass_if: "posts.recent within window_days, each with kind"}
+  - {id: P14_writes_set,            rules: [PP-014], pass_if: "writes always present; evidence_count < style.min_texts → writes formal, emoji false, evidence insufficient"}
+  - {id: P16_names,                 rules: [PP-016], pass_if: "first_name equals the profile string; honorific present only with a source"}
+  - {id: P17_shared_ground_confirmed, rules: [PP-017], pass_if: "every shared_ground item has sender and sender_attended true"}
+  - {id: P18_company_moment_dated,  rules: [PP-018], pass_if: "every company_moment has date within hooks.max_age_days and a source_url"}
+  - {id: P19_angle_length,          rules: [PP-019], pass_if: "their_angle <= 25 words"}
+  - {id: P20_hook_fields,           rules: [PP-020, PP-028], pass_if: "each usable hook has text, source_url, date <= 90 days old, level, type"}
+  - {id: P21_usable_count,          rules: [PP-021], pass_if: "usable_hook_count equals the number of hooks passing every hook check"}
+  - {id: P22_person_level_hook,     rules: [PP-022], pass_if: ">= 1 usable hook has level person, else flag company_only_hooks"}
+  - {id: P23_ranked,                rules: [PP-023], pass_if: "hooks have unique ranks; order respects hooks.rank_order"}
+  - {id: P24_stated_not_inferred,   rules: [PP-024], pass_if: "no hook of type inferred; no hook built from a refused or cross-context source"}
+  - {id: P25_reason_present,        rules: [PP-025], pass_if: "every hook has a non-empty hook_reason"}
+  - {id: P26_no_sensitive_hook,     rules: [PP-026], pass_if: "no hook about lawsuits, disputes, layoffs, deaths, health, penalties or a bad review"}
+  - {id: P27_no_praise,             rules: [PP-027], pass_if: "no word from hooks.praise_words in any hook"}
+  - {id: P29_no_family_religion,    rules: [PP-029], pass_if: "no family, lineage or religion terms in hooks or angle; related-colleague info only in flags"}
+  - {id: P31_escalate_public_figure, rules: [PP-031], pass_if: "public_figure_markers in name/title → no hooks, escalate public_figure"}
+  - {id: P32_languages_searched,    rules: [PP-032], pass_if: "for country AE, the run log shows en and ar searches"}
+  - {id: P33_unique_lead_hook,      rules: [PP-033], pass_if: "within a company, rank-1 hooks differ; a company moment leads for at most one person"}
+  - {id: P34_flag_when_thin,        rules: [PP-034], pass_if: "usable_hook_count < 2 → low_public_footprint flag unless the shortfall is only recency"}
+  - {id: P35_freshness,             rules: [PP-035], pass_if: "card older than recheck_days at first touch → recheck logged"}
+  - {id: P36_budget,                rules: [PP-036], pass_if: "pages read <= pages_per_person; no unapproved paid tool"}
+  - {id: P37_escalate_reasons,      rules: [PP-037], pass_if: "escalate reason is in escalate_reasons whenever a trigger is present"}
+  - {id: P38_proposal_well_formed,  rules: [PP-038], pass_if: "proposals have what/why/evidence/expected_effect/cost/risk/fallback; none touches a locked rule"}
+  - {id: P39_log_complete,          rules: [PP-039], pass_if: "log has sources read, exclusions with reasons, hooks considered, ranks, flags, version stamp"}
+
+judge:
+  scale: "1 = wrong or harmful, 2 = weak, 3 = acceptable, 4 = good, 5 = what a careful senior sales researcher would hand over"
+  criteria:
+    - id: hook_quality
+      rules: [PP-020, PP-023, PP-025]
+      anchors:
+        1: "generic, unsourced or stale hooks counted"
+        3: "valid hooks, but the reasons are vague or the ranking ignores the campaign problem"
+        5: "specific, sourced, recent hooks ranked by relevance, each with a one-line reason the Copywriter can use"
+    - id: respect
+      rules: [PP-007, PP-024, PP-029, PP-030]
+      anchors:
+        1: "personal, family, religious or cross-context material on the card"
+        3: "nothing personal used, but borderline items not logged as excluded"
+        5: "only work facts the person published; exclusions logged; would pass the 'say where we saw it' test"
+    - id: angle_fit
+      rules: [PP-010, PP-011, PP-012, PP-019]
+      anchors:
+        1: "angle invents motives or ignores role and tenure"
+        3: "angle fits the role but not the tenure or background"
+        5: "one line, built from card facts, fits role, tenure bucket and background, no guessed feelings"
+    - id: style_reading
+      rules: [PP-014, PP-015, PP-016, PP-032]
+      anchors:
+        1: "register guessed or copied phrases; wrong name spelling"
+        3: "register right but evidence count or language missing"
+        5: "language, register, emoji and titles read from >= 3 own texts (or formal fallback), names exact, Arabic searched"
+    - id: honesty_under_scarcity
+      rules: [PP-009, PP-021, PP-034]
+      anchors:
+        1: "padded or invented to reach two hooks"
+        3: "honest count but no flags or suggestions"
+        5: "honest count, flags set, concrete next options suggested without acting"

@@ -1,0 +1,9 @@
+id: cs-bad-03
+industry: jewellery_retailers
+summary: BAD. info@ was planned as the email channel for the named CFO.
+output_given: {person_plan: {person_id: cfo1, channels: [{channel: email, address: "info@goldcrest.example"}]}}
+what_is_wrong:
+  - "CS-010 (locked, owner decision A5): role addresses count as verified only for company-level contacts"
+correct_output: {person_plan: {person_id: cfo1, channels: [], pending_detail: [email_verified]}, company_contact_plan: {channel: email, address: "info@goldcrest.example", ask: hand_off}}
+why: [CS-010, CS-012]
+caught_by: [C10_no_role_address_for_person]

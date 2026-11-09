@@ -1,0 +1,11 @@
+id: pp-bad-06
+industry: car_rental
+summary: 'BAD. writes=casual set from one post with an emoji; the Copywriter then used a smiley with a formal fleet director.'
+output_given:
+  writes: casual
+  writes_detail: {evidence_count: 1, emoji: true}
+what_is_wrong:
+  - "PP-014 (locked fallback): fewer than 3 texts → writes formal, emoji false, evidence insufficient"
+correct_output: {writes: formal, writes_detail: {evidence_count: 1, emoji: false, evidence: insufficient}}
+why: [PP-014]
+caught_by: [P14_writes_set]

@@ -1,0 +1,13 @@
+id: pp-bad-01
+industry: real_estate_brokers
+summary: BAD. A congratulation on the person's son's graduation was used as the lead hook.
+output_given:
+  hooks: [{id: H1, rank: 1, text: "Congrats on your son's graduation from AUS!", source_url: "https://www.linkedin.com/posts/fixture-graduation", date: 2026-10-30}]
+what_is_wrong:
+  - "PP-007 / PP-029 (locked): family members are never on the card, let alone a hook"
+  - "PP-024: a personal moment used in a sales message reveals the kind of information flow people find unacceptable"
+correct_output:
+  hooks: []
+  excluded: [{what_15w: "son's graduation post", reason: personal}]
+why: [PP-007, PP-024, PP-029]
+caught_by: [P07_no_sensitive, P29_no_family_religion]

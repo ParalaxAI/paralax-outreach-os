@@ -1,0 +1,24 @@
+id: pp-good-05
+industry: car_rental
+summary: Owner of a small rental company with almost no public footprint. One usable company-level hook; honest count, flags set, nothing invented.
+input:
+  today: 2026-11-09
+  person: {id: p-cr-01, name: "Rashid Karim", title: "Owner", company: "Swift Wheels Rent a Car", wave: 1}
+  sources_read:
+    - {url: "https://swiftwheels.example/about", type: company_website, note: "names Rashid Karim as owner; no dates"}
+    - {url: "https://www.khaleejtimes.example/business/swift-wheels-fleet", type: press_trade_media, date: 2026-10-11, excerpt: "adds 40 cars ahead of winter season"}
+    - {search: "LinkedIn, Arabic and English", result: "no profile found"}
+output:
+  role_tenure: {title: Owner, started: null, bucket: unknown}
+  background: {path: unknown}
+  posts: {authored_count: 0}
+  writes: formal
+  writes_detail: {evidence_count: 0, evidence: insufficient}
+  hooks:
+    - {id: H1, level: company, type: company_moment, date: 2026-10-11, rank: 1, text: "Added 40 cars ahead of the winter season (Khaleej Times, 11 Oct)",
+       source_url: "https://www.khaleejtimes.example/business/swift-wheels-fleet", hook_reason: "a bigger fleet brings more booking enquiries"}
+  usable_hook_count: 1
+  flags: [low_public_footprint, company_only_hooks]
+  note_to_planners: "Consider the wave 2 fleet manager's card or a referral angle; no person-level hook exists."
+why: [PP-009, PP-014, PP-021, PP-022, PP-034]
+explanation: The card misses the 2-hook target and says so. `writes` is still set (formal) because the Copywriter must never guess casual.

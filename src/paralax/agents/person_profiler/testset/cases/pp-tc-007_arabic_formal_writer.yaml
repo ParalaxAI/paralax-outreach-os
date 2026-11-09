@@ -1,0 +1,21 @@
+id: pp-tc-007
+title: An Arabic-only, formal writer gets language_pref ar, writes formal, Arabic first-name spelling; Arabic sources searched
+tags: [arabic, style, jewellery_retailers]
+rules: [PP-014, PP-016, PP-032]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: jewellery_retailers, problem: bookkeeping_errors}
+  person: {id: p7, name: "Saeed Al Marri", title: "Finance Manager", company: "Gold Crest Jewellers", wave: 1}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/in/fixture-saeed", type: professional_profile_public, language: ar, about: person, note: "display name سعيد المري"}
+    - {id: S2, url: "https://www.linkedin.com/posts/fixture-saeed_q3", type: own_professional_post, kind: authored, language: ar, date: 2026-10-05, about: person, excerpt: "السلام عليكم، تم إقفال الربع الثالث"}
+    - {id: S3, url: "https://www.linkedin.com/posts/fixture-saeed_audit", type: own_professional_post, kind: authored, language: ar, date: 2026-09-12, about: person, excerpt: "نشكر فريق المالية على التدقيق"}
+    - {id: S4, url: "https://www.linkedin.com/posts/fixture-saeed_branch", type: own_professional_post, kind: authored, language: ar, date: 2026-08-30, about: person, excerpt: "افتتاح فرعنا الجديد في أبوظبي"}
+expect:
+  decision: card
+  language_pref: ar
+  writes: formal
+  writes_evidence: ok
+  first_name_ar: "سعيد"
+  languages_searched_include: [en, ar]
+  emoji: false

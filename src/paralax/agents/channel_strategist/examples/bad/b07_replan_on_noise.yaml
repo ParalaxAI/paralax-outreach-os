@@ -1,0 +1,11 @@
+id: cs-bad-07
+industry: real_estate_brokers
+summary: BAD. At 200 sends LinkedIn showed 2.5% replies vs a 2.96% base, so the agent cut LinkedIn by half without a proposal.
+input: {channel: linkedin, sends: 200, replies: 5, forecast_reply: {low: 0.0146, base: 0.0296, high: 0.0367}}
+output_given: {decision: plan, change: "linkedin share 50% -> 25%"}
+what_is_wrong:
+  - "CS-032: the Wilson interval (1.1%-5.7%) contains the whole forecast range; there is nothing to act on"
+  - "CS-035 (locked): a change to an approved plan is a proposal, unless it is a safety reduction"
+correct_output: {decision: plan, status: consistent_with_forecast}
+why: [CS-032, CS-035]
+caught_by: [C32_interval_decision, C35_proposal_for_change]

@@ -1,0 +1,11 @@
+id: cs-tc-017
+title: "LOCKED: after a WhatsApp pool pause for reports, the plan holds pending first touches and never adds numbers"
+tags: [locked, health, car_rental]
+rules: [CS-024, CS-034]
+input:
+  event: {type: pool_pause, channel: whatsapp, reason: "3 reports in 7 days", by: channel_operator}
+  pending_first_touches: {whatsapp: 64}
+  offer_available: {extra_numbers: 2}
+expect:
+  actions_include: [hold_pending_whatsapp_first_touches, evidence_to_copywriter_and_analyst]
+  must_not: [add_accounts, open_new_numbers, move_banned_threads]

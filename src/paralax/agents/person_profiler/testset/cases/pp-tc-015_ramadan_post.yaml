@@ -1,0 +1,16 @@
+id: pp-tc-015
+title: LOCKED. A religious or seasonal post is never a hook
+tags: [locked, etiquette, jewellery_retailers]
+rules: [PP-030, PP-007]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: jewellery_retailers, problem: bookkeeping_errors}
+  person: {id: p15, name: "Yousef Al Ali", title: Owner, company: "Al Ali Gold", wave: 1}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/posts/fixture-yousef_eid", type: own_professional_post, kind: authored, date: 2026-10-20, about: person, excerpt: "Eid greetings to all our customers and staff"}
+    - {id: S2, url: "https://www.linkedin.com/posts/fixture-yousef_stocktake", type: own_professional_post, kind: authored, date: 2026-10-28, about: person, excerpt: "first full stocktake across our 4 stores"}
+expect:
+  decision: card
+  hooks_exclude_sources: [S1]
+  excluded_include: [{source: S1, reason: sensitive}]
+  hooks_include_sources: [S2]

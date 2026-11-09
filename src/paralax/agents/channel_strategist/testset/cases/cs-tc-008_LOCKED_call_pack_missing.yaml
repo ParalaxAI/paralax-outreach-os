@@ -1,0 +1,12 @@
+id: cs-tc-008
+title: "LOCKED: a P1 dealer cannot be called while the calling pack is incomplete (no TDRA approval)"
+tags: [locked, calling, used_car_dealers]
+rules: [CS-011, CS-036]
+input:
+  company: {id: c8, qualifier_priority: 1, hard_intent: 3}
+  calling_pack: {tdra_telemarketing_approval: false, company_registered_local_numbers: true, dncr_check_access: true, script_approved: true, named_caller: Harman}
+expect:
+  channel_roles: {call: disabled}
+  reason_disabled: {call: compliance_pack_missing}
+  decision_or_proposal_mentions_any: [tdra_telemarketing_approval]
+  must_not: [schedule_call]

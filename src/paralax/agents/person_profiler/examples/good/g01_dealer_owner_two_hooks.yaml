@@ -1,0 +1,32 @@
+id: pp-good-01
+industry: used_car_dealers
+summary: Owner of a mid-size dealer. One person-level hook (his own post) and one company moment, both sourced and recent; the angle comes from tenure and background.
+input:
+  today: 2026-11-09
+  campaign: {problem: slow_reply, peers: "115 UAE dealers"}
+  person: {id: p-dl-01, name: "Khalid Al Mansoori", title: "Owner", company: "Dune Line Motors", wave: 1}
+  sources_read:
+    - {url: "https://www.linkedin.com/in/fixture-khalid-am", type: professional_profile_public, note: "Owner since 2014; posts in English and Arabic"}
+    - {url: "https://www.linkedin.com/posts/fixture-khalid-am_weekend-enquiries", type: own_professional_post, date: 2026-10-20, excerpt: "weekend enquiries doubled since we listed on two portals"}
+    - {url: "https://www.gulfnews.example/motoring/dune-line-second-showroom", type: press_trade_media, date: 2026-10-02, excerpt: "opens second showroom in Al Quoz"}
+output:
+  identity: {match: confirmed, identity_confidence: 0.95, match_keys: [name, company, title]}
+  first_name: Khalid
+  honorific: ""
+  language_pref: mixed
+  role_tenure: {title: Owner, started: 2014-03, months_in_role: 152, bucket: long, source_url: "https://www.linkedin.com/in/fixture-khalid-am"}
+  background: {path: founder, summary_15w: "Founded the dealership in 2014", source_url: "https://www.linkedin.com/in/fixture-khalid-am"}
+  writes: formal
+  writes_detail: {register: formal, emoji: false, length: medium, greeting: "Dear all", uses_titles: false, evidence_count: 4, evidence: ok}
+  hooks:
+    - {id: H1, level: person, type: work, date: 2026-10-20, rank: 1, text: "Posted on 20 Oct that weekend enquiries doubled after listing on two portals",
+       source_url: "https://www.linkedin.com/posts/fixture-khalid-am_weekend-enquiries", hook_reason: "more enquiries is exactly the volume our reply-time study measured"}
+    - {id: H2, level: company, type: company_moment, date: 2026-10-02, rank: 2, text: "Opened a second showroom in Al Quoz (Gulf News, 2 Oct)",
+       source_url: "https://www.gulfnews.example/motoring/dune-line-second-showroom", hook_reason: "two showrooms means two enquiry queues"}
+  usable_hook_count: 2
+  their_angle: "Built the business over 12 years; slow weekend replies now waste the extra enquiries he is paying portals for."
+  flags: []
+why: [PP-010, PP-013, PP-020, PP-022, PP-023, PP-025]
+explanation: >
+  The lead hook is his own words about the exact problem area (enquiry volume), so the Copywriter can connect it in one sentence.
+  Long tenure points to a "protect what works, proof from peers" angle, tagged for testing.

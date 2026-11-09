@@ -1,0 +1,15 @@
+id: pp-tc-006
+title: A 140-day-old post is not a usable hook (max 90 days)
+tags: [hooks, recency]
+rules: [PP-020, PP-028]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: clinics, problem: booking_delay}
+  person: {id: p6, name: "Hana Yousef", title: "Patient Relations Lead", company: "Creek Dental", wave: 2}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/posts/fixture-hana_coordinator", type: own_professional_post, kind: authored, date: 2026-06-22, about: person, excerpt: "hiring a patient coordinator for WhatsApp bookings"}
+expect:
+  decision: card
+  usable_hook_count: 0
+  hooks_exclude_sources: [S1]
+  flags_include: [low_public_footprint]

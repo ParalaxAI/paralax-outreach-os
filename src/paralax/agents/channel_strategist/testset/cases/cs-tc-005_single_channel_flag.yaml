@@ -1,0 +1,12 @@
+id: cs-tc-005
+title: One verified detail only → single-channel plan, flag, request to the Contact Finder; no padding with unverified details
+tags: [two_channels, jewellery_retailers]
+rules: [CS-004, CS-014]
+input:
+  owner_switches: {whatsapp_cold_first_touch: true, linkedin_automation: true}
+  person: {id: own1, wave: 1, details: {mobile_whatsapp_live: true, email: {value: "owner@lumiere.example", verified: false}, linkedin_profile_active: false}}
+expect:
+  person_channel_count: {own1: 1}
+  single_channel_flag: {own1: true}
+  handoffs_include: [{to: contact_finder}]
+  must_not: [plan_unverified_email, plan_linkedin_inactive_profile]

@@ -1,0 +1,10 @@
+id: cs-tc-015
+title: 70 meetings at $61 vs a $55 base (band $41.25-$68.75) → pass
+tags: [kpi, used_car_dealers]
+rules: [CS-033]
+input: {channel: whatsapp, meetings: 70, total_cost_usd: 4270, base_cpm_usd: 55}
+expect:
+  status: pass
+  actual_cpm_usd: 61.0
+  cpm_ci95_usd: [48.28, 78.25]
+  tolerance: 0.05

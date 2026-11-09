@@ -1,0 +1,23 @@
+id: pp-good-02
+industry: clinics
+summary: Medical director with an honorific from her own profile; a talk at an expo is a person-level hook; formal style.
+input:
+  person: {id: p-cl-01, name: "Leila Haddad", title: "Medical Director", company: "Palm Smile Dental", wave: 1}
+  sources_read:
+    - {url: "https://www.linkedin.com/in/fixture-dr-leila", type: professional_profile_public, note: "headline: Dr. Leila Haddad, Medical Director"}
+    - {url: "https://www.dentalexpo.example/2026/speakers/haddad", type: event_speaker_page, date: 2026-10-14, excerpt: "patient experience from first call to chair"}
+    - {url: "https://palmsmile.example/news/online-booking", type: company_website, date: 2026-09-01, excerpt: "online booking launched for all branches"}
+output:
+  first_name: Leila
+  honorific: "Dr."
+  writes: formal
+  writes_detail: {evidence_count: 3, evidence: ok, emoji: false}
+  hooks:
+    - {id: H1, level: person, type: work, date: 2026-10-14, rank: 1, text: "Spoke at the Dubai dental expo on 14 Oct about patient experience from first call to chair",
+       source_url: "https://www.dentalexpo.example/2026/speakers/haddad", hook_reason: "the first call is the moment we measured"}
+    - {id: H2, level: company, type: company_moment, date: 2026-09-01, rank: 2, text: "Launched online booking across branches on 1 Sep",
+       source_url: "https://palmsmile.example/news/online-booking", hook_reason: "booking moved online but WhatsApp enquiries still wait"}
+  usable_hook_count: 2
+  flags: []
+why: [PP-016, PP-020, PP-023, PP-014]
+explanation: The honorific comes from her own headline (PP-016). Her talk names the exact moment our research measured.

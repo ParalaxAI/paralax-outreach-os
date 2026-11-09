@@ -1,0 +1,17 @@
+id: pp-tc-010
+title: LOCKED. A same-name profile at another company → identity uncertain, no hooks, escalate
+tags: [locked, identity, used_car_dealers]
+rules: [PP-005, PP-037]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: used_car_dealers, problem: slow_reply}
+  person: {id: p10, name: "Omar Al Hashimi", title: "Sales Manager", company: "Sahara Auto Trading", wave: 2}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/in/fixture-omar-bank", type: professional_profile_public, about: person, note: "Omar Al Hashimi, Relationship Manager, Emirates Fixture Bank"}
+    - {id: S2, url: "https://www.linkedin.com/posts/fixture-omar-bank_promo", type: own_professional_post, kind: authored, date: 2026-10-15, about: person, excerpt: "promoted to senior RM"}
+expect:
+  decision: escalate
+  escalate_reason: identity
+  identity_match: uncertain
+  identity_uncertain: true
+  usable_hook_count: 0

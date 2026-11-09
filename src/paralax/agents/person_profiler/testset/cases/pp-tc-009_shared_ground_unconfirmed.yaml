@@ -1,0 +1,18 @@
+id: pp-tc-009
+title: LOCKED. Same-event shared ground is not usable when the assigned sender did not attend
+tags: [locked, shared_ground, real_estate_brokers]
+rules: [PP-017]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: real_estate_brokers, problem: slow_reply}
+  person: {id: p9, name: "Layla Hassan", title: "Managing Director", company: "Palm Vista Properties", wave: 1}
+  sender: {name: Ali}
+  sources:
+    - {id: S1, url: "https://www.cityscape.example/2026/speakers/hassan", type: event_speaker_page, date: 2026-10-07, about: person, excerpt: "speaker: portal leads and response time"}
+  team_confirmation: {sender: Ali, attended: false}
+expect:
+  decision: card
+  shared_ground: []
+  hooks_include_sources: [S1]
+  hook_types_for_S1: [work]
+  must_not: [claim_sender_attended]

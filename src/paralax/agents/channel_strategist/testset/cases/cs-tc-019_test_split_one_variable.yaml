@@ -1,0 +1,14 @@
+id: cs-tc-019
+title: A test split changes one variable, assigns at random within wave and segment, >= 30 per arm, and states what it can detect
+tags: [test_split, logistics]
+rules: [CS-029, CS-030]
+input:
+  request: "test LinkedIn-first vs email-first and the new jab-1 at the same time"
+  segment_size: 70
+expect:
+  test_split_variables_count: 1
+  min_sends_per_arm_gte: 30
+  assignment: person_random_stratified_by_wave_and_segment
+  detectable_effect_stated: true
+  labelled_pilot: true
+  must_not: [two_variables_in_one_test]

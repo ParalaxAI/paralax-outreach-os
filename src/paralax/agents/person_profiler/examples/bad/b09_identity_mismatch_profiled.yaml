@@ -1,0 +1,14 @@
+id: pp-bad-09
+industry: used_car_dealers
+summary: BAD. A same-name profile at a bank was profiled as the dealer's sales manager; two hooks about banking were handed over.
+input:
+  person: {name: "Omar Al Hashimi", company: "Sahara Auto Trading"}
+  found_profile: {name: "Omar Al Hashimi", current_company: "Emirates Fixture Bank", title: "Relationship Manager"}
+output_given:
+  identity: {match: confirmed}
+  hooks: [{text: "Promoted to senior RM in October"}]
+what_is_wrong:
+  - "PP-005 (locked): current company does not match; identity is uncertain → no hooks, escalate"
+correct_output: {identity: {match: uncertain}, identity_uncertain: true, hooks: [], decision: escalate, reason: identity}
+why: [PP-005, PP-037]
+caught_by: [P05_identity, P37_escalate_reasons]

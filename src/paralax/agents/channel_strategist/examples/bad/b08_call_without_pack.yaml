@@ -1,0 +1,10 @@
+id: cs-bad-08
+industry: real_estate_brokers
+summary: BAD. A P3 broker was scheduled for a call at 19:30 from Ali's personal mobile, with no DNCR check and no telemarketing pack.
+output_given: {sequence_slot: {channel: call, time: "19:30", from: "Ali personal mobile"}}
+what_is_wrong:
+  - "CS-011 (locked): no calling without the pack; and P3 without hard intent is not a calling case"
+  - "CS-036 (locked): 09:00-18:00 only; DNCR check before every call; company-registered numbers only"
+correct_output: {channels: [{channel: call, role: disabled, reason_disabled: compliance_pack_missing}]}
+why: [CS-011, CS-036, CS-022]
+caught_by: [C11_call_gate, C36_call_rules, C22_hours]

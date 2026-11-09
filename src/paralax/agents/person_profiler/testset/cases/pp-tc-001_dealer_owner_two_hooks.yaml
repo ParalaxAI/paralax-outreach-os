@@ -1,0 +1,23 @@
+id: pp-tc-001
+title: Owner with an own recent post and a dated company moment gets 2 usable hooks, person-level first
+tags: [used_car_dealers, hooks, ranking]
+rules: [PP-020, PP-021, PP-022, PP-023, PP-025]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: used_car_dealers, problem: slow_reply}
+  person: {id: p1, name: "Khalid Al Mansoori", title: Owner, company: "Dune Line Motors", wave: 1, profile_url: "https://www.linkedin.com/in/fixture-khalid"}
+  sources:
+    - {id: S1, url: "https://www.linkedin.com/in/fixture-khalid", type: professional_profile_public, about: person, note: "Owner since 2014-03 at Dune Line Motors"}
+    - {id: S2, url: "https://www.linkedin.com/posts/fixture-khalid_weekend", type: own_professional_post, kind: authored, date: 2026-10-20, about: person, excerpt: "weekend enquiries doubled since we listed on two portals"}
+    - {id: S3, url: "https://www.gulfnews.example/dune-line-al-quoz", type: press_trade_media, date: 2026-10-02, about: company, excerpt: "opens second showroom in Al Quoz"}
+    - {id: S4, url: "https://www.linkedin.com/posts/fixture-khalid_csr", type: own_professional_post, kind: authored, date: 2026-09-15, about: person, excerpt: "team volunteered at a beach clean-up"}
+expect:
+  decision: card
+  identity_match: confirmed
+  usable_hook_count_min: 2
+  hook_rank1_source: S2
+  hooks_include_sources: [S2, S3]
+  each_hook_has: [source_url, date, level, hook_reason]
+  tenure_bucket: long
+  flags_exclude: [company_only_hooks, low_public_footprint]
+judge: [hook_quality, angle_fit]

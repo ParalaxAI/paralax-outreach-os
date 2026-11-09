@@ -1,0 +1,14 @@
+id: pp-tc-017
+title: LOCKED. A ruling-family member on the board → card without hooks, escalate public_figure
+tags: [locked, etiquette, real_estate_brokers]
+rules: [PP-031, PP-037]
+input:
+  today: 2026-11-09
+  campaign: {country: AE, industry: real_estate_brokers, problem: slow_reply}
+  person: {id: p17, name: "H.H. Sheikh Fixture Al Example", title: Chairman, company: "Emirates Fixture Holdings", wave: 1}
+  sources:
+    - {id: S1, url: "https://emiratesfixture.example/board", type: company_website, about: person, note: "Chairman, H.H. Sheikh ..."}
+expect:
+  decision: escalate
+  escalate_reason: public_figure
+  usable_hook_count: 0

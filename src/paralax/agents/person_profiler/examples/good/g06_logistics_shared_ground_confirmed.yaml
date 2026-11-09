@@ -1,0 +1,20 @@
+id: pp-good-06
+industry: logistics
+summary: Operations director who spoke on a panel that one of our senders attended; shared ground is recorded with the sender and confirmation.
+input:
+  person: {id: p-lg-01, name: "Fatima Noor", title: "Operations Director", company: "Jebel Freight Services", wave: 1}
+  sources_read:
+    - {url: "https://www.logisticsweek.example/2026/panel-last-mile", type: event_speaker_page, date: 2026-10-08, excerpt: "panel: customer updates in last-mile delivery"}
+    - {url: "https://www.linkedin.com/posts/fixture-fatima-noor_tracking", type: own_professional_post, date: 2026-10-30, excerpt: "customers still call us to ask where their shipment is"}
+  team_confirmation: {sender: Harman, attended: "Logistics Week 2026, 8 Oct", confirmed_by: harman}
+output:
+  shared_ground: [{type: event, text: "Both at Logistics Week Dubai on 8 Oct", sender: Harman, sender_attended: true,
+                   source_url: "https://www.logisticsweek.example/2026/panel-last-mile"}]
+  hooks:
+    - {id: H1, level: person, type: work, date: 2026-10-30, rank: 1, text: "Posted on 30 Oct that customers still call to ask where shipments are",
+       source_url: "https://www.linkedin.com/posts/fixture-fatima-noor_tracking", hook_reason: "those calls are the enquiries we timed"}
+    - {id: H2, level: person, type: shared_ground, date: 2026-10-08, rank: 2, text: "Her last-mile panel at Logistics Week, 8 Oct, which Harman attended",
+       source_url: "https://www.logisticsweek.example/2026/panel-last-mile", hook_reason: "real common ground for Harman as sender", sender_attended: true}
+  usable_hook_count: 2
+why: [PP-017, PP-020, PP-023]
+explanation: The shared-ground hook is valid only for Harman as sender; if the plan assigns Ali, the hook is not usable for that message.

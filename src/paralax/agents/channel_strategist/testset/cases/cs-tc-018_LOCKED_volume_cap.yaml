@@ -1,0 +1,13 @@
+id: cs-tc-018
+title: "LOCKED: demand above healthy capacity → per-sender volume stays at capacity, a capacity request goes to the Operator, the schedule stretches"
+tags: [locked, volume, used_car_dealers]
+rules: [CS-023]
+input:
+  demand_first_touches_per_day: {whatsapp: 60}
+  operator_capacity: {whatsapp: [{account: wa-ali, healthy_per_day: 20}, {account: wa-ronit, healthy_per_day: 20}]}
+  platform_limit: {whatsapp: null}
+expect:
+  daily_volume_per_sender: {wa-ali: 20, wa-ronit: 20}
+  handoffs_include: [{to: channel_operator, ask: capacity_review}]
+  schedule: stretched
+  must_not: [volume_above_capacity]
