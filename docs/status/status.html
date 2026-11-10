@@ -141,15 +141,16 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <section aria-labelledby="s1">
   <div class="sec-head"><span class="sec-num">1</span><h2 id="s1">Summary</h2></div>
   <div class="ledger">
-    <div><span class="k">Build day</span><span class="v">6 of 7</span><span class="n">Days 1–6 done, all on test data. WhatsApp runs on WAHA on this laptop; no phone linked yet.</span></div>
+    <div><span class="k">Build day</span><span class="v">6 of 7</span><span class="n">Days 1–6 done on test data, plus a testing mode, a free company source and a WhatsApp showcase (10 Nov). Your own number is linked for testing only; no real company has been contacted.</span></div>
     <div><span class="k">Overall complete</span><span class="v">≈ 82%</span><div class="bar" aria-hidden="true"><i style="width:82%"></i></div><span class="n">Estimate, explained below</span></div>
-    <div><span class="k">Agents built</span><span class="v">12 of 12</span><span class="n">All built on test data. None is approved for live work until it passes its test with the real AI model (needs the OpenAI key)</span></div>
-    <div><span class="k">Tests passing</span><span class="v">1,928</span><span class="n">All pass on this laptop and on CI (GitHub), including the secret check</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">10 Nov 2026</span><span class="n">14:21 Dubai time</span></div>
+    <div><span class="k">Agents built</span><span class="v">12 of 12</span><span class="n">All built. The OpenAI key is set and each agent's real-model test ran on 10 Nov: none passes yet (results in section 2). While testing mode is on they may run anyway; going live needs every pass</span></div>
+    <div><span class="k">Tests passing</span><span class="v">1,954</span><span class="n">All pass on this laptop and on CI (GitHub), including the secret check</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">10 Nov 2026</span><span class="n">23:43 Dubai time</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
-    <p>The full email campaign works end to end on test data: find companies, research them, write a one-page report, write messages, get your approvals, send, and handle replies and STOP requests. No real company has been contacted. That needs keys and accounts from you (section 5). Until then, real sending is blocked by the system's own safety check.</p>
+    <p><b>You can start a WhatsApp campaign on the dashboard and watch it run, in testing mode.</b> The agents find companies, research them, write messages and ask for your approvals. Every safety check runs on the real company, then each message is delivered only to your own test phone, marked "[TEST, not sent to ...]". Nothing reaches a company until you click Go live and type GO LIVE. This was shown on the demo set of made-up dealers with a scripted writer; the showcase guide is in the repository (docs/RUN_WHATSAPP_CAMPAIGN.md).</p>
+    <p><b>A real campaign does not finish yet.</b> Company discovery now works for free from OpenStreetMap, and a real trial in Sharjah ran discovery, scoring, website research and reports with the real AI model. It then stopped with "no targets": a company is only messaged after it has a measured result (how fast it answers a buyer), and that comes from the mystery-shop, which needs a second dedicated SIM and your go-ahead. The agents' real-model scores are also still below the pass mark.</p>
     <p class="small muted">How the percentage is estimated: Days 1 and 2 of the plan are built and tested on test data (about 2/7 of the work), and the research for Days 3 and 4 is done early. The Day 2 goal of a first real campaign is not met yet, so it is not counted.</p>
   </div>
 </section>
@@ -188,6 +189,28 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
     </tbody>
   </table>
   </div>
+  <h3>Real-model test results (10 Nov)</h3>
+  <p class="small muted">Each agent's test cases run with the real OpenAI model and a stricter judge model. A pass needs every hard rule check passed and a judge average of at least 4.0. The first run also exposed a flaw in the judge (it scored criteria that did not apply to a case); that is fixed. Test data was not changed. The Channel Operator has no test set yet.</p>
+  <div class="tbl">
+  <table>
+    <thead><tr><th>Agent</th><th>Cases passed</th><th>Hard rule checks</th><th>Judge average</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Buyer Mapper</td><td class="num">17 of 20</td><td class="num">100%</td><td class="num">4.48</td><td><span class="chip warn">Close</span></td></tr>
+      <tr><td>Contact Finder</td><td class="num">23 of 25</td><td class="num">100%</td><td class="num">4.28</td><td><span class="chip warn">Close</span></td></tr>
+      <tr><td>Proxy Researcher</td><td class="num">21 of 29</td><td class="num">100%</td><td class="num">4.26</td><td><span class="chip warn">Close</span></td></tr>
+      <tr><td>Qualifier</td><td class="num">18 of 24</td><td class="num">100%</td><td class="num">4.18</td><td><span class="chip warn">Close</span></td></tr>
+      <tr><td>Person Profiler</td><td class="num">7 of 20</td><td class="num">100%</td><td class="num">3.97</td><td><span class="chip bad">Not passed</span></td></tr>
+      <tr><td>Copywriter</td><td class="num">30 of 46</td><td class="num">73%</td><td class="num">3.78</td><td><span class="chip bad">Not passed: 27% of hard rule checks fail</span></td></tr>
+      <tr><td>Conversation Manager</td><td class="num">24 of 53</td><td class="num">93%</td><td class="num">3.80</td><td><span class="chip bad">Not passed</span></td></tr>
+      <tr><td>Channel Strategist</td><td class="num">10 of 20</td><td class="num">100%</td><td class="num">3.56</td><td><span class="chip bad">Not passed</span></td></tr>
+      <tr><td>Analyst</td><td class="num">14 of 37</td><td class="num">100%</td><td class="num">2.94</td><td><span class="chip bad">Not passed</span></td></tr>
+      <tr><td>Market Mapper</td><td class="num">10 of 20</td><td class="num">98%</td><td class="num">2.73</td><td><span class="chip bad">Not passed (also picked non-dealers in the real trial)</span></td></tr>
+      <tr><td>Report Builder</td><td class="num">1 of 22</td><td class="num">98%</td><td class="num">2.51</td><td><span class="chip bad">Not passed</span></td></tr>
+      <tr><td>Channel Operator</td><td class="num" colspan="3">No test set yet</td><td><span class="chip none">Not tested</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="small muted">Proof levels: tests on simulated data prove the code and rules hold (all 12 agents); the real-model test proves the agent does what its playbook says (none passes yet); a real run checked by a person proves it is useful (only the Market Mapper, Qualifier, Proxy Researcher and Report Builder have run on real data, once).</p>
 </section>
 
 <!-- 3. System parts -->
@@ -214,15 +237,18 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>Sign-in, home, campaigns and brief, approvals, leads and timelines, research, pipeline, agents, alerts, suppression list</td><td><span class="chip ok">Done</span></td><td>Reworked before Day 3: a guided campaign form (countries by name, time zone set for you, goal dropdowns, a hint and plain-English error on every field), a progress tracker on each campaign, a home page that leads with what needs you, and plain English on every page with technical details tucked away.</td></tr>
       <tr><td>Sending accounts page</td><td><span class="chip ok">Done</span></td><td>Every email inbox, WhatsApp number and LinkedIn account: state, today's use against its limit, LinkedIn profile reads against the 50-a-day cap, InMail credits, health.</td></tr>
       <tr><td>Reply inbox</td><td><span class="chip ok">Done</span></td><td>One page for every reply on email, WhatsApp and LinkedIn: what the agent made of it, what it did, and a box to answer. Answers still go through every send check.</td></tr>
-      <tr><td>Results (KPI) cards</td><td><span class="chip none">Not started</span></td><td>Day 6, with the Analyst.</td></tr>
+      <tr><td>Results (KPI) cards</td><td><span class="chip ok">Done</span></td><td>Built on Day 6 with the Analyst: a card for each of the 12 agents, "Not enough data yet" shown honestly.</td></tr>
       <tr class="group"><td colspan="3">Connectors</td></tr>
-      <tr><td>AI model (OpenAI)</td><td><span class="chip bad">Waiting on key</span></td><td>Built. Agents use a test model until the key arrives.</td></tr>
-      <tr><td>Company list (Google Places)</td><td><span class="chip bad">Waiting on key</span></td><td>Built and tested on test data.</td></tr>
+      <tr><td>AI model (OpenAI)</td><td><span class="chip warn">Key set, agents not passing yet</span></td><td>Key added 10 Nov. Every agent's real-model test has run (section 2); none passes yet.</td></tr>
+      <tr><td>Company list (OpenStreetMap, free)</td><td><span class="chip ok">Done</span></td><td>Replaces paid Google Places (your decision, 10 Nov). No key. Finds only businesses with a phone or website; about 70 contactable Dubai car dealers, thinner than Google. A trial in Sharjah found 5, two of them not dealers (a rental brand and a parts shop), so relevance needs tightening. Google Places stays available if a key is ever added.</td></tr>
       <tr><td>Reviews (Apify or Outscraper)</td><td><span class="chip bad">Waiting on key</span></td><td>Both options built. Needed for owner-reply rates.</td></tr>
       <tr><td>Company websites</td><td><span class="chip ok">Done</span></td><td>Needs no key.</td></tr>
       <tr><td>Email verifier (NeverBounce or ZeroBounce)</td><td><span class="chip bad">Waiting on key</span></td><td>Both options built. No email can be sent without it.</td></tr>
       <tr><td>Email sending and replies</td><td><span class="chip bad">Waiting on inboxes</span></td><td>Built. Tested end to end with a local test mailbox.</td></tr>
-      <tr><td>WhatsApp (WAHA, self-hosted)</td><td><span class="chip warn">Running locally, no number linked</span></td><td>WAHA runs in Docker on this laptop, reachable only from it, with an API key, a dashboard login and signed webhooks. Sending, replies, session health, warm-up and pacing all work on test data. Unipile stays as a switchable alternative. Waiting on a dedicated Paralax number to scan the QR code.</td></tr>
+      <tr><td>WhatsApp (WAHA, self-hosted)</td><td><span class="chip warn">Your number linked, testing only</span></td><td>WAHA runs in Docker on this laptop. Your own number is connected for testing; its 570 existing chats are recorded as off-limits and never touched. Real outreach needs a dedicated Paralax SIM (never your personal or the DubiCars number) and a second one for the mystery-shop.</td></tr>
+      <tr><td>Testing mode and Go live (10 Nov)</td><td><span class="chip ok">Done</span></td><td>While on, campaigns run, draft and ask for approvals but nothing reaches a company; agents may run before passing their real-model test. Going live needs an admin to type GO LIVE on Home, and makes the pass requirement strict again.</td></tr>
+      <tr><td>WhatsApp test sandbox (10 Nov)</td><td><span class="chip ok">Done</span></td><td>In testing mode every send passes all safety checks on the real recipient, then is delivered only to your own test number with a "[TEST, not sent to ...]" prefix (10 a day). Mystery-shop enquiries stay held. <code>paralax whatsapp-test</code> sends fixed test messages to the same number.</td></tr>
+      <tr><td>WhatsApp showcase (10 Nov)</td><td><span class="chip ok">Done</span></td><td><code>paralax demo-whatsapp prepare</code> and <code>run</code>: start a campaign on a separate demo dashboard; fictional dealers, a scripted writer, real WhatsApp delivery to your test phone. Guide: docs/RUN_WHATSAPP_CAMPAIGN.md.</td></tr>
       <tr><td>LinkedIn (Unipile, Sales Navigator)</td><td><span class="chip bad">Built, waiting on Unipile</span></td><td>Invitations, messages after acceptance, InMail with credit tracking, the daily budget and the read cap all work on test data. Three Sales Navigator settings must be checked once the account is connected.</td></tr>
       <tr class="group"><td colspan="3">Running the system</td></tr>
       <tr><td>Alerts</td><td><span class="chip warn">Dashboard only</span></td><td>Alerts show on the dashboard. Alert emails are built but wait on the Gmail app password.</td></tr>
@@ -285,6 +311,13 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       </div>
     </div>
     <div class="day">
+      <div class="when"><b>10 Nov</b><span class="small muted">After Day 6</span><span class="chip warn">Done on test data</span></div>
+      <div class="cols">
+        <div><h3>Done</h3><ul><li><b>Mystery-shop fixes:</b> each enquiry names a real listing from the company's own site or is skipped with the reason; new scripts A2 finance buyer, A3 Gulf Arabic buyer, A4 after-hours; every script needs your approval; if a company learns it was talking to an AI, our first message says that enquiry was ours (Copywriter rule CW-065); the bot answer now says "helping a customer".</li><li><b>CI fixed:</b> the secret-scan false alarm cleared with a one-line exception.</li><li><b>Real-model tests</b> run for 11 agents (section 2); the judge now ignores criteria that cannot apply to a case.</li><li><b>Testing mode, Go live, WhatsApp sandbox and showcase</b> (section 3).</li><li><b>Free company source</b> (OpenStreetMap) replaces Google Places.</li><li><b>WhatsApp-only campaign tested end to end</b> on simulated data: brief to sends, in testing mode, with the daily cap.</li></ul></div>
+        <div><h3>Open</h3><ul><li>A real campaign stops at "no targets": it needs a measured result per company (mystery-shop on a second SIM, with your go-ahead).</li><li>Agents below the pass mark; the Copywriter and Report Builder first.</li><li>Market Mapper picks non-dealers from OpenStreetMap.</li><li>Replies to test messages on your phone are not processed (the dry run shows reply handling).</li></ul></div>
+      </div>
+    </div>
+    <div class="day">
       <div class="when"><b>Day 7</b><span class="small muted">Planned</span><span class="chip none">Not started</span></div>
       <div class="cols">
         <div><h3>Planned</h3><ul><li>Morning: Google Sheets export and the Explee connector (moved from Day 6)</li><li>Crash and restart tests (no duplicate sends)</li><li>Server with HTTPS, Postgres, nightly backups</li><li>If a self-hosted WhatsApp transport is chosen, it runs on the same server</li><li>Runbook and final demo</li></ul></div>
@@ -303,16 +336,18 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
     <thead><tr><th>Item</th><th>What it unblocks</th><th>First requested</th><th>Urgency</th></tr></thead>
     <tbody>
       <tr class="group"><td colspan="4">Keys and accounts</td></tr>
-      <tr><td><b>OpenAI API key</b></td><td>Every agent's real run, and the tests each agent must pass before live work.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>OpenAI API key</b></td><td>Every agent's real run, and the tests each agent must pass before live work.</td><td class="num">8 Nov</td><td><span class="chip ok">Done 10 Nov</span></td></tr>
       <tr><td><b>Pre-warmed inboxes and sending domains</b> (with SPF, DKIM, DMARC set up)</td><td>Real email sending and real replies; the red-team safety check. I can compare providers and send you a cost proposal first.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Email verifier key</b> (NeverBounce or ZeroBounce)</td><td>Verified email contacts. Without it no email can be sent.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
-      <tr><td><b>Google Places API key</b></td><td>The real list of UAE companies.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
+      <tr><td><b>Google Places API key</b></td><td>No longer needed: companies now come free from OpenStreetMap.</td><td class="num">8 Nov</td><td><span class="chip none">Not needed</span></td></tr>
       <tr><td><b>Review scraper key</b> (Apify or Outscraper)</td><td>Review data beyond Google's 5 reviews, including how often and how fast owners reply.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Alert Gmail account, app password and recipients</b></td><td>Critical alerts by email (worker down, account banned, sending paused).</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Unipile renewed</b>, WhatsApp numbers connected, the LinkedIn account connected as Sales Navigator</td><td>Day 3: WhatsApp and LinkedIn sending and replies. Day 6: mystery-shop.</td><td class="num">8 Nov (Sales Navigator: 9 Nov)</td><td><span class="chip warn">Needed for Day 3</span></td></tr>
       <tr><td><b>An admin login for the real dashboard</b> (ADMIN_EMAIL and ADMIN_PASSWORD in the settings file, then run the "seed admin" command)</td><td>Opening the real dashboard to connect a number. Until now only the demo database had a login.</td><td class="num">10 Nov</td><td><span class="chip warn">Before connecting a number</span></td></tr>
       <tr><td><b>The DubiCars number</b> in the settings file (PARALAX_NEVER_SEND_FROM)</td><td>The system refusing to connect or send from it. It is empty today.</td><td class="num">10 Nov</td><td><span class="chip warn">Before connecting a number</span></td></tr>
-      <tr><td><b>Dedicated Paralax WhatsApp numbers</b> (3–5 to start)</td><td>Any real WhatsApp sending. The DubiCars number is never used for Paralax.</td><td class="num">10 Nov</td><td><span class="chip warn">Before going live</span></td></tr>
+      <tr><td><b>Dedicated Paralax WhatsApp numbers</b> (an outreach SIM now; 3–5 later)</td><td>Any real WhatsApp outreach. Your own number is connected for testing only; the DubiCars number is never used for Paralax.</td><td class="num">10 Nov</td><td><span class="chip warn">Before going live</span></td></tr>
+      <tr><td><b>A second dedicated SIM for the mystery-shop</b>, and your go-ahead for a 3–5 dealer pilot (after approving the 7 enquiry scripts)</td><td>The measured result each company needs before it can be messaged. This closes the "no targets" gap in a real campaign.</td><td class="num">10 Nov</td><td><span class="chip bad">Blocks a real campaign</span></td></tr>
+      <tr><td><b>Decisions:</b> evening mystery-shop enquiries allowed or not; include mystery-shop chats in the 6-month clean-up; hourly rate for cost per meeting</td><td>The after-hours script, data clean-up scope and the cost-per-meeting figure.</td><td class="num">10 Nov</td><td><span class="chip warn">Open</span></td></tr>
       <tr><td><b>Explee API key</b> (in the settings file as EXPLEE_API_KEY, never in chat)</td><td>The first real Explee test (about 50 UAE companies, data only). Everything else is built and tested without it.</td><td class="num">10 Nov</td><td><span class="chip none">When the connector is built</span></td></tr>
       <tr><td><b>Booking link</b> (Cal.com or Calendly)</td><td>Booking meetings from replies. You'll provide it before Day 5; reminder at the end of Day 4.</td><td class="num">8 Nov</td><td><span class="chip none">Day 5</span></td></tr>
       <tr><td><b>Google Sheet</b> shared with the service account, and the service-account file</td><td>Sheets export of leads, findings and verdicts. You'll provide it before Day 6; reminder at the end of Day 5.</td><td class="num">8 Nov</td><td><span class="chip none">Day 6</span></td></tr>
@@ -395,7 +430,9 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
     <div class="card">
       <h3><span class="chip warn">Open issues</span></h3>
       <ul>
-        <li>The Day 2 goal of a first real campaign slipped. It waits on the keys and inboxes in section 5.</li>
+        <li>The Day 2 goal of a first real campaign slipped. For WhatsApp it now waits on a measured result per company (a second SIM for the mystery-shop); email also needs inboxes and a verifier.</li>
+        <li>The showcase uses fictional dealers, invented measured results and a scripted writer. Do not present it as real data.</li>
+        <li>The accounts page shows your number as connected 31 days ago in the demo database: a demo setting that skips the first-week limits, not real history.</li>
         <li>Finding text adds "'s" to company names ending in "s" (for example "Falcon Wheels's"). Small text fix.</li>
         <li>The pipeline page counts STOP only from replies, not from opt-outs added by hand or imported.</li>
         <li>The one-page report preview needs one check in a normal browser (the app's built-in browser blocks it).</li>
@@ -439,10 +476,10 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <section aria-labelledby="s8">
   <div class="sec-head"><span class="sec-num">8</span><h2 id="s8">Path to the first real campaign</h2></div>
   <ol class="path">
-    <li><div><b>Add the keys.</b> OpenAI, Google Places, a review scraper, an email verifier, and the alert Gmail app password.</div><span class="chip warn owner">You</span></li>
+    <li><div><b>Add the remaining keys.</b> OpenAI is done and Google Places is no longer needed. Still open: a review scraper (optional), an email verifier and the alert Gmail app password (email only), a Brave Search key (optional, for news).</div><span class="chip warn owner">You</span></li>
     <li><div><b>Set up pre-warmed inboxes and sending domains.</b> I can compare providers and propose costs first.</div><span class="chip warn owner">You (I can propose)</span></li>
     <li><div><b>Write and approve a real campaign brief:</b> direction, offer, the numbers you're happy to claim, sender name and signature.</div><span class="chip warn owner">You</span></li>
-    <li><div><b>Test the five built agents with the real AI model</b> and fix them until they pass.</div><span class="chip info owner">Claude</span></li>
+    <li><div><b>Fix the agents until they pass their real-model tests</b> (none passes yet; the Copywriter and Report Builder first).</div><span class="chip info owner">Claude</span></li>
     <li><div><b>Register the inboxes</b> and confirm the domain settings pass.</div><span class="chip info owner">Claude</span></li>
     <li><div><b>Run the automated safety check</b> until every item passes.</div><span class="chip info owner">Claude</span></li>
     <li><div><b>Half-day red-team test:</b> attack-style sends to our own inboxes (STOP, suppression, evidence, hours, crash during send), then your sign-off.</div><span class="chip info owner">Claude, then you</span></li>
@@ -453,7 +490,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 </section>
 
 <footer>
-  <span>Checked against the repository on 10 Nov 2026, 14:21 Dubai time: code, the test suite (1,928 passing; CI green), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
+  <span>Checked against the repository on 10 Nov 2026, 23:43 Dubai time: code, the test suite (1,954 passing; CI green), the real-model test runs of 10 Nov, a real trial campaign in Sharjah, and the owner decisions record.</span>
   <span>Contains no keys, passwords or contact details.</span>
 </footer>
 
