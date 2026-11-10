@@ -135,8 +135,8 @@ stop_rule:                                  # PR-026 (locked)
 
 bot_question:                               # PR-028 (locked)
   human_operator_answer_en: "Yes, I'm a real person."
-  ai_agent_answer_en: "I'm an AI assistant helping a buyer. A colleague will take over from here."
-  ai_agent_answer_ar: "أنا مساعد ذكاء اصطناعي أساعد مشتري. زميل بيكمل معك من هني."   # used in Arabic enquiries (A3)
+  ai_agent_answer_en: "I'm an AI assistant helping a customer. A colleague will take over from here."
+  ai_agent_answer_ar: "أنا مساعد ذكاء اصطناعي أساعد زبون. زميل بيكمل معك من هني."   # used in Arabic enquiries (A3); 10 Nov: "customer", true for every script
   action_after: [escalate_to_human, stop_measuring]
   locked: true
 

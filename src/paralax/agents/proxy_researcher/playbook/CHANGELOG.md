@@ -6,6 +6,7 @@ Format: `vMAJOR.MINOR · date · author`, followed by what changed and why. Lock
 - New rule **PR-047**: `{listing}` is a real, specific listing read from the company's own site at send time (car year/make/model, flat building/area, named service); none found -> the enquiry is skipped and the reason recorded; the generic fills were removed from `defaults.yaml`.
 - New rule **PR-048**: every script needs the owner's approval of its exact text (approval kind `enquiry_script`); A4 after-hours is off until the owner decides on evening enquiries.
 - New scripts A2 (finance buyer), A3 (Gulf Arabic buyer), A4 (after-hours); A1, B1, C1, G1 are v2 (no generic fill; C1 and G1 reworded for a named service). Arabic closing line in Gulf Arabic; Arabic bot answer added.
+- The truthful bot answer now says "an AI assistant helping a customer" (was "a buyer"), true for every script: tenants, patients and customers as well as car buyers; the Arabic answer says "زبون".
 - An enquiry that ends with the bot / who-is-this disclosure flags the company (`research.disclosure_flagged`); the Copywriter's CW-065 then says the enquiry was ours.
 
 ## v1.1 · 10 Nov 2026 · Research Planner (owner decision M1)

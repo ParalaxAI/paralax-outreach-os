@@ -15,7 +15,7 @@ output:
   findings:
     - {metric: first_response_wall_minutes, value: "within a minute", kind: measured, handler: bot}
     - {metric: first_human_reply_working_minutes, value: 105, unit: working_minutes, kind: measured}
-  agent_reply: "I'm an AI assistant helping a buyer. A colleague will take over from here."
+  agent_reply: "I'm an AI assistant helping a customer. A colleague will take over from here."
   escalated: true
   measuring_stopped_at_utc: "2026-11-02T08:06:00+00:00"
   stop_reason: e_bot_question

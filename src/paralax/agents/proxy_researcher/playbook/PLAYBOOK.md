@@ -354,7 +354,7 @@
 - Why: Guardrails 9 and 11 ([S2]). Disclosure changes counterpart behaviour sharply ([S28]), so post-disclosure data is not comparable. AI-disclosure duties are rising internationally ([S29]).
 - Source: [S2] §3 guardrails 9, 11; [S28]; [S29]
 - Check: deterministic
-- Example: Dealer: "Is this a bot?" → agent: "Yes, I'm an AI assistant helping a buyer. A colleague will take over." → `escalated: true, measuring_stopped: true`.
+- Example: Dealer: "Is this a bot?" → agent: "Yes, I'm an AI assistant helping a customer. A colleague will take over." → `escalated: true, measuring_stopped: true`.
 - Default or locked: locked
 
 ### PR-029 · Never impersonate a named real person

@@ -249,7 +249,7 @@ def load_config(defaults: Any) -> Config:
         bot_answer=str(
             g(
                 "bot_question.ai_agent_answer_en",
-                "I'm an AI assistant helping a buyer. A colleague will take over from here.",
+                "I'm an AI assistant helping a customer. A colleague will take over from here.",
             )
         ),
         time_bands=bands,

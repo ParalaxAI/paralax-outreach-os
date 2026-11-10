@@ -241,7 +241,7 @@ def analyse(
     if disclosed_idx is not None:
         stop, escalate, stopped = "e_bot_question", True, True
         next_msg = (
-            "I'm an AI assistant helping a buyer. A colleague will take over from here."
+            "I'm an AI assistant helping a customer. A colleague will take over from here."
             if operator == "ai_agent"
             else "Yes, I'm a real person."
         )
