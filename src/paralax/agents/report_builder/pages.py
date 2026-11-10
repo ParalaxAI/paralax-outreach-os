@@ -734,6 +734,18 @@ def cost_section(
     }
 
 
+# RB-025: the kind of buyer the enquiry was written as (Proxy Researcher archetypes)
+SCRIPT_WHO = {
+    "A1": "a cash buyer",
+    "A2": "a buyer asking about finance",
+    "A3": "an Arabic-speaking buyer",
+    "A4": "a buyer writing in the evening",
+    "B1": "a tenant",
+    "C1": "a new patient",
+    "G1": "a customer",
+}
+
+
 def how_we_measured(
     metric: str, f: Mapping[str, Any], single: str, inp: BuildInput, when: datetime | None
 ) -> str:
@@ -741,9 +753,17 @@ def how_we_measured(
     if metric in st.LATENCY_METRICS:
         channel = str(f.get("channel") or "WhatsApp").replace("whatsapp", "WhatsApp")
         clock = inp.clock_plain or str(f.get("clock_plain") or "working hours")
+        extra = f.get("extra") if isinstance(f.get("extra"), Mapping) else {}
+        sent = _dt(extra.get("sent_at_utc")) or _dt(f.get("sent_at_utc"))
+        when_txt = ""
+        if sent is not None:  # RB-025: the date and time of the enquiry
+            local = sent.astimezone(inp.tz) if inp.tz is not None else sent
+            day = f"{local.strftime('%a')} {local.day} {local.strftime('%b')}"
+            when_txt = f" on {day} at {local:%H:%M} Dubai time"
+        who = SCRIPT_WHO.get(str(extra.get("archetype_id") or f.get("archetype_id") or ""), "a customer")
         return (
-            f"We sent one {channel} enquiry as a customer, the same message every {single} received; "
-            f"times count {clock}."
+            f"We sent one {channel} enquiry as {who}{when_txt}.\n"
+            f"The same enquiry went to every {single}; times count {clock}."
         )
     if metric == "booking_next_available_days":
         return (

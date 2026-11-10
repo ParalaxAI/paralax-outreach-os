@@ -110,6 +110,57 @@ GATE_NOTES = (
 )
 
 
+def numbers_section(brief: CopyBrief) -> str:
+    """The ONLY numbers this message may contain, from this brief (live evals: most self-check failures were a
+    number the model made up or took from a fact's text instead of its value)."""
+
+    def fmt(v: float) -> str:
+        return str(int(v)) if float(v).is_integer() else str(v)
+
+    rows = []
+    for f in brief.usable_facts():
+        if f.value is not None:
+            rows.append(f"- {fmt(f.value)} {f.unit}".rstrip() + f" (finding {f.id}; cite it as fact_id)")
+    if brief.peers is not None and brief.peers.value:
+        rows.append(f"- {fmt(brief.peers.value)} (the peer count; fact_id 'peers')")
+    offer = [f"{fmt(a['value'])} {a['unit']}".strip() for a in brief.allowlist]
+    lines = [
+        "NUMBERS (checked by code; a wrong one makes the whole message fail):",
+        "Use ONLY these numbers, as digits, each once and only in the sentence that cites it:",
+        *(rows or ["- (none for this person: write the message with no numbers at all)"]),
+    ]
+    if offer:
+        lines.append(
+            "Offer numbers, only in a sentence about what WE do ('we can ...'), never about them: "
+            + "; ".join(offer)
+        )
+    lines.append(
+        "Any other number is forbidden: no counts you invented, no dates, no 'in 5 minutes', no '24/7', no "
+        "numbers from a fact's text, no numbers in words ('three'). If you cannot say it without a new "
+        "number, leave it out."
+    )
+    if brief.sender_name:
+        lines.append(
+            f"The first sentence names who writes: '{brief.sender_name} from {brief.sender_company}' "
+            "(a first touch always does)."
+        )
+    if brief.proof is not None and brief.is_first_touch:
+        lines.append(
+            f"PROOF (the gate refuses a first touch without it): your claims list MUST contain a claim with "
+            f"fact_id '{brief.proof.id}', its claim_text copied word for word from one sentence of your body "
+            "that says what we measured about them, WITHOUT stating the result."
+        )
+    lines.append(f"Write the company's name exactly as '{brief.company_name}' somewhere in the body.")
+    if brief.channel == "linkedin_note":
+        left = int(brief.limits.get("max_chars_note", 200)) - len(opt_out_block(brief, brief.language)) - 1
+        lines.append(
+            f"This is a LinkedIn connection note: the WHOLE note including the opt-out line is at most "
+            f"{brief.limits.get('max_chars_note', 200)} characters, so your text is at most {left} "
+            "characters. Count them."
+        )
+    return "\n".join(lines)
+
+
 def _hm_section(kb: KnowledgeBase | None) -> str:
     if kb is None:
         return ""
@@ -211,6 +262,7 @@ def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, b
         "Channel: " + CHANNEL_GUIDE[brief.channel],
         angle_section(brief),
         GATE_NOTES,
+        numbers_section(brief),
         HOOK_NOTE if brief.hook is not None and brief.hook.fact is not None else "",
         (
             "Output: subject (email only, else ''), body (without the opt-out line), language, claims (every "
