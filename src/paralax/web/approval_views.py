@@ -137,6 +137,7 @@ GATE_REASON_TEXT = {
     "health:no_sending_account": "no sending account assigned yet",
     "health:daily_volume_exhausted": "the sending account's daily volume is used up",
     "health:kill_switch": "a kill switch is engaged",
+    "health:sandbox_daily_cap": "testing mode: today's limit of test messages to your phone is used up",
     "health:go_live_hold": "held: nothing reaches a real company until you switch on Go live (Home)",
     "health:account_resting": "the sending account is resting",
     "target:contact_point_missing": "no recipient address chosen yet",

@@ -786,6 +786,17 @@ def first_touch(*, system: str, user: str, schema: Any) -> dict[str, Any]:
         para = f"{claim} {obs[0]}"
         claims.append({"claim_text": obs[0], "about": "prospect", "fact_id": obs[1]})
     question = _QUESTIONS[sum(map(ord, company)) % len(_QUESTIONS)].format(c=company)
+    if p.get("channel") == "whatsapp":  # a chat message: short, no signature block, no website observation
+        return {
+            "subject": "",
+            "body": f"Hi {company} team, {sender} from Paralax here. {claim} {question}",
+            "language": "en",
+            "claims": claims[:1],
+            "rule_ids": ["CW-008", "CW-011"],
+            "hook_used": None,
+            "angle": "rank",
+            "framing": "neutral",
+        }
     body = f"Hello {company} team,\n\nThis is {sender} from Paralax. {para}\n\n{question}\n\n{signature}"
     return {
         "subject": f"{company} vs other UAE dealers",

@@ -58,6 +58,18 @@ def sent_count(
     return int(session.scalar(q) or 0)
 
 
+def _hold_reason(ctx: SendContext) -> str:
+    """The go-live hold blocks a message, except a WhatsApp one that the testing-mode sandbox redirects to the
+    owner's own number (``orchestrator.sandbox``); that one passes, up to the daily cap."""
+    from paralax.orchestrator import sandbox
+
+    if ctx.message.channel == "whatsapp" and ctx.session is not None and sandbox.active_number(ctx.session):
+        if sandbox.redirected_today(ctx.session, ctx.now) >= sandbox.MAX_PER_DAY:
+            return "health:sandbox_daily_cap"
+        return ""
+    return "health:go_live_hold"
+
+
 def _kill_switch_hits(ctx: SendContext) -> list[str]:
     msg, sa, camp, pool = ctx.message, ctx.sending_account, ctx.campaign, ctx.pool
     out: list[str] = []
@@ -68,7 +80,9 @@ def _kill_switch_hits(ctx: SendContext) -> list[str]:
         if scope not in KNOWN_KILL_SCOPES:
             out.append(f"health:kill_switch:{scope or 'unknown'}")
         elif scope == "go_live_hold":
-            out.append("health:go_live_hold")
+            reason = _hold_reason(ctx)
+            if reason:
+                out.append(reason)
         elif (
             scope == "global"
             or (scope == "channel" and ref == msg.channel)

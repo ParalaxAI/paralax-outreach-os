@@ -134,6 +134,20 @@ def prepare(session: Session, msg: Message) -> ChatCall:
     chat_id = thread.provider_thread_id if thread is not None else ""
 
     if msg.channel == "whatsapp":
+        from paralax.orchestrator import sandbox
+
+        test_to = sandbox.active_number(session)
+        if (
+            test_to
+        ):  # testing mode: every gate ran on the real recipient; the message itself goes to the owner
+            return ChatCall(
+                "start_chat",
+                "whatsapp",
+                sandbox.KIND,
+                ref,
+                test_to,
+                sandbox.prefix_for(session, msg) + msg.body,
+            )
         if chat_id:
             return ChatCall("send_in_chat", "whatsapp", "whatsapp", ref, chat_id, msg.body)
         return ChatCall("start_chat", "whatsapp", "whatsapp", ref, cp.value_normalized, msg.body)
@@ -192,6 +206,24 @@ def after_confirmed_send(
 ) -> None:
     """Record what a confirmed chat send created: our thread for a new chat, InMail credit spent."""
     chat_id = str(response.get("chat_id") or "")
+    if response.get("kind") == "whatsapp_sandbox":
+        # the owner's own chat, not the company's: no thread, no lead reply path; counted for the daily cap
+        from paralax.db.events import record_event
+        from paralax.orchestrator import sandbox
+
+        record_event(
+            session,
+            entity_type="message",
+            entity_id=msg.id,
+            type=sandbox.EVENT,
+            actor_type="system",
+            actor_id="sandbox",
+            campaign_id=msg.campaign_id if hasattr(msg, "campaign_id") else None,
+            payload={"lead_id": msg.lead_id},
+            clock=clock,
+        )
+        session.flush()
+        return
     if chat_id:
         _record_thread(session, msg, chat_id, clock=clock, job_id=job_id)
     if msg.channel == "linkedin" and response.get("kind") == "inmail":
