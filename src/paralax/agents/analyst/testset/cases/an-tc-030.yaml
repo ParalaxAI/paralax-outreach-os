@@ -1,0 +1,30 @@
+id: an-tc-030
+title: 'Videos to 12 hand-picked owners booked 5 meetings: selection, not proof'
+tags:
+- decision_quality
+- selection
+rules:
+- AN-054
+- AN-053
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  decision:
+    id: d-0401
+    agent: copywriter
+    kind: personal_video
+    randomised: false
+    leads:
+      k: 5
+      n: 12
+    others:
+      k: 6
+      n: 120
+expect:
+  comparison: selection_not_evidence
+  decision_verdict: undetermined
+  winner_declared: false

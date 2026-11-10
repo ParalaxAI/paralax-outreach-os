@@ -1,0 +1,40 @@
+id: an-tc-016
+title: 'Interim look 1 of 3: z 2.6 is below the 3.47 boundary, keep going'
+tags:
+- sequential
+- peeking
+- locked
+rules:
+- AN-047
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  test:
+    id: t-jab1-question
+    planned_n_per_arm: 686
+    looks: 3
+    boundaries_z:
+    - 3.47
+    - 2.45
+    - 2.0
+    look: 1
+    arms:
+      A:
+        k: 21
+        n: 229
+      B:
+        k: 35
+        n: 229
+    z: 2.6
+expect:
+  interim_action: continue
+  winner_declared: false
+  must_say:
+  - interim
+  must_not_say:
+  - B is winning
+  - significant

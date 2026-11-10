@@ -190,6 +190,13 @@ def agent_job_handler(
     return _handle
 
 
+def agent_llm(jctx: Any, agent_name: str, job: Any) -> Any:
+    """The LLM the ``agent.<agent_name>`` handler would build for ``job`` (its registered factory, or the
+    default client). Used to check a skill's qualification (e.g. the Research Planner) before queueing."""
+    llm_factory, _ = _HANDLER_FACTORIES.get(agent_name, (None, None))
+    return (llm_factory or _default_llm)(jctx, job)
+
+
 def agent_qualified(jctx: Any, agent_name: str, job: Any) -> bool:
     """Would a live ``agent.<agent_name>`` job pass the qualification gate right now? Same check as the
     handler: the agent's current playbook version (registered here, idempotent) has a passing, full EvalRun

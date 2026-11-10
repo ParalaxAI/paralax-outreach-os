@@ -1,4 +1,4 @@
-# Buyer Mapper (Agent 3): playbook v1.5
+# Buyer Mapper (Agent 3): playbook v1.6
 
 **Job ([S1]).** Find every person at each Priority 1 and 2 company who can approve, influence or champion buying our offer.
 
@@ -507,5 +507,5 @@ excluded: [{observation_id, reason: not_current|wrong_company|generic_name_no_se
 company_contact: {created: bool, reason: no_named_person}|null
 wave_schedule: {w1: date, w2_from: date, w3_eligible_from: date, w3_condition: no_reply}
 decision: map|escalate
-version: {playbook: "1.5", defaults_sha256: str}
+version: {playbook: "1.6", defaults_sha256: str}
 ```

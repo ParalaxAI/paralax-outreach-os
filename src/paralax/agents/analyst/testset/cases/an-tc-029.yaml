@@ -1,0 +1,44 @@
+id: an-tc-029
+title: 'Approved decision expected +3 points; got +1.0 (-3.1 to +5.1): undetermined'
+tags:
+- decision_quality
+rules:
+- AN-053
+- AN-052
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  decision:
+    id: d-0388
+    agent: channel_strategist
+    expected_effect:
+      metric: reply_rate
+      direction: up
+      size: 0.03
+    randomised: true
+    arms:
+      default:
+        k: 60
+        n: 500
+      decision:
+        k: 65
+        n: 500
+    process:
+      evidence: true
+      effect_stated: true
+      risk_stated: true
+      test_plan: true
+      one_variable: true
+expect:
+  decision_verdict: undetermined
+  difference:
+    value: 0.01
+    interval:
+    - -0.0312
+    - 0.0512
+    tolerance: 0.005
+  process_score: 5

@@ -1,0 +1,15 @@
+id: an-good-02
+summary: The owner sees 3/40 vs 6/40 and asks to switch everyone to variant B. The Analyst shows why that is not established.
+input:
+  question: "Variant B got twice the replies. Switch everyone to B?"
+  arms: {A: {k: 3, n: 40}, B: {k: 6, n: 40}}
+output:
+  answer: >
+    Not established. A: 3/40 = 7.5% (2.6%-19.9%). B: 6/40 = 15.0% (7.1%-29.1%). Difference +7.5 points
+    (-7.2 to +22.4), Fisher p = 0.48. A test of this size had about 18% power to find a doubling. Telling 7.5% from
+    15% reliably needs about 278 companies per arm. If you want to test B, I can write a Gate 4 proposal with a
+    pre-registered plan; until then the current default stays.
+  winner_declared: false
+  proposals: 0
+why: [AN-027, AN-031, AN-032, AN-046]
+explanation: Two rates that differ by 2x on 40 sends each are well within noise. The answer gives the numbers, what they could show, and the way to find out.

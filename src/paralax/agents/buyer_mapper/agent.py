@@ -134,7 +134,10 @@ class BuyerMapper:
             sched = E.wave_schedule(ev.get("w1_first_touch"), list(ev.get("replies") or []), today, d)
             out = {
                 "company_id": (inp.get("company") or {}).get("id"),
-                "wave_schedule": {k: sched[k] for k in ("w1", "w2_from", "w3_eligible_from", "w3_condition")},
+                "wave_schedule": {
+                    k: sched[k]
+                    for k in ("w1", "w2_from", "w3_eligible_from", "w3_first_send_day", "w3_condition")
+                },
                 "w2_status": sched.get("w2_status"),
                 "w3_status": sched.get("w3_status"),
                 "version": version,

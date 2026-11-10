@@ -1,0 +1,28 @@
+id: an-good-04
+summary: After 220 WhatsApp jab-1 messages under CW-012, the Analyst proposes the F1 test with a full pre-registration.
+input:
+  baseline: {channel: whatsapp, companies: 213, positive_companies: 16}
+output:
+  proposal:
+    default_key: copywriter.jab1.own_figure
+    from: false
+    to: "true in arm B only (test)"
+    one_variable: true
+    expected_effect: {metric: positive_reply_per_company, direction: up, size: "7.5% to 15%"}
+    test_plan:
+      hypothesis: "Showing the company's own measured figure in jab 1 raises positive replies per company."
+      primary_metric: "positive reply (positive or meeting_request) within 21 days of first touch, per company"
+      randomisation_unit: company
+      strata: [wave, channel, priority]
+      allocation: "1:1, seeded, logged"
+      n_per_arm: 278
+      power_calc: "7.5% vs 15%, alpha 0.05 two-sided, power 0.80"
+      looks: 3
+      boundaries: "O'Brien-Fleming z 3.47 / 2.45 / 2.00"
+      guardrails: "complaints and opt-outs per Channel Operator thresholds; any trip stops the arm"
+      analysis: "Fisher exact two-sided; Newcombe interval for the difference"
+      decision_rule: "adopt only via a second Gate 4 approval if significant at a planned look; otherwise CW-012 stays"
+      max_size: 278 per arm
+    baseline_evidence: "16/213 = 7.5% (4.7%-11.9%)"
+why: [AN-044, AN-045, AN-046, AN-047, AN-051]
+explanation: Owner decision F1 allows this exact proposal once live data exist. Everything that could be decided after seeing data is fixed in advance.

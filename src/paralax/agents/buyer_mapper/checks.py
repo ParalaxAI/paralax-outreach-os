@@ -364,9 +364,13 @@ def b13(ci: CheckInput) -> list[str]:
         if "w3_status" in exp and out.get("w3_status") != exp["w3_status"]:
             fails.append(f"{label}w3_status {out.get('w3_status')!r}, expected {exp['w3_status']!r}")
         if ws.get("w1") and ws.get("w2_from"):
+            from paralax.agents.copywriter.waves import WaveTiming, add_working_days
+
             d1, d2 = date.fromisoformat(str(ws["w1"])), date.fromisoformat(str(ws["w2_from"]))
-            if (d2 - d1).days != int(_d("waves.wave2_delay_days", 3)):
-                fails.append(f"{label}W2 is not W1 + {_d('waves.wave2_delay_days')} days")
+            if add_working_days(d1, int(_d("waves.wave2_delay_days", 3)), WaveTiming()) != d2:
+                fails.append(f"{label}W2 is not W1 + {_d('waves.wave2_delay_days')} working days")
+        if ws.get("w3_first_send_day") and date.fromisoformat(str(ws["w3_first_send_day"])).weekday() >= 5:
+            fails.append(f"{label}W3 first send day falls on a weekend (L3)")
     return fails
 
 

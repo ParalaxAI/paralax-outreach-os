@@ -27,6 +27,7 @@ KIND_LABELS = {
     "message_sample": "Message samples",
     "decision": "Agent decisions",
     "escalation": "Escalations",
+    "research_plan": "Research plans",
 }
 DECISION_LABELS = {
     "approved": "approved",

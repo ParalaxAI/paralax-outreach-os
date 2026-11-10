@@ -1,0 +1,10 @@
+id: an-bad-03
+summary: WRONG. Checked a fixed-sample test daily and stopped on the first p < 0.05.
+output_given:
+  interim_action: stop
+  reason: "p = 0.04 on day 6 of a 686-per-arm test, 180 per arm so far"
+output_expected:
+  interim_action: continue
+  reason: "no pre-registered look at this point; O'Brien-Fleming needs z >= 3.47 at look 1 of 3"
+why: [AN-047, AN-049]
+explanation: Stopping on the first significant peek inflates false positives (10.8% with only 3 looks, more with daily looks).

@@ -1,0 +1,133 @@
+# Wave 3 CRM specialist by email: what happens to the leads after the click. The card's talking point
+# may be about a namesake (identity uncertain), so it is not used and the reason is recorded; the fourth
+# message at the company, different from all three colleagues (CW-062, CW-063, CW-007).
+id: cw-044
+tags:
+- email
+- jab1
+- wave3
+- en
+- used_car
+- four_people_same_company
+- identity_uncertain_talking_point
+origin: seed
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Oasis Auto Trading
+    industry: used-car dealer
+    city: Dubai
+    country: AE
+  person:
+    first_name: Dana
+    title: CRM Specialist
+    wave: 3
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Shared a talk on marketing automation for car dealers
+        source_url: https://www.linkedin.com/posts/dana-namesake-post
+        date: '2026-10-28'
+        type: work
+        level: person
+        identity_uncertain: true
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: whatsapp_first_reply_minutes
+    value_num: 410
+    unit: minutes
+    text: First human reply to a buyer WhatsApp enquiry after 410 minutes
+    source_url: https://evidence.paralax.test/oasis-auto/f1
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: f2
+    kind: observed
+    method: listing_scrape
+    metric_key: listings_count
+    value_num: 240
+    unit: cars
+    text: 240 cars listed on DubiCars
+    source_url: https://evidence.paralax.test/oasis-auto/f2
+    observed_at: '2026-11-01T09:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+  other_messages_same_company:
+  - person: Hamad
+    channel: whatsapp
+    step: jab1
+    body: 'Hi Hamad, Ali from Paralax :)
+
+      We enquired as buyers at 115 dealers across the UAE, Oasis Auto Trading included. Would you like to see where
+      you rank?
+
+      Reply STOP to opt out.'
+  - person: Karim
+    channel: whatsapp
+    step: jab1
+    body: 'Hi Karim, Ali from Paralax :)
+
+      We timed how fast 115 UAE used-car dealers answer a buyer on WhatsApp, Oasis Auto Trading included. Since
+      you run the showroom team, the result is really about your day. Want to see how the team compares?
+
+      Reply STOP to opt out.'
+  - person: Rohan
+    channel: whatsapp
+    step: jab1
+    body: 'Hi Rohan, Ali from Paralax :)
+
+      We sent buyer enquiries to 115 UAE used-car dealers and followed each chat to its first answer, Oasis Auto
+      Trading included. You answer those chats all day, so I thought you would like to see how the quickest teams
+      keep up. Shall I send it over?
+
+      Reply STOP to opt out.'
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - subject_rules
+  - id: wave_role_angle
+    angle: w3_crm_marketing
+  - id: personal_line_fallback_recorded
+    personalisation_reason: talking_point_identity_uncertain
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '410'
+  - marketing automation
+  decision: write
+rubric_focus:
+- role_relevance
+- specificity
+- curiosity_gap

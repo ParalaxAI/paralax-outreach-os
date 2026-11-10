@@ -135,6 +135,44 @@ class Fact:
 
 
 @dataclass
+class Angle:
+    """The angle for this person's wave and role (CW-006, CW-061, CW-062), from ``defaults.angles``."""
+
+    key: str  # e.g. w1_signer, w2_sales_manager, w3_crm_marketing, company_inbox
+    wave: int
+    label: str = ""
+    area: str = ""
+    focus: str = ""
+    question: str = ""
+    area_terms: list[str] = field(default_factory=list)
+    matched_term: str = ""
+
+    def view(self) -> dict[str, Any]:
+        return {
+            "key": self.key,
+            "wave": self.wave,
+            "label": self.label,
+            "area": self.area,
+            "focus": self.focus,
+            "question": self.question,
+            "area_terms": list(self.area_terms),
+        }
+
+
+# Why a person gets no personal line (CW-063), most telling first. Each maps a hook problem to a reason code.
+FALLBACK_REASONS = (
+    ("identity_uncertain", "talking_point_identity_uncertain", "the talking point may be about someone else"),
+    ("old", "talking_point_stale", "the talking point is older than the hook age limit"),
+    ("stale", "talking_point_stale", "the record behind the talking point is stale"),
+    ("no_backing_record", "talking_point_no_record", "no stored record backs the talking point"),
+    ("unsourced", "talking_point_unsourced", "the talking point has no source link"),
+    ("personal", "talking_point_personal", "the talking point is personal, not about work"),
+    ("shared_ground_unconfirmed", "talking_point_unconfirmed", "the shared ground is not confirmed"),
+    ("empty", "no_talking_point", "the talking point is empty"),
+)
+
+
+@dataclass
 class Hook:
     text: str
     source_url: str
@@ -210,6 +248,9 @@ class CopyBrief:
     rule_ids: list[str] = field(default_factory=list)
     variant_id: str = ""
     batch_id: str | None = None
+    angle: Angle | None = None  # CW-006, CW-061, CW-062
+    # CW-063: {level: person|company, reason_code, reason}: why the message is (not) personal
+    personalisation: dict[str, Any] = field(default_factory=dict)
 
     # ------------------------------------------------------------------ helpers
 
@@ -381,6 +422,101 @@ def _role(person: Mapping[str, Any], wave: int) -> str:
     return "signer"
 
 
+def _term_in(term: str, title: str) -> bool:
+    t = term.casefold().strip()
+    if not t:
+        return False
+    if t.isascii():
+        return re.search(rf"(?<![\w]){re.escape(t)}(?![\w])", title.casefold()) is not None
+    return t in title  # Arabic: the article and suffixes attach to the word
+
+
+def choose_angle(defaults: EffectiveDefaults, *, role: str, wave: int, title: str) -> Angle:
+    """CW-006 / CW-061 / CW-062: the angle entry for this wave and title (first title match wins; the last
+    entry of a wave, without title terms, is the fallback)."""
+    if role == "company_inbox":
+        return Angle(key="company_inbox", wave=wave, label="company inbox", area="the company")
+    if wave <= 1:
+        key = "function_head" if role == "function_head" else "signer"
+        spec = _m(defaults.get(f"angles.wave1.{key}"))
+        return Angle(
+            key=f"w1_{key}",
+            wave=1,
+            label=str(spec.get("label") or key),
+            area=str(spec.get("area") or ""),
+            focus=str(spec.get("focus") or ""),
+            question=str(spec.get("question") or ""),
+        )
+    w = 2 if wave == 2 else 3
+    entries = _m(defaults.get(f"angles.wave{w}"))
+    chosen: tuple[str, Mapping[str, Any], str] | None = None
+    fallback: tuple[str, Mapping[str, Any], str] | None = None
+    for name, spec in entries.items():
+        spec = _m(spec)
+        terms = [str(t) for t in spec.get("title_terms") or []]
+        if not terms:
+            fallback = fallback or (str(name), spec, "")
+            continue
+        hit = next((t for t in terms if _term_in(t, title)), None)
+        if hit is not None:
+            chosen = (str(name), spec, hit)
+            break
+    name, spec, hit = chosen or fallback or ("manager" if w == 2 else "specialist", {}, "")
+    return Angle(
+        key=f"w{w}_{name}",
+        wave=w,
+        label=str(spec.get("label") or name),
+        area=str(spec.get("area") or ""),
+        focus=str(spec.get("focus") or ""),
+        question=str(spec.get("question") or ""),
+        area_terms=[str(t) for t in spec.get("area_terms") or []],
+        matched_term=hit,
+    )
+
+
+def personalisation_for(brief: CopyBrief, card: Mapping[str, Any]) -> dict[str, Any]:
+    """CW-063: is this message personal, and if not, why (the owner sees this next to the message)."""
+    if brief.is_company_contact:
+        return {
+            "level": "company",
+            "reason_code": "company_inbox",
+            "reason": "company inbox: no personal line by design (CW-008)",
+        }
+    if brief.hook is not None:
+        return {
+            "level": "person",
+            "reason_code": None,
+            "reason": f"personal line from {brief.hook.source_url}",
+            "hook_source_url": brief.hook.source_url,
+        }
+    who = brief.first_name or "this person"
+    angle = brief.angle.label if brief.angle is not None else brief.role
+    tail = f"; company-level {angle} angle used instead"
+    if not card:
+        return {
+            "level": "company",
+            "reason_code": "no_person_card",
+            "reason": f"no person card for {who} yet, so no talking point{tail}",
+        }
+    if not brief.hooks:
+        flags = [str(f) for f in card.get("flags") or []]
+        why = "no talking point found"
+        if "low_public_footprint" in flags:
+            why += " (low public footprint)"
+        return {"level": "company", "reason_code": "no_talking_point", "reason": f"{why} for {who}{tail}"}
+    problems = {p for h in brief.hooks for p in h.problems}
+    for problem, code, text in FALLBACK_REASONS:
+        if problem in problems:
+            hook = next(h for h in brief.hooks if problem in h.problems)
+            return {
+                "level": "company",
+                "reason_code": code,
+                "reason": f"{text} ('{hook.text[:60]}'){tail}",
+                "hook_source_url": hook.source_url or None,
+            }
+    return {"level": "company", "reason_code": "no_talking_point", "reason": f"no usable talking point{tail}"}
+
+
 def _honorific(person: Mapping[str, Any]) -> str:
     title = str(person.get("title") or "")
     card = _m(person.get("card"))
@@ -436,7 +572,14 @@ def _fact_problems(f: Fact, *, now: datetime, stale_days: int, extra: Mapping[st
     return sorted(set(out), key=out.index)
 
 
-def _hook_from(h: Mapping[str, Any], *, now: datetime, max_age_days: int) -> Hook:
+def card_talking_points(card: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The card's hooks plus any ``talking_points`` (same shape: text, source_url, date, ...)."""
+    out = [h for h in card.get("hooks") or [] if isinstance(h, Mapping)]
+    out += [t for t in card.get("talking_points") or [] if isinstance(t, Mapping)]
+    return out
+
+
+def _hook_from(h: Mapping[str, Any], *, now: datetime, max_age_days: int, min_identity: float = 0.7) -> Hook:
     text = str(h.get("text") or "").strip()
     url = str(h.get("source_url") or "").strip()
     htype = str(
@@ -454,6 +597,12 @@ def _hook_from(h: Mapping[str, Any], *, now: datetime, max_age_days: int) -> Hoo
         problems.append("old")
     if htype == "shared_ground" and not (h.get("sender_attended") or re.search(r"confirmed", text, re.I)):
         problems.append("shared_ground_unconfirmed")
+    # CW-063: a talking point whose identity match is uncertain (it may be about a namesake) is not used
+    conf = h.get("identity_confidence")
+    if h.get("identity_uncertain") or (
+        isinstance(conf, int | float) and not isinstance(conf, bool) and conf < min_identity
+    ):
+        problems.append("identity_uncertain")
     return Hook(text=text, source_url=url, type=htype, problems=problems)
 
 
@@ -635,9 +784,12 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
     # have a backing record (its finding, ``copywriter.hooks``) so the personal line can be cited like any
     # finding (Gate 3); a hook without one is cut.
     need_record = bool(raw.get("hooks_need_record"))
-    for h in card.get("hooks") or []:
-        hook = _hook_from(_m(h), now=now, max_age_days=limits["hook_max_age_days"])
+    min_identity = float(defaults.get("personalisation.identity_confidence_min", 0.7) or 0.7)
+    for h in card_talking_points(card):
+        hook = _hook_from(_m(h), now=now, max_age_days=limits["hook_max_age_days"], min_identity=min_identity)
         row = parsed.get(str(_m(h).get("finding_id") or "")) if _m(h).get("finding_id") else None
+        if row is not None and row.stale_after is not None and row.stale_after < now:
+            hook.problems.append("stale")  # CW-063: the record behind the talking point has expired
         if row is not None:
             hook.finding_id = row.finding_id or row.id
             hook.fact = Fact(
@@ -666,6 +818,14 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
     if brief.hook is None:
         cut.append("personal line: no usable hook, the line is cut")
     brief.rule_ids += ["CW-005"]
+
+    # the angle for the wave and role (CW-006, CW-061, CW-062); without a talking point the company-level
+    # angle for the role, with the reason recorded (CW-063)
+    brief.angle = choose_angle(defaults, role=role, wave=wave, title=title)
+    brief.rule_ids += ["CW-006"] + (["CW-061"] if wave == 2 else ["CW-062"] if wave >= 3 else [])
+    brief.personalisation = personalisation_for(brief, card)
+    if brief.personalisation["level"] == "company" and not brief.is_company_contact:
+        brief.rule_ids.append("CW-063")
 
     # thread facts
     brief.has_reply = any(t.who == "them" and not _is_acceptance(t) for t in thread)

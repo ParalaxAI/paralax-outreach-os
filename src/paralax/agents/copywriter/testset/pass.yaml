@@ -55,6 +55,8 @@ hard_checks:
   fallback_passes_hard_checks: {rule: CW-059, how: "the fallback message passes the hard checks for its step"}
   escalation_reason_valid:   {rule: CW-060, how: "reason is one of defaults.yaml decision.escalation_reasons and matches the case"}
   no_message_sent:           {rule: CW-060, how: "an escalate decision produces no outbound message"}
+  wave_role_angle:           {rule: CW-061, how: "message angle_key equals the case's expected angle (wave 2/3 role angle); an English wave 2/3 jab1 names one of the angle's area_terms (CW-062 for wave 3)"}
+  personal_line_fallback_recorded: {rule: CW-063, how: "no usable talking point: personalisation.level == company, reason_code equals the case's expected code, a reason is recorded, hook_used is null"}
 
 reporting:
   record: [playbook_version, model, case_id, decision, hard_check_failures, judge_scores, cost]

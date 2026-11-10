@@ -1,4 +1,4 @@
-# Copywriter playbook · v1.3
+# Copywriter playbook · v1.4
 
 Agent 9 of the Paralax Outreach OS. Job (SOP §9): write a different message for every person, at any volume, that earns a reply before it asks for anything. KPI: first-message reply rate per person, starting target 15%.
 
@@ -75,6 +75,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 - Source: [S3]; [S38]; [S34] SOP §3 waves, §8 example, §9 wave 2 template.
 - Check: judge ("role relevance").
 - Example: Owner: "Want to see where Falcons GT ranks?" Sales manager: "Since you run sales, I thought the result was more useful for you than anyone. Want to see it?"
+- v1.4: the per-role angles for wave 2 and wave 3 are CW-061 and CW-062; a person without a usable talking point gets the company-level angle for the role, with the reason recorded (CW-063); when each wave goes out is CW-064.
 - Default or locked: default (agent may propose a change via Gate 4)
 
 ### CW-007 · Two people at one company never get the same message
@@ -565,6 +566,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 6. Passed the humanizer pass; reads as one person writing to one person (`HUMANIZER.md`).
 7. Different from every other message at the same company (CW-007).
 8. Swap test: replace the company and person names with another prospect's. If the message would still make sense, it is not specific enough; rewrite (HU-012).
+9. Waves 2 and 3: the angle is the person's own role (CW-061, CW-062); no personal line without a usable talking point, and the reason is recorded (CW-063).
 
 ## 14. Where research and the SOP disagree (SOP default kept)
 
@@ -578,3 +580,41 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 | C6 | Cold WhatsApp first touch | WhatsApp first for dealers | WhatsApp policy requires the person's agreement before a business contacts them (S30) | Owner accepted the risk on 2026-11-09 (decision B1; per-campaign switch `whatsapp_cold_first_touch`). Copy stays one-to-one, honest and opt-out-first. |
 | C7 | Framing | not specified | Losses loom larger (S8, S9) but fear pushes backfire with indecisive buyers (S7) | Neutral jab 1; loss vs gain A/B in jab 3 and right hook (CW-033). |
 | C8 | Opt-out in LinkedIn notes | every message | Uses ~23 of ~200 characters (S33) | Locked rule kept; flag to owner whether a connection note counts as a "message". |
+
+---
+
+## 15. Every wave has a message (v1.4, owner 10 Nov 2026)
+
+The Buyer Mapper maps everyone at a company in three waves (its BM-004, BM-009, BM-010, BM-013): wave 1 the signer or function head, wave 2 the manager who handles the problem, wave 3 the influencers and specialists. Waves 2 and 3 get their own first message (jab 1), written for their role, with every jab-1 rule unchanged: no number, rank or verdict (CW-012), no link (CW-021), no meeting ask (CW-022), one question at the end (CW-023), the opt-out line (CW-024), every claim cited (CW-045), unique within the company (CW-007).
+
+### CW-061 · Wave 2 managers: the day-to-day moment, the team's process, the effect on their numbers
+- Rule: For a wave 2 person, take the angle entry for their title from `defaults.angles.wave2` (sales or showroom manager, finance manager, front desk or patient relations manager, else the generic manager entry). Say what we measured as the operational moment they own (a buyer's enquiry waiting for an answer, a tax invoice arriving, a booking request waiting), that the team's process was compared with the same peers, and that the result touches the numbers they are measured on, without stating any number in message 1. Name their own area in plain words ("since you run the showroom team"). Never the owner's rank or revenue angle.
+- Why: Challenger "tailor": the same insight lands only when it is framed around what drives this stakeholder (S3, S38). Managers own the process, not the P&L; in SPIN terms the difficulty they state is a problem in their own area, which is where the conversation can start (S4, S40). Gap Selling's current state is the environment and the problem as the person lives it (S5). The SOP's wave 2 template and worked example give the manager the team's standing, three days after the owner (S34).
+- Source: [S3]; [S38]; [S4]; [S40]; [S5]; [S34] SOP §3 waves, §8 worked example, §9 wave 2 template; Buyer Mapper BM-004, BM-009.
+- Check: deterministic: `wave_role_angle` (the message's `angle_key` is the wave 2 entry for the title; an English message names one of the entry's `area_terms`; self-check `copy:role_angle_missing`); judge ("role relevance").
+- Example: "Hi Karim, Ali from Paralax :) We timed how fast 115 UAE used-car dealers answer a buyer on WhatsApp, Oasis Auto Trading included. Since you run the showroom team, the result is really about your day. Want to see how the team compares?"
+- Default or locked: default (agent may propose a change via Gate 4)
+
+### CW-062 · Wave 3 influencers and specialists: day-to-day friction and the tools the best peers use
+- Rule: For a wave 3 person (sent only when nobody at the company has replied, CW-064), take the angle entry for their title from `defaults.angles.wave3` (CRM or marketing specialist, finance specialist or accountant, sales executive or consultant, else the generic specialist entry). Talk peer to peer about the friction they handle every day (enquiries arriving on several channels, leads after the click, paperwork) and what the fastest peers do or use, never a judgement of their own work. Same jab-1 limits; the question offers to show how the best teams handle it.
+- Why: Influencers shape the decision through their daily experience and their tools, not through budget; Challenger tailoring applies to every stakeholder in the buying group (S3, S38). A judgement of their own work triggers reactance (S22) and corners them with their manager; a useful observation from people who measured it is a small, safe yes (S2, via S36).
+- Source: [S3]; [S38]; [S22]; [S36]; [S34] SOP §3 "wave 3 only if no one has replied"; Buyer Mapper BM-010.
+- Check: deterministic: `wave_role_angle` (wave 3 entry; area term named); judge ("role relevance", "respect").
+- Example: "Hi Rohan, Ali from Paralax :) We sent buyer enquiries to 115 UAE used-car dealers and followed each chat to its first answer, Oasis Auto Trading included. You answer those chats all day, so I thought you would like to see how the quickest teams keep up. Shall I send it over?"
+- Default or locked: default (agent may propose a change via Gate 4)
+
+### CW-063 · No usable talking point: the company-level angle for the role, and say why
+- Rule: When a person has no usable talking point (no person card yet, none found, older than the hook age limit or its record expired, the talking point's identity uncertain, no source or no stored record, personal rather than work), write the company-level angle for their role (CW-061, CW-062, CW-006) from the findings only, with no personal line and `hook_used: null`. Record the reason on the message (`personalisation: {level: company, reason_code, reason}`), in the decision log and as the event `copywriter.personal_line_fallback`, so the owner sees in the message sample's details why a message is not personal. Never invent or imply a personal detail to fill the gap.
+- Why: A personal detail lifts attention only when it is real and its reason is clear (S21); an unjustified or wrong one backfires (S22), and a talking point about a namesake is worse than none. An empty field cuts the line (CW-001). Recording the reason lets the owner judge whether the Person Profiler needs more work before the wave goes out.
+- Source: [S21]; [S22]; [S34] SOP §8 "an empty field means the line is cut", PROJECT_CONTEXT §3.4; Person Profiler PP-005, PP-020.
+- Check: deterministic: `personal_line_fallback_recorded` (level company, the expected reason code, a reason, no hook used); self-check `copy:personal_line_without_talking_point`.
+- Example: Rohan's only talking point is a LinkedIn post from May (over 90 days) → no personal line, `reason_code: talking_point_stale`, and the sample shows "Personal line: no, the talking point is older than the hook age limit (...); company-level sales executive / consultant angle used instead".
+- Default or locked: default (agent may propose a change via Gate 4; inventing a detail is never allowed, CW-001 is locked)
+
+### CW-064 · When each wave goes out: W2 three working days after W1; W3 only if nobody replied
+- Rule: Wave 2 first messages go out `sequence.wave2_delay_days` (3) working days after the company's first wave 1 message was sent (Saturday and Sunday are not counted and nothing is sent on them, owner decision L3). Wave 3 becomes eligible `sequence.wave3_after_days_from_w2_start` (8) days after wave 2's start, rolled to the next working day, and only if nobody at the company has replied. A reply from anyone at the company, on any channel, holds every wave not yet started (the company lock; an out-of-office auto-reply does not count). Each wave is drafted as its own batch and goes through the sample approval and every send gate, like wave 1.
+- Why: The SOP sends people in waves so no company feels spammed: wave 2 three days later, wave 3 only if no one replied, and a reply stops the sequence for everyone at the company (S34; Buyer Mapper BM-013). The UAE working week is Monday to Friday (S29, S32), and the owner ruled out any message at the weekend.
+- Source: [S34] SOP §3 waves, owner decisions 10 Nov 2026 (L3; wave 2 counted in working days); [S29]; [S32]; Buyer Mapper BM-013.
+- Check: deterministic: `agents/copywriter/waves.py` (`company_wave_status`), used by the `pipeline.next_wave` job; tests in `tests/agents/copywriter/test_waves.py`.
+- Example: W1 to Hamad sent Thursday 12 Nov → W2 (Karim) due Tuesday 17 Nov from 09:00 Dubai; W3 (Rohan, Dana) eligible Wednesday 25 Nov, unless anyone at Oasis Auto Trading has replied by then.
+- Default or locked: default (agent may propose a change via Gate 4); the company lock itself is locked (CW-018)

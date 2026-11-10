@@ -83,6 +83,10 @@ def headroom(session: Session, account: SendingAccount, now: datetime, *, new_ch
     roles = (account.config or {}).get("roles")
     if isinstance(roles, list | tuple) and roles and "send" not in roles:
         return 0  # a reader / number-checker account never sends
+    from paralax.domain.mystery_shop import is_mystery_shop_account
+
+    if is_mystery_shop_account(account):
+        return 0  # locked (M1): the mystery-shop number is never picked for outreach, whatever its roles
     from paralax.domain.never_send import is_never_send
 
     if is_never_send(account.address):

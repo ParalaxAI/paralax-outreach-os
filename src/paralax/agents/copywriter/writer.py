@@ -40,7 +40,8 @@ STEP_GUIDE = {
         "chat 'Hi <first name>, <sender> from Paralax :) We <proof action> at <number> <peers> in "
         "<geography>, <company> included. Would you like to see where you rank?' wave 2 'We've just finished "
         "research on <number> <peers>, <company> included. Since you run <their area>, I thought the result "
-        "was more useful for you than anyone. Want to see it?'"
+        "was more useful for you than anyone. Want to see it?' Waves 2 and 3 (CW-061, CW-062): write the "
+        "angle given for the person's role, name their own area in words, and keep every jab 1 rule."
     ),
     "jab2_report": (
         "Jab 2, the report they asked for (CW-013, CW-036). Their name, the report link, the single headline "
@@ -167,6 +168,36 @@ def defaults_section(defaults: EffectiveDefaults, brief: CopyBrief) -> str:
     return "\n".join(lines)
 
 
+def angle_section(brief: CopyBrief) -> str:
+    """CW-006 / CW-061 / CW-062 / CW-063: the angle for this wave and role, and whether it is personal."""
+    a = brief.angle
+    if a is None or a.key == "company_inbox":
+        return ""
+    lines = [
+        f"Angle ({a.key}, wave {a.wave}, {a.label}; CW-006"
+        + (", CW-061" if a.wave == 2 else ", CW-062" if a.wave >= 3 else "")
+        + f"): {a.focus}. Close with {a.question}."
+    ]
+    if a.wave >= 2:
+        lines.append(
+            "Never the owner's angle (rank, revenue, what the gap costs the business): this person runs or "
+            "works in "
+            + (a.area or "their area")
+            + ". Name that area in plain words"
+            + (f" (e.g. {', '.join(a.area_terms[:4])})" if a.area_terms else "")
+            + ". The measurable effect is described, never stated as a number in message 1 (CW-012). Every "
+            "claim cites a fact from the brief; the opening line and wording must differ from "
+            "other_messages_same_company (CW-007)."
+        )
+    p = brief.personalisation
+    if p.get("level") == "company" and not brief.is_company_contact:
+        lines.append(
+            f"No personal line (CW-063): {p.get('reason')}. Write the company-level angle for the role from "
+            "the findings only; do not invent or imply a personal detail; hook_used = null."
+        )
+    return "\n".join(lines)
+
+
 def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, brief: CopyBrief) -> str:
     parts = [
         "You are the Copywriter (agent 9) of Paralax. You write ONE message from one real person to one real "
@@ -178,6 +209,7 @@ def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, b
         defaults_section(defaults, brief),
         "Step: " + STEP_GUIDE[brief.step],
         "Channel: " + CHANNEL_GUIDE[brief.channel],
+        angle_section(brief),
         GATE_NOTES,
         HOOK_NOTE if brief.hook is not None and brief.hook.fact is not None else "",
         (
@@ -235,6 +267,11 @@ def brief_payload(brief: CopyBrief) -> dict[str, Any]:
             "role": brief.role,
             "is_company_contact": brief.is_company_contact,
             "writes": brief.writes,
+        },
+        "angle": brief.angle.view() if brief.angle is not None else None,
+        "personalisation": {
+            "level": brief.personalisation.get("level"),
+            "reason": brief.personalisation.get("reason"),
         },
         "peers": {"count": brief.peers.value if brief.peers else None, "label": brief.peer_label or None},
         "facts": facts,
@@ -417,6 +454,8 @@ def assemble(
         "attachments": [],
         "hook_used": draft.hook_used,
         "angle": draft.angle,
+        "angle_key": brief.angle.key if brief.angle is not None else None,  # CW-006, CW-061, CW-062
+        "wave": brief.wave,
         "framing": draft.framing,
         "rule_ids": list(dict.fromkeys(draft.rule_ids)),
         "is_first_touch": brief.is_first_touch,

@@ -390,6 +390,8 @@ class PersonProfiler:
             extra = dict(f.extra or {})
             if extra.get("from_card"):
                 continue  # our own citation record of a card hook (copywriter.hooks), not a source
+            if extra.get("read_via") == "linkedin_profile":
+                continue  # a talking point from a LinkedIn read: the read itself comes in below (cache)
             stype = str(extra.get("source_type") or ("company_website" if f.kind == "hook" else ""))
             if not stype:
                 continue  # research measurements are the Copywriter's proof, not person hooks
@@ -407,7 +409,14 @@ class PersonProfiler:
                 )
             )
         note: dict[str, Any] = {}
-        if person.profile_url and campaign.linkedin_reading:
+        cached = _cached_read(person.card, env, ctx.defaults)
+        if person.profile_url and campaign.linkedin_reading and cached:
+            # talking_points.collect already read this profile through the budgeted reader: reuse it, so one
+            # card never spends two of the account's 50 daily reads (D1)
+            env.log("linkedin_read_reused", person=person.id, via=cached["via"], rules=["PP-002"])
+            note["account"] = cached["via"]
+            out += profile_sources(cached["profile"], url=person.profile_url, via=cached["via"])
+        elif person.profile_url and campaign.linkedin_reading:
             profile, via = self._read_linkedin(ctx, person, lead, env, base)
             if profile:
                 note["account"] = via
@@ -483,6 +492,25 @@ class PersonProfiler:
             if got:
                 return dict(got), name
         return None, ""
+
+
+def _cached_read(card: Mapping[str, Any] | None, env: Env, d: Any) -> dict[str, Any] | None:
+    """A LinkedIn read cached on the card by ``talking_points.collect`` (minimised; younger than
+    ``freshness.recheck_days``), or None."""
+    cache = (card or {}).get("linkedin_read")
+    if not isinstance(cache, Mapping) or not isinstance(cache.get("profile"), Mapping):
+        return None
+    try:
+        read_at = datetime.fromisoformat(str(cache.get("read_at") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if read_at.tzinfo is None:
+        from datetime import UTC
+
+        read_at = read_at.replace(tzinfo=UTC)
+    if env.now - read_at > _days(int(dget(d, "freshness.recheck_days") or 14)) or read_at > env.now:
+        return None
+    return {"via": str(cache.get("via") or "unipile"), "profile": dict(cache["profile"])}
 
 
 def _days(n: int) -> Any:

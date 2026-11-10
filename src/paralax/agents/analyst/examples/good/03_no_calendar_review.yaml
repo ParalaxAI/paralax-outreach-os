@@ -1,0 +1,10 @@
+id: an-good-03
+summary: It is Friday 15:00. Nothing changed status and no outcome count was reached. No review is written.
+input:
+  now: "2026-12-04T15:00:00+04:00"
+  since_last_review: {new_first_touches: {whatsapp: 35, email: 20}, new_positive_replies: 3, new_meetings: 0, status_changes: []}
+output:
+  review_triggered: false
+  dashboard_note: "Next review when WhatsApp reaches 400 delivered first touches (now 365), 25 new positive replies (now 3), 10 new meetings (now 0), or a KPI fails."
+why: [AN-037, AN-038]
+explanation: Decision #12 replaces the SOP's Friday review with result triggers. Saying when the next one will happen keeps it predictable without a calendar.

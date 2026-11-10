@@ -1,0 +1,307 @@
+# Analyst (Agent 12): defaults, playbook v1.0 (10 Nov 2026)
+# Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
+# Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
+# Values marked "ours" are starting values, not researched numbers. Targets are the SOP's starting values [S1].
+
+playbook_version: "1.0"
+
+traceability:
+  every_number_from_events: true             # AN-001 LOCKED [S1 acceptance rule]
+  snapshot_fields: [numerator, denominator, event_ids_sample]   # AN-001 [S5 kpi_snapshots]
+  missing_event_status: not_measurable       # AN-011 LOCKED (never impute)
+  vendor_numbers_as_results: false           # AN-036 LOCKED [S6 CS-027]
+  definitions_fixed_before_data: true        # AN-002 LOCKED [S26][S27]
+  outcomes_carry_playbook_version: true      # AN-010 LOCKED [S2 §9.4]
+  timezone_store: UTC                        # AN-009 [S2 §10]
+  timezone_display: campaign                 # AN-009
+
+counting:                                    # AN-003 .. AN-006, AN-056
+  message_kpi_unit: person
+  north_star_unit: company
+  auto_reply_counts_as_reply: false          # AN-004 LOCKED [S6 CM-007]
+  opt_out_counts_as_reply: true              # AN-004
+  opt_out_counts_as_positive: false          # AN-004 LOCKED
+  positive_labels: [positive, meeting_request]   # AN-005 [S6 CM-002]
+  engaged_labels: [question, referral, objection, not_now]   # AN-005
+  meeting_event: meeting.booked              # AN-005 [S5]
+  not_contacted_excluded_from_denominator: true   # AN-056 LOCKED
+  opens_status: directional_only             # AN-008 LOCKED [S1][S34]
+
+cohort:                                      # AN-006 ours
+  maturity_days: 21                          # covers the SOP's 19-day no-reply schedule [S1]
+  meeting_maturity_days: 35
+  immature_shows: counts_only
+
+slices: [campaign, channel, wave, industry, priority, sender, message_variant, playbook_version]   # AN-007 [S1]
+
+speed:                                       # AN-009 [S1]
+  measures: [our_message_to_reply, reply_to_our_response_working_minutes, first_touch_to_meeting, meeting_to_close]
+  report: [median, p90]
+
+stats:                                       # AN-027 .. AN-033
+  always_interval: true                      # AN-027 LOCKED
+  proportion_interval: wilson_95             # AN-027 [S9][S10]
+  count_interval: garwood_poisson_95         # AN-028 [S12][S7]
+  difference_interval: newcombe_hybrid_95    # AN-031 [S11]
+  difference_test: fisher_exact_two_sided    # AN-031
+  ratio_interval: katz_log_95                # AN-014 [S6 QL-033]
+  status_from_interval: true                 # AN-029 LOCKED
+  statuses: [pass, fail, inconclusive, insufficient_data, not_measurable]
+  min_n_any_status: 30                       # AN-029 / AN-030 [S1 "at least 30 sends per version"]
+  min_events_any_status: 10                  # AN-030 ours (Garwood 10 → 4.8–18.4)
+  min_n_for_pass: 100                        # AN-029 ours
+  never_judge_below_floor: true              # AN-030 LOCKED
+  fdr_q: 0.10                                # AN-033 [S28] ours
+  report_power_and_needed_n: true            # AN-032 [S14][S19]
+  low_power_label_below: 0.50                # AN-032 [S14]
+
+kpis:                                        # AN-013 .. AN-026 · targets [S1 scoreboard]; formulas fixed before data (AN-002)
+  market_mapper__coverage:
+    target: 0.90
+    direction: up
+    unit: company
+    numerator: "sample companies found in market_mapper.persisted"
+    denominator: "independent known-sample size"
+    method: wilson
+    rule: AN-013
+  qualifier__p1_vs_p3_positive_ratio:
+    target: 2.0
+    direction: up
+    unit: company
+    numerator: "P1 positive replies / P1 companies contacted"
+    denominator: "P3 positive replies / P3 companies contacted"
+    method: katz
+    status_rules: QL-034
+    rule: AN-014
+  buyer_mapper__decision_makers_per_p1:
+    target: 3
+    direction: up
+    unit: company
+    numerator: "buyer_mapper.person_mapped (relevant) at P1 companies"
+    denominator: "P1 companies"
+    method: mean_with_distribution
+    rule: AN-015
+  proxy_researcher__p1_p2_with_finding_before_outreach:
+    target: 1.0
+    direction: up
+    unit: company
+    numerator: "P1/P2 companies with proxy_research.persisted before first message.sent"
+    denominator: "P1/P2 companies contacted"
+    method: exact_share_with_misses_listed
+    rule: AN-016
+  report_builder__report_before_first_message:
+    target: 1.0
+    direction: up
+    unit: company
+    numerator: "companies with report.version_created before first message.sent"
+    denominator: "companies contacted"
+    method: exact_share_with_misses_listed
+    rule: AN-017
+  channel_strategist__cost_per_meeting_vs_forecast:
+    target_band: 0.25
+    direction: within_band
+    unit: meeting
+    numerator: "total cost (CS-026 items)"
+    denominator: "meeting.booked per channel"
+    method: garwood
+    status_rules: CS-033
+    rule: AN-018
+  contact_finder__w1_verified_primary:
+    target: 0.80
+    direction: up
+    unit: person
+    numerator: "W1 people with a verified contact point on the planned primary channel"
+    denominator: "W1 people"
+    method: wilson
+    rule: AN-019
+  person_profiler__w1_two_hooks:
+    target: 0.70
+    direction: up
+    unit: person
+    numerator: "W1 cards (person_profiler.card_built) with >= 2 usable hooks"
+    denominator: "W1 people"
+    method: wilson
+    rule: AN-020
+  copywriter__first_message_reply_rate:
+    target: 0.15
+    direction: up
+    unit: person
+    numerator: "people with a human reply to jab 1 before any follow-up"
+    denominator: "people with jab 1 delivered (matured cohort)"
+    method: wilson
+    rule: AN-021
+  channel_operator__bans:
+    target: 0
+    direction: down
+    unit: account
+    numerator: "account.signal kind banned/suspended"
+    method: garwood
+    immediate: true                          # AN-022 LOCKED (no sample needed for safety signals)
+    rule: AN-022
+  channel_operator__inbox_placement:
+    target: 0.90
+    direction: up
+    unit: message
+    numerator: "seed-test inbox placements"
+    denominator: "seed-test messages"
+    method: wilson
+    status_now: not_measurable               # AN-011: no seed-test events yet [S5]
+    rule: AN-022
+  channel_operator__bounce_rate:
+    target: 0.02
+    direction: down
+    unit: message
+    status_rules: CO-030
+    rule: AN-022
+  channel_operator__complaint_rate:
+    target: 0.001
+    direction: down
+    unit: message
+    status_rules: CO-031
+    rule: AN-022
+  conversation_manager__positive_to_meeting:
+    target: 0.25
+    direction: up
+    unit: person
+    numerator: "people with meeting.booked"
+    denominator: "people with a positive reply (meeting maturity)"
+    method: wilson
+    rule: AN-023
+  conversation_manager__median_response_working_minutes:
+    target: 15
+    direction: down
+    unit: reply
+    method: median_p90
+    rule: AN-023
+  conversation_manager__attendance:
+    target: 0.80
+    direction: up
+    unit: meeting
+    status_now: not_measurable               # AN-011: no meeting.attended event yet [S5]
+    rule: AN-023
+  analyst__changes_improved_share:
+    target: 0.50
+    direction: up
+    unit: change
+    numerator: "concluded changes verdict improved"
+    denominator: "concluded changes (improved + no_change_shown + worse)"
+    method: wilson
+    min_concluded_changes: 10                # AN-024 ours
+    rule: AN-024
+  north_star__client_conversion:
+    direction: up
+    unit: company
+    numerator: "companies with lead state won"
+    denominator: "companies contacted (matured cohort)"
+    method: wilson
+    rule: AN-024
+  handover__sent_back_share:
+    direction: down
+    unit: handover
+    numerator: "handover_checks rejected"
+    denominator: "handover_checks"
+    method: wilson
+    rule: AN-025
+
+cost:                                        # AN-026
+  items_from: channel_strategist             # CS-026
+  guessed_costs: false                       # AN-026 LOCKED
+  hourly_rate: null                          # owner sets; without it human cost is shown in hours
+
+reviews:                                     # AN-037 .. AN-043
+  calendar_reviews: false                    # AN-037 LOCKED [S2 #12]
+  triggers_results_only: true                # AN-038 LOCKED (results, not dates)
+  triggers:                                  # AN-038 (the counts are defaults)
+    kpi_status_to_fail: true
+    outcomes:
+      first_touches_per_channel: 200         # [S6 CS-031]
+      positive_replies: 25                   # ours
+      meetings: 10                           # ours
+    test_planned_size_or_boundary: true
+    guardrail_breach: report_only            # the Channel Operator acts; no change proposal
+    owner_request: true
+  weakest_link_requires_established_shortfall: true   # AN-039
+  weakest_link_rank_by: expected_meetings_lost        # AN-039
+  handover_reject_flag: 0.20                 # AN-039 ours
+  max_proposals_per_review: 1                # AN-040 LOCKED [S2 guardrail 5]
+  one_variable: true                         # AN-040 LOCKED
+  changes_via_gate4_only: true               # AN-041 LOCKED [S2 §3a]
+  may_edit_other_agents: false               # AN-041 / AN-058 LOCKED
+  may_propose_locked_or_campaign_switch: false   # AN-042 LOCKED [S3 B][S5]
+  proposal_fields: [default_key, from, to, reasoning, evidence_snapshot_ids, evidence_event_ids, expected_effect, cost, risk, rollback, test_plan]
+
+experiments:                                 # AN-044 .. AN-051
+  preregistration_required: true             # AN-044 LOCKED
+  prereg_fields: [hypothesis, primary_metric, unit, maturity_days, arms, randomisation_unit, strata, allocation, n_per_arm, power_calc, looks, boundaries, guardrails, analysis, decision_rule, max_size]
+  randomisation_unit: company                # AN-045 (company lock interference)
+  random_assignment: true                    # AN-045 LOCKED
+  strata: [wave, channel, priority]
+  allocation: "1:1"
+  alpha: 0.05                                # AN-046 two-sided
+  power: 0.80                                # AN-046
+  min_per_arm: 30                            # AN-046 [S1]
+  pilot_may_declare_winner: false            # AN-046 LOCKED
+  uncorrected_peeking: false                 # AN-047 LOCKED
+  interim_method: obrien_fleming             # AN-047 [S21][S7]
+  max_looks: 3                               # AN-047 ours
+  obf_boundaries_z:                          # AN-047 [S7] two-sided alpha 0.05, equal spacing
+    k2: [2.79, 1.97]
+    k3: [3.47, 2.45, 2.00]
+  guardrail_metrics: [complaints, opt_outs, blocks_reports, bounces, account_warnings]   # AN-048
+  harm_stop_declares_winner: false           # AN-048 LOCKED
+  ties_keep_default: true                    # AN-049 LOCKED
+  post_hoc_metric_or_slice_switch: false     # AN-049 LOCKED
+  adoption_needs_second_approval: true       # AN-050 LOCKED
+  twyman_ratio: 2.0                          # AN-050 ours: observed effect > 2x planned → confirm first
+
+f1:                                          # AN-051 [S3 F1]
+  test: own_figure_in_message_1
+  copywriter_rule_kept: CW-012               # LOCKED unless the owner approves
+  min_baseline_first_touches: 200            # per channel, under the current rule (ours)
+  primary_metric: positive_reply_per_company
+  guardrails: [complaints, opt_outs]
+
+decision_quality:                            # AN-052 .. AN-054
+  kpis: [approval_rate, locked_rule_proposals, share_with_measured_outcome, hindsight_verdict]
+  locked_rule_proposals_target: 0
+  verdicts: [right, wrong, undetermined]
+  judge_against_expected_effect: true        # AN-053 [S31][S32]
+  process_score_separate: true               # AN-053
+  compare_with_defaults_only_if_randomised: true   # AN-054
+
+attribution:                                 # AN-055 [S35]
+  model: last_touch
+  also_report: first_touch
+  label_required: true
+  multi_touch_claims: false
+
+guardrail_pairs:                             # AN-057 [S33]
+  copywriter__first_message_reply_rate: [opt_out_rate, complaint_rate]
+  conversation_manager__positive_to_meeting: [cancellation_rate]
+  person_profiler__w1_two_hooks: [hook_rejected_by_copywriter_rate]
+  decision__approval_rate: [share_with_measured_outcome]
+
+targets:                                     # AN-059
+  reset_by: data_via_proposal
+  min_campaigns_passed: 2
+  calendar_reset: false                      # LOCKED [S2 #12]
+
+never_do:                                    # AN-058 LOCKED
+  - change_rules_defaults_or_playbooks_directly
+  - propose_or_edit_locked_rules_or_owner_switches
+  - run_start_or_extend_tests_without_approval
+  - judge_below_minimum_sample
+  - declare_winner_outside_completed_preregistered_test
+  - impute_missing_data
+  - contact_prospects
+  - delete_or_rewrite_history
+
+locked_reference:                            # never proposable
+  traceable_numbers: "AN-001, AN-011 [S1 acceptance rule]"
+  results_not_calendar: "AN-037, AN-038 [S2 #12]"
+  one_variable_at_a_time: "AN-040 [S2 guardrail 5]"
+  gate4_for_every_change: "AN-041, AN-050 [S2 §3a]"
+  no_locked_or_switch_proposals: "AN-042 [S3 B, C][S5]"
+  no_winner_from_small_or_unregistered_tests: "AN-030, AN-031, AN-046, AN-049"
+  no_uncorrected_peeking: "AN-047 [S19][S21]"
+  harm_stops_tests: "AN-048 [S3 C]"

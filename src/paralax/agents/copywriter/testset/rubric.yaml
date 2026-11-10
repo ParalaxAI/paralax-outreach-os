@@ -33,7 +33,7 @@ criteria:
 
   - id: role_relevance
     weight: 0.14
-    rules: [CW-006, CW-008, CW-009, HM-006]
+    rules: [CW-006, CW-008, CW-009, HM-006, CW-061, CW-062, CW-063]
     question: Is the angle right for this person's wave and role (signer, function head, hands-on manager, influencer, company inbox, referral)?
     anchors:
       1: Wrong audience (e.g. revenue pitch to a front-desk manager, or asks an inbox to decide).

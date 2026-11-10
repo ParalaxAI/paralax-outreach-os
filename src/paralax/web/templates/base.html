@@ -15,7 +15,7 @@
 <header class="topbar">
   <a class="brand" href="/">Paralax <span>Outreach OS</span></a>
   <nav class="nav">
-    {% set links = [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/inbox", "Replies"), ("/leads", "Leads"), ("/accounts", "Accounts"),("/pipeline", "Pipeline"), ("/research", "Research"), ("/agents", "Agents"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")] %}
+    {% set links = [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/inbox", "Replies"), ("/leads", "Leads"), ("/accounts", "Accounts"),("/pipeline", "Pipeline"), ("/results", "Results"), ("/research", "Research"), ("/agents", "Agents"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")] %}
     {% if path.endswith('/pipeline') %}{% set section = '/pipeline' %}
     {% elif '/research' in path or path.startswith('/reports/') or path.startswith('/evidence/') %}{% set section = '/research' %}
     {% else %}{% set section = path %}{% endif %}

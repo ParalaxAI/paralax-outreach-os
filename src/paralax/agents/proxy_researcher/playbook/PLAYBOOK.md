@@ -1,4 +1,4 @@
-# Proxy Researcher · Playbook v1.0
+# Proxy Researcher · Playbook v1.1
 
 **Job ([S1]).** Collect measured facts about each company that are not public, by experiencing the company the way its customers do. Every Priority 1 and 2 company must have at least one **measured result with evidence**, run the same way as for its peers, before any outreach starts.
 
@@ -53,7 +53,7 @@
 - Default or locked: locked
 
 ### PR-003 · Pick the method that observes the moment directly, then add public evidence
-- Rule: Choose one **primary** method that observes the moment itself, plus up to two **supporting** public methods that give context. Use the industry table below as the starting point.
+- Rule: Choose one **primary** method that observes the moment itself, plus up to two **supporting** public methods that give context. The industry table below is **worked examples and a fallback** only: the Research Planner (PR-046) decides for each campaign, for any industry, and the table is used as-is only when no model is available.
 
   | Industry · offer | Moment | Primary | Supporting |
   |---|---|---|---|
@@ -554,4 +554,22 @@
 - Source: [S2] §2 #11, §3a
 - Check: deterministic
 - Example: "Phone mystery call to 5 clinics, no recording, 2-minute script" → proposal with legal-review flag ([S34]); status `pending_approval`.
+- Default or locked: locked
+
+### PR-046 · Plan the research for each campaign, and get the plan approved before researching
+- Rule:
+  - Before any company is researched, the Research Planner reads the approved brief (industry, offer, problem, goal, countries and the optional "How should we research?" field) and this playbook, and writes a research plan:
+    - the moment the offer improves and its metric (PR-001);
+    - the methods, one primary plus supporting ones, each with a reason, from the approved menu (PR-002, PR-003);
+    - the sample size, expected cost and time, and the risks;
+    - which findings feed the Qualifier.
+  - It works for any industry. The industry table in PR-003 is worked examples and the fallback when no model is available.
+  - **The owner's instructions win.** The plan follows "How should we research?". An instruction that breaks a locked rule (recording calls or staff, naming or impersonating staff, paying, booking or negotiating, logging in or signing up, logged-out LinkedIn scraping, posting reviews) is never silently ignored: the plan names the rule, says why, and offers the closest allowed alternative.
+  - The plan goes to the Approvals page in plain language. Research does not start until it is approved. A re-plan that uses only methods already approved for that campaign is approved automatically.
+  - A method not on the menu becomes a Gate 4 proposal with the PR-045 fields (what, why, evidence format, conduct check, cost, risk, a pilot on 3–5 companies). It runs only once approved; an approved method can be saved as a default (policy).
+  - Methods are run by name. A planned method that is not built yet stays in the plan and the run records "method not available yet". `whatsapp_enquiry` (the chat-based mystery shop) runs only from the dedicated mystery-shop number.
+- Why: The owner decided that the agent plans how to research each campaign itself, instead of a fixed industry lookup (owner decision M1, 10 Nov 2026, `docs/decisions/2026-11-09-owner-decisions.md`). An approved plan keeps a human in the loop before any company's time is used ([S2] §3a).
+- Source: owner decision M1 (10 Nov 2026); [S2] §3a; [S1]
+- Check: deterministic
+- Example: Brief "dealers lose buyers because WhatsApp enquiries wait hours" → moment "first reply to a buyer" → primary `whatsapp_enquiry`, supporting `google_reviews`, `website_audit` → plan waits on the Approvals page. Instruction "record the calls" → not followed: PR-031 (no recording, owner decision A4); instead written enquiries, and a no-recording phone method proposed through Gate 4.
 - Default or locked: locked

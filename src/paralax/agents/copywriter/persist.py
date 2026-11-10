@@ -98,6 +98,10 @@ def persist(
         "rule_ids": msg.get("rule_ids") or [],
         "hook_used": msg.get("hook_used"),
         "self_check": output.get("self_check") or {},
+        # CW-061..CW-063: the wave, the role angle and why the message is (not) personal (sample details)
+        "wave": msg.get("wave"),
+        "angle_key": msg.get("angle_key"),
+        "personalisation": msg.get("personalisation") or {},
     }
     fields = {
         "sequence_step": STEPS.index(step),
@@ -156,6 +160,26 @@ def persist(
             payload={"lead_id": lead_id, "step": step, "channel": channel, "decision": decision},
             clock=clock,
         )
+        personal = meta["personalisation"]
+        if personal.get("level") == "company" and personal.get("reason_code") not in (None, "company_inbox"):
+            # CW-063: the event log records why this message is not personal
+            record_event(
+                session,
+                entity_type="message",
+                entity_id=message.id,
+                type="copywriter.personal_line_fallback",
+                actor_type="agent",
+                actor_id="copywriter",
+                campaign_id=campaign_id,
+                payload={
+                    "lead_id": lead_id,
+                    "wave": meta["wave"],
+                    "angle_key": meta["angle_key"],
+                    "reason_code": personal.get("reason_code"),
+                    "reason": personal.get("reason"),
+                },
+                clock=clock,
+            )
     claim_ids = list(
         session.scalars(select(MessageClaim.id).where(MessageClaim.message_id == message.id)).all()
     )

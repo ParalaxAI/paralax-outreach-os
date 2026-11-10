@@ -1,0 +1,30 @@
+id: an-tc-004
+title: 'Copywriter 24 of 160: pass'
+tags:
+- kpi_status
+- copywriter
+rules:
+- AN-021
+- AN-029
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  kpis:
+  - key: copywriter__first_message_reply_rate
+    agent: copywriter
+    numerator: 24
+    denominator: 160
+    target: 0.15
+    cohort_matured: true
+expect:
+  status:
+    copywriter__first_message_reply_rate: pass
+  interval:
+    copywriter__first_message_reply_rate:
+    - 0.1029
+    - 0.2135
+    tolerance: 0.005

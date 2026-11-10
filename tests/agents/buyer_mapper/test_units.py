@@ -295,8 +295,10 @@ def test_out_of_scope_priority_is_not_mapped() -> None:
 
 
 def test_wave_schedule() -> None:
-    s = E.wave_schedule("2026-11-10", [], date(2026, 11, 22), D)
+    s = E.wave_schedule("2026-11-10", [], date(2026, 11, 23), D)
     assert (s["w2_from"], s["w3_eligible_from"], s["w3_status"]) == ("2026-11-13", "2026-11-21", "eligible")
+    assert s["w3_first_send_day"] == "2026-11-23"  # the 21st is a Saturday: first send on Monday (L3)
+    assert E.wave_schedule("2026-11-10", [], date(2026, 11, 22), D)["w3_status"] == "waiting"
     held = E.wave_schedule(
         "2026-11-10", [{"person": "P1", "at": "2026-11-11T09:00:00+04:00"}], date(2026, 11, 22), D
     )
@@ -431,3 +433,19 @@ def test_senior_sales_executive_is_w2_uncertain_when_no_sales_manager_exists() -
     assert (c["buying_role"], c["wave"], c["role_confidence"]) == ("feels_pain", 2, "uncertain")
     assert "owner decision 10 Nov 2026" in c["how_judged"]
     assert {e["observation_id"]: e["reason"] for e in out["excluded"]} == {"D": "individual_contributor"}
+
+
+def test_wave_schedule_counts_working_days_like_the_copywriter() -> None:
+    """Owner rule L3 / CW-064: W2 = 3 WORKING days after W1 (Dubai date), as copywriter/waves.py."""
+    from datetime import UTC, datetime
+
+    from paralax.agents.copywriter import waves as W
+
+    thu = E.wave_schedule("2026-11-12", [], date(2026, 11, 12), D)  # Thursday
+    assert thu["w2_from"] == "2026-11-17"  # Fri, Mon, Tue: the weekend is not counted
+    assert thu["w3_eligible_from"] == "2026-11-25" and thu["w3_first_send_day"] == "2026-11-25"
+    # a W1 sent at 22:00 UTC on Thursday is Friday in Dubai
+    late = E.wave_schedule(datetime(2026, 11, 12, 22, 0, tzinfo=UTC), [], date(2026, 11, 13), D)
+    assert (late["w1"], late["w2_from"]) == ("2026-11-13", "2026-11-18")
+    w2, w3 = W.wave_dates(datetime(2026, 11, 12, 22, 0, tzinfo=UTC), W.timing())
+    assert (late["w2_from"], late["w3_first_send_day"]) == (w2.isoformat(), w3.isoformat())

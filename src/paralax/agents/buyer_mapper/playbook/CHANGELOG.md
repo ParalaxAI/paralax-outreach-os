@@ -2,6 +2,15 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (BM-014, BM-031).
 
+## v1.6 · 10 Nov 2026 · owner rule L3 + Copywriter CW-064: waves count working days
+
+**Trigger.** Owner rules of 10 Nov 2026 (L3: no messages of any kind on Saturday or Sunday, recipient's local date) and the Copywriter's wave timing (CW-064, `agents/copywriter/waves.py`), so the Buyer Mapper's `wave_schedule` and the pipeline agree.
+
+- BM-013: W2 starts `waves.wave2_delay_days` (3) **working** days after the company's first W1 touch (Dubai date; Saturday/Sunday not counted). Was: calendar days.
+- W3 eligibility stays `waves.wave3_after_days_from_w2_start` (8) days after W2 starts (`w3_eligible_from`), and a new field `w3_first_send_day` gives the next working day on or after it: the date the Copywriter/pipeline actually start W3 (their `wave_dates`). A reply before that day holds W3.
+- Code: `engine.wave_schedule` reuses `copywriter/waves.py` (`add_working_days`, `next_working_day`, `local_date`) with the Buyer Mapper's own delay values; check `B13_wave_schedule` counts working days and refuses a weekend W3 send day. Tests in `tests/agents/buyer_mapper/test_units.py`.
+- bm-tc-014 is unchanged and still passes: W1 Tue 10 Nov → W2 Fri 13 Nov (same in calendar and working days); W3 eligible Sat 21 Nov, first send day Mon 23 Nov; the reply on 15 Nov holds W3. If the owner wants `w3_eligible_from` itself rolled to the working day (as the Copywriter's `wave_dates` does), bm-tc-014's expected 21 Nov would have to become 23 Nov, which is a test-data change for the owner to make.
+
 ## v1.5 · 10 Nov 2026 · owner decision: senior individual contributors and BM-009 (every function)
 
 **Trigger.** Owner decision of 10 Nov 2026 on the v1.4 open point ("senior accountant" / "محاسب أول" listed as W2 without a manager term), first given for finance and the same day extended to every function. Recorded here as one decision.

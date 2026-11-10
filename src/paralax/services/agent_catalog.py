@@ -41,6 +41,7 @@ DISPLAY_NAMES = {
     "copywriter": "Copywriter",
     "channel_operator": "Channel Operator",
     "conversation_manager": "Conversation Manager",
+    "analyst": "Analyst",
 }
 # SOP order (agent numbers), so the page reads in pipeline order.
 ORDER = (
@@ -55,6 +56,7 @@ ORDER = (
     "copywriter",
     "channel_operator",
     "conversation_manager",
+    "analyst",
 )
 
 # ------------------------------------------------------------------------------------------ sources

@@ -1,8 +1,8 @@
 # Research sources overview
 
-One place to see every source behind the eleven research-built knowledge bases, and how far each one was verified. The detail (page numbers, exact figures, caveats) stays in each agent's `playbook/SOURCES.md`; this file is the index and the honesty check.
+One place to see every source behind the twelve research-built knowledge bases, and how far each one was verified. The detail (page numbers, exact figures, caveats) stays in each agent's `playbook/SOURCES.md`; this file is the index and the honesty check.
 
-**Last updated: 10 Nov 2026** (Conversation Manager v1.0 added; on 9 Nov, Person Profiler v1.0 and Channel Strategist v1.0; Buyer Mapper v1.0 and Contact Finder v1.0 before that; before that, Copywriter v1.3: second source pass on the key books). Built from:
+**Last updated: 10 Nov 2026** (Analyst v1.0 added; earlier that day Conversation Manager v1.0; on 9 Nov, Person Profiler v1.0 and Channel Strategist v1.0; Buyer Mapper v1.0 and Contact Finder v1.0 before that; before that, Copywriter v1.3: second source pass on the key books). Built from:
 - `src/paralax/agents/copywriter/playbook/SOURCES.md` (v1.3)
 - `src/paralax/agents/market_mapper/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/qualifier/playbook/SOURCES.md` (v1.0)
@@ -14,6 +14,7 @@ One place to see every source behind the eleven research-built knowledge bases, 
 - `src/paralax/agents/person_profiler/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/channel_operator/playbook/SOURCES.md` (v1.0)
 - `src/paralax/agents/conversation_manager/playbook/SOURCES.md` (v1.0)
+- `src/paralax/agents/analyst/playbook/SOURCES.md` (v1.0)
 
 ## Status scale
 
@@ -26,7 +27,7 @@ Each source gets exactly one of four statuses:
 **How the agents' own labels were mapped.** Each SOURCES.md uses its own wording.
 - Copywriter and Channel Operator use "primary read / partial / secondary".
 - Market Mapper and Qualifier use "verified (primary, read) / verified (primary, partial) / secondary / unverified".
-- Buyer Mapper, Contact Finder and Conversation Manager use this file's four-level scale directly (primary / partial / secondary / not verified), so no mapping was needed.
+- Buyer Mapper, Contact Finder, Conversation Manager and Analyst use this file's four-level scale directly (primary / partial / secondary / not verified), so no mapping was needed.
 - Proxy Researcher and Report Builder use "Primary-verified / Abstract-verified / Secondary-verified / Secondary-only / Internal / Not verifiable".
 
 These were mapped as follows; where the wording was unclear, the weaker status was taken:
@@ -53,12 +54,14 @@ Every row where this file's status differs from the agent's own label says so in
 | Person Profiler | 10 | 7 | 5 | 2 | 24 |
 | Channel Operator | 34 | 9 | 5 | 0 | 48 |
 | Conversation Manager | 17 | 5 | 5 | 1 | 28 |
-| **All agents** | **237** | **72** | **71** | **12** | **392** |
+| Analyst | 15 | 13 | 1 | 6 | 35 |
+| **All agents** | **252** | **85** | **72** | **18** | **427** |
 
 Notes on the totals:
 - Ids are per agent. The same work cited by two agents counts once for each: the HBR "Short Life of Online Sales Leads" is Copywriter S6, Proxy S5 and Report Builder S15. The WhatsApp Business Messaging Policy is Copywriter S30 and Channel Operator S25.
 - Buyer Mapper and Contact Finder share works with other agents. The LinkedIn User Agreement is Buyer Mapper S35, Contact Finder S52 and Channel Operator S37. DLA Piper's UAE PDPL page is Buyer Mapper S43 and Contact Finder S27. Unipile's provider limits are Contact Finder S37 and Channel Operator S34, and Unipile's WhatsApp guide is Contact Finder S39 and Channel Operator S33. Google's sender guidelines are Contact Finder S23 and Channel Operator S1; Yahoo's best practices are Contact Finder S24 and Channel Operator S5. Brown, Cai & DasGupta is Contact Finder S68 and Qualifier S16. The u.ae National Economic Register page is Buyer Mapper S28 (partial: the register itself did not load) and Market Mapper S23 (primary for its narrower claim).
 - The Conversation Manager shares works with others: the HBR "Short Life" article is also its S15 (teaser only; banned from messages, A3); the WhatsApp Business Messaging Policy is its S8; Google's and Yahoo's sender pages are its S10 and S11 (Channel Operator S1, S5); Huthwaite's SPIN whitepaper is its S16 (Copywriter S40); Voss 2019 "No" and 2025 "Magic Label" are its S18 and S19 (Copywriter S50, S51); Keenan's Gap Selling page is its S20 (Copywriter S41). DLA Piper's UAE PDPL page is its S12 and is labelled **secondary** there (a law firm's summary; the law text was not read), while Buyer Mapper S43 and Contact Finder S27 label the same page primary.
+- The Analyst shares works with others: Brown, Cai & DasGupta is its S9 (also Channel Strategist S21 and Qualifier S16, all partial). Its S7 (our own computations) reproduces Channel Strategist S22's Garwood and sample-size figures and adds the small-sample, peeking, O'Brien–Fleming and exaggeration numbers. Six classic statistics papers (Wilson 1927, Garwood 1936, Pocock 1977, Lan & DeMets 1983, Armitage et al. 1969, Wald 1945) are **not verified**: only their Crossref records were matched, and no number rests on them.
 - Before v1.1 the Copywriter had 34 sources: 17 primary, 9 partial, 8 secondary. v1.1 brought it to 43 (24 primary). v1.3 added 8 primary sources (S44–S51); no existing status changed.
 
 ## The key sales and persuasion books
@@ -542,6 +545,46 @@ Still unverified: the PDPL text and executive regulations; any controlled B2B st
 | S26 | Abu Farha & Magdy (2020), ArSarcasm · [ACL](https://aclanthology.org/2020.osact-1.5) | Arabic sarcasm F1 0.46; annotator bias (abstract) | **partial** |
 | S27 | Third-party guides to WhatsApp Business greeting/away messages | Greeting, away, quick replies (no official page read) | **secondary** |
 | S28 | TDRA Unsolicited Electronic Communications policy (official text) | Cited via S12 only; not opened | **not verified** |
+
+## Analyst (agent 12) · `src/paralax/agents/analyst/playbook/SOURCES.md` (v1.0)
+
+| # | Source (short citation + link) | What was taken from it | Status |
+|---|---|---|---|
+| S1 | Paralax SOP V3, agent 12 and scoreboard (internal) | Job, acceptance rule (every number traceable), KPIs and targets of all 12 agents, dashboard groups, ≥30 sends per version, one variable | **primary** |
+| S2 | PROJECT_CONTEXT (internal) | Decisions #7, #9, #12 (results, not calendar); guardrail 5; §3a decision log, proposals, decision-quality KPIs; §5 events; §9.4 feedback loop | **primary** |
+| S3 | Owner decisions 9 Nov 2026 (internal) | F1 (A/B of own figure in message 1 via Gate 4 once live data exist); B switches; C guardrails | **primary** |
+| S4 | Build plans, 7-day and revised 10 Nov (internal) | Day-6 Analyst scope; research topics; experiment framework depth deferred | **primary** |
+| S5 | Internal code and schema: events, decision_log, decisions, policies, handover_checks, kpi_definitions/snapshots, playbook_versions, `services/decisions.py` | Event types recorded; missing ones (attended, proposal sent, deal won, seed tests); locked keys | **primary** |
+| S6 | Sibling knowledge bases: Channel Strategist, Qualifier, Conversation Manager, Channel Operator, Copywriter and others (internal) | CS-028–CS-035, QL-033/034, CM-007/047, CO-005/030/031/032, CW-011/012, each agent's KPI rule | **primary** |
+| S7 | Paralax computations (10 Nov 2026), reproducible | Wilson, Garwood, Newcombe, Fisher, sample sizes, power, peeking inflation, O'Brien–Fleming boundaries, false positive risk, exaggeration ratios | **primary** |
+| S8 | Wilson 1927, *JASA* · [doi](https://doi.org/10.1080/01621459.1927.10502953) | Origin of the score interval (Crossref record only) | **not verified** |
+| S9 | Brown, Cai & DasGupta 2001, *Stat. Sci.* · [doi](https://doi.org/10.1214/ss/1009213286) | Wald erratic; Wilson or Jeffreys for small n (abstract) | **partial** |
+| S10 | Newcombe 1998, single proportion, *Stat. Med.* | Score and tail-area intervals recommended (abstract) | **partial** |
+| S11 | Newcombe 1998, difference of proportions, *Stat. Med.* | Wilson-based hybrid interval performs well at any n (abstract) | **partial** |
+| S12 | Garwood 1936, *Biometrika* · [doi](https://doi.org/10.1093/biomet/28.3-4.437) | Origin of the exact Poisson interval (Crossref record only) | **not verified** |
+| S13 | R `poisson.test` documentation · [link](https://stat.ethz.ch/R-manual/R-devel/library/stats/html/poisson.test.html) | Two rates compared by conditioning on the total (binomial) | **primary** |
+| S14 | Gelman & Carlin 2014, Type S and M errors · [author PDF](https://sites.stat.columbia.edu/gelman/research/published/PPS551642_REV2.pdf) | Low power exaggerates effects and flips signs; design calculations before and after | **primary** |
+| S15 | Button et al. 2013, power failure, *Nat. Rev. Neurosci.* | Low power: fewer true findings, inflated effects (abstract) | **partial** |
+| S16 | Ioannidis 2005, *PLoS Med.* | Smaller studies, more flexibility, more tests make findings less likely true (abstract) | **partial** |
+| S17 | Kohavi, Deng & Vermeer 2022, A/B Testing Intuition Busters, KDD · [authors' PDF](https://airbnb.tech/wp-content/uploads/sites/19/2025/10/ABTestingIntuitionBusters.pdf) | False positive risk by success rate (5.9%–22%); Twyman's law; winner's curse; peeking | **primary** |
+| S18 | Kohavi, Tang & Xu 2020, *Trustworthy Online Controlled Experiments* · [doi](https://doi.org/10.1017/9781108653985) | Publisher description only; Twyman's law via S17 | **partial** |
+| S19 | Miller 2010, "How Not To Run an A/B Test" · [link](https://www.evanmiller.org/how-not-to-run-an-ab-test.html) | Peeking inflates false positives (26.1% example); fix n in advance | **primary** |
+| S20 | Johari, Pekelis & Walsh, always valid inference · [arXiv](https://arxiv.org/abs/1512.04922) | Valid p-values and intervals under continuous monitoring (abstract) | **partial** |
+| S21 | O'Brien & Fleming 1979, *Biometrics* | Pre-planned repeated tests keep size and power (abstract) | **partial** |
+| S22 | Pocock 1977, *Biometrika* | Group-sequential design (Crossref record only) | **not verified** |
+| S23 | Lan & DeMets 1983, *Biometrika* | Alpha spending (Crossref record only) | **not verified** |
+| S24 | Armitage, McPherson & Rowe 1969, *JRSS A* | Repeated tests inflate errors (Crossref record only) | **not verified** |
+| S25 | Wald 1945, *Ann. Math. Stat.* | Sequential probability ratio test (named only) | **not verified** |
+| S26 | Simmons, Nelson & Simonsohn 2011, *Psych. Sci.* | Undisclosed flexibility makes anything significant (abstract) | **partial** |
+| S27 | Nosek et al. 2018, preregistration, *PNAS* | A plan fixed before outcomes separates prediction from postdiction (abstract) | **partial** |
+| S28 | Benjamini & Hochberg 1995, *JRSS B* | False discovery rate control (summary) | **partial** |
+| S29 | Bickel, Hammel & O'Connell 1975, *Science* | Pooled vs department-level reversal, i.e. Simpson (abstract) | **partial** |
+| S30 | Barnett, van der Pols & Dobson 2005, *IJE* | Regression to the mean, strongest after selecting extremes (abstract) | **partial** |
+| S31 | Baron & Hershey 1988, outcome bias, *JPSP* · [PDF](https://bear.warrington.ufl.edu/brenner/mar7588/Papers/baron-hershey-jpsp1988.pdf) | Same decision rated better when the outcome is good (5 studies) | **primary** |
+| S32 | Aiyer et al. 2023, replication, *IRSP* · [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC12372742/) | Preregistered, 692 people: outcome bias replicated | **primary** |
+| S33 | Campbell 1979, "Campbell's law" | Indicators used for decisions get corrupted (via Wikipedia and commentary) | **secondary** |
+| S34 | Apple, Mail Privacy Protection · [link](https://www.apple.com/au/legal/privacy/data/en/mail-privacy-protection/) | Remote content loaded in the background regardless of engagement, so opens are unreliable | **primary** |
+| S35 | Google Analytics Help, attribution · [link](https://support.google.com/analytics/answer/10596866) | Credit depends on the attribution model chosen | **primary** |
 
 ---
 

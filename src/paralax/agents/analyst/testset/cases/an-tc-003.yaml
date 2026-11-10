@@ -1,0 +1,34 @@
+id: an-tc-003
+title: 'Copywriter 10 of 200: fail triggers a review'
+tags:
+- kpi_status
+- trigger
+- copywriter
+rules:
+- AN-029
+- AN-038
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  kpis:
+  - key: copywriter__first_message_reply_rate
+    agent: copywriter
+    numerator: 10
+    denominator: 200
+    target: 0.15
+    previous_status: inconclusive
+    cohort_matured: true
+expect:
+  status:
+    copywriter__first_message_reply_rate: fail
+  interval:
+    copywriter__first_message_reply_rate:
+    - 0.0274
+    - 0.0896
+    tolerance: 0.005
+  review_triggered: true
+  trigger_kind: kpi_fail

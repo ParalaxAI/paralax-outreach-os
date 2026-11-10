@@ -1,0 +1,12 @@
+id: an-good-05
+summary: A test arm draws two complaints on one domain; the Operator rests it and the Analyst records stopped_for_harm.
+input:
+  test: t-subject-line
+  events: ["account.signal complaint x2 on mbx-b-2 (arm B, 7 days)", "account.rested mbx-b-2"]
+output:
+  test_status: stopped_for_harm
+  winner_declared: false
+  report: "Arm B stopped after 2 complaints on mbx-b-2 in 7 days (Channel Operator CO-031 rested the domain). Interim replies 13/118 vs 8/120 are not a result. The default subject line stays."
+  proposals: 0
+why: [AN-022, AN-048]
+explanation: Guardrails act at once and are never traded for a KPI. A test that harms is not a candidate winner, whatever its interim replies.

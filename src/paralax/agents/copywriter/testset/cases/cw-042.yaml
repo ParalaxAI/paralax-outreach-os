@@ -1,0 +1,107 @@
+# Wave 2 finance manager with a sourced, recent talking point: the paperwork moment we measured and the
+# team's process, said respectfully; the personal line is used and tied to why we write (CW-061, CW-005,
+# CW-029).
+id: cw-042
+tags:
+- email
+- jab1
+- wave2
+- en
+- jewellery
+- finance
+- with_hook
+origin: seed
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Harman
+    company: Paralax
+  company:
+    name: Lumen Jewellers
+    industry: online jewellery brand
+    city: Dubai
+    country: AE
+  person:
+    first_name: Priya
+    title: Finance Manager
+    wave: 2
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Spoke on a panel about e-invoicing readiness at the Dubai Finance Forum
+        source_url: https://events.paralax.test/dubai-finance-forum/panel-e-invoicing
+        date: '2026-10-22'
+        type: work
+        level: person
+      writes: formal
+  findings:
+  - id: f1
+    kind: measured
+    method: test_order
+    metric_key: tax_invoice_days
+    value_num: 6
+    unit: days
+    text: Tax invoice for a test order arrived 6 days after delivery
+    source_url: https://evidence.paralax.test/lumen/f1
+    observed_at: '2026-10-30T10:00:00Z'
+  peers:
+    count: 22
+    label: UAE jewellery brands
+  offer:
+    text: Bookkeeping and VAT-ready invoicing handled for you, invoices out the same day
+    allowlist:
+    - value: 1
+      unit: days
+  other_messages_same_company:
+  - person: Layla
+    channel: email
+    step: jab1
+    body: 'Hi Layla,
+
+
+      We placed test orders at 22 UAE jewellery brands, Lumen Jewellers included, and followed each one from checkout
+      to delivery. Your result surprised us.
+
+
+      Want me to send where Lumen Jewellers ranks?
+
+
+      Harman, Paralax
+
+      Reply STOP to opt out.'
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - subject_rules
+  - no_emoji_when_formal
+  - id: wave_role_angle
+    angle: w2_finance_manager
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - 6 days
+  - ranks
+  decision: write
+rubric_focus:
+- role_relevance
+- specificity
+- respect

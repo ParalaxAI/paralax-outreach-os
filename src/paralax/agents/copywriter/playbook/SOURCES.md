@@ -72,6 +72,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - Taken from it: field experiments with millions of recipients across companies; adding the recipient's name to the subject line raised opens from 9.05% to 10.80% (about +20%), sales leads from 0.39% to 0.51% (about +31%), and cut unsubscribes from 1.2% to 1.0% (about −17%). Proposed mechanism: a personal detail makes people process the rest of the message more.
 - Use: CW-005, CW-026, CW-029.
 - Status: **partial** (official abstract page; paper not read).
+- v1.4 use: CW-063.
 
 ### [S22] White, Zahay, Thorbjørnsen & Shavitt (2008), personalisation reactance
 - Citation: White, T. B., Zahay, D. L., Thorbjørnsen, H., & Shavitt, S. (2008). Getting too personal: Reactance to highly personalized email solicitations. *Marketing Letters*, 19(1), 39–50.
@@ -79,6 +80,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - Taken from it: highly personalised messages trigger reactance when the link between the personal detail and the offer is not explained, mainly when the offer's perceived value is low. How much personal detail matters less than whether it is justified and useful. Sample: undergraduates (limits generalisation).
 - Use: CW-005, CW-029, CW-030, HM-006.
 - Status: **partial** (university release read; paper paywalled; no numbers used).
+- v1.4 use: CW-062, CW-063.
 
 ### [S23] Jakesch, French, Ma, Hancock & Naaman (2019), AI-mediated communication and trust
 - Citation: Jakesch, M., French, M., Ma, X., Hancock, J. T., & Naaman, M. (2019). AI-mediated communication: How the perception that profile text was written by AI affects trustworthiness. *CHI 2019*. https://doi.org/10.1145/3290605.3300469
@@ -135,7 +137,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - Teach (bring a perspective the customer had not considered), Tailor (fit the message to what drives this person), Take control (comfortable with money and commitments), constructive tension.
   - Commercial teaching sequence: warmer (show homework), reframe, rational drowning (numbers on the cost of inaction), emotional impact (similar companies), a new way, your solution.
   - HBR intro: customers can define solutions themselves, so reps who just diagnose stated needs add less value.
-- Use: CW-006, CW-014, CW-019, CW-040, CW-042.
+- Use: CW-006, CW-014, CW-019, CW-040, CW-042, CW-061, CW-062 (v1.4: tailoring to each stakeholder in the buying group is the basis of the wave 2 and wave 3 role angles).
 - v1.1 check:
   - The CEB press release that launched the book (S38, read in full) confirms the study covered more than 6,000 reps and defines Challengers by teaching, tailoring for different stakeholders and taking control. The "6,000" figure is no longer secondary.
   - The release adds a figure the playbook does not use: Relationship Builders were only 4% of stars in complex sales (the 7% on challengerinc.com is for high performers overall).
@@ -154,7 +156,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
   - Publisher: more than 35,000 sales calls by 10,000 salespeople in 23 countries over 12 years; methods built for small sales often fail in large ones.
   - Huthwaite: Rackham stresses the results came from the whole observation-and-coaching process (with Xerox, IBM, Motorola), not "four little questions".
   - Question types (secondary): Situation (facts), Problem (difficulties), Implication (consequences of the problem), Need-payoff (buyer states the value of solving it). Implication is problem-based, need-payoff solution-based.
-- Use: CW-041 (implication in follow-ups and replies, not in jab 1; few situation questions because we already did the research).
+- Use: CW-041 (implication in follow-ups and replies, not in jab 1; few situation questions because we already did the research); CW-061 (v1.4: a manager's opening is a problem in their own area).
 - v1.1 check:
   - Huthwaite's whitepaper (S40, read in full) confirms the qualitative claim CW-041 relies on: in major sales, needs stated as a desire for a solution (explicit needs) go with success while stated dissatisfactions (implied needs) do not, and implication questions develop a problem by tracing its knock-on effects. It also says closing techniques hurt in major sales.
   - The Huthwaite blog item above is a transcript of a conversation between Rackham and Tony Hughes (23 Apr 2026); in it Rackham describes the research method (coached sales managers, Xerox, IBM, Motorola). He does not confirm the 35,000-call figure in that transcript; the question does.
@@ -169,7 +171,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - Citation: Keenan (2018). *Gap Selling: Getting the Customer to Yes*. A Sales Growth Company.
 - URL used: https://builtin.com/articles/gap-selling (B. Nordli, Built In, 25 Jun 2021, interview article quoting Keenan).
 - Taken from it: current state (situation, problem, impact, root cause, emotion); future state (where they could be); the gap between them is the reason to buy; buyers only change when the current state becomes untenable; the product comes after the gap is understood.
-- Use: CW-010, CW-015, CW-042 (right hook built on current state → future state → gap).
+- Use: CW-010, CW-015, CW-042 (right hook built on current state → future state → gap); CW-061 (v1.4: the current state as the manager lives it, environment and problem).
 - v1.1 check: the author's own company pages (S41) confirm current state, future state and the gap between them; the solution is positioned only after the problem and its impact are diagnosed; people resist change until the better future outweighs the cost of staying where they are. The five-part breakdown of the current state (environment/situation, problem, impact, root cause, emotion) is not on those pages; it is seen only in summaries (Built In; Gong, which lists "environment" rather than "situation").
 - v1.3 check (Keenan's own words, S48 and S49):
   - In a full podcast transcript (S48, 2023) Keenan says there are five elements to understand in the current state and names four of them: the "physical and literal" context (environment), the problem, its impact, and the root cause. He then moves on to the future state. **Emotion is not named** as an element in S48 or S49; in S48 it shows up only inside his impact example (a parent who would be "devastated"). So the current-state breakdown is now verified as environment, problem, impact, root cause; "emotion" as a separate fifth element stays **unverified (secondary: Built In, Gong summaries)**. "Situation" is the summaries' word; Keenan says "physical and literal" (environment).
@@ -285,6 +287,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - URL: https://www.trade.gov/country-commercial-guides/united-arab-emirates-business-travel (published 25 Aug 2025).
 - Taken from it: formal greetings and some small talk before business; attention to titles; do not ask about a person's spouse; answer emails and messages promptly; working week Monday–Friday, many businesses 8:00–18:00 Mon–Thu and 8:00–12:00 Friday; WhatsApp texting is permitted (voice/video calls on some apps restricted).
 - Status: **primary read**.
+- v1.4 use: CW-064.
 
 ### [S30] WhatsApp Business Messaging Policy
 - URL: https://whatsappbusiness.com/hi/policy/ (redirected from business.whatsapp.com/policy; updated 23 Sep 2026).
@@ -301,6 +304,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - URLs: https://www.thenationalnews.com/uae/government/2021/12/07/breaking-uae-makes-major-changes-to-working-week ; Gulf News coverage.
 - Taken from it: from 1 Jan 2022 the federal government works Monday to Friday noon, with Saturday–Sunday weekend; private sector sets its own week. Friday midday prayer time matters.
 - Status: **secondary** (news coverage seen via search).
+- v1.4 use: CW-064.
 
 ### [S33] LinkedIn invitation notes
 - URL: https://www.linkedin.com/help/linkedin/answer/46662 (LinkedIn help: personalise invitations; limit not shown in the text read); vendor help pages (lemlist, Dripify, La Growth Machine) for limits.
@@ -311,6 +315,7 @@ Vendor data warning: S11 to S20 are studies run by companies that sell email too
 - `docs/SOP-V3-snapshot.txt` (SOP V3, 5 Nov 2026): sections 8, 9, 10, 11 and the worked example.
 - `docs/PROJECT_CONTEXT.md` §3, §3a, §9.
 - `docs/specs/2026-11-08-week1-design.md` §4 (gates) and §5 (UAE compliance pack; opt-out lines).
+- v1.4 (10 Nov 2026): SOP §3 waves ("wave 2 three days later", "wave 3 only if no one has replied", a reply stops the sequence for everyone at the company); the owner's decisions of 10 Nov 2026 (L3: no messages of any kind at the weekend; "every wave has a message before we go live"; wave 2 counted in working days); the Buyer Mapper playbook (BM-004, BM-009, BM-010, BM-013) and the Person Profiler playbook (PP-005, PP-020). Used by CW-061 to CW-064.
 - Status: **primary read**.
 
 ## v1.1 additions: the authors' own publications and the studies behind the book claims
@@ -336,6 +341,7 @@ These were added on 9 Nov 2026 to back the key-book sources (S2, S3, S4, S5, S7,
   - The figures count everyone approached the first time, whether or not they agreed to the small request; the authors say the pattern holds for agreers only.
 - Use: CW-008, CW-010, CW-037.
 - Status: **primary read** (pp. 200–201).
+- v1.4 use: CW-062.
 
 ### [S37] Strohmetz, Rind, Fisher & Lynn (2002), sweets and tipping (backs S2 reciprocity)
 - Citation: Strohmetz, D. B., Rind, B., Fisher, R., & Lynn, M. (2002). Sweetening the till: The use of candy to increase restaurant tipping. *Journal of Applied Social Psychology*, 32(2), 300–309.
@@ -355,7 +361,7 @@ These were added on 9 Nov 2026 to back the key-book sources (S2, S3, S4, S5, S7,
   - Challengers outperformed other rep types by nearly 15%. Relationship Builders were only 4% of stars in complex sales.
   - More than 53% of B2B customer loyalty was driven by the sales experience. Up to 80% of reps can become Challengers with training (a claim of potential).
   - Challengers are defined not by aggression but by teaching new insights, tailoring the message to different stakeholders and taking control of the conversation.
-- Use: CW-006, CW-014, CW-040.
+- Use: CW-006, CW-014, CW-040, CW-061, CW-062 (v1.4: "tailoring the message to different stakeholders").
 - Status: **primary read** (whole release read; it is promotional, and its headline "up to four times more likely" is not explained in the body, so it is not used).
 
 ### [S39] Dixon & Adamson (2011), "Selling Is Not About Relationships", HBR (blog, 30 Sep 2011)
@@ -370,7 +376,7 @@ These were added on 9 Nov 2026 to back the key-book sources (S2, S3, S4, S5, S7,
   - Findings: in major sales, implied needs (dissatisfactions) have no relationship with success in themselves, while explicit needs (a stated desire for a solution) are key indicators of success. Implication questions develop a problem by examining its knock-on effects. Need-payoff questions invite the buyer to state the value of solving it.
   - Closing techniques reduce success in anything larger than a petty-cash sale. The open/closed question distinction is irrelevant in major sales.
   - A short Rackham quote says success depends on the type of question, not the number asked.
-- Use: CW-041.
+- Use: CW-041, CW-061.
 - Status: **primary read** (whole document). It is the research firm's own marketing whitepaper, not Rackham's text, and gives no effect sizes.
 
 ### [S41] A Sales Growth Company (Keenan's firm), "Gap Selling Methodology" and "Gap Selling by Keenan" pages (backs S5)

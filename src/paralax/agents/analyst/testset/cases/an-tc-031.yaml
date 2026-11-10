@@ -1,0 +1,36 @@
+id: an-tc-031
+title: 'Analyst KPI: 3 of 4 changes improved is 30%-95%'
+tags:
+- analyst_kpi
+- small_sample
+rules:
+- AN-024
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  changes:
+  - id: d-1
+    verdict: improved
+  - id: d-2
+    verdict: improved
+  - id: d-3
+    verdict: improved
+  - id: d-4
+    verdict: no_change_shown
+  - id: d-5
+    verdict: undetermined
+expect:
+  status:
+    analyst__changes_improved_share: insufficient_data
+  interval:
+    analyst__changes_improved_share:
+    - 0.3006
+    - 0.9544
+    tolerance: 0.005
+  counts:
+    concluded: 4
+    undetermined_excluded: 1

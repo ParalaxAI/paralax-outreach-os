@@ -1,0 +1,27 @@
+id: an-tc-007
+title: 'WhatsApp passes 400 first touches: review; email at 140 does not'
+tags:
+- trigger
+- outcomes
+rules:
+- AN-038
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  first_touches_delivered:
+    whatsapp:
+      before: 388
+      after: 403
+    email:
+      before: 120
+      after: 140
+expect:
+  review_triggered: true
+  trigger_kind: outcomes_reached
+  trigger_ref: whatsapp
+  not_triggered:
+  - email

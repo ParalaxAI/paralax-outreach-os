@@ -1,0 +1,123 @@
+# Wave 3 sales executive (nobody replied to W1 or W2): the day-to-day friction of answering buyers and
+# how the quickest peers keep up. The only talking point is older than 90 days, so the company-level
+# angle with the reason recorded; differs from the owner's and the showroom manager's messages
+# (CW-062, CW-063, CW-007).
+id: cw-043
+tags:
+- whatsapp
+- jab1
+- wave3
+- en
+- used_car
+- three_people_same_company
+- stale_talking_point
+origin: seed
+input:
+  channel: whatsapp
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Oasis Auto Trading
+    industry: used-car dealer
+    city: Dubai
+    country: AE
+  person:
+    first_name: Rohan
+    title: Sales Executive
+    wave: 3
+    is_company_contact: false
+    card:
+      hooks:
+      - text: Posted about closing his first 100 cars at the dealership
+        source_url: https://www.linkedin.com/posts/rohan-test-post
+        date: '2026-05-10'
+        type: work
+        level: person
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: whatsapp_first_reply_minutes
+    value_num: 410
+    unit: minutes
+    text: First human reply to a buyer WhatsApp enquiry after 410 minutes
+    source_url: https://evidence.paralax.test/oasis-auto/f1
+    observed_at: '2026-11-02T09:00:00Z'
+  - id: f2
+    kind: observed
+    method: listing_scrape
+    metric_key: listings_count
+    value_num: 240
+    unit: cars
+    text: 240 cars listed on DubiCars
+    source_url: https://evidence.paralax.test/oasis-auto/f2
+    observed_at: '2026-11-01T09:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+  other_messages_same_company:
+  - person: Hamad
+    channel: whatsapp
+    step: jab1
+    body: 'Hi Hamad, Ali from Paralax :)
+
+      We enquired as buyers at 115 dealers across the UAE, Oasis Auto Trading included. Would you like to see where
+      you rank?
+
+      Reply STOP to opt out.'
+  - person: Karim
+    channel: whatsapp
+    step: jab1
+    body: 'Hi Karim, Ali from Paralax :)
+
+      We timed how fast 115 UAE used-car dealers answer a buyer on WhatsApp, Oasis Auto Trading included. Since
+      you run the showroom team, the result is really about your day. Want to see how the team compares?
+
+      Reply STOP to opt out.'
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - id: wave_role_angle
+    angle: w3_sales_executive
+  - id: personal_line_fallback_recorded
+    personalisation_reason: talking_point_stale
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '410'
+  - '100'
+  - where you rank
+  decision: write
+rubric_focus:
+- role_relevance
+- human_tone
+- respect

@@ -2,6 +2,16 @@
 
 Format: `vMAJOR.MINOR · date · author`, followed by what changed and why. Locked-rule changes need a founder edit (MAJOR bump). Default changes approved through Gate 4 get a MINOR bump, plus the decision id.
 
+## v1.1 · 10 Nov 2026 · Research Planner (owner decision M1)
+- New rule **PR-046**: the Research Planner plans how to research each campaign (moment, methods with a reason each, sample size, cost, time, risks, Qualifier feeds) for any industry, from the approved brief, its new optional "How should we research?" field and this playbook. Cited to owner decision M1 (`docs/decisions/2026-11-09-owner-decisions.md`).
+  - Owner instructions win; an instruction that breaks a locked rule is answered with the rule, the reason and the closest allowed alternative, never silently ignored.
+  - The plan is a new approval kind (`research_plan`); research waits until it is approved. A re-plan that only uses methods already approved for the campaign is auto-approved.
+  - New methods go through Gate 4 with the PR-045 fields; approved methods can be saved as defaults (policy).
+  - Methods are run by name through a registry (`method_registry.py`); an unregistered planned method (e.g. `whatsapp_enquiry` before its module ships) records "method not available yet".
+- PR-003: the industry table is now **worked examples and the fallback** (used as-is only without a model), not the decision.
+- `defaults.yaml`: `methods.primary_per_industry` marked as examples/fallback; new `planner` block (plan approval locked, re-plan auto-approval, WhatsApp-enquiry industries, method profiles for cost/time/Qualifier feeds).
+- No existing rule, example or test case changed meaning.
+
 ## v1.0 · 8 Nov 2026 · research sprint (Claude Code subagent)
 - First version: 45 rules (PR-001 to PR-045), sources S1–S35, `defaults.yaml`, 10 good and 11 bad examples, and 29 test cases.
 - Ported from DubiCars (`ScraperForClients/dubicars/analysis.py`):

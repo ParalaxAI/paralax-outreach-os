@@ -124,18 +124,20 @@ Built right after the WhatsApp system is done: at the end of today if time allow
    - reply classification uses DubiCars' `analysis.py` as a read-only reference;
    - runs only from a dedicated mystery-shop number, never a sending number;
    - all conduct rules apply: no named person, truthful when asked, stop rule, never pay, book or negotiate, working-hours latency.
-3. **Analyst (Agent 12):**
+3. **Live talking points** (owner, 10 Nov): dated, cited points for named people and companies, from three sources: company news via web search, the company website's news/blog page, and LinkedIn profile and posts via Unipile once connected. Every point carries a source URL and a date, and the 90-day stale rule applies. If nothing is found, the Copywriter falls back to a company-level angle and records why.
+4. **Copywriter waves 2 and 3** (owner, 10 Nov): per-role angles for managers (W2) and influencers (W3), with tests. W2 goes out 3 working days after W1; W3 only if nobody at the company replied. Every wave has a message before going live.
+5. **Analyst (Agent 12):**
    - research sprint, then build;
    - KPI cards for all 12 agents, traceable to events;
    - result-triggered reviews;
    - decision-quality KPIs.
-4. **Training harness:** agents stay blocked from live work until they pass (already in place). Larger test sets: Copywriter ≥30 already; reply classifier ~30 labelled chats.
+6. **Training harness:** agents stay blocked from live work until they pass (already in place). Larger test sets: Copywriter ≥30 already; reply classifier ~30 labelled chats.
 
 **Moved to Day 7 to make room:**
 - the Google Sheets export;
 - the Explee connector (test adapter; real key later).
 
-Both are small and independent of the rest. **At risk:** if Day 6 runs long, the Analyst's KPI cards are the next item to move, and the owner is asked first.
+Both are small and independent of the rest. **At risk:** Day 6 now has six items. The research planner, the WhatsApp enquiry method, talking points and waves 2–3 are needed before going live, so they come first. If Day 6 runs long, the Analyst's build and KPI cards move to Day 7 (its research sprint still runs on Day 6), and the owner is told.
 
 ### Day 7: harden and deploy
 - **Morning:** Google Sheets export and the Explee connector (moved from Day 6).

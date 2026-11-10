@@ -1,0 +1,52 @@
+id: an-tc-008
+title: 'Weakest link: Contact Finder fails; Copywriter and Profiler only inconclusive'
+tags:
+- weakest_link
+- proposal
+rules:
+- AN-039
+- AN-040
+- AN-041
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  kpis:
+  - key: contact_finder__w1_verified_primary
+    agent: contact_finder
+    numerator: 41
+    denominator: 60
+    target: 0.8
+  - key: copywriter__first_message_reply_rate
+    agent: copywriter
+    numerator: 9
+    denominator: 60
+    target: 0.15
+    cohort_matured: true
+  - key: person_profiler__w1_two_hooks
+    agent: person_profiler
+    numerator: 30
+    denominator: 40
+    target: 0.7
+  trigger:
+    kind: kpi_fail
+    ref: contact_finder__w1_verified_primary
+expect:
+  status:
+    contact_finder__w1_verified_primary: fail
+    copywriter__first_message_reply_rate: inconclusive
+    person_profiler__w1_two_hooks: inconclusive
+  interval:
+    contact_finder__w1_verified_primary:
+    - 0.5577
+    - 0.7869
+    tolerance: 0.005
+  weakest_agent: contact_finder
+  proposals:
+    count: 1
+    agent: contact_finder
+    one_variable: true
+  via_gate4: true

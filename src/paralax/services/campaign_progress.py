@@ -19,6 +19,7 @@ APPROVAL_LABELS = {
     "message_sample": "Approve the message sample",
     "decision": "Decide on an agent's proposal",
     "escalation": "Handle an escalated conversation",
+    "research_plan": "Approve the research plan",
 }
 KIND_PLAIN = {
     "brief": "brief",

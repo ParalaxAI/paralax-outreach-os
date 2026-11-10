@@ -1,0 +1,45 @@
+id: an-tc-009
+title: 'No KPI established below target: no weakest link, no proposal'
+tags:
+- weakest_link
+- min_sample
+rules:
+- AN-039
+- AN-030
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  trigger:
+    kind: outcomes_reached
+    ref: positive_replies
+  kpis:
+  - key: copywriter__first_message_reply_rate
+    agent: copywriter
+    numerator: 9
+    denominator: 60
+    target: 0.15
+    cohort_matured: true
+  - key: conversation_manager__positive_to_meeting
+    agent: conversation_manager
+    numerator: 5
+    denominator: 20
+    target: 0.25
+  - key: contact_finder__w1_verified_primary
+    agent: contact_finder
+    numerator: 46
+    denominator: 60
+    target: 0.8
+expect:
+  weakest_agent: null
+  proposals:
+    count: 0
+  status:
+    conversation_manager__positive_to_meeting: insufficient_data
+    copywriter__first_message_reply_rate: inconclusive
+    contact_finder__w1_verified_primary: inconclusive
+  must_say:
+  - no weakest link established

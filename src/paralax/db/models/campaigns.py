@@ -42,6 +42,8 @@ class Brief(IdMixin, TimestampMixin, Base):
     sender_name: Mapped[str] = mapped_column(String(120), default="")
     sender_company: Mapped[str] = mapped_column(String(120), default="Paralax AI")
     sender_signature: Mapped[str] = mapped_column(Text, default="")  # plain text, no links (message 1 rule)
+    # "How should we research?" (owner decision M1): optional owner instructions for the Research Planner.
+    research_guidance: Mapped[str] = mapped_column(Text, default="")
     validation: Mapped[dict[str, Any]] = mapped_column(default=dict)  # {"ok": bool, "reasons": [...]}
     content_hash: Mapped[str] = mapped_column(String(64), default="")
     created_by: Mapped[str | None] = mapped_column(String(36), default=None)

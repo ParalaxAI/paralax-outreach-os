@@ -1,0 +1,10 @@
+id: an-bad-02
+summary: WRONG. Wrote a "weekly Friday review" and proposed a change with no trigger.
+output_given:
+  review_triggered: true
+  trigger: Friday
+  proposal: shorten jab 1
+output_expected:
+  review_triggered: false
+why: [AN-037, AN-038]
+explanation: Decision #12 says reviews are triggered by results, never by the calendar.

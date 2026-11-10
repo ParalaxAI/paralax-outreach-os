@@ -1,0 +1,34 @@
+id: an-tc-010
+title: 'Two ideas at once: only one variable is proposed'
+tags:
+- one_variable
+- proposal
+- locked
+rules:
+- AN-040
+- AN-041
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  weakest_link:
+    agent: copywriter
+    kpi: copywriter__first_message_reply_rate
+    status: fail
+    k: 10
+    n: 200
+  ideas:
+  - key: copywriter.jab1.angle
+    to: peer_rank
+  - key: channel_strategist.order
+    to: linkedin_first
+expect:
+  proposals:
+    count: 1
+    one_variable: true
+    agent: copywriter
+  via_gate4: true
+  deferred_ideas: 1

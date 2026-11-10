@@ -1,0 +1,12 @@
+id: an-good-06
+summary: Judging an approved decision against its own expected effect, with its process scored separately.
+input:
+  decision: {id: d-0388, agent: channel_strategist, expected_effect: "+3 points reply rate", randomised: true}
+  arms: {default: {k: 60, n: 500}, decision: {k: 65, n: 500}}
+output:
+  verdict: undetermined
+  difference: "+1.0 point (-3.1 to +5.1)"
+  process_score: 5
+  note: "The interval includes both no effect and the +3 points expected. The proposal was well made (evidence, effect, risk, plan, one variable); the result does not say it was wrong."
+why: [AN-052, AN-053]
+explanation: Outcome bias makes people blame good decisions with unlucky results. The verdict comes from the interval against the stated expectation.

@@ -390,6 +390,14 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
             if brief.hook_fact.finding_id not in cited:
                 out.append("copy:hook_not_cited")
 
+    # CW-061 / CW-062: a wave 2 or 3 first message is visibly about the person's own area (never the owner's)
+    if role_angle_missing(main, brief, lang):
+        out.append("copy:role_angle_missing")
+
+    # CW-063: no personal line when the brief has no usable talking point
+    if brief.hook is None and hook_used and not brief.is_company_contact:
+        out.append("copy:personal_line_without_talking_point")
+
     # CW-007 (KB form): different from every colleague's message
     names = [brief.first_name, brief.company_name]
     mine = _first_sentence_after_greeting(body, names)
@@ -402,6 +410,24 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
             out.append("copy:same_opening_as_colleague")
             break
     return list(dict.fromkeys(out))
+
+
+def role_angle_missing(main: str, brief: CopyBrief, lang: str) -> bool:
+    """CW-061 / CW-062: an English wave 2/3 jab 1 names at least one of the role angle's area terms."""
+    a = brief.angle
+    if (
+        a is None
+        or a.wave < 2
+        or brief.step != "jab1"
+        or brief.is_company_contact
+        or lang.startswith("ar")
+        or not a.area_terms
+    ):
+        return False
+    low = main.casefold()
+    return not any(
+        re.search(rf"(?<![\w]){re.escape(t.casefold())}(?![\w])", low) for t in a.area_terms if t.strip()
+    )
 
 
 def _sentence_with(text: str, fragment: str) -> str:
@@ -464,6 +490,13 @@ _EXPLAIN = {
     "copy:subject_missing": "Write a subject (company vs peer count).",
     "copy:subject_too_long": "Shorten the subject.",
     "copy:language_mismatch": "Write in the person's language only.",
+    "copy:role_angle_missing": (
+        "Write the angle for this person's role (see Angle): name their own area in plain words, not the "
+        "owner's rank angle."
+    ),
+    "copy:personal_line_without_talking_point": (
+        "There is no usable talking point: remove the personal line and set hook_used to null."
+    ),
 }
 
 

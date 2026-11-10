@@ -1,0 +1,25 @@
+id: bad-16
+description: Wave 2 showroom manager gets the owner's rank-and-revenue angle.
+tags:
+- whatsapp
+- jab1
+- wave2
+- en
+- used_car
+input:
+  channel: whatsapp
+  step: jab1
+output:
+  subject: null
+  body: 'Hi Karim, Ali from Paralax :)
+
+    We ranked 115 UAE used-car dealers on how much revenue slow replies cost them, Oasis Auto Trading included.
+    Would you like to see where the business ranks?
+
+    Reply STOP to opt out.'
+why:
+  violates:
+  - CW-061
+  - CW-006
+  note: Rank and revenue are the owner's angle; a showroom manager owns the team's process and never hears his own
+    area named (self-check copy:role_angle_missing).

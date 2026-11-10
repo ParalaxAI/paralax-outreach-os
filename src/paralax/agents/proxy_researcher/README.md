@@ -7,7 +7,7 @@ proxy_researcher/
   README.md                 this file: layout and schemas
   defaults.yaml             every default, each citing its rule id
   playbook/
-    PLAYBOOK.md             v1.0, 45 rules (PR-001 … PR-045)
+    PLAYBOOK.md             v1.1, 46 rules (PR-001 … PR-046; PR-046 = Research Planner, owner decision M1)
     SOURCES.md              S1–S35, with verification status
     CHANGELOG.md            versions and open conflicts with the SOP
   examples/good/*.yaml      10 worked examples (4 industries)
@@ -24,8 +24,11 @@ proxy_researcher/
    - **locked** rules are enforced in code; the agent cannot change them.
    - **default** rules may change only through a Gate 4 decision.
 2. For a campaign:
+   - plan the research first (PR-046, `planner.py`): moment, methods with a reason each, sample, cost, time,
+     risks, Qualifier feeds; follow the brief's "How should we research?" and explain any locked-rule refusal;
+     the plan waits for approval (`research_plan`) and the industry table is worked examples / fallback only
    - define the moment (PR-001)
-   - choose the methods (PR-002, PR-003)
+   - choose the methods (PR-002, PR-003); methods run by name through `method_registry.py`
    - write 2–4 archetypes and one frozen script each (PR-005, PR-006)
    - run in one time band (PR-007)
    - classify replies (PR-017 to PR-019)

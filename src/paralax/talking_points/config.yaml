@@ -1,0 +1,31 @@
+# Talking points (owner task, 10 Nov 2026): dated, cited points about approved companies and their named people.
+# Cost and pace limits live here. Values are Paralax starting values unless a decision is named.
+# A job payload may override any key under "config" (e.g. {"config": {"linkedin": {"enabled": false}}}).
+
+hook_max_age_days: 90             # decisions G3/G5 + PP-020/CW-005: older = stale; never stored as a hook
+store_max_age_days: 365           # older than this is not stored at all
+refresh_days: 7                   # a company collected within this many days is skipped (unless force)
+max_points_per_company: 12        # newest first; the rest are not stored
+max_points_per_person: 5
+
+web_search:
+  enabled: true
+  results_per_query: 10
+  person_queries: true            # one "<full name>" "<company>" query per named person
+  max_people_per_company: 3
+  max_queries_per_company: 4      # company query + person queries
+  max_queries_per_day: 200        # all campaigns; counted from adapter_calls (capability web_search)
+  require_company_mention: true   # a news result must name the company (or its domain) to be about it
+
+website:
+  enabled: true
+  max_fetches_per_company: 4      # homepage + news/blog/press listing pages (+ guessed paths)
+  max_post_fetches: 3             # undated listing items: fetch the post page for its published date
+  link_words: [news, blog, press, media, updates, insights, announcements, newsroom, stories,
+               articles, events, "media-centre", "media-center", "الأخبار", "أخبار", "المدونة"]
+  guess_paths: [/news, /blog, /press]   # tried only when the homepage links to none of the above
+
+linkedin:
+  enabled: true                   # still needs the campaign's linkedin_profile_reading switch (D1)
+  max_people_per_company: 3       # each read takes one of the account's 50 daily profile reads (D1, G1)
+  reuse_days: 14                  # a read cached on the card younger than this is reused (= freshness.recheck_days)

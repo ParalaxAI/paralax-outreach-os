@@ -34,8 +34,9 @@ from paralax.db.models import (
     User,
 )
 
-APPROVAL_KINDS = ("brief", "target_list", "message_sample", "decision", "escalation")
+APPROVAL_KINDS = ("brief", "target_list", "message_sample", "decision", "escalation", "research_plan")
 DECISIONS = ("approved", "rejected", "changes_requested")
+RESEARCH_GUIDANCE_MAX = 1500  # "How should we research?" (owner decision M1)
 
 
 class ApprovalError(Exception):
@@ -117,7 +118,11 @@ def brief_content(brief: Brief) -> dict[str, Any]:
         "sender_name": brief.sender_name or "",
         "sender_company": brief.sender_company or "",
         "sender_signature": brief.sender_signature or "",
-    }
+    } | (
+        # "How should we research?" (M1) is hashed only when filled in, so briefs written before the field
+        # existed keep their hashes (and their pending approvals stay valid).
+        {"research_guidance": brief.research_guidance} if (brief.research_guidance or "").strip() else {}
+    )
 
 
 def brief_hash(brief: Brief) -> str:
@@ -154,7 +159,12 @@ def load_approval_modules() -> None:
     """Import the modules that register hashers/effects for non-brief approval kinds."""
     import importlib
 
-    for name in ("paralax.services.target_lists", "paralax.services.batches", "paralax.services.decisions"):
+    for name in (
+        "paralax.services.target_lists",
+        "paralax.services.batches",
+        "paralax.services.decisions",
+        "paralax.services.research_plans",
+    ):
         importlib.import_module(name)
 
 
@@ -296,6 +306,7 @@ def submit_brief(
     sender_name: str = "",
     sender_company: str = "Paralax AI",
     sender_signature: str = "",
+    research_guidance: str = "",
     user_id: str | None,
     clock: Clock | None = None,
 ) -> Brief:
@@ -338,6 +349,7 @@ def submit_brief(
         sender_name=(sender_name or "").strip(),
         sender_company=(sender_company or "").strip() or "Paralax AI",
         sender_signature=_clean_signature(sender_signature),
+        research_guidance=(research_guidance or "").strip()[:RESEARCH_GUIDANCE_MAX],
         validation=validation,
         created_by=user_id,
     )

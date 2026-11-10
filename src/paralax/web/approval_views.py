@@ -10,6 +10,7 @@ the allowed sending hours) are shown as "settled at send time", not as problems.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -405,6 +406,15 @@ def sample_view(session: Session, approval: Approval, *, clock: Clock) -> list[d
                     {"claim": c.claim_text, "offer": False, "allow": "", "finding": finding_view(f)}
                 )
         gates = preview_gates(session, m, clock=clock, approval=approval) if m is not None else None
+        # CW-061..CW-063: the wave, the role angle and why a message is not personal
+        cw = dict(((m.gate_results or {}).get("copywriter") or {}) if m is not None else {})
+        personal = dict(cw.get("personalisation") or {})
+        copy_view = {
+            "wave": cw.get("wave") or (lead.wave if lead is not None else None),
+            "angle": words(str(cw.get("angle_key") or "")) if cw.get("angle_key") else "",
+            "personal": personal.get("level") == "person",
+            "personal_reason": str(personal.get("reason") or ""),
+        }
         out.append(
             {
                 "to_name": (person.full_name if person is not None else "") or "",
@@ -421,6 +431,7 @@ def sample_view(session: Session, approval: Approval, *, clock: Clock) -> list[d
                 "missing": m is None,
                 "claims": claim_views,
                 "gates": gates,
+                "wave_info": copy_view,  # not "copy": Jinja would find dict.copy
                 "ids": {"message": r.get("message_id"), "lead": r.get("lead_id")},
             }
         )
@@ -513,6 +524,102 @@ def decision_view(session: Session, approval: Approval) -> dict[str, Any]:
     }
 
 
+# ------------------------------------------------------------------------------------------ research plan
+
+ROLE_TEXT = {"primary": "Main method", "supporting": "Supporting"}
+_RULE_REF = re.compile(
+    r"\s*\((?:[^()]*?\bPR-\d{3}\b[^()]*?)\)|\bPR-\d{3}(?:\s*(?:to|/|,|and)\s*PR-\d{3})*:?\s*"
+)
+
+
+def plain_text(value: Any) -> str:
+    """Plain words for the page: rule codes (PR-031, "PR-026 to PR-033") stay under Details."""
+    text = _RULE_REF.sub(" ", str(value or ""))
+    return scrub(re.sub(r"\s{2,}", " ", text).replace(" .", ".").replace(" ;", ";").strip())
+
+
+def research_plan_view(session: Session, approval: Approval) -> dict[str, Any]:
+    """A research plan (owner decision M1) in plain words; ids and rule codes only under Details."""
+    from paralax.agents.proxy_researcher.planner import METHOD_PLAIN, MOMENT_PLAIN
+    from paralax.db.models import ResearchPlan
+
+    row = session.get(ResearchPlan, approval.subject_id) if approval.subject_type == "research_plan" else None
+    plan = dict(approval.snapshot or {})
+    moment = dict(plan.get("moment") or {})
+    methods = []
+    for m in plan.get("methods") or []:
+        name = str(m.get("method") or "")
+        methods.append(
+            {
+                "name": scrub(str(m.get("plain") or METHOD_PLAIN.get(name, words(name)))),
+                "role": ROLE_TEXT.get(str(m.get("role")), "Supporting"),
+                "reason": plain_text(str(m.get("reason") or "")),
+                "owner": m.get("source") == "owner",
+                "not_built": not m.get("available", True),
+                "key": name,
+            }
+        )
+    new_methods = [
+        {
+            "name": scrub(str(n.get("plain") or n.get("what") or words(str(n.get("method") or "")))),
+            "why": plain_text(str(n.get("why") or "")),
+            "evidence": plain_text(str(n.get("evidence_format") or "")),
+            "conduct": plain_text(str(n.get("conduct_check") or "")),
+            "cost": plain_text(str(n.get("cost") or "")),
+            "risk": plain_text(str(n.get("risk") or "")),
+            "pilot": plain_text(str(n.get("pilot") or "")),
+            "status": words(str(n.get("decision_status") or "to propose")),
+            "key": str(n.get("method") or ""),
+            "decision_id": str(n.get("decision_id") or ""),
+        }
+        for n in plan.get("new_methods") or []
+    ]
+    oi = dict(plan.get("owner_instructions") or {})
+    refused = [
+        {
+            "instruction": scrub(str(r.get("instruction") or "")),
+            "why": plain_text(str(r.get("why") or "")),
+            "rule_name": scrub(str(r.get("rule_name") or "")),
+            "alternative": plain_text(str(r.get("alternative") or "")),
+            "rule": str(r.get("rule") or ""),
+        }
+        for r in oi.get("refused") or []
+    ]
+    followed = [
+        scrub(str(f.get("instruction") or "")) for f in oi.get("followed") or [] if f.get("instruction")
+    ]
+    feeds = [
+        scrub(f"{f.get('finding')}" + (f" ({f.get('use')})" if f.get("use") else ""))
+        for f in plan.get("qualifier_feeds") or []
+    ]
+    return {
+        "version": plan.get("version") or (row.version if row else None),
+        "industry": scrub(str(plan.get("industry") or "")),
+        "moment": plain_text(str(moment.get("sentence") or MOMENT_PLAIN.get(str(moment.get("moment")), ""))),
+        "methods": methods,
+        "new_methods": new_methods,
+        "owner_text": scrub(str(oi.get("text") or "")),
+        "followed": followed,
+        "refused": refused,
+        "sample_size": plain_text(str(plan.get("sample_size") or "")),
+        "cost": plain_text(str(plan.get("expected_cost") or "")),
+        "time": plain_text(str(plan.get("expected_time") or "")),
+        "risks": [plain_text(r) for r in plan.get("risks") or []],
+        "feeds": feeds,
+        "fallback": plan.get("planned_by") == "fallback",
+        "tech": {
+            "research_plan_id": row.id if row else approval.subject_id,
+            "planned_by": plan.get("planned_by") or "",
+            "moment_key": moment.get("moment") or "",
+            "metric": moment.get("metric") or "",
+            "rule_ids": ", ".join(plan.get("rule_ids") or []),
+            "methods": ", ".join(m["key"] for m in methods),
+            "refused_rules": ", ".join(r["rule"] for r in refused),
+            "new_method_decisions": ", ".join(f"{n['key']} {n['decision_id']}".strip() for n in new_methods),
+        },
+    }
+
+
 # ------------------------------------------------------------------------------------------ generic
 
 
@@ -558,6 +665,8 @@ def build_view(session: Session, approval: Approval, *, clock: Clock) -> dict[st
         view["batch_size"] = (approval.snapshot or {}).get("batch_size")
     elif kind == "decision":
         view["decision"] = decision_view(session, approval)
+    elif kind == "research_plan":
+        view["plan"] = research_plan_view(session, approval)
     else:
         view["generic"] = readable(approval.snapshot or {})
     view["requested_by"] = _requester(session, approval.requested_by or "")

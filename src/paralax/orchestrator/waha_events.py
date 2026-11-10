@@ -244,6 +244,23 @@ def handle_message(
     message = parse_message(payload, chat_id)
     if message is None:
         return {"ignored": "unreadable"}
+    from paralax.domain.mystery_shop import is_mystery_shop_account
+
+    if is_mystery_shop_account(account):
+        # locked (M1): the mystery-shop number's chats go to the research method, never to process_inbound
+        from paralax.agents.proxy_researcher.methods.whatsapp_enquiry import route_inbound
+        from paralax.db.models import ForeignThread
+
+        foreign = session.scalars(
+            select(ForeignThread.id).where(
+                ForeignThread.channel == "whatsapp", ForeignThread.provider_thread_id == chat.chat_id
+            )
+        ).first()
+        if foreign is not None:
+            return {"ignored": "not_ours"}
+        sender = waha.bound(ref) if waha is not None and hasattr(waha, "bound") else None
+        got = route_inbound(session, account, chat, [message], clock=clock, sender=sender)
+        return {"research_stored": got["stored"]} if got["stored"] else {"ignored": "not_ours"}
     matches = filter_inbound(session, [chat])
     if not matches:
         return {"ignored": "not_ours"}  # DubiCars / pre-existing / unknown chat: nothing stored

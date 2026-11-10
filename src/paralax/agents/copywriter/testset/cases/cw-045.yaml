@@ -1,0 +1,100 @@
+# Wave 2 practice manager with no person card yet: the front-desk angle at company level, reason
+# recorded; email, formal greeting (CW-061, CW-063).
+id: cw-045
+tags:
+- email
+- jab1
+- wave2
+- en
+- clinic
+- no_person_card
+origin: seed
+input:
+  channel: email
+  step: jab1
+  language: en
+  sender:
+    name: Ronit
+    company: Paralax
+  company:
+    name: Pearl Dental Care
+    industry: dental clinic
+    city: Dubai
+    country: AE
+  person:
+    first_name: Sofia
+    title: Practice Manager
+    wave: 2
+    is_company_contact: false
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_reply_minutes
+    value_num: 300
+    unit: minutes
+    text: First reply to a new-patient booking request after 300 minutes
+    source_url: https://evidence.paralax.test/pearl-dental/f1
+    observed_at: '2026-11-03T12:00:00Z'
+  peers:
+    count: 64
+    label: Dubai dental clinics
+  offer:
+    text: AI front desk that answers patient WhatsApp messages and books appointments in English and Arabic, first
+      reply in under 2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+  other_messages_same_company:
+  - person: Dr. Omar
+    channel: email
+    step: jab1
+    body: 'Hello Dr. Omar,
+
+
+      We booked as new patients at 64 Dubai dental clinics, Pearl Dental Care included, and timed every reply.
+
+
+      Would you like to see where the clinic ranks?
+
+
+      Ronit, Paralax
+
+      Reply STOP to opt out.'
+  prior_thread: []
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - subject_rules
+  - no_emoji_when_formal
+  - id: wave_role_angle
+    angle: w2_front_desk_manager
+  - id: personal_line_fallback_recorded
+    personalisation_reason: no_person_card
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '300'
+  - 5 hours
+  - ranks
+  decision: write
+rubric_focus:
+- role_relevance
+- curiosity_gap
+- human_tone

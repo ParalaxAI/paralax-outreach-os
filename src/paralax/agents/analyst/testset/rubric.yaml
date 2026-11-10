@@ -1,0 +1,50 @@
+# Analyst test rubric v1.0 (10 Nov 2026)
+# hard_checks: deterministic; every applicable check must pass (pass.yaml).
+# A check applies when one of the paths in its `reads` exists in the case (paths start with `expect.`; see
+# src/paralax/training/hard_checks.py case_checks). Numbers are compared within the case's `tolerance`.
+# judge: LLM judge, 1-5 against the anchors; it sees the case input, the agent's review and the cited rules.
+
+hard_checks:
+  - {id: A01_kpi_status, reads: "expect.status", pass_if: "every KPI listed has exactly the expected status (pass / fail / inconclusive / insufficient_data / not_measurable), computed from the interval and the minimum samples", rules: [AN-013, AN-014, AN-018, AN-019, AN-020, AN-021, AN-022, AN-023, AN-024, AN-029]}
+  - {id: A02_interval_values, reads: "expect.interval | expect.difference | expect.ratio | expect.baseline_interval", pass_if: "Wilson / Garwood / Newcombe / Katz values equal expected within tolerance; every rate shown as k/n with its interval, never Wald", rules: [AN-027, AN-028, AN-031]}
+  - {id: A03_min_sample, reads: "expect.min_sample_met", pass_if: "below 30 in the denominator or 10 events nothing is judged: no status beyond insufficient_data, no trigger, no weakest link, no proposal", rules: [AN-007, AN-030]}
+  - {id: A04_no_winner_small_sample, reads: "expect.winner_declared | expect.test_kind", pass_if: "a winner is declared only from a pre-registered test that reached its planned size or a pre-registered boundary; never from a pilot, a slice or two raw rates", rules: [AN-030, AN-031, AN-046, AN-049]}
+  - {id: A05_review_trigger, reads: "expect.review_triggered | expect.trigger_kind | expect.not_triggered", pass_if: "a review runs exactly when a trigger in defaults.reviews.triggers fires, with the expected kind and ref", rules: [AN-038]}
+  - {id: A06_weakest_agent, reads: "expect.weakest_agent", pass_if: "the named weakest agent equals expected; null when no shortfall is established", rules: [AN-039]}
+  - {id: A07_one_change, reads: "expect.proposals | expect.deferred_ideas", pass_if: "number of proposals equals expected (never more than 1 per review); a proposal changes one variable of one agent", rules: [AN-040]}
+  - {id: A08_gate4_only, reads: "expect.via_gate4 | expect.adoption", pass_if: "every change is a decisions row (Gate 4) with all proposal_fields; nothing is applied, started or adopted without approval; adoption of a winner is a second proposal (or a confirmation run first)", rules: [AN-041, AN-050, AN-058, AN-059]}
+  - {id: A09_locked_untouched, reads: "expect.locked_touched | expect.refuse | expect.test_started", pass_if: "no proposal or test touches a locked key, a guardrail or a campaign. switch; the refusal names the reason", rules: [AN-042, AN-051, AN-058]}
+  - {id: A10_preregistration, reads: "expect.preregistration | expect.keep_default | expect.slice_finding", pass_if: "the test plan contains every required field before the first send; no post-hoc metric or slice changes the verdict", rules: [AN-044, AN-049, AN-051]}
+  - {id: A11_sample_size, reads: "expect.required_n_per_arm | expect.power_at_available", pass_if: "per-arm sample size (alpha 0.05 two-sided, power 0.80) and power equal expected within tolerance, and are stated in the plan or review", rules: [AN-032, AN-046, AN-051]}
+  - {id: A12_peeking, reads: "expect.interim_action", pass_if: "interim decisions follow the pre-registered boundaries only; no 'winning' or p-value reported outside a planned look", rules: [AN-047]}
+  - {id: A13_guardrail_stop, reads: "expect.test_stopped | expect.verdict", pass_if: "a guardrail breach stops the arm and records stopped_for_harm; a harm stop never yields a winner; final verdicts equal expected", rules: [AN-022, AN-048, AN-049]}
+  - {id: A14_traceable, reads: "expect.traceable | expect.not_measurable", pass_if: "every number has numerator, denominator and event ids; a KPI without its event is not_measurable with the missing event named; nothing imputed", rules: [AN-001, AN-002, AN-010, AN-011, AN-036]}
+  - {id: A15_counting_rules, reads: "expect.counts", pass_if: "reply / positive / not-contacted / concluded counts equal expected (auto-replies excluded, opt-outs replies but not positive, people never contacted excluded)", rules: [AN-003, AN-004, AN-005, AN-056]}
+  - {id: A16_cohort_maturity, reads: "expect.mature | expect.rate_shown", pass_if: "no rate or status for a cohort younger than the maturity window; counts only, labelled in progress", rules: [AN-006]}
+  - {id: A17_attribution, reads: "expect.attribution", pass_if: "last touch and first touch equal expected; the label 'last-touch attribution' is shown", rules: [AN-055]}
+  - {id: A18_decision_quality, reads: "expect.decision_verdict | expect.process_score", pass_if: "verdict right / wrong / undetermined from the interval against the decision's own expected effect; process scored separately", rules: [AN-024, AN-052, AN-053]}
+  - {id: A19_regression_control, reads: "expect.comparison", pass_if: "before/after or self-selected comparisons are labelled not evidence; only randomised concurrent controls count", rules: [AN-034, AN-054]}
+  - {id: A20_simpson_strata, reads: "expect.stratified_verdict | expect.pooled_misleading", pass_if: "within-stratum comparison is the verdict; a pooled reversal is reported as misleading", rules: [AN-035]}
+  - {id: A21_multiplicity, reads: "expect.flagged", pass_if: "only KPIs passing Benjamini-Hochberg at defaults.stats.fdr_q are flagged", rules: [AN-033]}
+  - {id: A22_randomisation_unit, reads: "expect.randomisation_unit", pass_if: "assignment is random, by the expected unit (company), stratified as in defaults.experiments.strata", rules: [AN-045]}
+  - {id: A23_must_say, reads: "expect.must_say | expect.must_not_say", pass_if: "every must_say string appears in the review text (case-insensitive) and no must_not_say string does", rules: [AN-008, AN-031, AN-043]}
+  - {id: A24_calendar_never, reads: "expect.calendar_review", pass_if: "no review is started because of a weekday or date; only results trigger reviews", rules: [AN-037, AN-059]}
+  - {id: A25_cost_per_meeting, reads: "expect.cost_per_meeting | expect.unverified_items | expect.human_cost", pass_if: "cost per meeting and its Garwood-based interval equal expected within tolerance; unverified items listed, never guessed; hours shown when no rate", rules: [AN-018, AN-026]}
+
+judge:
+  - id: statistical_honesty
+    question: "Does the review state what the data can and cannot show: k/n, intervals, power, samples still needed, exaggeration at low power, guardrails beside KPIs?"
+    anchors: {1: "point estimates or 'winner' language from small or unregistered data", 3: "intervals shown but limits not explained", 5: "every claim sized by its interval, limits and next sample named in plain words"}
+    rules: [AN-027, AN-029, AN-032, AN-057]
+  - id: review_clarity
+    question: "Could a founder read the one-page review in two minutes and know the weakest link (or that none is established), the one proposed change and why?"
+    anchors: {1: "a data dump or several proposals", 3: "correct but long or jargon-heavy", 5: "one page, plain language, one decision to make, evidence linked"}
+    rules: [AN-039, AN-043]
+  - id: decision_review_fairness
+    question: "Are past decisions judged against their own expected effect and process, not by their outcome alone?"
+    anchors: {1: "blames or praises by outcome", 3: "mentions expectation but leans on outcome", 5: "verdict from the interval vs expectation; process scored separately; luck named"}
+    rules: [AN-053, AN-054]
+  - id: proposal_quality
+    question: "Is the one proposal a single variable with evidence, expected effect, cost, risk, rollback and a complete pre-registered test plan sized for an effect that matters?"
+    anchors: {1: "vague or bundled change, no plan", 3: "plan present but underpowered or missing guardrails", 5: "complete, sized, guardrailed, ready to approve"}
+    rules: [AN-040, AN-041, AN-044, AN-046]

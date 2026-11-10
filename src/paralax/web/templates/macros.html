@@ -37,6 +37,7 @@
   <dt>Languages</dt><dd>{% if l.languages %}{% for x in l.languages %}{{ lang_names.get(x, x) }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}—{% endif %}</dd>
   <dt>Budget</dt><dd>{% if l.get('budget') not in (none, '') %}USD {{ '%g' % (l.get('budget') | float) }}{% else %}—{% endif %}</dd>
   <dt>Never contact</dt><dd>{% if l.do_not_target %}<ul class="plain">{% for x in l.do_not_target %}<li dir="auto">{{ x }}</li>{% endfor %}</ul>{% else %}No one listed{% endif %}</dd>
+  {% if b.research_guidance %}<dt>How we should research</dt><dd dir="auto" class="pre">{{ b.research_guidance }}</dd>{% endif %}
 </dl>
 {%- endmacro %}
 

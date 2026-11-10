@@ -121,6 +121,11 @@ class ChatCall:
 def prepare(session: Session, msg: Message) -> ChatCall:
     """Decide the one provider call for a gated chat message. Raises Permanent if it cannot be addressed."""
     account = session.get_one(SendingAccount, msg.sending_account_id)
+    from paralax.domain.mystery_shop import is_mystery_shop_account
+
+    if is_mystery_shop_account(account):
+        # locked (M1): outreach never goes out from the mystery-shop number (the gates block it too)
+        raise Permanent(f"sending account {account.id} is the mystery-shop number; it never sends outreach")
     cp = session.get_one(ContactPoint, msg.contact_point_id)
     ref = account.provider_account_ref or ""
     if not ref and account.provider != "fake":

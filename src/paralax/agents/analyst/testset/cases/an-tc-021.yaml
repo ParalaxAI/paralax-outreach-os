@@ -1,0 +1,33 @@
+id: an-tc-021
+title: 'Profiler hook rate up after a prompt change, no control: not evidence'
+tags:
+- regression_to_mean
+- decision_quality
+- locked
+rules:
+- AN-034
+- AN-053
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  change:
+    agent: person_profiler
+    decision_id: d-0412
+    expected_effect: +10 points w1_two_hooks
+    control_arm: false
+  before:
+    k: 22
+    n: 40
+  after:
+    k: 27
+    n: 40
+  selected_because: lowest KPI in last review
+expect:
+  comparison: before_after_not_evidence
+  decision_verdict: undetermined
+  caveats:
+  - regression_to_mean

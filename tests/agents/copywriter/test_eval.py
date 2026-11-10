@@ -1,4 +1,5 @@
-"""The eval harness over ALL 40 seed cases with a FakeLLM returning a crafted good message per case
+"""The eval harness over ALL 45 cases (40 seed + 5 wave 2/3) with a FakeLLM returning a crafted good
+message per case
 and a fixed
 judge: every check name is registered and the harness runs end to end.
 
@@ -35,11 +36,11 @@ def test_every_check_named_in_the_test_set_is_registered() -> None:
     assert not missing, f"unregistered hard checks: {sorted(missing)}"
 
 
-def test_eval_over_all_40_cases(session, clock) -> None:
+def test_eval_over_all_cases(session, clock) -> None:
     judge = FixedJudge()
     run = run_eval(session, "copywriter", llm=eval_llm(KB), clock=clock, judge=judge)
     res = run.results
-    assert res["summary"]["cases"] == 40 and not res["partial"]
+    assert res["summary"]["cases"] == 45 and not res["partial"]  # 40 seed + 5 wave 2/3 cases (v1.4)
     unknown = [h for cr in res["cases"] for h in cr["hard"] if "unknown hard check" in h["message"]]
     assert unknown == []
     crashed = [cr["id"] for cr in res["cases"] if any("agent raised" in e for e in cr["errors"])]
@@ -48,8 +49,8 @@ def test_eval_over_all_40_cases(session, clock) -> None:
     failed = {cr["id"]: [h for h in cr["hard"] if not h["passed"]] for cr in res["cases"] if not cr["passed"]}
     # The Arabic opt-out conflict (cw-019..022) is resolved: Arabic messages carry the Arabic line only.
     assert failed == {}
-    assert res["summary"]["cases_passed"] == 40
-    assert judge.calls == 32  # the 32 write cases (6 escalations, 2 proposals are not judged here)
+    assert res["summary"]["cases_passed"] == 45
+    assert judge.calls == 37  # the 37 write cases (6 escalations, 2 proposals are not judged here)
 
     decisions = {cr["id"]: cr["output"]["decision"] for cr in res["cases"]}
     for c in KB.cases:

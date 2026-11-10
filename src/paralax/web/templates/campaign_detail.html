@@ -208,6 +208,16 @@
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend>Research</legend>
+      <div class="field {% if errors.research_guidance %}has-error{% endif %}">
+        <label for="f-research_guidance">How should we research? <span class="optional">optional</span></label>
+        <textarea id="f-research_guidance" name="research_guidance" rows="3" maxlength="1500" dir="auto" aria-describedby="h-research_guidance">{{ v.research_guidance }}</textarea>
+        <p class="hint" id="h-research_guidance">Leave empty and the researcher plans it for you. If you have a view, say what to look at and what to avoid; the plan follows it, and tells you if something can't be done (for example, we never record calls or name staff) and what it does instead. Example: message each dealer on WhatsApp from their own listing and check their Google reviews; don't phone them.</p>
+        {{ field_error(errors.research_guidance) }}
+      </div>
+    </fieldset>
+
     <div class="actions"><button type="submit" class="primary">Submit the brief</button></div>
   </form>
 </details>

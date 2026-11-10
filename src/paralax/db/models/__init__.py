@@ -37,6 +37,8 @@ from paralax.db.models.messages import (
     Thread,
 )
 from paralax.db.models.ops import AdapterBinding, AdapterCall, Heartbeat, Job, KillSwitch
+from paralax.db.models.research import ResearchEnquiry
+from paralax.db.models.research_plan import ResearchPlan
 
 __all__ = [
     "AccountAction",
@@ -78,6 +80,8 @@ __all__ = [
     "PlaybookVersion",
     "Policy",
     "Report",
+    "ResearchEnquiry",
+    "ResearchPlan",
     "SendAttempt",
     "SendingAccount",
     "SendingDomain",

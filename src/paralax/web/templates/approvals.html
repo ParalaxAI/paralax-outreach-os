@@ -33,6 +33,8 @@
     {{ parts.message_sample(v.messages, v.batch_size) }}
   {% elif a.kind == 'decision' %}
     {{ parts.decision(v.decision) }}
+  {% elif a.kind == 'research_plan' %}
+    {{ parts.research_plan(v.plan) }}
   {% else %}
     {{ value(v.generic) }}
   {% endif %}

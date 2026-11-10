@@ -146,6 +146,12 @@ class ProxyResearcher:
     version = "1.0-week1"
 
     def run(self, ctx: AgentContext, inp: dict[str, Any]) -> ResearchResult:
+        if inp.get("plan_research"):  # Research Planner step (owner decision M1, PR-046)
+            if ctx.session is None:
+                raise ValueError("the research planner needs a database session")
+            from paralax.agents.proxy_researcher.planner import run_planner
+
+            return run_planner(ctx, inp)
         if inp.get("campaign_company_id"):
             if ctx.session is None:
                 raise ValueError("proxy_researcher needs a database session for a campaign company")
@@ -167,6 +173,7 @@ class _CampaignRun:
         self.methods_out: dict[str, list[Any]] = {"run": [], "proposed": [], "refused": [], "skipped": []}
         self.internal: dict[str, Any] = {}
         self.pages: list[PageCheck] | None = None
+        self.plan_row: Any = None  # the approved research plan this run follows (PR-046), if any
 
     # ---------------------------------------------------------------- loading
 
@@ -255,7 +262,127 @@ class _CampaignRun:
         self.methods_out["proposed"].append(prop)
         return False, "proposed through Gate 4 (not run until approved)"
 
+    def _load_plan(self) -> None:
+        from paralax.db.models import ResearchPlan
+
+        pid = self.inp.get("research_plan_id")
+        if not pid:
+            return
+        row = self.s.get(ResearchPlan, pid)
+        if row is None or row.campaign_id != self.campaign.id:
+            raise ValueError(f"unknown research plan {pid} for this campaign")
+        self.plan_row = row
+        m = dict((row.plan or {}).get("moment") or {})
+        if m.get("moment"):
+            self.moment = {
+                **self.moment,
+                "moment": m["moment"],
+                "metric": m.get("metric") or self.moment["metric"],
+                "sentence": m.get("sentence") or self.moment["sentence"],
+            }
+
+    def _plan_methods(self) -> list[str]:
+        """The approved plan's methods (PR-046). Approving the plan approves its menu methods; a method
+        not on the menu runs only once its own Gate 4 decision is approved (PR-045)."""
+        row = self.plan_row
+        self.methods_out.setdefault("unavailable", [])
+        if row.status != "approved":
+            self.methods_out["skipped"].append(
+                {
+                    "method": "*",
+                    "reason": f"research plan version {row.version} is {row.status}, not approved",
+                }
+            )
+            return []
+        plan = row.plan or {}
+        menu = self.ctx.defaults.get("methods.approved") or []
+        chosen: list[str] = []
+        entries = list(plan.get("methods") or [])
+        for nm in plan.get("new_methods") or []:
+            key = f"methods.enabled.{nm.get('method')}"
+            d = self._prior_decision(key)
+            if self.ctx.defaults.get(key) is True or (d is not None and d.status == "approved"):
+                entries.append({"method": nm.get("method"), "role": "supporting", "new_method": True})
+            else:
+                self.methods_out["skipped"].append(
+                    {
+                        "method": nm.get("method"),
+                        "reason": "new method waiting for its Gate 4 decision (PR-045)",
+                    }
+                )
+        for e in entries:
+            m = canonical_method(str(e.get("method") or ""))
+            if not m or m in chosen:
+                continue
+            mc = classify_method(m, menu)
+            if mc.status == "refused":
+                self.methods_out["refused"].append({"method": m, "rule": mc.rule, "reason": mc.reason})
+                continue
+            chosen.append(m)
+        self.result.logged_decisions.append(
+            LoggedDecision(
+                choice=f"methods (research plan v{row.version}): {', '.join(chosen) or 'none'}",
+                options_considered=[str(e.get("method")) for e in entries],
+                reasoning=self.moment["sentence"],
+                company_id=self.company.id,
+                rule_ids=["PR-001", "PR-045", "PR-046"],
+            )
+        )
+        return chosen
+
+    def _run_method(self, m: str) -> None:
+        """Built-in week-1 methods run here; any other method through the method registry (by name)."""
+        from paralax.agents.proxy_researcher import method_registry as reg
+
+        runner = reg.get_method(m)
+        if runner == reg.BUILTIN and hasattr(self, f"_m_{m}"):
+            self.methods_out["run"].append(m)
+            getattr(self, f"_m_{m}")()
+            return
+        if runner is None or runner == reg.BUILTIN:
+            self.methods_out.setdefault("unavailable", []).append({"method": m, "reason": reg.NOT_AVAILABLE})
+            err = reg.IMPORT_ERRORS.get(m)
+            self.notes.append(f"{m}: {reg.NOT_AVAILABLE}" + (f" ({err[:160]})" if err else ""))
+            return
+        entry = (
+            next(
+                (
+                    e
+                    for e in (self.plan_row.plan or {}).get("methods") or []
+                    if canonical_method(e.get("method")) == m
+                ),
+                {},
+            )
+            if self.plan_row is not None
+            else {}
+        )
+        call = reg.MethodCall(
+            ctx=self.ctx,
+            method=m,
+            campaign_id=self.campaign.id,
+            campaign_company_id=self.cc.id,
+            company_id=self.company.id,
+            moment=dict(self.moment),
+            plan_entry=dict(entry),
+            result=self.result,
+            now=self.now,
+            research_plan_id=self.plan_row.id if self.plan_row is not None else None,
+        )
+        out = reg.outcome_from(runner(call))
+        bucket = {"run": "run", "started": "started", "skipped": "skipped"}.get(out.status, "run")
+        if bucket == "skipped":
+            self.methods_out["skipped"].append({"method": m, "reason": "; ".join(out.notes) or "skipped"})
+        else:
+            self.methods_out.setdefault(bucket, []).append(m)
+        self.notes.extend(out.notes)
+        for f in out.findings:
+            self._finding(**{"method": m, **f})
+        if out.detail:
+            self.internal.setdefault("methods", {})[m] = out.detail
+
     def _choose_methods(self) -> list[str]:
+        if self.plan_row is not None:
+            return self._plan_methods()
         menu = self.ctx.defaults.get("methods.approved") or []
         requested = [canonical_method(m) for m in (self.inp.get("methods") or plan_methods(self.moment))]
         chosen: list[str] = []
@@ -323,7 +450,11 @@ class _CampaignRun:
             sc = screen_script(self.inp["script"], self.ctx.defaults.get("script_limits"))
             if sc.refused:
                 refusals.append(sc.as_dict())
+        self._load_plan()
         for m in self._choose_methods():
+            if self.plan_row is not None:
+                self._run_method(m)
+                continue
             self.methods_out["run"].append(m)
             getattr(self, f"_m_{m}")()
         from paralax.agents.proxy_researcher.acceptance import company_completeness
@@ -336,6 +467,7 @@ class _CampaignRun:
             "company_id": self.company.id,
             "industry": self.industry,
             "moment": self.moment,
+            "research_plan_id": self.plan_row.id if self.plan_row is not None else None,
             "methods": self.methods_out,
             "findings": self.findings,
             "refusals": refusals,

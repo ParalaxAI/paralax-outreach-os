@@ -134,6 +134,13 @@ class Scheduler:
         job = queue.enqueue(session, kind="retention.run", idempotency_key=key, priority=50, clock=self.clock)
         return job.idempotency_key == key
 
+    def schedule_analyst_review(self, session: Session) -> bool:
+        """Queue the Analyst's hourly look at results (``agents/analyst/review.py``). It reviews only when a
+        result trigger fired (AN-037/AN-038); the hour is when it looks, never a reason to review."""
+        from paralax.agents.analyst.review import schedule_review
+
+        return schedule_review(session, self.clock)
+
     def tick(self) -> dict[str, Any]:
         with self.factory() as s:
             beat(s, process=self.holder_id, role="scheduler", clock=self.clock)
@@ -162,6 +169,7 @@ class Scheduler:
             summary["chat_poll"] = self.schedule_chat_poll(s)
             summary["account_health"] = self.schedule_account_health(s)
             summary["retention"] = self.schedule_retention(s)
+            summary["analyst_review"] = self.schedule_analyst_review(s)
             s.commit()
         with self.factory() as s:
             from paralax.orchestrator.linkedin_budget import review_all_blocked_reads

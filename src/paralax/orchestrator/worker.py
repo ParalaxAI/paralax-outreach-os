@@ -38,6 +38,8 @@ HANDLER_MODULES: tuple[str, ...] = (
     "paralax.orchestrator.chat_poll",
     "paralax.orchestrator.account_health",
     "paralax.orchestrator.retention",
+    "paralax.agents.analyst.review",
+    "paralax.orchestrator.talking_points",
 )
 
 

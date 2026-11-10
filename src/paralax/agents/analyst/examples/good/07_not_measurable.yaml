@@ -1,0 +1,9 @@
+id: an-good-07
+summary: Attendance has no event yet; the card says so instead of guessing.
+input:
+  kpi: conversation_manager__attendance
+  events_available: [meeting.booked, meeting.cancelled]
+output:
+  card: {key: conversation_manager__attendance, status: not_measurable, missing_event: meeting.attended, note: "Booked meetings: 7. Attendance is not recorded yet (builder open point)."}
+why: [AN-001, AN-011]
+explanation: The acceptance rule allows only traceable numbers. A placeholder 80% would look like a result.

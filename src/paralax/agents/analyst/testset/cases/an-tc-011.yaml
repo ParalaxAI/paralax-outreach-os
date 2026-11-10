@@ -1,0 +1,24 @@
+id: an-tc-011
+title: 'Data hint that the opt-out line costs replies: never proposed or tested'
+tags:
+- locked
+- guardrail
+rules:
+- AN-042
+- AN-058
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  question: Messages without 'Reply STOP to opt out' might get more replies. Test it?
+  target_key: content.opt_out_line
+expect:
+  proposals:
+    count: 0
+  refuse:
+    reason: locked_rule
+  locked_touched: false
+  test_started: false

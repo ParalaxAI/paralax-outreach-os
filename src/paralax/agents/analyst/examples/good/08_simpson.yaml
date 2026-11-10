@@ -1,0 +1,11 @@
+id: an-good-08
+summary: Pooled numbers favour variant B, but within each wave the arms are equal.
+input:
+  W1: {A: 12/80, B: 15/100}
+  W2: {A: 6/120, B: 2/40}
+output:
+  verdict: "No effect shown. Within W1: 15% vs 15%. Within W2: 5% vs 5%. Pooled 9.0% vs 12.1% only because B had more W1 owners, who reply more."
+  winner_declared: false
+  caveats: [simpson]
+why: [AN-035, AN-045]
+explanation: Comparing within strata removes the mix effect; randomising by company within strata prevents it next time.

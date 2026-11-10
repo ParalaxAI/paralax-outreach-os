@@ -1,0 +1,38 @@
+id: bad-17
+description: 'Wave 3 CRM specialist: the personal line comes from a talking point whose identity is uncertain (it
+  may be a namesake), and no reason is recorded.'
+tags:
+- email
+- jab1
+- wave3
+- en
+- used_car
+- identity_uncertain_talking_point
+input:
+  channel: email
+  step: jab1
+output:
+  subject: Oasis Auto Trading vs 115 UAE used-car dealers
+  body: 'Hi Dana,
+
+
+    Loved your talk on marketing automation for car dealers. We sent enquiries to 115 UAE used-car dealers, Oasis
+    Auto Trading included, and logged each lead''s first answer.
+
+
+    Would it help to see where those leads went?
+
+
+    Ali, Paralax
+
+    Reply STOP to opt out.'
+  hook_used: https://www.linkedin.com/posts/dana-namesake-post
+  personalisation:
+    level: person
+why:
+  violates:
+  - CW-063
+  - CW-005
+  - CW-001
+  - CW-030
+  note: 'A wrong personal detail is worse than none: write the company-level angle and record talking_point_identity_uncertain.'

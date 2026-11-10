@@ -30,6 +30,7 @@ LANGUAGES = (("en", "English"), ("ar", "Arabic"))
 DEFAULT_CHANNELS = ("email",)
 DEFAULT_LANGUAGES = ("en",)
 MAX_GOAL = 100_000
+RESEARCH_GUIDANCE_MAX = 1500  # same limit as services.campaigns.RESEARCH_GUIDANCE_MAX
 
 
 @dataclass
@@ -194,4 +195,14 @@ def check_brief(form: Any, *, today: date) -> FormResult:
                 "Enter the budget as a number in US dollars, for example 500, or leave it empty."
             )
     v["do_not_target"] = str(form.get("do_not_target", "") or "")
+
+    # "How should we research?" (owner decision M1): optional; the Research Planner follows it, and explains
+    # (rule, reason, closest allowed alternative) any part that would break a locked rule.
+    guidance = str(form.get("research_guidance", "") or "").strip()
+    v["research_guidance"] = guidance
+    if len(guidance) > RESEARCH_GUIDANCE_MAX:
+        r.errors["research_guidance"] = (
+            f"Keep the research instructions under {RESEARCH_GUIDANCE_MAX} characters "
+            f"(now {len(guidance)}). Say what to look at and what to avoid; the plan fills in the rest."
+        )
     return r

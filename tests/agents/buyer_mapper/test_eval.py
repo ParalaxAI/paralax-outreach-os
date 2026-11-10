@@ -43,8 +43,8 @@ def test_judge_criteria_are_read_from_the_rubric_list() -> None:
 
 
 def test_playbook_version_is_the_changelog_version() -> None:
-    assert KB.version == "v1.5"
-    assert str(KB.defaults["playbook_version"]) == "1.5"
+    assert KB.version == "v1.6"
+    assert str(KB.defaults["playbook_version"]) == "1.6"
 
 
 def test_eval_over_all_20_cases_passes_on_the_test_model(session, clock) -> None:

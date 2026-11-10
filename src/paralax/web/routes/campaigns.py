@@ -96,6 +96,7 @@ def _brief_form_values(campaign: Campaign, brief: Brief | None) -> dict:
             "languages": list(forms.DEFAULT_LANGUAGES),
             "budget": "",
             "do_not_target": "",
+            "research_guidance": "",
         }
     lim = brief.limits or {}
     num = None
@@ -119,6 +120,7 @@ def _brief_form_values(campaign: Campaign, brief: Brief | None) -> dict:
         "languages": list(lim.get("languages") or []),
         "budget": "" if lim.get("budget") in (None, "") else str(lim.get("budget")),
         "do_not_target": "\n".join(lim.get("do_not_target") or []),
+        "research_guidance": brief.research_guidance or "",
     }
 
 
@@ -212,6 +214,7 @@ async def campaign_brief(
             sender_name=v["sender_name"],
             sender_company=v["sender_company"],
             sender_signature=v["sender_signature"],
+            research_guidance=v["research_guidance"],
             geography=v["geography"],
             goal_number=str(v["goal_number"]),
             goal_metric=v["goal_metric"],

@@ -166,9 +166,12 @@ def store_chat_messages(
     skipped, provider message ids are deduplicated (a webhook and a poll may both see a message), each new
     inbound ``Message`` goes through ``process_inbound`` (STOP -> suppressed everywhere; reply -> Replied +
     company lock)."""
+    from paralax.domain.mystery_shop import is_mystery_shop_account
     from paralax.orchestrator.inbound import process_inbound
 
     counts = {"stored": 0, "duplicates": 0, "echoes": 0, "replies": 0}
+    if is_mystery_shop_account(account):
+        return counts  # locked (M1): never store a mystery-shop chat as a lead reply (belt and braces)
     lead = session.get(Lead, match.lead_id)
     if lead is None or not messages:
         return counts
@@ -267,6 +270,14 @@ def poll_account(
 ) -> dict[str, int]:
     """Poll one chat account. Returns counts. Writes only through ``session``."""
     from paralax.adapters.capabilities.chat import filter_inbound
+    from paralax.domain.mystery_shop import is_mystery_shop_account
+
+    if is_mystery_shop_account(account):
+        # locked (M1): the mystery-shop number's chats are research enquiries, never leads. They go to the
+        # Proxy Researcher's whatsapp_enquiry method; nothing reaches process_inbound or the CM.
+        from paralax.agents.proxy_researcher.methods.whatsapp_enquiry import poll_account as research_poll
+
+        return research_poll(session, account, inbox, clock=clock, job_id=job_id)
 
     totals = {"chats": 0, "ours": 0, "ignored": 0, "stored": 0, "duplicates": 0, "echoes": 0, "replies": 0}
     ref = account.provider_account_ref

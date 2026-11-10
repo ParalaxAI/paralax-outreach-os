@@ -152,7 +152,13 @@ def _usable(session: Session, account: SendingAccount, now: datetime, cfg: Check
 def checker_candidates(session: Session, now: datetime, cfg: CheckerConfig) -> list[SendingAccount]:
     """Usable WhatsApp accounts allowed to check, in preference order (check-only, then check+send, then a
     sending number only when no account at all has the ``check`` role)."""
-    rows = list(session.scalars(select(SendingAccount).where(SendingAccount.channel == "whatsapp")))
+    from paralax.domain.mystery_shop import is_mystery_shop_account
+
+    rows = [
+        a
+        for a in session.scalars(select(SendingAccount).where(SendingAccount.channel == "whatsapp"))
+        if not is_mystery_shop_account(a)  # the mystery-shop number is used for its enquiries only (M1)
+    ]
     any_checker = any("check" in account_roles(a) for a in rows)
     usable = [a for a in rows if _usable(session, a, now, cfg)]
     check_only = [a for a in usable if "check" in account_roles(a) and "send" not in account_roles(a)]

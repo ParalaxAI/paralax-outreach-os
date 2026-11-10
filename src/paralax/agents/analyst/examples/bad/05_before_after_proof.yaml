@@ -1,0 +1,11 @@
+id: an-bad-05
+summary: WRONG. Counted a change as "improved" from a before/after comparison on the agent picked for being worst.
+output_given:
+  verdict: improved
+  evidence: "hook rate 55% before, 68% after"
+output_expected:
+  verdict: undetermined
+  comparison: before_after_not_evidence
+  caveats: [regression_to_mean]
+why: [AN-034, AN-024]
+explanation: The step was chosen for its low value, so it would tend to rise anyway. Only a concurrent control counts, and only concluded tests count toward the Analyst's own KPI.

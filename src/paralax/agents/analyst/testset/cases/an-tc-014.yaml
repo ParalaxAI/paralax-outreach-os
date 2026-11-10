@@ -1,0 +1,55 @@
+id: an-tc-014
+title: 'F1 eligible after 220 jab-1 sends: one pre-registered, company-level proposal'
+tags:
+- f1
+- experiment
+- preregistration
+rules:
+- AN-044
+- AN-045
+- AN-046
+- AN-051
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  baseline:
+    channel: whatsapp
+    jab1_delivered: 220
+    companies: 213
+    positive_companies: 16
+  smallest_lift_worth_acting:
+    from: 0.075
+    to: 0.15
+  eligible_companies: 600
+expect:
+  proposals:
+    count: 1
+    agent: copywriter
+    default_key: copywriter.jab1.own_figure
+    one_variable: true
+  via_gate4: true
+  preregistration:
+    required_fields:
+    - hypothesis
+    - primary_metric
+    - randomisation_unit
+    - strata
+    - n_per_arm
+    - looks
+    - guardrails
+    - analysis
+    - decision_rule
+    primary_metric: positive_reply_per_company
+  randomisation_unit: company
+  required_n_per_arm:
+    value: 278
+    tolerance: 0.02
+  baseline_interval:
+    value:
+    - 0.0468
+    - 0.1185
+    tolerance: 0.005

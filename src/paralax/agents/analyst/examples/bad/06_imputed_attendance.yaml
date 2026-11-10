@@ -1,0 +1,8 @@
+id: an-bad-06
+summary: WRONG. Showed "attendance 80%" (the target) because no attendance events exist.
+output_given:
+  card: {key: conversation_manager__attendance, value: 0.80, status: pass}
+output_expected:
+  card: {key: conversation_manager__attendance, status: not_measurable, missing_event: meeting.attended}
+why: [AN-001, AN-011]
+explanation: Every number must trace to a log entry; a missing event means not measurable, never an assumed value.

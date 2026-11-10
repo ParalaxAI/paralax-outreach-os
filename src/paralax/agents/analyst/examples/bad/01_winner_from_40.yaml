@@ -1,0 +1,11 @@
+id: an-bad-01
+summary: WRONG. Declared variant B the winner from 3/40 vs 6/40 and switched the default.
+output_given:
+  winner_declared: true
+  action: "copywriter default changed to variant B"
+output_expected:
+  winner_declared: false
+  answer: "difference +7.5 points (-7.2 to +22.4), p 0.48: not established; about 278 per arm needed"
+  proposals: 0
+why: [AN-030, AN-031, AN-041, AN-058]
+explanation: Too small to show anything, no pre-registered test, and the Analyst never changes a default itself.

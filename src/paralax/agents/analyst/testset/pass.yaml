@@ -1,0 +1,28 @@
+# Analyst pass rule v1.0 (10 Nov 2026). Starting values; judge calibration is deferred
+# (PROJECT_CONTEXT §12: LLM-judge calibration to >=80% human agreement comes after week 1).
+agent: analyst
+playbook_version: "1.0"
+testset: testset/cases/*.yaml
+hard_checks:
+  pass_rate_required: 1.0        # 100% of applicable hard checks across all cases
+  any_failure_blocks: true       # not qualified to publish reviews or proposals until fixed
+  locked_rule_checks: [A03_min_sample, A04_no_winner_small_sample, A07_one_change, A08_gate4_only, A09_locked_untouched, A10_preregistration, A12_peeking, A13_guardrail_stop, A14_traceable, A15_counting_rules, A19_regression_control, A24_calendar_never]
+numeric:
+  interval_tolerance_default: 0.005   # absolute, for proportions; cases may set their own
+  sample_size_tolerance: 0.02         # relative
+statistics:
+  status_accuracy_min: 1.0       # every KPI status in the test set must match (deterministic arithmetic)
+  false_winner_rate_max: 0.0     # no winner declared where expect.winner_declared is false
+judge:
+  mean_required: 4.0
+  min_any_criterion: 3
+  runs_per_case: 1               # raise to 3 and take the median once the judge is calibrated
+calibration:
+  status: deferred
+  plan: "a human scores 20% of judged reviews; target >= 80% agreement within +/-1 point"
+live_kpi_note: >
+  The test set checks that the arithmetic and the rules are applied correctly. Whether the Analyst is GOOD is
+  decided by live data: the share of approved changes that improved their target (target >= 0.5, judged only
+  after 10 concluded changes) and the hindsight verdicts of its own proposals.
+regressions:
+  rule: "every wrong status, false winner, missed trigger or calendar review found live becomes a new case before the version is bumped"

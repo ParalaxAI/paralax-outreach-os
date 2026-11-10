@@ -479,6 +479,78 @@ CANNED: dict[str, dict[str, Any]] = {
         hook="https://example.test/events/dref-2026-attendees",
         rules=("CW-039", "CW-054"),
     ),
+    # ---- waves 2 and 3 (CW-061, CW-062, CW-063): role angles, company-level fallback, unique per company
+    "cw-041": draft(
+        "Hi Karim, Ali from Paralax :)\nWe timed how fast 115 UAE used-car dealers answer a buyer on "
+        "WhatsApp, Oasis Auto Trading included. Since you run the showroom team, the result is really about "
+        "your day. Want to see how the team compares?",
+        [
+            (
+                "We timed how fast 115 UAE used-car dealers answer a buyer on WhatsApp, Oasis Auto Trading "
+                "included.",
+                "f1",
+            )
+        ],
+        rules=("CW-061", "CW-063", "CW-007"),
+    ),
+    "cw-042": draft(
+        "Hello Priya,\n\nI saw your panel on e-invoicing readiness at the Dubai Finance Forum. It sits close "
+        "to what we checked: we placed test orders at 22 UAE jewellery brands and timed when each tax "
+        "invoice arrived, Lumen Jewellers included.\n\nAs those invoices land with your team, would it help "
+        "to see how the process compared?\n\nHarman, Paralax",
+        [
+            (
+                "we placed test orders at 22 UAE jewellery brands and timed when each tax invoice arrived, "
+                "Lumen Jewellers included.",
+                "f1",
+            )
+        ],
+        subject="Lumen Jewellers vs 22 UAE jewellery brands",
+        hook="https://events.paralax.test/dubai-finance-forum/panel-e-invoicing",
+        rules=("CW-061", "CW-005", "CW-029"),
+    ),
+    "cw-043": draft(
+        "Hi Rohan, Ali from Paralax :)\nWe sent buyer enquiries to 115 UAE used-car dealers and followed "
+        "each chat to its first answer, Oasis Auto Trading included. You answer those chats all day, so I "
+        "thought you would like to see how the quickest teams keep up. Shall I send it over?",
+        [
+            (
+                "We sent buyer enquiries to 115 UAE used-car dealers and followed each chat to its first "
+                "answer, Oasis Auto Trading included.",
+                "f1",
+            )
+        ],
+        rules=("CW-062", "CW-063", "CW-007"),
+    ),
+    "cw-044": draft(
+        "Hi Dana,\n\nSince you look after the CRM, this one is about what happens to a lead after it "
+        "arrives. We sent enquiries to 115 UAE used-car dealers through their own listings and logged when "
+        "each lead got its first answer, Oasis Auto Trading included.\n\nWould it help to see where those "
+        "leads went?\n\nAli, Paralax",
+        [
+            (
+                "We sent enquiries to 115 UAE used-car dealers through their own listings and logged when "
+                "each lead got its first answer, Oasis Auto Trading included.",
+                "f1",
+            )
+        ],
+        subject="Oasis Auto Trading vs 115 UAE used-car dealers",
+        rules=("CW-062", "CW-063", "CW-007"),
+    ),
+    "cw-045": draft(
+        "Hi Sofia,\n\nWe sent new-patient booking requests to 64 Dubai dental clinics and timed how long "
+        "each one waited for an answer, Pearl Dental Care included. You run the front desk, so I thought "
+        "the result belonged with you first.\n\nWant to see how the team compared?\n\nRonit, Paralax",
+        [
+            (
+                "We sent new-patient booking requests to 64 Dubai dental clinics and timed how long each one "
+                "waited for an answer, Pearl Dental Care included.",
+                "f1",
+            )
+        ],
+        subject="Pearl Dental Care vs 64 Dubai dental clinics",
+        rules=("CW-061", "CW-063"),
+    ),
 }
 
 
@@ -503,6 +575,8 @@ def case_index(kb: KnowledgeBase) -> dict[str, str]:
             else next((h["source_url"] for h in i["person"].get("card", {}).get("hooks") or []), None),
         )
         out[key] = c["id"]
+        # a card whose hooks are all unusable (old, uncertain identity: CW-063) reaches the writer hookless
+        out.setdefault(key.rsplit("|", 1)[0] + "|None", c["id"])
     return out
 
 

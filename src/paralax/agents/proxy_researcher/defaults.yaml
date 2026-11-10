@@ -23,11 +23,29 @@ methods:
     - instagram_dm_enquiry
     - app_signup_test
     - marketplace_chat_logged_in
-  primary_per_industry:                     # PR-003 (default; agent may propose another)
+  primary_per_industry:                     # PR-003 worked examples + fallback only (PR-046, owner decision M1): the Research Planner decides
     used_car_dealers: {moment: first_reply_to_buyer, primary: whatsapp_enquiry, supporting: [google_reviews, website_audit]}
     clinics: {moment: getting_an_appointment, primary: booking_flow_check, also_primary: whatsapp_enquiry, supporting: [google_reviews]}
     real_estate_brokers: {moment: first_reply_to_property_enquiry, primary: whatsapp_enquiry, supporting: [google_reviews, job_posts]}
     jewellery_accounting: {moment: tax_invoice_or_refund_paperwork_request, primary: email_enquiry, supporting: [job_posts, google_reviews, public_records]}
+
+planner:                                    # PR-046 Research Planner (owner decision M1, 10 Nov 2026)
+  plan_approval_required: true              # PR-046 (locked): research waits until the research_plan approval
+  auto_approve_replan_within_approved: true # PR-046 (owner agreed, M1): a re-plan using only methods already approved for the campaign
+  model_task: proxy_researcher.research_plan   # PR-046: the LLM task; without a model the table + keyword fallback plans
+  whatsapp_enquiry_industries:              # PR-046: enquiries arrive on WhatsApp (listing buttons, wa.me links) in the UAE
+    [used_car_dealers, real_estate_brokers, clinics, veterinary_clinics, restaurants, salons_and_spas, car_rental, gyms, education]
+  method_profiles:                          # PR-046: plain words, cost and time for the plan (estimates; edit through Gate 4)
+    whatsapp_enquiry: {cost_usd_per_company: 0, working_days: 5, evidence: "chat screenshots + timestamp log", feeds_qualifier: ["first human reply, in working minutes (soft intent: the problem shows from outside)", "who replied: human, bot, auto-reply or nobody"]}
+    email_enquiry: {cost_usd_per_company: 0, working_days: 5, evidence: "the emails with their timestamps", feeds_qualifier: ["first human reply to an email, in working minutes (soft intent)"]}
+    web_form_enquiry: {cost_usd_per_company: 0, working_days: 5, evidence: "form confirmation page + the reply with timestamps", feeds_qualifier: ["first human reply to the form, in working minutes (soft intent)"]}
+    website_audit: {cost_usd_per_company: 0, working_days: 0, evidence: "page snapshots", feeds_qualifier: ["WhatsApp button, live chat and booking link present or not (soft intent)"]}
+    booking_flow_check: {cost_usd_per_company: 0, working_days: 0, evidence: "booking page snapshot", feeds_qualifier: ["days to the earliest bookable slot (soft intent)"]}
+    google_reviews: {cost_usd_per_company: 0.02, working_days: 0, evidence: "Places data + review export", feeds_qualifier: ["owner response rate and complaint themes (soft intent)"]}
+    app_store_reviews: {cost_usd_per_company: 0, working_days: 0, evidence: "review export", feeds_qualifier: ["developer reply rate and complaint themes (soft intent)"]}
+    social_comments: {cost_usd_per_company: 0, working_days: 0, evidence: "post snapshots", feeds_qualifier: ["share of public enquiry comments answered (soft intent)"]}
+    job_posts: {cost_usd_per_company: 0, working_days: 0, evidence: "job post snapshots", feeds_qualifier: ["open customer-facing roles (hard intent: a signal, not a verdict)"]}
+    public_records: {cost_usd_per_company: 0, working_days: 0, evidence: "register page snapshot", feeds_qualifier: ["licence and size facts (size)"]}
 
 archetypes:
   min_per_campaign: 2                       # PR-005
@@ -207,3 +225,72 @@ conduct:                                    # locked guardrails (PROJECT_CONTEXT
 handover:                                   # PR-044 (locked)
   required_share_p1_p2_complete: 1.0
   block_on_incomplete: true
+
+whatsapp_enquiry:                           # Day 6 (owner decision M1): the planner's whatsapp_enquiry method, the DubiCars approach
+  account_role: mystery_shop                # locked: runs ONLY from a WhatsApp account whose roles are exactly [mystery_shop]
+  # Locked guardrails enforced in code (methods/whatsapp_enquiry.py), listed here for the reader:
+  # no named person (PR-029), truthful bot answer then hand over (PR-028), stop rule (PR-026), never pay/book/negotiate/visit
+  # (PR-027), no recording (PR-031 / A4: text only, media kept as a placeholder), no staff names in findings (PR-032),
+  # nothing sent on Saturday or Sunday (decision L3).
+  locked: true
+  send_hours: {weekdays: [Mon, Tue, Wed, Thu, Fri], start: "09:00", end: "18:00", tz: Asia/Dubai}   # UAE weekday hours; every line we send
+  first_message_band: core                  # PR-007: the first enquiry also waits for this run.time_bands band
+  reply_delay_seconds: [90, 300]            # PR-011 human pace before our next line (random in range)
+  max_enquiries_per_number_per_day: 10      # PR-011 cap per mystery-shop number (also never above the account's daily volume)
+  min_gap_seconds: 120                      # PR-011 between two new enquiries from one number
+  repeat_window_days: 180                   # PR-011: no second enquiry to the same company or number within this window
+  per_company: 1                            # one enquiry per company per campaign
+  archetype_by_industry:                    # PR-005/PR-008: the primary archetype per industry; others via params
+    used_car_dealers: A1
+    real_estate_brokers: B1
+    clinics: C1
+    default: G1
+  scripts:                                  # PR-006 frozen scripts; PR-009 limits (<= 3 questions, <= 3 outbound incl. closing)
+    A1:
+      type: cash_buyer
+      language: en
+      band: core
+      script_id: dealer_cash_en
+      version: v1
+      story: {wants: "a used car this month", pays: "cash"}
+      messages:
+        - text: "Hi, is the {listing} still available? What's the price?"
+          asks: [availability, price]
+        - text: "Thanks. Does it come with a service history?"
+          asks: [any]
+      fill: {listing: "car you have listed"}
+    B1:
+      type: tenant
+      language: en
+      band: core
+      script_id: broker_rent_en
+      version: v1
+      story: {wants: "a 1-bedroom flat to rent"}
+      messages:
+        - text: "Hi, is the {listing} still available? What's the yearly rent?"
+          asks: [availability, price]
+        - text: "Thanks. How many cheques do you accept?"
+          asks: [any]
+      fill: {listing: "flat you have listed"}
+    C1:
+      type: new_patient
+      language: en
+      band: core
+      script_id: clinic_newpatient_en
+      version: v1
+      story: {wants: "a general check-up"}
+      messages:
+        - text: "Hi, do you have availability for a {listing} this week? What does it cost without insurance?"
+          asks: [availability, price]
+      fill: {listing: "general check-up"}
+    G1:
+      type: customer
+      language: en
+      band: core
+      script_id: general_enquiry_en
+      version: v1
+      story: {wants: "the service the company advertises"}
+      messages:
+        - text: "Hi, I saw your {listing}. Is it available, and what does it cost?"
+          asks: [availability, price]
+      fill: {listing: "service on your website"}

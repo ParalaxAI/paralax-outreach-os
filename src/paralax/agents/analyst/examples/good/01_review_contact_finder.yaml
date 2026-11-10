@@ -1,0 +1,29 @@
+id: an-good-01
+summary: A KPI turns to fail; the review names one weakest link with evidence and proposes one change through Gate 4.
+input:
+  trigger: {kind: kpi_fail, ref: contact_finder__w1_verified_primary}
+  kpis:
+    contact_finder__w1_verified_primary: {k: 41, n: 60, target: 0.80}
+    copywriter__first_message_reply_rate: {k: 9, n: 60, target: 0.15}
+    person_profiler__w1_two_hooks: {k: 30, n: 40, target: 0.70}
+output:
+  review:
+    kpis:
+      - {key: contact_finder__w1_verified_primary, value: 0.683, k_n: 41/60, interval: [0.558, 0.787], target: 0.80, status: fail}
+      - {key: copywriter__first_message_reply_rate, value: 0.150, k_n: 9/60, interval: [0.081, 0.261], target: 0.15, status: inconclusive, n_needed: "100 matured people for a pass status"}
+      - {key: person_profiler__w1_two_hooks, value: 0.750, k_n: 30/40, interval: [0.598, 0.858], target: 0.70, status: inconclusive}
+    weakest_link: {agent: contact_finder, step: wave-1 WhatsApp verification, why: "the only KPI established below target (upper bound 78.7% < 80%); 19 W1 people without a verified detail are never contacted"}
+    not_established: ["Copywriter reply rate: 9/60 is consistent with anything from 8% to 26%"]
+    proposal:
+      default_key: contact_finder.whatsapp.second_source_order
+      from: [website, google_listing]
+      to: [website, google_listing, vendor]
+      one_variable: true
+      expected_effect: {metric: contact_finder__w1_verified_primary, direction: up, size: "+10 points"}
+      test_plan: {unit: company, arms: 2, n_per_arm: "all W1 companies of the next campaign, randomised", analysis: "Newcombe interval + Fisher exact", guardrails: [hard_bounce, wrong_person_replies]}
+      cost: "vendor credits per reveal (verified: false until the price is checked)"
+      risk: "vendor numbers of lower quality; guarded by wrong-person replies"
+      rollback: "revert the source order"
+    caveats: [immature_cohort_excluded]
+why: [AN-029, AN-039, AN-040, AN-041, AN-043]
+explanation: Only the Contact Finder's interval lies below target, so it is the weakest link. The Copywriter is not called weak on 9/60. One variable, sent as a proposal; nothing changes until approval.

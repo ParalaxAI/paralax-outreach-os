@@ -60,6 +60,7 @@ APPROVAL_KIND_WORDS = {
     "message_sample": "message sample",
     "decision": "agent decision",
     "escalation": "escalation",
+    "research_plan": "research plan",
 }
 DECISION_WORDS = {
     "approved": "approved",
@@ -436,6 +437,10 @@ SENTENCES: dict[str, Sentence] = {
     ),
     "copywriter.message_drafted": _drafted("drafted"),
     "copywriter.message_redrafted": _drafted("rewrote"),
+    "copywriter.personal_line_fallback": lambda it, lk: (
+        "No personal line in this message: "
+        + (it.payload.get("reason") or words(it.payload.get("reason_code")))
+    ),
     "qualifier.scored": _scored,
     "qualifier.excluded": _excluded,
     "proxy_research.persisted": _proxy,

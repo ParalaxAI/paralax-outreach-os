@@ -58,7 +58,7 @@ def ensure_hook_findings(
         return {}
     out: dict[str, str] = {}
     now = clock.now()
-    for h in card.get("hooks") or []:
+    for h in [*(card.get("hooks") or []), *(card.get("talking_points") or [])]:
         if not isinstance(h, dict):
             continue
         url = str(h.get("source_url") or "").strip()

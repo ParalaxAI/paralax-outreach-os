@@ -90,6 +90,11 @@ def check(ctx: SendContext) -> list[GateBlock]:
     roles = (sa.config or {}).get("roles")
     if isinstance(roles, list | tuple) and roles and "send" not in roles:
         r.append("health:account_not_for_sending")  # a read-only (reader) account never sends
+    from paralax.domain.mystery_shop import GATE_REASON as MYSTERY_SHOP_REASON
+    from paralax.domain.mystery_shop import is_mystery_shop_account
+
+    if is_mystery_shop_account(sa):
+        r.append(MYSTERY_SHOP_REASON)  # locked (M1): the mystery-shop number never carries outreach
     from paralax.domain.never_send import GATE_REASON, is_never_send
 
     if is_never_send(sa.address):

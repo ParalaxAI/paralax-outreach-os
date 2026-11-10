@@ -103,6 +103,9 @@
     <dl class="kv tech-kv">
       <dt>Message id</dt><dd><code>{{ m.ids.message or '—' }}</code></dd>
       <dt>Lead id</dt><dd><code>{{ m.ids.lead or '—' }}</code></dd>
+      {% if m.wave_info and m.wave_info.wave %}<dt>Wave</dt><dd>{{ m.wave_info.wave }}</dd>{% endif %}
+      {% if m.wave_info and m.wave_info.angle %}<dt>Angle</dt><dd>{{ m.wave_info.angle }}</dd>{% endif %}
+      {% if m.wave_info and m.wave_info.personal_reason %}<dt>Personal line</dt><dd dir="auto">{% if m.wave_info.personal %}yes: {% else %}no, {% endif %}{{ m.wave_info.personal_reason }}</dd>{% endif %}
       {% if m.gates and m.gates.codes %}<dt>Gate codes</dt><dd>{% for c in m.gates.codes %}<code>{{ c }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
     </dl>
   </details>
@@ -137,6 +140,64 @@
   <dt>Confidence</dt><dd>{{ d.confidence }}</dd>
   {% if d.findings %}<dt>Evidence</dt><dd><ul class="plain findings">{% for f in d.findings %}<li><span dir="auto">{{ f.text }}</span> {{ source_line(f) }}</li>{% endfor %}</ul></dd>{% endif %}
 </dl>
+{%- endmacro %}
+
+{% macro research_plan(p) -%}
+<p class="lead-q"><strong>How the Proxy Researcher plans to research {{ p.industry or 'these companies' }}.</strong> Nothing is researched until you approve this plan.</p>
+{% if p.fallback %}<p class="small warn-text">Written without the AI model, from the worked examples and the brief's wording. Check the methods suit this industry.</p>{% endif %}
+<dl class="kv">
+  <dt>The moment we measure</dt><dd dir="auto">{{ p.moment or '—' }}</dd>
+  <dt>How</dt><dd>
+    <ul class="plain">
+      {% for m in p.methods %}
+      <li><strong>{{ m.role }}:</strong> <span dir="auto">{{ m.name }}</span>{% if m.owner %} <span class="muted">(you asked for this)</span>{% endif %}
+        <div class="small" dir="auto">{{ m.reason }}</div>
+        {% if m.not_built %}<div class="small warn-text">Not built yet: the run will note "method not available yet" for it.</div>{% endif %}
+      </li>
+      {% else %}<li class="warn-text">No method chosen.</li>{% endfor %}
+    </ul>
+  </dd>
+  {% if p.owner_text %}
+  <dt>Your instructions</dt><dd>
+    <p dir="auto" class="pre small">{{ p.owner_text }}</p>
+    {% if p.followed %}<p class="small">Followed: {{ p.followed | join('; ') }}.</p>{% endif %}
+    {% for r in p.refused %}
+    <div class="reasons small" role="note">
+      <strong>Not followed:</strong> <q dir="auto">{{ r.instruction }}</q><br>
+      Why: <span dir="auto">{{ r.why }}</span>{% if r.rule_name %} (rule: {{ r.rule_name }}){% endif %}.<br>
+      Instead: <span dir="auto">{{ r.alternative or 'nothing that breaks the rule' }}</span>.
+    </div>
+    {% endfor %}
+  </dd>
+  {% elif p.refused %}
+  <dt>Not followed</dt><dd>{% for r in p.refused %}<div class="small"><span dir="auto">{{ r.instruction }}</span>: {{ r.why }}. Instead: {{ r.alternative }}.</div>{% endfor %}</dd>
+  {% endif %}
+  {% if p.new_methods %}
+  <dt>New methods (need their own approval)</dt><dd>
+    <ul class="plain">
+      {% for n in p.new_methods %}
+      <li><strong dir="auto">{{ n.name }}</strong> <span class="muted">· {{ n.status }}</span>
+        <div class="small" dir="auto">Why: {{ n.why }}</div>
+        <div class="small" dir="auto">Evidence: {{ n.evidence }} · Conduct: {{ n.conduct }}</div>
+        <div class="small" dir="auto">Cost: {{ n.cost }} · Risk: {{ n.risk }} · Pilot first on {{ n.pilot }}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="small muted">These are on the Agent decisions tab. Approving this plan does not approve them.</p>
+  </dd>
+  {% endif %}
+  <dt>Sample</dt><dd dir="auto">{{ p.sample_size or '—' }}</dd>
+  <dt>Expected cost</dt><dd dir="auto">{{ p.cost or '—' }}</dd>
+  <dt>Expected time</dt><dd dir="auto">{{ p.time or '—' }}</dd>
+  {% if p.feeds %}<dt>Feeds the Qualifier</dt><dd><ul class="plain">{% for f in p.feeds %}<li dir="auto">{{ f }}</li>{% endfor %}</ul></dd>{% endif %}
+  {% if p.risks %}<dt>Risks</dt><dd><ul class="plain">{% for r in p.risks %}<li dir="auto">{{ r }}</li>{% endfor %}</ul></dd>{% endif %}
+</dl>
+<details class="tech">
+  <summary>Details</summary>
+  <dl class="kv tech-kv">
+    {% for k, x in p.tech.items() %}{% if x %}<dt>{{ k | replace('_', ' ') | capitalize }}</dt><dd><code>{{ x }}</code></dd>{% endif %}{% endfor %}
+  </dl>
+</details>
 {%- endmacro %}
 
 {% macro raw_details(r, tz) -%}

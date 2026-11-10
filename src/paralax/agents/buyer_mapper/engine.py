@@ -997,9 +997,25 @@ def handover_ready(row: Mapping[str, Any], d: Any) -> bool:
 def wave_schedule(
     w1_first_touch: Any, replies: list[Mapping[str, Any]], today: date, d: Any
 ) -> dict[str, Any]:
-    """BM-013: W2 from W1 + 3 days; W3 eligible W2 + 8 days only if nobody replied; a reply holds every
-    un-started wave."""
-    w1 = as_date(w1_first_touch)
+    """BM-013 with the owner's working-day rule (L3, CW-064; the Copywriter's ``waves.py`` helpers):
+
+    - W2 starts ``waves.wave2_delay_days`` (3) WORKING days after the company's first W1 touch (Dubai date;
+      Saturday and Sunday are not counted);
+    - W3 is eligible ``waves.wave3_after_days_from_w2_start`` (8) days after W2 starts, only if nobody
+      replied;
+      no message goes out on a weekend, so its first send day is the next working day
+      (``w3_first_send_day``, the date the Copywriter/pipeline use);
+    - a reply from anyone holds every un-started wave.
+    """
+    from paralax.agents.copywriter import waves as W
+
+    t = W.WaveTiming(
+        wave2_delay=int(d.get("waves.wave2_delay_days") or 3),
+        wave2_unit="working_days",
+        wave3_after_w2=int(d.get("waves.wave3_after_days_from_w2_start") or 8),
+    )
+    raw = w1_first_touch
+    w1 = W.local_date(raw, t) if isinstance(raw, datetime) else as_date(raw)
     if w1 is None:
         return {
             "w1": None,
@@ -1008,14 +1024,15 @@ def wave_schedule(
             "w3_condition": "no_reply",
             "w3_status": "not_started",
         }
-    w2 = w1 + timedelta(days=int(d.get("waves.wave2_delay_days") or 3))
-    w3 = w2 + timedelta(days=int(d.get("waves.wave3_after_days_from_w2_start") or 8))
+    w2 = W.add_working_days(w1, t.wave2_delay, t)
+    w3 = w2 + timedelta(days=t.wave3_after_w2)
+    w3_send = W.next_working_day(w3, t)
     replied = [as_date(r.get("at")) for r in replies or [] if isinstance(r, Mapping)]
     replied = [x for x in replied if x is not None]
     first_reply = min(replied) if replied else None
-    if first_reply is not None and first_reply < w3:
+    if first_reply is not None and first_reply < w3_send:
         status = "held_reply_received"
-    elif today >= w3:
+    elif today >= w3_send:
         status = "eligible"
     else:
         status = "waiting"
@@ -1028,6 +1045,7 @@ def wave_schedule(
         "w1": w1.isoformat(),
         "w2_from": w2.isoformat(),
         "w3_eligible_from": w3.isoformat(),
+        "w3_first_send_day": w3_send.isoformat(),
         "w3_condition": "no_reply",
         "w2_status": w2_status,
         "w3_status": status,

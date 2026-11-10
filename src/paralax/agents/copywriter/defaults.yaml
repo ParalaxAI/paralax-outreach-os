@@ -185,7 +185,92 @@ sequence:
     - {day: 19, channel: direct, content: close_out}
   replied_then_quiet_nudges_days: [2, 5, 10]  # CW-016 (SOP §11; each adds something new)
   followup_must_add_new: true           # CW-016
-  wave2_delay_days: 3                   # CW-006 (SOP §3)
+  wave2_delay_days: 3                   # CW-006, CW-064 (SOP §3)
+  wave2_delay_unit: working_days        # CW-064 (owner 10 Nov 2026: 3 working days; L3 no sends Sat/Sun)
+  wave3_after_days_from_w2_start: 8     # CW-064 (= buyer_mapper waves.wave3_after_days_from_w2_start; rolled off the weekend)
+  wave3_condition: no_reply_from_anyone # CW-064 (SOP §3; BM-013) - a reply anywhere at the company holds W2 and W3
+  working_days: [mon, tue, wed, thu, fri]  # CW-064 (owner L3/Q3: no messages of any kind at the weekend)
+  wave_timezone: Asia/Dubai             # CW-064 (recipient's local date decides the working day)
+  wave_send_from: "09:00"               # CW-064 (a wave's earliest send time on its due date; the send planner picks the minute)
+
+# CW-006, CW-061, CW-062 · the angle per wave and role. A title is matched case-insensitively against
+# title_terms (word boundary, English or Arabic), first entry wins; the last entry of each wave has no terms and
+# is the fallback. area_terms: at least one must appear in an English wave 2/3 first message (self-check
+# copy:role_angle_missing), so the message is visibly about the person's own area, not the owner's.
+angles:
+  wave1:
+    signer:
+      label: owner / signer
+      area: the business
+      focus: "the company's standing among the peers we measured and what the gap means for the business"
+      question: "an interest question about seeing where the company ranks"
+    function_head:
+      label: function head
+      area: their function
+      focus: "their function measured against the same peers, the team's standing"
+      question: "an interest question about seeing how their function compares"
+  wave2:
+    sales_manager:
+      label: sales / showroom manager
+      title_terms: [sales, showroom, pre-owned, used car, used cars, leasing, "المبيعات", "مبيعات", "المعرض"]
+      area: sales
+      area_terms: [sales, showroom, enquiries, enquiry, buyers, buyer, leads, team]
+      focus: "the day-to-day moment we measured (how a buyer's enquiry is picked up and answered), how the team's process compares with the peers, and that the result touches the numbers the team is measured on (enquiries answered, test drives booked); never the number itself in message 1"
+      question: "an interest question about seeing how the team compares"
+    finance_manager:
+      label: finance manager
+      title_terms: [finance, financial, accounts, accounting, controller, "المالية", "الحسابات"]
+      area: finance
+      area_terms: [finance, invoice, invoices, paperwork, accounts, books, refund, refunds, vat, month-end, team]
+      focus: "the paperwork or process step we measured (invoices, refunds, records), how the team's process compares with the peers, and that it shows in the numbers finance answers for; respectful, never an accusation"
+      question: "an interest question about seeing how the process compared"
+    front_desk_manager:
+      label: front desk / patient relations manager
+      title_terms: [patient, front desk, reception, guest relations, customer service, customer care, customer experience, clinic manager, practice manager, operations, "الاستقبال", "خدمة العملاء"]
+      area: front desk
+      area_terms: [patient, patients, front desk, reception, bookings, booking, appointments, enquiries, team, customers, customer]
+      focus: "the moment we measured at the front desk (a new enquiry or booking request waiting for an answer), how the team's process compares, and the effect on bookings they are measured on"
+      question: "an interest question about seeing how the front desk compares"
+    manager:
+      label: manager
+      area: their area
+      area_terms: [team, process, enquiries, enquiry, customers, buyers, patients, run, handle, look after]
+      focus: "the day-to-day moment we measured in their area, how their team's process compares, and the measurable effect on their own numbers"
+      question: "an interest question about seeing the result for their team"
+  wave3:
+    crm_marketing:
+      label: CRM / marketing specialist
+      title_terms: [crm, marketing, digital, e-commerce, ecommerce, social media, online, growth, brand, performance, "التسويق"]
+      area: CRM and marketing
+      area_terms: [crm, leads, lead, campaigns, campaign, marketing, online, e-commerce, store, tools, tool, inbox, ads, enquiries, pipeline]
+      focus: "what happens to the leads their campaigns bring in after the click (the hand-off we measured), the friction between the tools and the people answering, and the link to the lead numbers they report"
+      question: "an interest question about seeing what happened to the enquiries"
+    finance_specialist:
+      label: finance specialist / accountant
+      title_terms: [accountant, accounts, bookkeeper, bookkeeping, tax, vat, finance, "محاسب"]
+      area: accounts
+      area_terms: [invoices, invoice, refunds, refund, paperwork, books, records, tax, vat, reconciliation]
+      focus: "the day-to-day paperwork friction we measured (documents, refunds, records) and how the peers handle the same step"
+      question: "an interest question about seeing how the peers handle it"
+    sales_executive:
+      label: sales executive / consultant
+      title_terms: [sales, consultant, advisor, adviser, associate, executive, representative, "مستشار", "مندوب"]
+      area: the enquiries they answer
+      area_terms: [enquiries, enquiry, buyers, buyer, leads, chats, messages, whatsapp, inbox, follow-up, customers, day]
+      focus: "the day-to-day friction of answering buyers (enquiries arriving on several channels, the wait we measured) and the tools the fastest peers use for it; peer to peer, never a judgement of their own work"
+      question: "an interest question about seeing how the fastest teams handle it"
+    specialist:
+      label: specialist
+      area: their day-to-day work
+      area_terms: [enquiries, customers, tools, process, day, team, inbox, messages]
+      focus: "the day-to-day friction we measured in their area and the tools the best peers use"
+      question: "an interest question about seeing what the best teams do"
+
+# CW-063 · no usable talking point: write the company-level angle for the role and record why
+personalisation:
+  fallback_to_company_angle: true       # CW-063 (never invent a personal detail; CW-001)
+  record_reason: true                   # CW-063 (decision log, event, message sample details)
+  identity_confidence_min: 0.7          # CW-063 (= person_profiler PP-005: below this a talking point is not used)
 
 jab2:
   include_report_link: true             # CW-013

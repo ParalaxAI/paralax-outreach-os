@@ -23,6 +23,18 @@ API reference (checked 2026-11-08, https://developer.unipile.com):
   422 ``cannot_resend_yet`` (provider limit),
   ``already_invited_recently``, ``already_connected``, ``cannot_invite_attendee``, ``invalid_recipient``,
   ``limit_exceeded``, ``connection_limit_reached``, ``invalid_account``; 429 with ``retry_after``.
+- LinkedIn profile (``linkedin_profile`` capability, ``UnipileProfileReader``; checked 2026-11-10):
+  VERIFIED ``GET /api/v1/users/{identifier}?account_id=&linkedin_sections=&notify=`` (``notify`` defaults to
+  false; we always send ``false``); identifier = provider id or, for Classic only, the public identifier
+  (https://developer.unipile.com/reference/userscontroller_getprofilebyidentifier). VERIFIED response fields
+  ``provider_id``, ``public_identifier``, ``first_name``, ``last_name``, ``headline``, ``work_experience[]``
+  with ``position``, ``company``, ``start``, ``end`` (+ optional ``current``, ``company_id``), ``summary``.
+  UNVERIFIED: the string format of ``start`` / ``end`` (parsed defensively to YYYY-MM).
+  VERIFIED ``GET /api/v1/users/{identifier}/posts?account_id=&limit=&cursor=`` (identifier = provider id)
+  -> ``{"object": "PostList", "items"}``; items carry ``share_url``, ``text``, ``date``,
+  ``parsed_datetime``, ``is_repost``, ``author``
+  (https://developer.unipile.com/reference/userscontroller_listallposts). UNVERIFIED: the exact format of
+  ``parsed_datetime`` (ISO expected; a post without a readable date keeps no date and is never a hook).
 - Limits: https://developer.unipile.com/docs/provider-limits-and-restrictions (see ``*_PLATFORM_LIMIT``).
 - LinkedIn InMail (Sales Navigator): the same ``POST /api/v1/chats`` with the LinkedIn options
   ``linkedin[api]=sales_navigator`` and ``linkedin[inmail]=true`` plus an optional ``subject``
@@ -43,9 +55,11 @@ Error mapping (same taxonomy as SMTP):
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import quote, unquote
 
 import httpx
 
@@ -97,6 +111,10 @@ PREMIUM_FEATURE_PATHS: tuple[tuple[str, ...], ...] = (
 )
 # keys an InMail balance response may use, most specific first (Sales Navigator credits are what we spend)
 INMAIL_BALANCE_KEYS: tuple[str, ...] = ("sales_navigator", "salesNavigator", "premium", "balance", "credits")
+
+# linkedin_profile: the sections the person card needs (role, tenure, career); full "*" pulls are throttled.
+PROFILE_SECTIONS: tuple[str, ...] = ("experience", "about")
+POSTS_PER_READ = 10
 
 _LIMIT_TYPES = {"cannot_resend_yet", "limit_exceeded", "connection_limit_reached", "invalid_account"}
 _SOURCE_STATUS = {
@@ -232,6 +250,19 @@ class UnipileClient:
         if message:
             body["message"] = message
         return self._request("POST", "/users/invite", send=True, account_ref=account_id, json=body)
+
+    def get_user(self, identifier: str, account_id: str, *, sections: tuple[str, ...] = ()) -> dict[str, Any]:
+        """One LinkedIn profile, ``notify=false`` always (the viewee is never told; decision D1)."""
+        params: dict[str, Any] = {"account_id": account_id, "notify": "false"}
+        if sections:
+            params["linkedin_sections"] = list(sections)
+        path = f"/users/{quote(identifier, safe='')}"
+        return self._request("GET", path, account_ref=account_id, params=params)
+
+    def list_user_posts(self, identifier: str, account_id: str, *, limit: int = 10) -> dict[str, Any]:
+        params: dict[str, Any] = {"account_id": account_id, "limit": max(1, min(int(limit), 100))}
+        path = f"/users/{quote(identifier, safe='')}/posts"
+        return self._request("GET", path, account_ref=account_id, params=params)
 
     def close(self) -> None:
         self._c.close()
@@ -467,6 +498,110 @@ class UnipileChatInbox:
         return sorted({m.message_id: m for m in out}.values(), key=lambda m: m.sent_at)
 
 
+_SLUG_RE = re.compile(r"linkedin\.com/(?:in|sales/lead|sales/people)/([^/?#,]+)", re.I)
+
+
+def profile_identifier(profile_ref: str) -> str:
+    """A LinkedIn profile URL -> its public identifier; a provider id (``ACo...``) or bare slug as given."""
+    ref = (profile_ref or "").strip()
+    m = _SLUG_RE.search(ref)
+    return unquote(m.group(1)) if m else ref.rstrip("/")
+
+
+def _ym(v: Any) -> str:
+    """Unipile ``start``/``end`` (format unverified: ISO, "1/2020", "2020", {"year","month"}) -> YYYY-MM."""
+    if isinstance(v, dict):
+        y, mo = v.get("year"), v.get("month") or 1
+        return f"{int(y):04d}-{int(mo):02d}" if y else ""
+    s = str(v or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"^(\d{4})-(\d{1,2})", s)
+    if m:
+        return f"{m.group(1)}-{int(m.group(2)):02d}"
+    m = re.match(r"^(\d{1,2})/(\d{4})$", s)
+    if m:
+        return f"{m.group(2)}-{int(m.group(1)):02d}"
+    m = re.match(r"^(\d{4})$", s)
+    return f"{m.group(1)}-01" if m else ""
+
+
+def parse_profile(user: dict[str, Any], posts: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """Unipile user + posts -> the reader shape the Person Profiler and Contact Finder read
+    (``rules.profile_sources``): name, headline, provider_id, current_positions, work_experience, posts."""
+    work = []
+    for w in user.get("work_experience") or []:
+        if not isinstance(w, dict):
+            continue
+        current = bool(w.get("current")) if "current" in w else not w.get("end")
+        work.append(
+            {
+                "company": str(w.get("company") or ""),
+                "title": str(w.get("position") or w.get("title") or ""),
+                "start": _ym(w.get("start")),
+                "end": _ym(w.get("end")),
+                "current": current,
+                "company_id": str(w.get("company_id") or ""),
+            }
+        )
+    first, last = str(user.get("first_name") or ""), str(user.get("last_name") or "")
+    out_posts = []
+    for p in posts or []:
+        if not isinstance(p, dict):
+            continue
+        out_posts.append(
+            {
+                "url": str(p.get("share_url") or "").strip(),
+                "date": str(p.get("parsed_datetime") or "").strip() or None,
+                "kind": "reshare" if p.get("is_repost") else "authored",
+                "text": str(p.get("text") or ""),
+            }
+        )
+    return {
+        "provider_id": str(user.get("provider_id") or ""),
+        "public_identifier": str(user.get("public_identifier") or ""),
+        "first_name": first,
+        "last_name": last,
+        "name": " ".join(x for x in (first, last) if x),
+        "headline": str(user.get("headline") or ""),
+        "summary": str(user.get("summary") or ""),
+        "current_positions": [w for w in work if w["current"]],
+        "work_experience": work,
+        "posts": out_posts,
+    }
+
+
+class UnipileProfileReader:
+    """``linkedin_profile`` through Unipile: one profile (+ its recent posts) per call, ``notify=false``.
+
+    Never handed out bare: the registry wraps it in ``BudgetedProfileReader`` (50 reads a day per account,
+    Sales Navigator gap stated, approved targets only; D1, G1, G2), and one reservation covers the profile and
+    its posts. ``account_id`` is the Unipile account id the budget reserved. A failed posts call keeps the
+    profile (posts are optional for a card)."""
+
+    name = "unipile"
+
+    def __init__(self, client: UnipileClient, *, posts_limit: int = POSTS_PER_READ) -> None:
+        self.client, self.posts_limit = client, posts_limit
+
+    def read_profile(self, account_id: str, profile_ref: str) -> dict[str, Any]:
+        ident = profile_identifier(profile_ref)
+        if not ident or not account_id:
+            raise Permanent("unipile: a profile read needs an account and a profile reference")
+        user = self.client.get_user(ident, account_id, sections=PROFILE_SECTIONS)
+        posts: list[dict[str, Any]] = []
+        pid = str(user.get("provider_id") or "")
+        if self.posts_limit > 0 and pid:
+            try:
+                page = self.client.list_user_posts(pid, account_id, limit=self.posts_limit)
+                posts = list(page.get("items") or [])
+            except (Permanent, Retryable):
+                posts = []
+        out = parse_profile(user, posts)
+        out["profile_ref"] = profile_ref
+        return out
+
+
 def _client(ctx: Any) -> UnipileClient:
     s = adapter_settings()
     return UnipileClient(s.unipile_dsn, s.unipile_api_key.get_secret_value())
@@ -481,3 +616,11 @@ register_impl(
     lambda ctx: UnipileLinkedIn(_client(ctx), premium=bool(ctx.config.get("premium", True))),
 )
 register_impl("chat_inbox", "unipile", lambda ctx: UnipileChatInbox(_client(ctx)))
+# wrapped by the registry in BudgetedProfileReader (50/day per account, Sales Navigator gap, notify false)
+register_impl(
+    "linkedin_profile",
+    "unipile",
+    lambda ctx: UnipileProfileReader(
+        _client(ctx), posts_limit=int((ctx.config or {}).get("posts_limit", POSTS_PER_READ))
+    ),
+)

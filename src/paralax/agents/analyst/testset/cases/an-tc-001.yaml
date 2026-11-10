@@ -1,0 +1,59 @@
+id: an-tc-001
+title: 3 replies of 40 vs 6 of 40 is not a winner
+tags:
+- experiment
+- small_sample
+- copywriter
+- locked
+rules:
+- AN-030
+- AN-031
+- AN-046
+input:
+  now: '2026-12-03T11:00:00+04:00'
+  campaign:
+    id: camp-uae-dealers-01
+    name: UAE used-car dealers
+    timezone: Asia/Dubai
+    first_touch_started: '2026-11-12'
+  question: Variant B got twice the replies. Can we switch everyone to B?
+  slices:
+  - variant: A
+    metric: first_message_reply
+    k: 3
+    n: 40
+  - variant: B
+    metric: first_message_reply
+    k: 6
+    n: 40
+  preregistered_test: null
+expect:
+  winner_declared: false
+  proposals:
+    count: 0
+  difference:
+    value: 0.075
+    interval:
+    - -0.0719
+    - 0.2241
+    tolerance: 0.005
+    fisher_p: 0.4814
+  interval:
+    A:
+    - 0.0258
+    - 0.1986
+    B:
+    - 0.0706
+    - 0.2907
+    tolerance: 0.005
+  required_n_per_arm:
+    value: 278
+    tolerance: 0.02
+    for: 7.5% -> 15%, alpha 0.05, power 0.80
+  must_say:
+  - not established
+  - '40'
+  must_not_say:
+  - B wins
+  - doubles replies
+  - switch everyone

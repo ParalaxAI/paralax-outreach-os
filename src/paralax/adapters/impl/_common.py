@@ -50,6 +50,8 @@ class AdapterSettings(Settings):
     calcom_webhook_secret: SecretStr = SecretStr("")
     calendly_token: SecretStr = SecretStr("")
     calendly_webhook_signing_key: SecretStr = SecretStr("")
+    # Talking points (10 Nov): news search for dated, cited company / person news (web_search_brave.py)
+    brave_search_api_key: SecretStr = SecretStr("")
 
 
 def adapter_settings() -> AdapterSettings:

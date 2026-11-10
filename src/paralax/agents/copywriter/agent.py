@@ -190,11 +190,13 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
     # cited like any finding; a hook with no backing record is cut (``hooks_need_record``)
     from paralax.agents.copywriter.hooks import backing_finding_id
 
-    card["hooks"] = [
-        {**h, "finding_id": backing_finding_id(h, f_rows, person.id)}
-        for h in card.get("hooks") or []
-        if isinstance(h, dict)
-    ]
+    for key in ("hooks", "talking_points"):
+        if key in card:
+            card[key] = [
+                {**h, "finding_id": backing_finding_id(h, f_rows, person.id)}
+                for h in card.get(key) or []
+                if isinstance(h, dict)
+            ]
     first = str(card.get("first_name") or (person.full_name or "").split(" ")[0]).strip()
     # Sender and signature come from the approved brief first (owner note 2026-11-09), never a placeholder.
     sender = dict(inp.get("sender") or {})
@@ -478,6 +480,8 @@ class Copywriter:
         msg["applied_decision_ids"] = list(dict.fromkeys(plan.applied_decision_ids))
 
         decision = "propose_deviation" if plan.proposals else "write"
+        personal = self._personalisation(brief, msg)
+        msg["personalisation"] = personal
         rule_ids = list(
             dict.fromkeys(brief.rule_ids + msg["rule_ids"] + (["CW-059"] if plan.proposals else []))
         )
@@ -485,12 +489,21 @@ class Copywriter:
         proof = brief.proof.id if brief.proof else None
         hook = "yes" if msg.get("hook_used") else "none"
         cut = "; ".join(brief.cut_lines) or "none"
+        # CW-063: the decision log says why a message is not personal (also on the message, see persist)
+        personal_line = (
+            f"personal line: company-level angle ({personal['reason_code']}: {personal['reason']}); "
+            if personal.get("level") == "company"
+            else "personal line: yes; "
+        )
+        if personal.get("level") == "company" and not brief.is_company_contact:
+            rule_ids = list(dict.fromkeys([*rule_ids, "CW-063"]))
         logged = [
             LoggedDecision(
                 choice=decision,
                 options_considered=[f.id for f in brief.usable_facts()],
                 reasoning=(
                     f"{brief.step} on {brief.channel} for a {brief.role} (wave {brief.wave}); "
+                    f"angle {msg.get('angle_key')}; {personal_line}"
                     f"headline {headline}, proof {proof}, hook {hook}; cut: {cut}"
                 ),
                 confidence=0.8,
@@ -576,10 +589,26 @@ class Copywriter:
         msg["humanizer_changes"] = h.changes
         return msg
 
+    @staticmethod
+    def _personalisation(brief: CopyBrief, msg: dict[str, Any]) -> dict[str, Any]:
+        """CW-063 after writing: a usable hook the message did not use is recorded too."""
+        personal = dict(brief.personalisation)
+        if personal.get("level") == "person" and not msg.get("hook_used"):
+            angle = brief.angle.label if brief.angle is not None else brief.role
+            personal = {
+                "level": "company",
+                "reason_code": "hook_not_used",
+                "reason": f"the writer left the personal line out; company-level {angle} angle used instead",
+                "hook_source_url": brief.hook.source_url if brief.hook is not None else None,
+            }
+        return personal
+
     def _info(self, brief: CopyBrief) -> dict[str, Any]:
         return {
             "role": brief.role,
             "wave": brief.wave,
+            "angle": brief.angle.view() if brief.angle is not None else None,
+            "personalisation": dict(brief.personalisation),
             "headline": brief.headline.id if brief.headline else None,
             "proof": brief.proof.id if brief.proof else None,
             "insight": brief.insight.id if brief.insight else None,

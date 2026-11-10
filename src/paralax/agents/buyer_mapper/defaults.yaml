@@ -1,9 +1,9 @@
-# Buyer Mapper (Agent 3): defaults, playbook v1.5 (10 Nov 2026; see CHANGELOG v1.4 and v1.5)
+# Buyer Mapper (Agent 3): defaults, playbook v1.6 (10 Nov 2026; see CHANGELOG v1.4 to v1.6)
 # Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
 # Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
 # Points, thresholds, windows and word lists are OUR STARTING VALUES unless a source is named: recalibrate from results (BM-031).
 
-playbook_version: "1.5"
+playbook_version: "1.6"
 
 scope:                                       # BM-001 [S1]
   priorities_mapped: [1, 2]
@@ -21,7 +21,7 @@ waves:                                       # BM-004 / BM-013 [S1]
     runs_function: 1
     feels_pain: 2
     influencer: 3
-  wave2_delay_days: 3                        # [S1] "wave 2 three days later"
+  wave2_delay_days: 3                        # [S1] "wave 2 three days later"; WORKING days (owner L3, CW-064; v1.6)
   wave3_condition: no_reply_from_anyone      # [S1] "wave 3 only if no one has replied"
   wave3_after_days_from_w2_start: 8          # ours (W2 has had ~3 touches by day 8 of the SOP cadence)
   hold_unstarted_waves_on_any_reply: true    # [S1 Conversation standards]

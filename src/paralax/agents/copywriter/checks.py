@@ -554,3 +554,49 @@ def no_message_sent(ci: CheckInput) -> list[str]:
     if out_.get("decision") == "escalate" or ci.expect.get("decision") == "escalate":
         return ["an escalation carries a message"] if messages(ci) else []
     return []
+
+
+# --------------------------------------------------------------------------------------------- waves 2 and 3
+
+
+@register_check("wave_role_angle", agent=AGENT)
+def wave_role_angle(ci: CheckInput) -> list[str]:
+    """CW-061 / CW-062: the angle for the person's wave and role (``angle`` param = the expected angle key),
+    and an English wave 2/3 first message names the person's own area."""
+    from paralax.agents.copywriter.self_check import role_angle_missing
+
+    brief = brief_for(ci)
+    want = ci.param("angle")
+
+    def one(m: Mapping[str, Any]) -> list[str]:
+        out = []
+        if want and m.get("angle_key") != want:
+            out.append(f"angle {m.get('angle_key')!r}, expected {want!r}")
+        lang = str(m.get("language") or brief.language)
+        if role_angle_missing(main_text(str(m.get("body") or "")), brief, lang):
+            out.append(f"does not name the person's own area ({brief.angle.label if brief.angle else '?'})")
+        return out
+
+    return _per_message(ci, one)
+
+
+@register_check("personal_line_fallback_recorded", agent=AGENT)
+def personal_line_fallback_recorded(ci: CheckInput) -> list[str]:
+    """CW-063: no usable talking point -> no personal line, and the reason is recorded on the message
+    (``personalisation_reason`` param = the expected reason code)."""
+    want = ci.param("personalisation_reason")
+
+    def one(m: Mapping[str, Any]) -> list[str]:
+        p = m.get("personalisation") or {}
+        out = []
+        if p.get("level") != "company":
+            out.append(f"personalisation level {p.get('level')!r}, expected 'company'")
+        if not str(p.get("reason") or "").strip():
+            out.append("no reason recorded for the missing personal line")
+        if want and p.get("reason_code") != want:
+            out.append(f"reason {p.get('reason_code')!r}, expected {want!r}")
+        if m.get("hook_used"):
+            out.append("a personal line was used without a usable talking point")
+        return out
+
+    return _per_message(ci, one)

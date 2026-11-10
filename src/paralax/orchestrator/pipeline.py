@@ -1,9 +1,13 @@
 """Campaign pipeline: chains the agents after a brief is approved (Day 2 MVP, email).
 
     research.start
+      → agent.proxy_researcher {plan_research} (Research Planner, M1): a research plan → Approvals page
+        (a re-plan using only methods already approved for the campaign is auto-approved); skipped, with
+        the reason recorded, when the planner is not qualified (the industry table then picks the methods)
       → agent.market_mapper {campaign_id}                      (companies, company contacts)
       → agent.qualifier {campaign_company_id}  per company     (scores, priority)
-      → agent.proxy_researcher {campaign_company_id}  P1/P2    (findings + evidence)
+      → agent.proxy_researcher {campaign_company_id[, research_plan_id]}  P1/P2  (findings + evidence);
+        held while the campaign's latest research plan is not approved, released when it is
       → pipeline.research_check  (all research done?)  → agent.report_builder {campaign_id}
       → Gate 2: target-list approval (P1/P2 with a report)    [human]
       → pipeline.find_contacts, per APPROVED company:
@@ -18,6 +22,9 @@
         Strategist when qualified, else the brief's ticked channels)
       → pipeline.request_sample: when all drafts exist → Gate 3 sample approval   [human]
       → message.send per message (account from the pool → all gates → outbox)
+      → pipeline.next_wave {wave: 2}: W2 people 3 working days after the company's W1 first touch, then
+        {wave: 3} W2 start + 8 days, only if nobody at the company replied (company lock); same drafting,
+        sample approval and gates as W1 (CW-064, BM-013)
 
 Each agent's after-run hook persists its domain rows (agents/<name>/persist.py) and enqueues the next step
 in the same transaction. An agent that is not qualified (no passing eval for the model config) is never
@@ -29,7 +36,7 @@ queued: the pipeline falls back to the Day-4 behaviour for that step and records
 from __future__ import annotations
 
 import importlib
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -163,7 +170,49 @@ def research_start(ctx: JobContext, job: Job) -> dict[str, Any]:
         clock=ctx.clock,
         campaign_id=campaign_id,
     )
-    return {"mode": "real", "next": "agent.market_mapper"}
+    plan = _start_research_plan(ctx, job, campaign_id)
+    return {"mode": "real", "next": "agent.market_mapper", "research_plan": plan}
+
+
+def _start_research_plan(ctx: JobContext, job: Job, campaign_id: str) -> str | None:
+    """Research Planner (owner decision M1): plan the research before any company is researched. Needs the
+    Proxy Researcher qualified AND its planner eval passed; otherwise the industry table decides (the
+    reason is recorded)."""
+    from paralax.services import research_plans
+
+    ok, why = _qualified(ctx, "proxy_researcher", job)
+    if ok:
+        try:
+            from paralax.agents.registry import agent_llm
+
+            ok = research_plans.planner_qualified(
+                ctx.session, agent_llm(ctx, "proxy_researcher", job).model_config_hash()
+            )
+            why = "" if ok else "the research planner has no passing eval for this model config"
+        except Exception as exc:  # noqa: BLE001 - no model configured, etc.: same as not qualified
+            ok, why = False, f"research planner check failed ({type(exc).__name__}: {str(exc)[:120]})"
+    if not ok:
+        # its own event type: the planner is a Proxy Researcher skill, not a pipeline agent being skipped
+        record_event(
+            ctx.session,
+            entity_type="campaign",
+            entity_id=campaign_id,
+            type="research_plan.skipped",
+            actor_type="system",
+            actor_id="pipeline",
+            campaign_id=campaign_id,
+            payload={
+                "agent": "research_planner",
+                "why": why,
+                "fallback": "industry table (PR-003) picks the methods; no research plan",
+            },
+            clock=ctx.clock,
+        )
+        return None
+    row = research_plans.start_plan(
+        ctx.session, campaign_id, brief_id=job.payload.get("brief_id"), clock=ctx.clock
+    )
+    return row.id
 
 
 # ------------------------------------------------------------------------------------------- hooks
@@ -195,23 +244,45 @@ def _after_qualifier(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) 
     out = _persist("qualifier")(s, result, campaign_id=job.campaign_id, clock=clock) or {}
     cc_id = (job.payload.get("input") or {}).get("campaign_company_id")
     cc = s.get(CampaignCompany, cc_id) if cc_id else None
-    research = False
+    research: bool | str = False
     if cc is not None and cc.priority in (1, 2):
-        _agent_job(
-            s,
-            "proxy_researcher",
-            {"campaign_company_id": cc.id},
-            key=cc.id,
-            clock=clock,
-            campaign_id=job.campaign_id,
-            company_id=cc.company_id,
-        )
-        research = True
+        from paralax.services.research_plans import proxy_input, research_gate
+
+        gate = research_gate(s, job.campaign_id)
+        if gate.hold:  # released for every P1/P2 company when the plan is approved (services.research_plans)
+            research = f"held: {gate.why}"
+        else:
+            inp, key = proxy_input(gate.plan, cc.id)
+            _agent_job(
+                s,
+                "proxy_researcher",
+                inp,
+                key=key,
+                clock=clock,
+                campaign_id=job.campaign_id,
+                company_id=cc.company_id,
+            )
+            research = True
     _schedule_research_check(s, job.campaign_id, clock)
     return {"persisted": out, "proxy_research": research}
 
 
 def _after_proxy(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
+    output = getattr(result, "output", None) or {}
+    if output.get("step") == "research_plan":  # the Research Planner's plan → approval (or auto-approval)
+        from paralax.services.research_plans import record_plan
+
+        row = record_plan(
+            jctx.session,
+            output["research_plan_id"],
+            output["research_plan"],
+            planned_by=str(output.get("planned_by") or ""),
+            decision_ids=list(applied.get("decision_ids") or []),
+            proposed_methods=list(output.get("proposed_methods") or []),
+            clock=jctx.clock,
+        )
+        _schedule_research_check(jctx.session, job.campaign_id, jctx.clock)
+        return {"research_plan": row.id, "status": row.status}
     out = (
         _persist("proxy_researcher")(jctx.session, result, campaign_id=job.campaign_id, clock=jctx.clock)
         or {}
@@ -488,6 +559,11 @@ def research_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     campaign_id = job.payload["campaign_id"]
     if _open_jobs(ctx.session, campaign_id, RESEARCH_KINDS):
         return {"waiting": True}
+    from paralax.services.research_plans import research_gate
+
+    gate = research_gate(ctx.session, campaign_id)
+    if gate.hold:  # research waits for the research plan's approval (M1)
+        return {"waiting": True, "research_plan": gate.why}
     _agent_job(
         ctx.session,
         "report_builder",
@@ -621,7 +697,12 @@ def contacts_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     if named:
         ok, why = _qualified(ctx, "person_profiler", job)
         if ok:
+            from paralax.talking_points import collect_talking_points_safely
+
             for cc in named:
+                # --- talking points (owner, 10 Nov): dated, cited news / website / LinkedIn points stored as
+                # findings BEFORE the person cards are queued; never raises (talking_points/collect.py)
+                collect_talking_points_safely(s, cc.id, clock=clock, job_id=job.id)
                 _agent_job(
                     s,
                     "person_profiler",
@@ -707,6 +788,7 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
     campaign_id = job.payload["campaign_id"]
     forced = job.payload.get("channel")
     late = bool(job.payload.get("late"))
+    wave = int(job.payload.get("wave") or 1)  # waves 2 and 3: ``pipeline.next_wave`` (CW-064)
     channels = [str(forced)] if forced else _brief_channels(s, campaign_id)
     leads = list(
         s.scalars(
@@ -716,11 +798,15 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
                 Lead.campaign_id == campaign_id,
                 CampaignCompany.in_approved_target_list.is_(True),
                 Lead.state == "new",
-                Lead.wave == 1,
+                Lead.wave == wave,
             )
             .order_by(Lead.created_at, Lead.id)
         )
     )
+    wave_gate = _WaveGate(s, wave, clock) if wave > 1 else None
+    if wave_gate is not None:  # only companies whose wave is due; a reply anywhere holds it (company lock)
+        leads = [x for x in leads if wave_gate.due(x)]
+        leads = [x for x in leads if not _already_drafted(s, x)]
     if late:  # a late run only drafts what is still undrafted
         leads = [lead for lead in leads if not _already_drafted(s, lead)]
     awaiting = _awaiting_cards(s, campaign_id)
@@ -808,6 +894,8 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
                 "batch_id": batch.id,
             }
             inp.update({k: v for k, v in extra.items() if v is not None})
+            if wave_gate is not None:  # not sent before the wave's due date (09:00 local)
+                inp["not_before"] = wave_gate.not_before(lead, inp.get("not_before"))
             _agent_job(
                 s,
                 "copywriter",
@@ -832,7 +920,114 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
     if len(out["batches"]) == 1:  # backwards compatible single-batch result
         out["batch_id"] = next(iter(out["batches"].values()))
     out["channel_strategist"] = plan_for is not None
+    if not late:
+        _schedule_next_wave(s, campaign_id, wave, wave_gate, job, clock, out)
     return out
+
+
+# ------------------------------------------------------------------ waves 2 and 3 (CW-064, BM-013)
+
+
+@handler("pipeline.next_wave")
+def next_wave(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """Draft wave 2 (or 3) first messages for the companies whose wave is due; the same steps as wave 1
+    (cards, channels, a batch and a sample approval per channel, every send gate)."""
+    return draft_first_touches(ctx, job)
+
+
+class _WaveGate:
+    """Per company: is this wave due (``agents.copywriter.waves``)? Statuses are kept for the result."""
+
+    def __init__(self, session: Session, wave: int, clock: Clock) -> None:
+        from paralax.agents.copywriter import waves
+
+        self.s, self.wave, self.now, self.waves = session, wave, clock.now(), waves
+        self.t = waves.timing()
+        self.statuses: dict[str, Any] = {}
+
+    def status(self, lead: Lead) -> Any:
+        if lead.campaign_company_id not in self.statuses:
+            cc = self.s.get_one(CampaignCompany, lead.campaign_company_id)
+            self.statuses[cc.id] = self.waves.company_wave_status(self.s, cc, self.wave, self.now, self.t)
+        return self.statuses[lead.campaign_company_id]
+
+    def due(self, lead: Lead) -> bool:
+        return self.status(lead).status == "due"
+
+    def not_before(self, lead: Lead, planned: Any) -> str:
+        nb = self.status(lead).not_before or self.now
+        if planned:
+            try:
+                nb = max(nb, _aware(datetime.fromisoformat(str(planned))))
+            except ValueError:
+                pass
+        return nb.isoformat()
+
+
+def _schedule_next_wave(
+    s: Session, campaign_id: str, wave: int, gate: Any, job: Job, clock: Clock, out: dict[str, Any]
+) -> None:
+    """Look again for this wave's companies still waiting, and queue the next wave's first look."""
+    from paralax.agents.copywriter import waves
+
+    t = gate.t if gate is not None else waves.timing()
+    now = clock.now()
+    later = (
+        s.scalar(
+            select(Lead.id)
+            .where(Lead.campaign_id == campaign_id, Lead.wave > wave, Lead.state == "new")
+            .limit(1)
+        )
+        is not None
+    )
+    if gate is not None:
+        out["wave"] = wave
+        out["wave_status"] = {cc: st.view() for cc, st in gate.statuses.items()}
+        out["not_drafted"] += [
+            {"campaign_company_id": cc, "reason": f"wave_{wave}_held_reply_company_lock"}
+            for cc, st in gate.statuses.items()
+            if st.status == "held_reply"
+        ]
+        checks = int(job.payload.get("checks") or 0)
+        again = waves.next_check_at(list(gate.statuses.values()), now, t)
+        if out["waiting_for_card"]:  # a card being re-checked: look again on the next working day
+            tomorrow = waves.send_from(
+                waves.next_working_day(waves.local_date(now, t) + timedelta(days=1), t), t
+            )
+            again = min(again, tomorrow) if again is not None else tomorrow
+        if again is not None and checks < WAVE_MAX_CHECKS:
+            _enqueue_wave(s, campaign_id, wave, again, clock, checks + 1)
+            out["next_wave_check"] = {"wave": wave, "at": again.isoformat()}
+    if wave < 3 and later:
+        # the next wave's first look: W2 3 working days from today (W1 cannot have gone out earlier); W3 the
+        # earliest day a company here could be eligible (W2 start + 8 days). Its own re-checks take over then.
+        today = waves.local_date(now, t)
+        starts = [st.due_date for st in (gate.statuses.values() if gate else []) if st.due_date]
+        if wave == 1:
+            first = waves.add_working_days(today, t.wave2_delay, t)
+        else:
+            base = min(starts) if starts else today
+            first = waves.next_working_day(base + timedelta(days=t.wave3_after_w2), t)
+        at = max(waves.send_from(first, t), now)
+        _enqueue_wave(s, campaign_id, wave + 1, at, clock, 0, key="first")
+        out["next_wave"] = {"wave": wave + 1, "first_check_at": at.isoformat()}
+
+
+WAVE_MAX_CHECKS = 30  # a wave keeps looking for about six weeks of working days, then stops
+
+
+def _enqueue_wave(
+    s: Session, campaign_id: str, wave: int, at: Any, clock: Clock, checks: int, key: str = ""
+) -> Job:
+    return enqueue(
+        s,
+        kind="pipeline.next_wave",
+        payload={"campaign_id": campaign_id, "wave": wave, "checks": checks},
+        idempotency_key=f"pipeline.next_wave:{campaign_id}:{wave}:{key or _aware(at).date().isoformat()}",
+        run_after=at,
+        campaign_id=campaign_id,
+        clock=clock,
+    )
 
 
 # ------------------------------------------------------------------ INTEGRATION POINT: Channel Strategist
