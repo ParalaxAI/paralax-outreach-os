@@ -133,7 +133,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 
 <header class="top">
   <span class="eyebrow">Project status · Paralax Outreach OS</span>
-  <h1>Build status: Day 5 done on test data; ready to connect a number</h1>
+  <h1>Build status: Day 6 done on test data; all 12 agents built</h1>
   <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 9 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
 </header>
 
@@ -141,11 +141,11 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <section aria-labelledby="s1">
   <div class="sec-head"><span class="sec-num">1</span><h2 id="s1">Summary</h2></div>
   <div class="ledger">
-    <div><span class="k">Build day</span><span class="v">5 of 7</span><span class="n">Days 1–5 done, all on test data. WhatsApp runs on WAHA on this laptop; no phone linked yet.</span></div>
-    <div><span class="k">Overall complete</span><span class="v">≈ 68%</span><div class="bar" aria-hidden="true"><i style="width:68%"></i></div><span class="n">Estimate, explained below</span></div>
-    <div><span class="k">Agents built</span><span class="v">11 of 12</span><span class="n">On test data. Buyer Mapper, Person Profiler and Channel Strategist were added on Day 5; only the Analyst (Day 6) is left</span></div>
-    <div><span class="k">Tests passing</span><span class="v">1,672</span><span class="n">490 of them are guardrail tests. 0 failing, and CI on GitHub is green</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">10 Nov 2026</span><span class="n">11:58 Dubai time</span></div>
+    <div><span class="k">Build day</span><span class="v">6 of 7</span><span class="n">Days 1–6 done, all on test data. WhatsApp runs on WAHA on this laptop; no phone linked yet.</span></div>
+    <div><span class="k">Overall complete</span><span class="v">≈ 82%</span><div class="bar" aria-hidden="true"><i style="width:82%"></i></div><span class="n">Estimate, explained below</span></div>
+    <div><span class="k">Agents built</span><span class="v">12 of 12</span><span class="n">All built on test data. None is approved for live work until it passes its test with the real AI model (needs the OpenAI key)</span></div>
+    <div><span class="k">Tests passing</span><span class="v">1,888</span><span class="n">All pass on this laptop. CI on GitHub is red only on its secret check, which flags a results-measure name as a key: a false alarm waiting on your OK to allow it</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">10 Nov 2026</span><span class="n">14:21 Dubai time</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
@@ -184,7 +184,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td><b>10. Channel Operators</b></td><td>Deliver each approved message on its channel without harming account health.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">58 rules + 7 incident plans<br>48 sources: 34 / 9 / 5<br>32 test cases</td><td>Day 3</td><td>Sending on all three channels, reading chat replies, account health checks, throttling and resting all work on test data. Left: run against the real Unipile account, and have reply reading report complaints and blocks (with the Conversation Manager, Day 5).</td></tr>
       <tr class="group"><td colspan="6">Conversion and learning</td></tr>
       <tr><td><b>11. Conversation Manager</b></td><td>Reads replies, answers or hands over to a person, and books meetings.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">48 rules<br>28 sources: 17 / 5 / 5 (+1 not verified)<br>53 test cases</td><td>Day 4 (moved up)</td><td>Pass its test with the real AI model. Booking link (Day 5). Native Gulf Arabic review of its phrase lists.</td></tr>
-      <tr><td><b>12. Analyst</b></td><td>Tracks results for every agent, finds the weakest step and proposes one change at a time.</td><td><span class="chip none">Not started</span><div class="ladder" aria-hidden="true"><i></i><i></i><i></i><i></i></div></td><td class="num">Not researched yet</td><td>Day 6 (research Day 5)</td><td>Research, then build.</td></tr>
+      <tr><td><b>12. Analyst</b></td><td>Tracks results for every agent, finds the weakest step and proposes one change at a time.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">59 rules<br>35 sources: 15 / 13 / 1 (+6 not verified)<br>37 test cases</td><td>Day 6</td><td>Pass its test with the real AI model. Some results can't be measured yet (meeting attended, deal won, inbox placement): they show "Not measurable yet". Needs your hourly rate for cost per meeting.</td></tr>
     </tbody>
   </table>
   </div>
@@ -278,10 +278,10 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       </div>
     </div>
     <div class="day">
-      <div class="when"><b>Day 6</b><span class="small muted">Planned</span><span class="chip warn">In progress</span></div>
+      <div class="when"><b>Day 6</b><span class="small muted">10 Nov</span><span class="chip warn">Done on test data</span></div>
       <div class="cols">
-        <div><h3>Planned (revised 10 Nov)</h3><ul><li><b>Research Planner:</b> the agent decides how to research each campaign. It works for any industry, follows your "How should we research?" instructions (or says which rule blocks one and offers the closest alternative), sends its plan for your approval, and proposes new methods through Gate 4 with a small pilot.</li><li><b>WhatsApp mystery-shop</b> as the planner's "WhatsApp enquiry" method, from a dedicated mystery-shop number only; it measures reply speed and quality and feeds findings to the Qualifier.</li><li><b>Live talking points</b> for named people and companies: news search, the company's news page and LinkedIn posts; every point with a source and date; older than 90 days is not used.</li><li><b>Copywriter waves 2 and 3:</b> a message angle for managers and for influencers, so every wave has a message before going live.</li><li><b>Analyst</b> and results cards for all 12 agents (the build may move to Day 7 if the day runs long).</li></ul></div>
-        <div><h3>Moved</h3><ul><li>Google Sheets export → Day 7 morning</li><li>Explee connector → Day 7 morning</li></ul><h3>At risk</h3><ul><li>Heavy day. If it runs long, the Analyst's results cards move next, and you'd be asked first.</li></ul><p class="small muted">Needs a dedicated mystery-shop number (a separate SIM).</p></div>
+        <div><h3>Done</h3><ul><li><b>Research planner:</b> plans research for any industry, follows your "How should we research?" box, explains blocked instructions, asks for your approval, and proposes new methods with a pilot. Until it passes its real-model test, the old industry table still chooses.</li><li><b>WhatsApp enquiry research (mystery-shop):</b> dedicated mystery-shop number only; measures reply speed and quality; replies never reach the Conversation Manager.</li><li><b>Live talking points:</b> news search, company news pages, LinkedIn posts; every point with a source and date.</li><li><b>Copywriter waves 2 and 3:</b> manager and specialist angles; wave 2 three working days after wave 1; wave 3 only if nobody replied.</li><li><b>Analyst</b> and a new Results page with cards for all 12 agents.</li></ul></div>
+        <div><h3>Open</h3><ul><li>CI secret check: false alarm waiting on your OK</li><li>Mystery-shop: evening enquiries allowed or not; include its chats in the 6-month clean-up?</li><li>Events not recorded yet: meeting attended, proposal sent, deal won/lost</li></ul></div>
       </div>
     </div>
     <div class="day">
@@ -453,7 +453,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 </section>
 
 <footer>
-  <span>Checked against the repository on 10 Nov 2026, 11:58 Dubai time: code, the test suite (1,672 passing; CI green), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
+  <span>Checked against the repository on 10 Nov 2026, 14:21 Dubai time: code, the test suite (1,888 passing; CI secret check red on a false alarm), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
   <span>Contains no keys, passwords or contact details.</span>
 </footer>
 
