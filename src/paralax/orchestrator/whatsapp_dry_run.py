@@ -9,6 +9,9 @@ What it does (all on a frozen, simulated clock, nothing leaves the machine):
 3. Plays the day: the scheduler's planner every 15 minutes, the worker runs every due ``message.send`` (all
    send gates, last-second recheck, send-once outbox), the chat poller reads replies. Three simulated
    replies come in: one STOP, one positive, one question.
+   Then the weekend: people write on Saturday and Sunday; each reply is read, classified and handed to you
+   at once (a STOP suppresses at once), but no message of any kind goes out until Monday 09:00, when the
+   drafts go out oldest first, paced per number.
 4. Prints a plain-English report: per number sends vs cap and stage, send times in the recipient's local
    time, gaps, blocks by gate with reasons, the replies and what the system did with each.
 """
@@ -41,6 +44,16 @@ REPLIES = (
     ("positive", "Yes, this is interesting. Can someone call me tomorrow morning?"),
     ("question", "Is this an automated message? How did you get our number?"),
     ("pricing", "How much does it cost per month?"),
+)
+
+
+# Weekend inbound (owner decision 10 Nov 2026: no messages of any kind on Saturday or Sunday). Each is
+# (day offset from Saturday, Dubai HH:MM, kind, text); processed at once, drafts go out Monday from 09:00.
+WEEKEND_REPLIES = (
+    (0, "10:12", "meeting", "Interesting. Can someone call me tomorrow morning?"),
+    (0, "19:05", "pricing", "How much does it cost per month?"),
+    (1, "16:40", "question", "Is this an automated message?"),
+    (1, "23:10", "STOP", "STOP"),
 )
 
 
@@ -395,6 +408,198 @@ def play_day(
     return log
 
 
+@dataclass
+class WeekendLog:
+    inbound: list[dict[str, Any]] = field(default_factory=list)  # kind, text, lead_id, at, message_id
+    monday_start: datetime | None = None
+    monday_end: datetime | None = None
+
+
+def _dubai_at(day: datetime, hhmm: str) -> datetime:
+    h, m = (int(x) for x in hhmm.split(":"))
+    local = day.astimezone(DUBAI)
+    return local.replace(hour=h, minute=m, second=0, microsecond=0).astimezone(UTC)
+
+
+def play_weekend(
+    factory: sessionmaker[Session],
+    clock: FrozenClock,
+    provider: Any,
+    *,
+    campaign_id: str,
+    rng: random.Random,
+    skip_leads: set[str],
+    replies: tuple[tuple[int, str, str, str], ...] = WEEKEND_REPLIES,
+) -> WeekendLog:
+    """The following Saturday and Sunday: people write to us; every reply is read, classified and handed over
+    straight away (STOP suppresses at once), but nothing is SENT until Monday 09:00, oldest first, paced."""
+    from paralax.db.models import Lead, Message, Thread
+    from paralax.orchestrator.chat_poll import poll_chats
+    from paralax.orchestrator.send_planner import plan_sends
+    from paralax.orchestrator.worker import Worker
+
+    kinds = ["message.send", "inbound.process", "agent.conversation_manager"]
+    wlog = WeekendLog()
+    local = clock.now().astimezone(DUBAI)
+    saturday = local + timedelta(days=(5 - local.weekday()) % 7 or 7)
+    with factory() as s:
+        firsts = list(
+            s.scalars(
+                select(Message)
+                .join(Lead, Lead.id == Message.lead_id)
+                .where(
+                    Lead.campaign_id == campaign_id,
+                    Lead.state == "contacted",
+                    Message.channel == "whatsapp",
+                    Message.direction == "out",
+                    Message.is_first_touch.is_(True),
+                    Message.status.in_(("sent", "delivered")),
+                )
+                .order_by(Message.sent_at)
+            )
+        )
+    firsts = [m for m in firsts if m.lead_id not in skip_leads]
+    worker = Worker(factory, worker_id="whatsapp-dry-run", clock=clock, kinds=kinds)
+
+    def poll() -> None:
+        with factory() as s:
+            poll_chats(s, clock, inbox_for=lambda _a: provider)
+            s.commit()
+
+    def run_due() -> None:
+        while worker.run_once():
+            pass
+
+    for (offset, hhmm, kind, text), m in zip(replies, firsts, strict=False):
+        when = _dubai_at(saturday + timedelta(days=offset), hhmm)
+        clock.set(when)
+        provider.now = max(provider.now, when)
+        with factory() as s:
+            th = s.get(Thread, s.get_one(Message, m.id).thread_id)
+            if th is None:
+                continue
+            provider.receive(th.provider_thread_id, text)
+        poll()
+        run_due()  # intake + Conversation Manager run now, on the weekend; sends wait for Monday
+        wlog.inbound.append({"kind": kind, "text": text, "lead_id": m.lead_id, "at": when})
+
+    monday = saturday + timedelta(days=2)
+    wlog.monday_start = _dubai_at(monday, "08:55")
+    wlog.monday_end = _dubai_at(monday, "11:00")
+    clock.set(wlog.monday_start)
+    next_tick = clock.now()
+    for _ in range(3000):
+        now = clock.now()
+        if now >= wlog.monday_end:
+            break
+        if now >= next_tick:
+            with factory() as s:
+                plan_sends(s, clock, rng=rng)
+                s.commit()
+            poll()
+            next_tick = now + TICK
+        provider.now = max(provider.now, now)
+        run_due()
+        nxt = [t for t in (next_tick, _next_job_time(factory, kinds, now)) if t is not None and t > now]
+        clock.set(min([*nxt, wlog.monday_end]))
+    return wlog
+
+
+def weekend_report(session: Session, wlog: WeekendLog) -> list[str]:
+    from paralax.db.models import (
+        CampaignCompany,
+        Company,
+        Event,
+        HumanTask,
+        Lead,
+        Message,
+        SendingAccount,
+        Suppression,
+    )
+    from paralax.domain.suppression import hash_value
+    from paralax.orchestrator.send_planner import reply_written_at
+
+    def d(t: datetime | None) -> str:
+        if t is None:
+            return "-"
+        t = t if t.tzinfo is not None else t.replace(tzinfo=UTC)
+        return f"{t.astimezone(DUBAI):%a %d %b %H:%M:%S}"
+
+    out = ["Weekend: no messages of any kind on Saturday or Sunday (owner decision 10 Nov 2026)"]
+    if not wlog.inbound:
+        return [*out, "- no weekend replies simulated", ""]
+    sent_replies: list[tuple[datetime, Message]] = []
+    for r in wlog.inbound:
+        lead = session.get_one(Lead, r["lead_id"])
+        cc = session.get_one(CampaignCompany, lead.campaign_company_id)
+        co = session.get_one(Company, cc.company_id)
+        cls = session.scalars(
+            select(Event)
+            .where(Event.entity_id == lead.id, Event.type == "conversation.classified")
+            .order_by(Event.occurred_at.desc())
+        ).first()
+        queued = session.scalars(
+            select(Event)
+            .where(Event.entity_id == lead.id, Event.type == "conversation.reply_queued")
+            .order_by(Event.occurred_at.desc())
+        ).first()
+        tasks = session.scalars(select(HumanTask).where(HumanTask.lead_id == lead.id)).all()
+        out.append(f'- {d(r["at"])} Dubai: {co.name} wrote "{r["text"]}".')
+        if cls is not None:
+            label = (cls.payload or {}).get("label")
+            out.append(
+                f"    Processed at once ({d(cls.occurred_at)}): classified '{label}'"
+                + (f"; {len(tasks)} task(s) for you" if tasks else "")
+                + "."
+            )
+        from paralax.db.models import ContactPoint
+
+        cp = session.scalars(
+            select(ContactPoint).where(
+                ContactPoint.person_id == lead.person_id, ContactPoint.channel == "whatsapp"
+            )
+        ).first()
+        if (
+            cp is not None
+            and session.scalars(
+                select(Suppression).where(Suppression.value_hash == hash_value("phone", cp.value_normalized))
+            ).first()
+        ):
+            out.append("    STOP handled at intake at once, any hour: number on Do-not-contact everywhere.")
+        drafts = [
+            m
+            for m in session.scalars(
+                select(Message).where(Message.lead_id == lead.id, Message.direction == "out")
+            )
+            if (m.gate_results or {}).get("is_reply") and (reply_written_at(session, m) or r["at"]) >= r["at"]
+        ]
+        for m in drafts:
+            planned = (queued.payload or {}).get("send_at") if queued is not None else None
+            acc = session.get(SendingAccount, m.sending_account_id) if m.sending_account_id else None
+            label = acc.display_name or acc.address if acc is not None else "?"
+            sent = m.sent_at if m.status in ("sent", "delivered") else None
+            out.append(
+                f"    Draft reply queued for {d(datetime.fromisoformat(planned)) if planned else '-'}; "
+                f"sent {d(sent)} from {label}" + ("" if sent else f" (status {m.status})") + "."
+            )
+            if sent is not None:
+                sent_replies.append((sent if sent.tzinfo else sent.replace(tzinfo=UTC), m))
+        if not drafts and cls is not None:
+            out.append("    No draft (by rule nothing is sent for this kind of reply).")
+    if sent_replies:
+        out.append("  Monday morning send order (oldest message first, paced per number):")
+        last_by_acc: dict[str, datetime] = {}
+        for t, m in sorted(sent_replies, key=lambda x: x[0]):
+            gap = ""
+            prev = last_by_acc.get(m.sending_account_id or "")
+            if prev is not None:
+                gap = f", {_fmt_gap((t - prev).total_seconds())} after this number's previous reply"
+            last_by_acc[m.sending_account_id or ""] = t
+            out.append(f"    {d(t)}  answers the message written {d(reply_written_at(session, m))}{gap}")
+    out.append("")
+    return out
+
+
 # ------------------------------------------------------------------------------------------ report
 
 
@@ -612,8 +817,10 @@ def run(
     seed: int = 7,
     start: datetime | None = None,
     hours: int = DAY_HOURS,
+    weekend: bool = True,
 ) -> str:
-    """Run the dry run and return the report. Raises DryRunRefused on a real transport."""
+    """Run the dry run and return the report. Raises DryRunRefused on a real transport. ``weekend`` also plays
+    the following Saturday/Sunday (replies come in, nothing is sent) and Monday morning (replies go out)."""
     from paralax.adapters.impl.chat_fake import FakeChatProvider
     from paralax.db.base import Base
     from paralax.db.models import Campaign, MessageBatch
@@ -685,6 +892,18 @@ def run(
                 rng=random.Random(seed),  # noqa: S311 - send-gap jitter, not security
                 hours=hours,
             )
+            wlog = (
+                play_weekend(
+                    factory,
+                    clock,
+                    provider,
+                    campaign_id=campaign_id,
+                    rng=random.Random(seed + 1),  # noqa: S311 - send-gap jitter, not security
+                    skip_leads={r["lead_id"] for r in log.replies},
+                )
+                if weekend
+                else None
+            )
         finally:
             if previous is None:
                 chat_sends._CHAT_SENDERS.pop(("fake", "whatsapp"), None)
@@ -693,6 +912,8 @@ def run(
         cm_fakes.restore()
         with factory() as s:
             report = build_report(s, log, campaign_id)
+            if wlog is not None:
+                report += "\n\n" + "\n".join(weekend_report(s, wlog)).rstrip()
         if scratch:
             report += f"\n\nScratch database (inspect with --database-url): {database_url}"
         return report

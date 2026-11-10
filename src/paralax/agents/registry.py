@@ -98,6 +98,9 @@ def _scope_from_job(job: Any) -> dict[str, Any]:
 # transaction as the agent's result. Live mode only.
 AfterHook = Callable[[Any, Any, Any, dict[str, Any]], dict[str, Any] | None]
 _AFTER_HOOKS: dict[str, AfterHook] = {}
+# The LLM factory and knowledge-base root each ``agent.<name>`` handler was last registered with, so the
+# pipeline can ask "would this agent's live job pass the qualification gate?" BEFORE queueing it.
+_HANDLER_FACTORIES: dict[str, tuple[LLMFactory | None, Any]] = {}
 
 
 def register_after_hook(agent_name: str, hook: AfterHook) -> None:
@@ -183,4 +186,23 @@ def agent_job_handler(
     kind = f"agent.{agent_name}"
     unregister(kind)  # new factories replace the old closure for this kind
     register(kind, _handle)
+    _HANDLER_FACTORIES[agent_name] = (llm_factory, kb_root)
     return _handle
+
+
+def agent_qualified(jctx: Any, agent_name: str, job: Any) -> bool:
+    """Would a live ``agent.<agent_name>`` job pass the qualification gate right now? Same check as the
+    handler: the agent's current playbook version (registered here, idempotent) has a passing, full EvalRun
+    for the model config of the LLM the handler would build for ``job``. False for an unregistered agent."""
+    from paralax.training import is_qualified
+
+    if agent_name not in _AGENTS:
+        return False
+    llm_factory, kb_root = _HANDLER_FACTORIES.get(agent_name, (None, None))
+    try:
+        kb = KnowledgeBase.load(agent_name, kb_root)
+    except KnowledgeBaseNotFound:
+        return False
+    register_version(jctx.session, kb, jctx.clock)
+    llm = (llm_factory or _default_llm)(jctx, job)
+    return bool(is_qualified(jctx.session, agent_name, llm.model_config_hash()))

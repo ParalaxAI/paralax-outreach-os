@@ -17,7 +17,11 @@ Hours, with the rule text we rely on (Day 5, 10 Nov 2026):
   only before 11:30 (send planner).
 - Owner decision A2 (provisional): first messages and follow-ups Mon-Fri 09:00-18:00 Asia/Dubai, inside both
   windows above -> ``allowed_hours``.
-- Owner decision G8: replies to people who wrote to us first, every day 09:00-21:00 -> ``reply_hours``.
+- Owner decision G8 (narrowed 10 Nov: no messages of any kind on Saturday or Sunday): replies to people who
+  wrote to us first, Mon-Fri 09:00-21:00 -> ``reply_hours``; weekend replies go out Monday from 09:00,
+  oldest first, paced per number.
+- Owner decision 10 Nov: per-recipient WhatsApp cap, 1 a day and 2 a rolling week to the same number (first
+  messages and follow-ups; replies to someone who wrote to us are not counted or capped) -> Gate 8.
   Inside TDRA's SMS window, OUTSIDE Resolution 56/2024's 18:00 close: open legal question (is a reply in a
   conversation the person started "marketing"?). STOP is processed at any hour (not a send).
 PDPL lawful basis per lead: compliance/lawful_basis.py (Gate 8 blocks a first message without one).
@@ -28,7 +32,7 @@ from __future__ import annotations
 import copy
 import re
 from collections.abc import Mapping
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -61,11 +65,15 @@ UAE_RULES: dict[str, Any] = {
     # A2 (provisional): Monday-Friday 09:00-18:00 local. CR 56/2024 (MoET): "between 9 am to 6 pm";
     # TDRA UEC v1.1: no marketing SMS 21:00-07:00. Weekdays only: G6 etiquette (stricter than the law).
     "allowed_hours": {"weekdays": [0, 1, 2, 3, 4], "start": "09:00", "end": "18:00"},
-    # Owner decision G8 (10 Nov 2026): replies to people who messaged US first may go out every day,
-    # 09:00-21:00 Dubai time (TDRA SMS policy bars 21:00-07:00). First messages and follow-ups keep
-    # allowed_hours above.
+    # Owner decision G8 (10 Nov 2026), narrowed the same day (no messages of any kind on Saturday or Sunday):
+    # replies to people who messaged US first may go out Monday-Friday (Friday included) 09:00-21:00 Dubai
+    # time (TDRA SMS policy bars 21:00-07:00). A weekend reply waits for Monday 09:00 and goes out oldest
+    # first, paced per number (send_planner.before_send). First messages and follow-ups keep allowed_hours.
     # STOP is processed at intake at any hour (it is not a send).
-    "reply_hours": {"weekdays": [0, 1, 2, 3, 4, 5, 6], "start": "09:00", "end": "21:00"},
+    "reply_hours": {"weekdays": [0, 1, 2, 3, 4], "start": "09:00", "end": "21:00"},
+    # Owner decision 10 Nov 2026: per-recipient WhatsApp frequency cap (Gate 8). First messages and follow-ups
+    # to the same number count; replies to someone who wrote to us don't count and aren't capped.
+    "whatsapp_recipient_cap": {"per_day": 1, "per_rolling_week": 2},
     "opt_out": {
         "required": True,
         "lines": {"en": OPT_OUT_LINE_EN, "ar": OPT_OUT_LINE_AR},
@@ -213,6 +221,67 @@ class UAEPack(CompliancePack):
         sa = ctx.sending_account
         if r["no_personal_line"] and sa is not None and (sa.config or {}).get("personal_line"):
             out.append("compliance:whatsapp_personal_line")
+        out += self._recipient_cap(ctx)
+        return out
+
+    # statuses of an outbound message that may have reached the recipient
+    _REACHED = ("sending", "sent", "delivered", "bounced")
+
+    def _recipient_cap(self, ctx: OutboundContext) -> list[str]:
+        """Owner decision 10 Nov 2026: at most N WhatsApp messages a (Dubai) day and M a rolling week to the
+        same number, counting first messages and follow-ups from ANY lead/campaign/account. A reply to someone
+        who wrote to us is neither counted nor capped. Fail closed: no recipient known -> nothing to count
+        (the target gate blocks that)."""
+        cap = self.rules.get("whatsapp_recipient_cap") or {}
+        if not cap or bool(getattr(ctx, "is_reply", False)):
+            return []
+        msg, cp = ctx.message, ctx.contact_point
+        number = (getattr(cp, "value_normalized", "") or "").strip()
+        sent_times: list[datetime] = []
+        session = getattr(ctx, "session", None)
+        if session is not None and number:
+            from sqlalchemy import select
+
+            from paralax.db.models import ContactPoint, Message
+
+            rows = session.scalars(
+                select(Message)
+                .join(ContactPoint, ContactPoint.id == Message.contact_point_id)
+                .where(
+                    ContactPoint.value_normalized == number,
+                    ContactPoint.channel == "whatsapp",
+                    Message.channel == "whatsapp",
+                    Message.direction == "out",
+                    Message.status.in_(self._REACHED),
+                    Message.id != getattr(msg, "id", None),
+                    Message.sent_at.isnot(None),
+                )
+            )
+            sent_times = [m.sent_at for m in rows if not (m.gate_results or {}).get("is_reply")]
+        else:  # no session (pure checks): this lead's own history
+            sent_times = [
+                m.sent_at
+                for m in ctx.prior_outbound_to_lead
+                if (m.channel or "") == "whatsapp"
+                and m.sent_at is not None
+                and not (getattr(m, "gate_results", None) or {}).get("is_reply")
+            ]
+        now = ctx.now
+        if now is None or now.tzinfo is None:
+            return []
+        stamps = [t if t.tzinfo is not None else t.replace(tzinfo=now.tzinfo) for t in sent_times]
+        today = now.astimezone(self._tz).date()
+        out: list[str] = []
+        per_day = cap.get("per_day")
+        if (
+            isinstance(per_day, int)
+            and sum(1 for t in stamps if t.astimezone(self._tz).date() == today) >= per_day
+        ):
+            out.append("compliance:whatsapp_recipient_daily_cap")
+        per_week = cap.get("per_rolling_week")
+        week_ago = now - timedelta(days=7)
+        if isinstance(per_week, int) and sum(1 for t in stamps if week_ago < t <= now) >= per_week:
+            out.append("compliance:whatsapp_recipient_weekly_cap")
         return out
 
     def _linkedin(self, ctx: OutboundContext) -> list[str]:

@@ -70,6 +70,89 @@ def _scrub_whatsapp_checks(session: Session, number: str) -> None:
         row.profile_name = ""
 
 
+def _suppress_cp(
+    session: Session, cp: ContactPoint, *, reason: str, source: str, created_by: str, clock: Clock
+) -> None:
+    if not cp.value_normalized or cp.erased_at is not None:
+        return
+    try:
+        t = suppression_type_for(cp.channel)
+    except ValueError:
+        return
+    if normalize_for_type(t, cp.value_normalized):
+        suppress(
+            session,
+            type=t,
+            value=cp.value_normalized,
+            reason=reason,
+            source=source,
+            created_by=created_by,
+            clock=clock,
+        )
+
+
+def erase_contact_point(
+    session: Session,
+    cp: ContactPoint,
+    *,
+    requested_by: str,
+    clock: Clock | None = None,
+    reason: str = "erasure",
+    source: str = "erasure_request",
+    actor_type: str = "user",
+) -> bool:
+    """Erase ONE contact point that is personal data although it sits on a company-level record (retention:
+    a sole owner's personal mobile used as the company number). Suppressed by hash first (kept forever), then
+    the value, platform id and WhatsApp profile name go, it is removed from the company's phone list, the
+    messages sent to it are scrubbed and the lawful-basis records drop its source. The person record, the
+    company and the lead stay. Returns False if it was already erased."""
+    from paralax.db.models import Company
+
+    clock = clock or SystemClock()
+    now = clock.now()
+    if cp.erased_at is not None:
+        return False
+    _suppress_cp(session, cp, reason=reason, source=source, created_by=requested_by, clock=clock)
+    value = cp.value_normalized
+    hashes: set[str] = set()
+    try:
+        hashes.add(hash_value(suppression_type_for(cp.channel), value))
+    except ValueError:
+        pass
+    if cp.channel in ("whatsapp", "phone"):
+        _scrub_whatsapp_checks(session, value)
+        company = session.get(Company, cp.company_id) if cp.company_id else None
+        if company is not None and company.phones:
+            norm = normalize_for_type("phone", value)
+            company.phones = [
+                p
+                for p in company.phones
+                if normalize_for_type("phone", str(p.get("value") if isinstance(p, dict) else p)) != norm
+            ]
+    for m in session.scalars(select(Message).where(Message.contact_point_id == cp.id)):
+        m.subject, m.body = ERASED, ERASED
+    cp.value_normalized = f"erased:{cp.id}"
+    cp.provider_ref = ""
+    cp.erased_at = now
+    for sup in session.scalars(select(Suppression).where(Suppression.value_hash.in_(hashes))):
+        sup.value_display = ""
+    from paralax.compliance.lawful_basis import scrub_contact_point
+
+    scrub_contact_point(session, cp.id)
+    record_event(
+        session,
+        entity_type="contact_point",
+        entity_id=cp.id,
+        type="contact_point.erased",
+        actor_type=actor_type,
+        actor_id=requested_by,
+        payload={"reason": reason, "channel": cp.channel, "company_id": cp.company_id},
+        clock=clock,
+    )
+    session.flush()
+    return True
+
+
 def erase(
     session: Session,
     *,
@@ -82,9 +165,14 @@ def erase(
     reason: str = "erasure",
     source: str = "erasure_request",
     actor_type: str = "user",
+    keep_contact_point_ids: frozenset[str] | set[str] = frozenset(),
 ) -> ErasureResult:
     """``reason``/``source``/``actor_type`` let the retention job (services/retention.py) reuse this exact
-    path while saying why: ``retention`` / ``retention_job`` / ``system``."""
+    path while saying why: ``retention`` / ``retention_job`` / ``system``.
+
+    ``keep_contact_point_ids`` (retention only; owner decision 10 Nov): company-level contact points held on
+    a named person's record (the main office line, a role mailbox, the number the company publishes) are
+    business data: they are neither scrubbed nor suppressed. An erasure REQUEST never passes this."""
     from paralax.orchestrator.queue import cancel_jobs
 
     clock = clock or SystemClock()
@@ -110,7 +198,34 @@ def erase(
     if person_id:
         people.add(person_id)
     for pid in people:
-        suppress_person_everywhere(session, pid, reason, source=source, created_by=requested_by, clock=clock)
+        if not keep_contact_point_ids:
+            suppress_person_everywhere(
+                session, pid, reason, source=source, created_by=requested_by, clock=clock
+            )
+            continue
+        suppress(
+            session,
+            type="person",
+            value=pid,
+            reason=reason,
+            source=source,
+            created_by=requested_by,
+            clock=clock,
+        )
+        person = session.get(Person, pid)
+        if person is not None and person.profile_url and "linkedin" in person.profile_url.lower():
+            suppress(
+                session,
+                type="linkedin",
+                value=person.profile_url,
+                reason=reason,
+                source=source,
+                created_by=requested_by,
+                clock=clock,
+            )
+        for cp in session.scalars(select(ContactPoint).where(ContactPoint.person_id == pid)):
+            if cp.id not in keep_contact_point_ids:
+                _suppress_cp(session, cp, reason=reason, source=source, created_by=requested_by, clock=clock)
 
     label = ",".join(f"{k}:{hash_value(k, v)[:12]}" for k, v in identifiers) or "person"
     req = ErasureRequest(subject=label, requested_at=now, tables_scrubbed=[])
@@ -129,6 +244,8 @@ def erase(
         person.full_name, person.title, person.profile_url, person.card = "", "", "", {}
         person.erased_at = now
         for cp in session.scalars(select(ContactPoint).where(ContactPoint.person_id == pid)):
+            if cp.id in keep_contact_point_ids:
+                continue  # company-level business contact (retention only): kept as is
             if cp.channel in ("whatsapp", "phone") and cp.erased_at is None:
                 _scrub_whatsapp_checks(session, cp.value_normalized)
             if cp.erased_at is None and cp.value_normalized:

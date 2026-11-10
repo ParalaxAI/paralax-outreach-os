@@ -181,3 +181,22 @@ def scrub_for_people(session: Session, person_ids: set[str] | list[str], *, now:
         rec.erased_at = now
         n += 1
     return n
+
+
+def scrub_contact_point(session: Session, contact_point_id: str) -> int:
+    """One contact point was erased on its own (retention): drop its source string from every record."""
+    from paralax.db.models import LawfulBasisRecord
+
+    n = 0
+    for rec in session.scalars(select(LawfulBasisRecord)):
+        sources = rec.contact_sources or []
+        if not any(isinstance(x, dict) and x.get("contact_point_id") == contact_point_id for x in sources):
+            continue
+        rec.contact_sources = [
+            {**x, "source": "[erased]"}
+            if isinstance(x, dict) and x.get("contact_point_id") == contact_point_id
+            else x
+            for x in sources
+        ]
+        n += 1
+    return n

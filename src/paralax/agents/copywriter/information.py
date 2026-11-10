@@ -35,6 +35,7 @@ GATE_CHANNEL = {
 }
 CHAT_CHANNELS = frozenset({"whatsapp", "linkedin_note", "linkedin_message"})
 PEERS_ID = "peers"
+HOOK_ID = "hook"  # the fact id the writer cites for the personal line (backed by the hook's finding)
 PEER_METRIC_KEYS = frozenset({"peer_count", "peers_count", "peers", "peer_set_size"})
 KIND_RANK = {"measured": 0, "observed": 1, "public_fact": 1, "estimate": 2}
 
@@ -139,6 +140,8 @@ class Hook:
     source_url: str
     type: str = "work"
     problems: list[str] = field(default_factory=list)
+    finding_id: str | None = None  # the backing record a claim cites (DB mode, copywriter.hooks)
+    fact: Fact | None = None  # that record as a citable fact (id HOOK_ID)
 
     @property
     def usable(self) -> bool:
@@ -221,6 +224,9 @@ class CopyBrief:
     def fact(self, fact_id: str | None) -> Fact | None:
         if not fact_id:
             return None
+        hf = self.hook_fact
+        if hf is not None and fact_id == HOOK_ID:
+            return hf
         if fact_id == PEERS_ID or (self.peers is not None and fact_id == self.peers.finding_id):
             return self.peers
         for f in self.facts:
@@ -236,7 +242,15 @@ class CopyBrief:
         out = {(f.finding_id or f.id): f for f in self.facts}
         if self.peers is not None:
             out[self.peers.finding_id or PEERS_ID] = self.peers
+        hf = self.hook_fact
+        if hf is not None and hf.finding_id:
+            out[hf.finding_id] = hf
         return out
+
+    @property
+    def hook_fact(self) -> Fact | None:
+        """The chosen hook's citable record (None in case mode, or when no hook is used)."""
+        return self.hook.fact if self.hook is not None else None
 
     def last_inbound(self) -> ThreadItem | None:
         return next((t for t in reversed(self.thread) if t.who == "them"), None)
@@ -559,6 +573,7 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
 
     # findings
     extras = {str(_m(f).get("id")): _m(_m(f).get("extra")) for f in raw.get("findings") or []}
+    parsed: dict[str, Fact] = {}
     for i, f in enumerate(raw.get("findings") or []):
         f = _m(f)
         if not f.get("id"):
@@ -569,6 +584,7 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
         fact.problems = _fact_problems(
             fact, now=now, stale_days=limits["stale_after_days"], extra=extras.get(fact.id, {})
         )
+        parsed[fact.finding_id or fact.id] = fact
         if fact.scope == "peers":
             if brief.peers is None and fact.usable:
                 brief.peers = fact
@@ -615,9 +631,33 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
             brief.rule_ids.append("CW-047")
             cut.append(f"finding {f.id}: estimate, not used in jab 1")
 
-    # hooks (at most one, sourced, about work; none for a company inbox)
+    # hooks (at most one, sourced, about work; none for a company inbox). With a database every hook must
+    # have a backing record (its finding, ``copywriter.hooks``) so the personal line can be cited like any
+    # finding (Gate 3); a hook without one is cut.
+    need_record = bool(raw.get("hooks_need_record"))
     for h in card.get("hooks") or []:
         hook = _hook_from(_m(h), now=now, max_age_days=limits["hook_max_age_days"])
+        row = parsed.get(str(_m(h).get("finding_id") or "")) if _m(h).get("finding_id") else None
+        if row is not None:
+            hook.finding_id = row.finding_id or row.id
+            hook.fact = Fact(
+                id=HOOK_ID,
+                kind="hook",
+                text=hook.text,
+                value=row.value,
+                unit=row.unit,
+                metric_key=row.metric_key,
+                method=row.method,
+                source_url=row.source_url or hook.source_url,
+                observed_at=row.observed_at,
+                stale_after=row.stale_after,
+                scope="hook",
+                finding_id=hook.finding_id,
+                company_id=row.company_id,
+                person_id=row.person_id,
+            )
+        elif need_record:
+            hook.problems.append("no_backing_record")
         brief.hooks.append(hook)
         if not hook.usable:
             cut.append(f"hook '{hook.text[:40]}': {', '.join(hook.problems)}")

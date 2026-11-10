@@ -416,7 +416,14 @@ def _cmd_retention(args: argparse.Namespace) -> int:
         f"{res.cutoff:%Y-%m-%d} ({res.months} months). Suppression entries are kept."
     )
     for c in res.candidates:
-        print(f"  person {c.person_id}  last contact {c.last_contact_at:%Y-%m-%d}  leads {len(c.lead_ids)}")
+        kept = f"  business contacts kept {len(c.keep_contact_point_ids)}" if c.keep_contact_point_ids else ""
+        print(
+            f"  person {c.person_id}  last contact {c.last_contact_at:%Y-%m-%d}  leads {len(c.lead_ids)}"
+            + kept
+        )
+    print(f"{verb} {len(res.lines)} personal number(s) used as a company number (company records are kept).")
+    for ln in res.lines:
+        print(f"  contact point {ln.contact_point_id}  company {ln.company_id}  ({ln.why})")
     return 0
 
 

@@ -355,3 +355,79 @@ def test_relevance_score_weights_role_and_role_confidence() -> None:
     assert relevance_score({"buying_role": "feels_pain", "role_confidence": "uncertain"}) == pytest.approx(
         0.42
     )
+
+
+# --------------------------------------------------------------------------- senior accountant (owner 10 Nov)
+
+FIN = {"function": "finance"}
+
+
+def test_senior_accountant_stays_individual_contributor_when_a_finance_lead_exists() -> None:
+    for lead_title in ("Finance Manager", "Chief Accountant", "Head of Finance"):
+        out = _map(
+            [
+                {"id": "A", "name": "Fatima Zahra", "title": lead_title, "sources": [_site()]},
+                {"id": "B", "name": "Joseph Mathew", "title": "Senior Accountant", "sources": [_site()]},
+            ],
+            campaign=FIN,
+        )
+        assert [p["person_id"] for p in out["people"]] == ["A"], lead_title
+        assert {e["observation_id"]: e["reason"] for e in out["excluded"]} == {"B": "individual_contributor"}
+
+
+def test_senior_accountant_is_w2_uncertain_when_no_finance_lead_exists() -> None:
+    from paralax.agents.buyer_mapper.checks import b09
+    from paralax.training.hard_checks import CheckInput
+
+    out = _map(
+        [
+            {"id": "A", "name": "Ravi Menon", "title": "Managing Director", "sources": [_site()]},
+            {"id": "B", "name": "Joseph Mathew", "title": "Senior Accountant", "sources": [_site()]},
+            {
+                "id": "C",
+                "name": "Anil Rao",
+                "title": "محاسب أول",
+                "sources": [_li(company_link=True, current=True)],
+            },
+        ],
+        campaign=FIN,
+    )
+    by_id = {p["person_id"]: p for p in out["people"]}
+    assert set(by_id) == {"A", "B"}  # only the most senior finance person (more identity evidence first)
+    b = by_id["B"]
+    assert (b["buying_role"], b["wave"], b["role_confidence"]) == ("feels_pain", 2, "uncertain")
+    assert "owner decision 10 Nov 2026" in b["how_judged"]
+    assert {e["observation_id"]: e["reason"] for e in out["excluded"]} == {"C": "individual_contributor"}
+    assert b09(CheckInput(case={"input": {}, "expect": {}}, output=out, now=None)) == []  # type: ignore[arg-type]
+    # outside finance the exception never applies
+    ic = {"id": "B", "name": "Joseph Mathew", "title": "Sales Executive", "sources": [_site()]}
+    sales = _map([ic])
+    assert sales["people"] == []
+
+
+def test_senior_sales_executive_stays_ic_when_a_sales_manager_exists() -> None:
+    out = _map(
+        [
+            {"id": "A", "name": "Feras Haddad", "title": "Owner", "sources": [_site()]},
+            {"id": "B", "name": "Nebras Saleh", "title": "Showroom Manager", "sources": [_site()]},
+            {"id": "C", "name": "Joseph Mathew", "title": "Senior Sales Executive", "sources": [_site()]},
+        ]
+    )
+    assert sorted(p["person_id"] for p in out["people"]) == ["A", "B"]
+    assert {e["observation_id"]: e["reason"] for e in out["excluded"]} == {"C": "individual_contributor"}
+
+
+def test_senior_sales_executive_is_w2_uncertain_when_no_sales_manager_exists() -> None:
+    out = _map(
+        [
+            {"id": "A", "name": "Feras Haddad", "title": "Owner", "sources": [_site()]},
+            {"id": "C", "name": "Joseph Mathew", "title": "Senior Sales Executive", "sources": [_site()]},
+            {"id": "D", "name": "Ana Cruz", "title": "Sales Executive", "sources": [_site()]},  # not senior
+        ]
+    )
+    by_id = {p["person_id"]: p for p in out["people"]}
+    assert set(by_id) == {"A", "C"}
+    c = by_id["C"]
+    assert (c["buying_role"], c["wave"], c["role_confidence"]) == ("feels_pain", 2, "uncertain")
+    assert "owner decision 10 Nov 2026" in c["how_judged"]
+    assert {e["observation_id"]: e["reason"] for e in out["excluded"]} == {"D": "individual_contributor"}

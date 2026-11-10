@@ -288,6 +288,7 @@ def b08(ci: CheckInput) -> list[str]:
 
 @register_check("B09_w2_is_manager", agent=AGENT)
 def b09(ci: CheckInput) -> list[str]:
+    from paralax.agents.buyer_mapper.engine import SENIOR_FALLBACK_NOTE
     from paralax.agents.buyer_mapper.roles import has_manager_term
 
     fails = _expect_excluded(ci, ("individual_contributor",))
@@ -297,6 +298,16 @@ def b09(ci: CheckInput) -> list[str]:
                 continue
             if p.get("title") is None and p.get("role_confidence") == "uncertain":
                 continue  # no title: uncertain and never W1 (BM-030), not a W2 manager claim
+            if p.get("role_confidence") == "uncertain" and SENIOR_FALLBACK_NOTE in str(p.get("how_judged")):
+                # owner decision 10 Nov 2026: only when the company has no finance lead
+                leads = [
+                    q
+                    for q in _people(out).values()
+                    if q is not p and q.get("buying_role") in ("runs_function", "feels_pain")
+                ]
+                if leads:
+                    fails.append(f"{label}{pid}: senior fallback although a manager-level person is mapped")
+                continue
             if not has_manager_term(p.get("title"), D):
                 fails.append(f"{label}{pid}: W2 title {p.get('title')!r} has no manager term")
     return fails

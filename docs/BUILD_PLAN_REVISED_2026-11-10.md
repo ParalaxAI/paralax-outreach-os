@@ -101,22 +101,44 @@ Built right after the WhatsApp system is done: at the end of today if time allow
 - Reply inbox page
 - *(Gate 4 end to end was a Day-5 item; it is already done.)*
 
-### Day 6: learning, reporting, mystery-shop
-- **Analyst (Agent 12):**
-  - research sprint, then build;
-  - KPI cards for all 12 agents, traceable to events;
-  - result-triggered reviews;
-  - decision-quality KPIs.
-- **Training harness:** agents blocked from live work until they pass (already in place for the built agents).
-- **Larger test sets:** Copywriter ≥30 already; reply classifier ~30 labelled chats.
-- **Google Sheets export** (you provide the Sheet before Day 6).
-- **WhatsApp mystery-shop proxy:**
-  - archetype scripts;
-  - conduct guardrails: no named person, truthful when asked, stop rule, never pay, book or negotiate;
-  - working-hours latency.
-  - It needs a dedicated number.
+### Day 6: research planner, chat-based research (mystery-shop), Analyst
+**Order** (most important first):
+1. **Research Planner** (owner request, 10 Nov; Proxy Researcher upgrade): the agent decides HOW to research each campaign instead of a fixed industry lookup.
+   - **The plan:** reads the approved brief (industry, offer, goal, countries, and a new optional "How should we research?" field) plus the playbook. It writes a research plan:
+     - the "moment" the offer improves;
+     - the chosen methods, with a reason each;
+     - sample size, expected cost and time, and risks;
+     - which findings feed the Qualifier.
+     The industry table stays as worked examples and a fallback only, and the planner works for any industry.
+   - **Owner instructions win.** An instruction that breaks a locked rule is not silently ignored: the plan names the rule, explains why, and offers the closest allowed alternative.
+   - **Approval:** the plan goes to the Approvals page in plain language, and research waits for approval. A later re-plan that only uses methods already approved for that campaign is auto-approved.
+   - **New methods:** a method not on the approved menu becomes a Gate 4 proposal (PR-045: what, why, evidence format, conduct check, cost, risk, a pilot on 3–5 companies). Nothing runs until approved; approved methods can be saved as defaults.
+   - **Tests:**
+     - plans for 6+ industries, two of them not in the table;
+     - following the owner's instructions;
+     - refusing a locked-rule instruction, with the reason;
+     - a new-method proposal;
+     - the car-dealer plan choosing `whatsapp_enquiry`.
+2. **WhatsApp mystery-shop = the planner's `whatsapp_enquiry` method** (the DubiCars approach):
+   - sends enquiries, collects replies, measures response time and quality, analyses the chats, and feeds findings to the Qualifier;
+   - reply classification uses DubiCars' `analysis.py` as a read-only reference;
+   - runs only from a dedicated mystery-shop number, never a sending number;
+   - all conduct rules apply: no named person, truthful when asked, stop rule, never pay, book or negotiate, working-hours latency.
+3. **Analyst (Agent 12):**
+   - research sprint, then build;
+   - KPI cards for all 12 agents, traceable to events;
+   - result-triggered reviews;
+   - decision-quality KPIs.
+4. **Training harness:** agents stay blocked from live work until they pass (already in place). Larger test sets: Copywriter ≥30 already; reply classifier ~30 labelled chats.
 
-### Day 7: harden and deploy (unchanged)
+**Moved to Day 7 to make room:**
+- the Google Sheets export;
+- the Explee connector (test adapter; real key later).
+
+Both are small and independent of the rest. **At risk:** if Day 6 runs long, the Analyst's KPI cards are the next item to move, and the owner is asked first.
+
+### Day 7: harden and deploy
+- **Morning:** Google Sheets export and the Explee connector (moved from Day 6).
 - Crash and restart tests, with no duplicate sends.
 - Full guardrail suite.
 - **Server** (you provide it before Day 7): Docker Compose, Postgres (data moved from SQLite), Caddy HTTPS, nightly backups, version stamps and stale-worker alerts.
@@ -132,7 +154,9 @@ Built right after the WhatsApp system is done: at the end of today if time allow
 | WhatsApp transport + bulk + pacing + session health + connect-number flow (Day 3 "live") | **Day 4 (today)** | on test data; live only on your go-ahead |
 | Send planning with random gaps (Day 1 skeleton, Day 2 hook) | **Day 4 (today)** | needed for anti-ban pacing |
 | Webhook inbound (new) | **Day 4 (today)** | polling stays as a fallback |
-| Explee data connector (new, 10 Nov) | **after the WhatsApp system** (end of Day 4 or start of Day 5) | needs `EXPLEE_API_KEY` for the real test only |
+| Explee data connector (new, 10 Nov) | **Day 7 morning** (moved twice: Day 5 → Day 6 → Day 7) | needs `EXPLEE_API_KEY` for the real test only |
+| Research Planner (new, 10 Nov) | **Day 6** | with the mystery-shop as its `whatsapp_enquiry` method |
+| Google Sheets export (Day 6) | **Day 7 morning** | you provide the Sheet before then |
 | Buyer Mapper (Day 4) | **Day 5** | moved; WhatsApp starts with company numbers |
 | Person Profiler (Day 4) | **Day 5** | moved |
 | Channel Strategist (Day 4) | **Day 5** | moved; until then the brief's channels and the company's verified contacts decide |

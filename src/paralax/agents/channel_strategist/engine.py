@@ -365,7 +365,10 @@ def _usable_detail(
         return None, "suppressed"
     ok = [c for c in candidates if c.verified]
     if ok:
-        ok.sort(key=lambda c: (not c.publicly_listed, c.contact_point_id or ""))
+        # Owner L5 / Q5 (10 Nov): first messages may go to the published business number AND to the right
+        # person's own (personal) mobile; neither is restricted. A named person is reached on their own
+        # number first; a company-level contact on the number the company publishes.
+        ok.sort(key=lambda c: (c.publicly_listed != person.is_company_contact, c.contact_point_id or ""))
         return ok[0], ""
     if any(c.state == "unverified" for c in candidates):
         return None, "pending_detail"
@@ -601,7 +604,7 @@ def build_sequence(
             "needs_detail": needs_detail(pick, switches),
             "status": "ready",
             "contact_point_id": details[pick].contact_point_id if pick in details else None,
-            "window": "Mon-Thu 09:00-18:00, Fri 09:00-11:30 Asia/Dubai (A2, G6)",
+            "window": FIRST_WINDOW if step == 1 else FOLLOW_WINDOW,
             "condition": "no_reply_at_company",  # CS-020: any reply pauses everyone there
         }
         if pick == "linkedin":
@@ -658,6 +661,24 @@ def add_call_slot(sequence: list[dict[str, Any]], det: Detail, d: Any) -> list[d
 
 
 # =============================================================================================== timing
+
+
+FIRST_WINDOW = "Mon-Thu 09:00-18:00, Fri 09:00-11:30 Asia/Dubai (A2, G6)"
+FOLLOW_WINDOW = "Mon-Fri 09:00-18:00 Asia/Dubai (A2; no message of any kind at the weekend, owner L3/Q3)"
+
+
+def touch_dates(sequence: list[dict[str, Any]], first: datetime) -> list[dict[str, Any]]:
+    """Each touch's earliest local date: the first touch's date + its day offset, a Saturday or Sunday
+    rolled to Monday (owner L3/Q3: no messages of any kind at the weekend). The send planner still picks
+    the minute inside the window."""
+    out = []
+    day0 = int(sequence[0]["day"]) if sequence else 0
+    for t in sequence:
+        d = first.date() + timedelta(days=int(t["day"]) - day0)
+        while d.weekday() >= 5:
+            d += timedelta(days=1)
+        out.append({**t, "not_before_date": d.isoformat()})
+    return out
 
 
 def first_touch_not_before(now: datetime, *, tz: str = "Asia/Dubai", d: Any = None) -> datetime:

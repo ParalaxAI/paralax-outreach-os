@@ -2,6 +2,15 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it. A released version is never edited in place; add a new version. Changes happen one variable at a time and only on a trigger (a 200-send checkpoint, a health event, a KPI status change, a handover rejection by Agent 7, a legal or policy change), never on a calendar (PROJECT_CONTEXT #12).
 
+## v1.3 · 10 Nov 2026 · owner decisions L3, L5, L8 applied in the plan
+
+**Trigger.** Owner decisions, part 7 (docs/decisions/2026-11-09-owner-decisions.md): L3 (Q3), L5 (Q5), L8.
+
+- L5 (Q5): first messages may go to published business numbers **and** to the right people's personal mobiles. With `whatsapp_cold_first_touch` on, any verified WhatsApp number is plannable; a named person is reached on their own number first, a company-level contact on the number the company publishes. With the switch off, CS-002 still applies (owner switch B1, unchanged).
+- L3 (Q3): no message of any kind on Saturday or Sunday. Every planned touch carries `not_before_date` (the first touch's date + its day offset, a weekend rolled to Monday) and a Mon-Fri window; first touches keep the Friday-before-11:30 rule (G6).
+- L8: at most 1 WhatsApp a day and 2 a week per number. The sequence already caps WhatsApp at 2 unanswered (CS-018) on different days; a guardrail test now pins it.
+- No rule text, default, test case or pass threshold changed.
+
 ## v1.2 · 10 Nov 2026 · rubric fix: the hard checks now actually run (builder)
 
 **Trigger.** Building the agent (Day 5). The eval harness (`training/hard_checks.case_checks`) reads one list, `hard_checks`, and selects a check when one of its `reads` paths exists in the case. The v1.0 rubric had `general_checks` and `rule_checks` instead, and its `reads` values wrote `expect.` only on the first alternative (`"expect.meetings | sending_cost_usd | ..."`), so the harness would have selected almost nothing and a run could "pass" on three checks.

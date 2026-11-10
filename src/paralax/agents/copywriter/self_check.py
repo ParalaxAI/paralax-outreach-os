@@ -384,6 +384,11 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
             out.append("copy:hook_for_company_contact")
         elif hook_used not in {h.source_url for h in brief.hooks if h.usable}:
             out.append("copy:hook_not_on_card")
+        elif brief.hook_fact is not None and hook_used == brief.hook.source_url:
+            # a personal line is a claim about the prospect: it must cite the hook's backing record
+            cited = {c.get("finding_id") for c in msg.get("claims") or [] if c.get("about") != "offer"}
+            if brief.hook_fact.finding_id not in cited:
+                out.append("copy:hook_not_cited")
 
     # CW-007 (KB form): different from every colleague's message
     names = [brief.first_name, brief.company_name]
@@ -450,6 +455,7 @@ _EXPLAIN = {
     "copy:nothing_new": "A follow-up must cite a finding not used before.",
     "copy:referrer_not_named": "Open by naming who referred us, using only their words.",
     "copy:sender_name_missing": "Say who is writing: the sender's first name and Paralax.",
+    "copy:hook_not_cited": "Cite the personal line: a claim with fact_id 'hook' and its sentence verbatim.",
     "copy:too_similar_to_colleague": "Change the angle, hook and opening: a colleague got a similar message.",
     "copy:same_opening_as_colleague": "Use a different opening line from the colleague's message.",
     "copy:emoji_for_formal_writer": "No emoji or smiley for a formal writer.",

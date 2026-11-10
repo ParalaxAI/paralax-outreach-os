@@ -215,3 +215,52 @@ def test_first_touch_never_on_a_weekend_or_friday_after_1130(session, utc) -> No
     assert local.weekday() < 5 and (9, 0) <= (local.hour, local.minute) < (18, 0)
     assert not (local.weekday() == 4 and (local.hour, local.minute) >= (11, 30))
     assert nb >= utc - timedelta(seconds=1)
+
+
+# ------------------------------------------------------------------------------------------- owner L3, L5, L8
+
+
+def test_personal_mobile_of_the_right_person_is_a_first_touch(session, clock) -> None:
+    """L5 (Q5): published business numbers AND personal mobiles; not restricted to business numbers."""
+    w = world.build(
+        session,
+        clock,
+        contacts={"whatsapp": {"verification": "verified", "publicly_listed": False}},
+    )
+    plan = _plan(session, w, clock)
+    assert plan.first_touch_channel == "whatsapp"
+    assert plan.first_touch["contact_point_id"] == w.cps["whatsapp"].id
+
+
+@pytest.mark.parametrize(
+    "utc",
+    [datetime(2026, 11, 12, 8, 0, tzinfo=UTC), datetime(2026, 11, 13, 6, 0, tzinfo=UTC)],  # Thu, Fri 10:00
+)
+def test_no_touch_of_any_kind_lands_on_a_weekend(session, utc) -> None:
+    """L3 (Q3): no first message, follow-up or reply on Saturday or Sunday."""
+    clock = FrozenClock(utc)
+    w = world.build(session, clock)
+    plan = _plan(session, w, clock)
+    assert len(plan.sequence) == 7
+    for t in plan.sequence:
+        assert datetime.fromisoformat(t["not_before_date"]).weekday() < 5, t
+        assert "Sat" not in t["window"] and "Sun" not in t["window"]
+    dates = [t["not_before_date"] for t in plan.sequence]
+    assert dates == sorted(dates)
+
+
+@pytest.mark.parametrize("with_email", [False, True])
+def test_whatsapp_at_most_one_a_day_and_two_a_week_per_number(session, clock, with_email) -> None:
+    """L8: at most 1 WhatsApp a day and 2 a week to the same number (first messages and follow-ups)."""
+    contacts = {"whatsapp": {"verification": "verified"}}
+    if with_email:
+        contacts["email"] = {"verification": "verified"}
+    w = world.build(session, clock, contacts=contacts)
+    plan = _plan(session, w, clock)
+    wa = [datetime.fromisoformat(t["not_before_date"]) for t in plan.sequence if t["channel"] == "whatsapp"]
+    assert 1 <= len(wa) <= 2 and len({d.date() for d in wa}) == len(wa)
+    weeks: dict[tuple[int, int], int] = {}
+    for d in wa:
+        k = tuple(d.isocalendar())[:2]
+        weeks[k] = weeks.get(k, 0) + 1
+    assert max(weeks.values()) <= 2

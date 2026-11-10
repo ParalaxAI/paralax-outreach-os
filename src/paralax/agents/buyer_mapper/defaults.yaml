@@ -1,9 +1,9 @@
-# Buyer Mapper (Agent 3): defaults, playbook v1.4 (10 Nov 2026; build fixes, see CHANGELOG v1.4)
+# Buyer Mapper (Agent 3): defaults, playbook v1.5 (10 Nov 2026; see CHANGELOG v1.4 and v1.5)
 # Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
 # Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
 # Points, thresholds, windows and word lists are OUR STARTING VALUES unless a source is named: recalibrate from results (BM-031).
 
-playbook_version: "1.4"
+playbook_version: "1.5"
 
 scope:                                       # BM-001 [S1]
   priorities_mapped: [1, 2]

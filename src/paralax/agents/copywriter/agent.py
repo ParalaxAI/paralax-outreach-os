@@ -186,6 +186,15 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
     )
 
     card = dict(person.card or {})
+    # each card hook gets the id of the finding that backs it (copywriter.hooks), so the personal line is
+    # cited like any finding; a hook with no backing record is cut (``hooks_need_record``)
+    from paralax.agents.copywriter.hooks import backing_finding_id
+
+    card["hooks"] = [
+        {**h, "finding_id": backing_finding_id(h, f_rows, person.id)}
+        for h in card.get("hooks") or []
+        if isinstance(h, dict)
+    ]
     first = str(card.get("first_name") or (person.full_name or "").split(" ")[0]).strip()
     # Sender and signature come from the approved brief first (owner note 2026-11-09), never a placeholder.
     sender = dict(inp.get("sender") or {})
@@ -249,6 +258,7 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
         "prior_thread": thread,
         "linkedin_connected": accepted,
         "links": links,
+        "hooks_need_record": True,
     }
 
 
@@ -575,6 +585,7 @@ class Copywriter:
             "insight": brief.insight.id if brief.insight else None,
             "new_fact_ids": [f.id for f in brief.new_facts],
             "hook": brief.hook.source_url if brief.hook else None,
+            "hook_finding_id": brief.hook.finding_id if brief.hook else None,
             "referrer": brief.referrer,
             "close_out": brief.closeout,
             "cut_lines": brief.cut_lines,

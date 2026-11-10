@@ -2,6 +2,15 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (BM-014, BM-031).
 
+## v1.5 · 10 Nov 2026 · owner decision: senior individual contributors and BM-009 (every function)
+
+**Trigger.** Owner decision of 10 Nov 2026 on the v1.4 open point ("senior accountant" / "محاسب أول" listed as W2 without a manager term), first given for finance and the same day extended to every function. Recorded here as one decision.
+
+- **BM-009 stands.** A title without a manager term (senior accountant, senior sales executive, ...) is NOT wave 2 by default: it is an individual contributor.
+- **Exception (owner decision, 10 Nov 2026, every function).** If nobody manager-level is found for the campaign's function at that company (nobody mapped as `runs_function` or `feels_pain`, i.e. no manager, supervisor or head of that function per the role map), the most senior person in that function may be mapped as `feels_pain` (W2) with `role_confidence: uncertain` and a `how_judged` note naming this decision. Candidates, in order of title seniority: a W2 title from the role map that lacks a manager term (e.g. "senior accountant", "محاسب أول"), then a function individual contributor with a seniority word (`senior`, `sr`, `principal`, `أول`, `أقدم`; e.g. "senior sales executive"); ties go to the one with more identity evidence. Only one per company; the others stay individual contributors. A plain IC without a seniority word is never mapped.
+- Code: `engine.py` (`SENIOR_FALLBACK_NOTE`), `roles.has_seniority_word`; check `B09_w2_is_manager` accepts the exception only when nobody manager-level is mapped. Tests: `tests/agents/buyer_mapper/test_units.py`, finance and sales, each with a manager present (stays IC) and absent (W2 uncertain). No test case changed.
+- The v1.4 open point on "senior accountant" is closed by this decision.
+
 ## v1.4 · 10 Nov 2026 · build fixes (knowledge-base errors found while building the agent)
 
 **Trigger.** Building the agent's code (Day 5) against this knowledge base. No test case was changed; no owner decision was changed.

@@ -138,6 +138,7 @@ def build_plan(
             "not_before": nb.isoformat(),
             "rule": "A2 Mon-Fri 09:00-18:00; G6 no Sat/Sun, Fri < 11:30",
         }
+        planned["sequence"] = en.touch_dates(planned["sequence"], nb)
         cap = (pi.capacity or {}).get(ft["channel"])
         if cap is not None and cap.room_today <= 0:
             planned["handoffs"].append(

@@ -238,7 +238,8 @@ def test_whatsapp_checks():
 
 
 def test_whatsapp_unanswered_count_resets_after_a_reply():
-    sent = [NS(channel="whatsapp", sent_at=MON_NOON - timedelta(days=d)) for d in (3, 2)]
+    # sent more than a rolling week ago, so the per-recipient cap (2 a week) does not interfere here
+    sent = [NS(channel="whatsapp", sent_at=MON_NOON - timedelta(days=d)) for d in (10, 8)]
     base = dict(message=wa_msg(), is_first_touch=False, prior_outbound_to_lead=sent)
     assert "compliance:whatsapp_max_unanswered" in PACK.check_outbound(octx(**base))
     # a reply after the second message: one more is fine
@@ -308,9 +309,10 @@ def test_outside_hours_reason():
     )
 
 
-def test_reply_window_every_day_until_21_first_messages_unchanged() -> None:
-    """Owner decision G8 (10 Nov): replies to people who wrote first may go out every day 09:00-21:00 Dubai;
-    first messages and follow-ups keep the provisional Mon-Fri 09:00-18:00."""
+def test_reply_window_weekdays_until_21_first_messages_unchanged() -> None:
+    """Owner decision G8 as narrowed on 10 Nov: replies to people who wrote first may go out Mon-Fri
+    (Friday included) 09:00-21:00 Dubai, never Saturday or Sunday; first messages and follow-ups keep the
+    provisional Mon-Fri 09:00-18:00."""
     from datetime import UTC, datetime
 
     pack = UAEPack()
@@ -318,8 +320,11 @@ def test_reply_window_every_day_until_21_first_messages_unchanged() -> None:
     def dubai(day: int, hour: int, minute: int = 0) -> datetime:
         return datetime(2026, 11, day, hour - 4, minute, tzinfo=UTC)
 
-    assert pack.allowed_now(dubai(21, 10), is_reply=True)  # Saturday 10:00 reply
-    assert not pack.allowed_now(dubai(21, 10))  # ...but no first message on Saturday
+    assert not pack.allowed_now(dubai(21, 10), is_reply=True)  # Saturday 10:00: no message of any kind
+    assert not pack.allowed_now(dubai(22, 15), is_reply=True)  # Sunday 15:00: no
+    assert not pack.allowed_now(dubai(21, 10))  # ...and no first message on Saturday
+    assert pack.allowed_now(dubai(20, 20, 30), is_reply=True)  # Friday 20:30 reply: yes
+    assert pack.allowed_now(dubai(23, 9, 0), is_reply=True)  # Monday 09:00: weekend replies go out
     assert pack.allowed_now(dubai(18, 20, 30), is_reply=True)  # Wednesday 20:30 reply
     assert not pack.allowed_now(dubai(18, 20, 30))  # first message after 18:00: no
     assert not pack.allowed_now(dubai(18, 21, 0), is_reply=True)  # 21:00 closes replies too

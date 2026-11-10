@@ -133,7 +133,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 
 <header class="top">
   <span class="eyebrow">Project status · Paralax Outreach OS</span>
-  <h1>Build status: WhatsApp system built on test data; ready to connect a number</h1>
+  <h1>Build status: Day 5 nearly done on test data; ready to connect a number</h1>
   <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 9 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
 </header>
 
@@ -141,11 +141,11 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <section aria-labelledby="s1">
   <div class="sec-head"><span class="sec-num">1</span><h2 id="s1">Summary</h2></div>
   <div class="ledger">
-    <div><span class="k">Build day</span><span class="v">3 of 7</span><span class="n">Days 1–4 done on test data. WhatsApp runs on WAHA on this laptop; no phone linked yet.</span></div>
-    <div><span class="k">Overall complete</span><span class="v">≈ 55%</span><div class="bar" aria-hidden="true"><i style="width:55%"></i></div><span class="n">Estimate, explained below</span></div>
-    <div><span class="k">Agents built</span><span class="v">8 of 12</span><span class="n">On test data (Contact Finder and Conversation Manager added on Day 4). 11 of 12 have research done.</span></div>
-    <div><span class="k">Tests passing</span><span class="v">1,374</span><span class="n">373 of them are guardrail tests. 0 failing, and CI on GitHub is green.</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">10 Nov 2026</span><span class="n">01:20 Dubai time</span></div>
+    <div><span class="k">Build day</span><span class="v">5 of 7</span><span class="n">Days 1–4 done and Day 5 nearly done, all on test data. WhatsApp runs on WAHA on this laptop; no phone linked yet.</span></div>
+    <div><span class="k">Overall complete</span><span class="v">≈ 68%</span><div class="bar" aria-hidden="true"><i style="width:68%"></i></div><span class="n">Estimate, explained below</span></div>
+    <div><span class="k">Agents built</span><span class="v">11 of 12</span><span class="n">On test data. Buyer Mapper, Person Profiler and Channel Strategist were added on Day 5; only the Analyst (Day 6) is left</span></div>
+    <div><span class="k">Tests passing</span><span class="v">1,650+</span><span class="n">Every test passed in each finished build. Last full run and CI: after today's merge</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">10 Nov 2026</span><span class="n">11:44 Dubai time</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
@@ -173,13 +173,13 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr class="group"><td colspan="6">Research and targeting</td></tr>
       <tr><td><b>1. Market Mapper</b></td><td>Finds every relevant company in the target market and removes duplicates.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>26 sources: 19 / 2 / 5<br>20 test cases</td><td>Day 2</td><td>Pass its test with the real AI model. Run on real UAE companies (needs the Google Places key).</td></tr>
       <tr><td><b>2. Qualifier</b></td><td>Scores each company on size and buying signals, with evidence for every score, and sets its priority.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">38 rules<br>19 sources: 7 / 6 / 4 (+2 not verified)<br>24 test cases</td><td>Day 2</td><td>Pass its test with the real AI model.</td></tr>
-      <tr><td><b>3. Buyer Mapper</b></td><td>Finds the people at each company who own the problem and plans who is contacted first.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">40 rules<br>44 sources: 29 / 5 / 7 (+3 not verified)<br>20 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
+      <tr><td><b>3. Buyer Mapper</b></td><td>Finds the people at each company who own the problem and plans who is contacted first.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>44 sources: 29 / 5 / 7 (+3 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Being wired into the campaign flow.</td></tr>
       <tr><td><b>4. Proxy Researcher</b></td><td>Measures how each company treats customers: review replies, response channels, booking.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">45 rules<br>35 sources: 10 / 11 / 13 (+1 not verified)<br>29 test cases</td><td>Day 2 (mystery-shop part: Day 6)</td><td>Pass its test with the real AI model. Real reviews need the review-scraper key. Mystery-shop checks on Day 6.</td></tr>
       <tr><td><b>5. Report Builder</b></td><td>Turns the findings into a one-page report per company, ranked against its peers.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">28 rules<br>18 sources: 8 / 5 / 5<br>22 test cases</td><td>Day 2</td><td>Pass its test with the real AI model.</td></tr>
       <tr class="group"><td colspan="6">Reach</td></tr>
-      <tr><td><b>6. Channel Strategist</b></td><td>Chooses the channel and order of contact for each person.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">39 rules<br>31 sources: 19 / 3 / 7 (+2 not verified)<br>20 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
+      <tr><td><b>6. Channel Strategist</b></td><td>Chooses the channel and order of contact for each person.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">39 rules<br>31 sources: 19 / 3 / 7 (+2 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Until then the brief's ticked channels decide. Being wired in.</td></tr>
       <tr><td><b>7. Contact Finder</b></td><td>Finds and verifies each person's email, WhatsApp and LinkedIn, recording where each came from.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">45 rules<br>68 sources: 52 / 8 / 7 (+1 not verified)<br>25 test cases</td><td>Day 4</td><td>Pass its test with the real AI model. Named people come with the Buyer Mapper (Day 5).</td></tr>
-      <tr><td><b>8. Person Profiler</b></td><td>Writes a short card on each person with at least two sourced talking points.</td><td><span class="chip info">Research done</span><div class="ladder" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div></td><td class="num">39 rules<br>24 sources: 10 / 7 / 5 (+2 not verified)<br>20 test cases</td><td>Day 4</td><td>Build the agent.</td></tr>
+      <tr><td><b>8. Person Profiler</b></td><td>Writes a short card on each person with at least two sourced talking points.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">39 rules<br>24 sources: 10 / 7 / 5 (+2 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Being wired into the campaign flow.</td></tr>
       <tr><td><b>9. Copywriter</b></td><td>Writes each message from that company's own findings, with every claim tied to evidence.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">85 rules: 60 writing,<br>13 sounding human,<br>12 human messaging<br>51 sources: 32 / 11 / 8<br>40 test cases</td><td>Day 2 (person cards: Day 4)</td><td>Pass its test with the real AI model. Use person cards for messages to named people (Day 4).</td></tr>
       <tr><td><b>10. Channel Operators</b></td><td>Deliver each approved message on its channel without harming account health.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">58 rules + 7 incident plans<br>48 sources: 34 / 9 / 5<br>32 test cases</td><td>Day 3</td><td>Sending on all three channels, reading chat replies, account health checks, throttling and resting all work on test data. Left: run against the real Unipile account, and have reply reading report complaints and blocks (with the Conversation Manager, Day 5).</td></tr>
       <tr class="group"><td colspan="6">Conversion and learning</td></tr>
@@ -207,12 +207,13 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>5. Target check</td><td><span class="chip ok">Done</span></td><td>Only verified contacts with a recorded source and date. Blocks when unsure.</td></tr>
       <tr><td>6. Content</td><td><span class="chip ok">Done</span></td><td>No links or booking ask in the first message, names correct, one question, no other company named.</td></tr>
       <tr><td>7. Agent decisions</td><td><span class="chip ok">Done</span></td><td>Any non-default action needs your approval. Work waits and resumes after you decide.</td></tr>
-      <tr><td>8. Compliance (UAE)</td><td><span class="chip warn">Done, legal review pending</span></td><td>Opt-out line, allowed hours (Mon–Fri 09:00–18:00 Dubai, provisional), STOP in English and Arabic, WhatsApp and LinkedIn rules.</td></tr>
+      <tr><td>8. Compliance (UAE)</td><td><span class="chip warn">Full pack done, lawyer review before scaling</span></td><td>First messages Mon–Fri 09:00–18:00 (Friday before 11:30); replies Mon–Fri 09:00–21:00; nothing at all on weekends; STOP at any hour; at most 1 WhatsApp a day and 2 a week per number; a data-protection record per lead (first message blocked without it); daily 6-month clean-up of personal data, business contacts kept. Rules and sources in docs/compliance/UAE_PACK.md.</td></tr>
+      <tr><td>Booking link (Cal.com or Calendly)</td><td><span class="chip warn">Built, waiting on your link</span></td><td>Sends your booking link and marks the person "meeting booked" when they book. Until the link is set, meeting requests stay as tasks for you.</td></tr>
       <tr><td>Owner switches (added 9 Nov)</td><td><span class="chip ok">Done</span></td><td>Per-campaign on/off for each accepted risk.</td></tr>
       <tr class="group"><td colspan="3">Dashboard pages</td></tr>
       <tr><td>Sign-in, home, campaigns and brief, approvals, leads and timelines, research, pipeline, agents, alerts, suppression list</td><td><span class="chip ok">Done</span></td><td>Reworked before Day 3: a guided campaign form (countries by name, time zone set for you, goal dropdowns, a hint and plain-English error on every field), a progress tracker on each campaign, a home page that leads with what needs you, and plain English on every page with technical details tucked away.</td></tr>
       <tr><td>Sending accounts page</td><td><span class="chip ok">Done</span></td><td>Every email inbox, WhatsApp number and LinkedIn account: state, today's use against its limit, LinkedIn profile reads against the 50-a-day cap, InMail credits, health.</td></tr>
-      <tr><td>Reply inbox</td><td><span class="chip none">Not started</span></td><td>Replies show on each person's history for now. A dedicated inbox comes with the Conversation Manager (Day 5).</td></tr>
+      <tr><td>Reply inbox</td><td><span class="chip ok">Done</span></td><td>One page for every reply on email, WhatsApp and LinkedIn: what the agent made of it, what it did, and a box to answer. Answers still go through every send check.</td></tr>
       <tr><td>Results (KPI) cards</td><td><span class="chip none">Not started</span></td><td>Day 6, with the Analyst.</td></tr>
       <tr class="group"><td colspan="3">Connectors</td></tr>
       <tr><td>AI model (OpenAI)</td><td><span class="chip bad">Waiting on key</span></td><td>Built. Agents use a test model until the key arrives.</td></tr>
@@ -270,23 +271,23 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       </div>
     </div>
     <div class="day">
-      <div class="when"><b>Day 5</b><span class="small muted">Planned</span><span class="chip none">Not started</span></div>
+      <div class="when"><b>Day 5</b><span class="small muted">10 Nov</span><span class="chip warn">Nearly done (test data)</span></div>
       <div class="cols">
-        <div><h3>Planned (revised)</h3><ul><li>Buyer Mapper, Person Profiler, Channel Strategist (moved from Day 4)</li><li>Copywriter writes to named people from person cards (moved from Day 4)</li><li>Booking link connection</li><li>Full UAE compliance pack; 6-month data retention</li><li>Reply inbox page</li></ul></div>
-        <div><h3>Status</h3><ul><li>Agent-decision approvals (an original Day 5 item) already work end to end</li><li>Conversation Manager moved up to Day 4</li><li>Needs the booking link</li><li>At risk: heavy day; if it slips, the reply inbox page moves to Day 6</li></ul></div>
+        <div><h3>Done</h3><ul><li>Buyer Mapper, Person Profiler, Channel Strategist built (test model)</li><li>Booking link connection, using a stand-in until you send the real link</li><li>Full UAE compliance pack, including a data-protection record per lead</li><li>Daily 6-month clean-up of personal data; business contacts kept</li><li>Reply inbox page</li><li>Your decisions: weekends (nothing sent), WhatsApp 1 a day and 2 a week per number, the "most senior person when there's no manager" rule for every function, answers to the 7 lawyer questions</li></ul></div>
+        <div><h3>Finishing now</h3><ul><li>Wiring the three new agents into the campaign flow</li><li>Copywriter writing to named people from person cards</li></ul><h3>Moved</h3><ul><li>Explee connector → Day 6</li></ul></div>
       </div>
     </div>
     <div class="day">
       <div class="when"><b>Day 6</b><span class="small muted">Planned</span><span class="chip none">Not started</span></div>
       <div class="cols">
-        <div><h3>Planned</h3><ul><li>Analyst: research, then build; results cards for all 12 agents</li><li>Agents blocked from live work until they pass their tests</li><li>Google Sheets export; WhatsApp mystery-shop</li></ul></div>
-        <div><h3>Status</h3><ul><li>The test harness exists and already blocks untested agents</li><li>Needs the Google Sheet and a dedicated number for mystery-shop</li><li>At risk: if Day 6 runs long, the mystery-shop is the first candidate to move, and you'd be asked first</li></ul></div>
+        <div><h3>Planned (revised 10 Nov)</h3><ul><li><b>Research Planner:</b> the agent decides how to research each campaign. It works for any industry, follows your "How should we research?" instructions (or says which rule blocks one and offers the closest alternative), sends its plan for your approval, and proposes new methods through Gate 4 with a small pilot.</li><li><b>WhatsApp mystery-shop</b> as the planner's "WhatsApp enquiry" method, from a dedicated mystery-shop number only; it measures reply speed and quality and feeds findings to the Qualifier.</li><li><b>Analyst</b> and results cards for all 12 agents.</li></ul></div>
+        <div><h3>Moved</h3><ul><li>Google Sheets export → Day 7 morning</li><li>Explee connector → Day 7 morning</li></ul><h3>At risk</h3><ul><li>Heavy day. If it runs long, the Analyst's results cards move next, and you'd be asked first.</li></ul><p class="small muted">Needs a dedicated mystery-shop number (a separate SIM).</p></div>
       </div>
     </div>
     <div class="day">
       <div class="when"><b>Day 7</b><span class="small muted">Planned</span><span class="chip none">Not started</span></div>
       <div class="cols">
-        <div><h3>Planned</h3><ul><li>Crash and restart tests (no duplicate sends)</li><li>Server with HTTPS, Postgres, nightly backups</li><li>If a self-hosted WhatsApp transport is chosen, it runs on the same server</li><li>Runbook and final demo</li></ul></div>
+        <div><h3>Planned</h3><ul><li>Morning: Google Sheets export and the Explee connector (moved from Day 6)</li><li>Crash and restart tests (no duplicate sends)</li><li>Server with HTTPS, Postgres, nightly backups</li><li>If a self-hosted WhatsApp transport is chosen, it runs on the same server</li><li>Runbook and final demo</li></ul></div>
         <div><h3>Status</h3><ul><li>Needs a server and a domain</li></ul></div>
       </div>
     </div>
@@ -320,7 +321,13 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr class="group"><td colspan="4">Decisions and approvals</td></tr>
       <tr><td><b>A real campaign brief</b> (offer, the numbers you're happy to claim, sender name and signature)</td><td>The first real campaign. So far only the demo brief exists.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Time for approvals</b>: the target list and the message sample</td><td>Nothing goes to a real company without both.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
-      <tr><td><b>Lawyer review</b> of the UAE rules (sending hours, the 2024 marketing resolution and WhatsApp)</td><td>Scaling volume safely. Recommended before volume grows, not before the first small batch.</td><td class="num">8 Nov</td><td><span class="chip none">Before scaling</span></td></tr>
+      <tr><td><b>Lawyer review, Q1:</b> Does the 2024 telemarketing resolution cover B2B outreach and WhatsApp?</td><td><b>Your current answer:</b> Your reading: it covers consumers, not B2B. We keep 09:00–18:00 for first messages and follow-ups anyway, as our own standard.</td><td class="num">10 Nov</td><td><span class="chip none">Before scaling volume</span></td></tr>
+      <tr><td><b>Lawyer review, Q2:</b> May replies to people who wrote first go out after 18:00?</td><td><b>Your current answer:</b> Yes: 09:00–21:00, Monday to Friday.</td><td class="num">10 Nov</td><td><span class="chip none">Before scaling volume</span></td></tr>
+      <tr><td><b>Lawyer review, Q3:</b> Weekends?</td><td><b>Your current answer:</b> No messages of any kind on Saturday or Sunday. Weekend replies go out Monday from 09:00, oldest first, paced. STOP is processed at any hour.</td><td class="num">10 Nov</td><td><span class="chip none">Before scaling volume</span></td></tr>
+      <tr><td><b>Lawyer review, Q4:</b> Is B2B legitimate interest enough as the legal basis?</td><td><b>Your current answer:</b> Kept: a legitimate-interest record per lead.</td><td class="num">10 Nov</td><td><span class="chip none">Before scaling volume</span></td></tr>
+      <tr><td><b>Lawyer review, Q5:</b> Business numbers only, or personal mobiles too?</td><td><b>Your current answer:</b> Both, for the right people. Imported do-not-call lists and STOP are always honoured, and source and date are kept on every number.</td><td class="num">10 Nov</td><td><span class="chip none">Before scaling volume</span></td></tr>
+      <tr><td><b>Lawyer review, Q6:</b> How long do we keep data?</td><td><b>Your current answer:</b> 6 months for people who never replied, then personal data is erased. Business contacts are kept. The blocked-number entry is kept forever.</td><td class="num">10 Nov</td><td><span class="chip none">Before scaling volume</span></td></tr>
+      <tr><td><b>Lawyer review, Q7:</b> Confirm the official texts</td><td><b>Your current answer:</b> Left as is for now.</td><td class="num">10 Nov</td><td><span class="chip none">Before scaling volume</span></td></tr>
     </tbody>
   </table>
   </div>
@@ -369,6 +376,13 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td class="num">10 Nov</td><td>A stale LinkedIn profile (no visible activity in 90 days) only lowers confidence; it never removes the contact. Test data is never changed to make a case pass.</td><td><span class="chip info">Operating</span></td></tr>
       <tr><td class="num">10 Nov</td><td>No planned sends on Saturday or Sunday; on Friday only before 11:30. The law allows 09:00–18:00 any day, so this is etiquette on top.</td><td><span class="chip info">Operating</span></td></tr>
       <tr><td class="num">10 Nov</td><td>Until the Channel Strategist arrives, ticking WhatsApp on the brief is enough: each lead gets one first message, on WhatsApp if they have a verified number, else email.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">10 Nov</td><td>Replies to people who wrote first may go out Monday to Friday, 09:00–21:00. Nothing is sent on weekends: weekend replies go out Monday from 09:00, oldest first and spaced out. STOP is handled at any hour.</td><td><span class="chip ok">Locked</span></td></tr>
+      <tr><td class="num">10 Nov</td><td>Drafts never promise "today" or a time; they say "shortly" or "during working hours" unless a person has committed.</td><td><span class="chip ok">Locked</span></td></tr>
+      <tr><td class="num">10 Nov</td><td>WhatsApp: at most 1 message a day and 2 a week to the same number (replies don't count).</td><td><span class="chip ok">Locked</span></td></tr>
+      <tr><td class="num">10 Nov</td><td>The 6-month clean-up erases only personal data. Business contacts (office line, info@, the company's listed number) are kept; a sole owner's mobile counts as personal.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">10 Nov</td><td>If a function has no manager, supervisor or head, its most senior person may be contacted in wave 2, marked uncertain.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">10 Nov</td><td>Answers to the 7 lawyer questions recorded (see Waiting on you). We message business numbers and the right people's personal mobiles.</td><td><span class="chip warn">Lawyer review before scaling</span></td></tr>
+      <tr><td class="num">10 Nov</td><td>Research becomes the agent's own plan per campaign (any industry), not a fixed industry lookup. Your instructions win; a blocked instruction is explained, never ignored. The plan needs your approval; re-plans that only use methods you already approved for that campaign go through automatically. New methods come as proposals with a small pilot.</td><td><span class="chip info">Plan (Day 6)</span></td></tr>
     </tbody>
   </table>
   </div>
@@ -439,7 +453,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 </section>
 
 <footer>
-  <span>Checked against the repository on 10 Nov 2026, 01:20 Dubai time: code, the test suite (1,374 passing; CI green), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
+  <span>Checked against the repository on 10 Nov 2026, 11:44 Dubai time: code, the test suite (finished builds green; full run and CI after today's merge), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
   <span>Contains no keys, passwords or contact details.</span>
 </footer>
 

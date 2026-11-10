@@ -107,3 +107,24 @@ Guardrail tests: `tests/guardrails/test_campaign_options.py`, plus the WhatsApp 
 | G10 | **PARALAX_NEVER_SEND_FROM** | Intentionally empty: only dedicated Paralax SIMs are ever connected. An empty value blocks nothing and is not a blocker. | `domain/never_send.py`, test |
 
 **What the law says about G8.** TDRA's 2022 SMS policy bars marketing text messages between 21:00 and 07:00, so a 21:00 close sits inside it. Cabinet Resolution 56/2024, a Cabinet rule rather than TDRA guidance, limits *marketing* calls and messages to 09:00–18:00. Its text has no carve-out for replies in a conversation the person started. A reply to someone who wrote first is arguably service rather than marketing, but that reading is ours, not stated. **Lawyer review item.**
+
+# Owner decisions, part 7: 10 November 2026 (Day 5 points and the 7 lawyer questions)
+
+| # | Topic | Owner decision | Where it lives |
+|---|---|---|---|
+| J1 | **Data clean-up scope** | Never-contacted leads are counted from creation. Company-level contacts are business data and are **not** erased by the 6-month rule: main office line, info@/sales@ and similar role mailboxes, and the number on the company's Google, listing page or website. Only personal data is erased: a named person's own mobile and email, their person card, anything tied to an individual. Exception: a sole owner's personal mobile used as the "company number" counts as personal. | `services/retention.py`, tests |
+| J2 | **Most senior person when no manager exists (Buyer Mapper)** | A senior individual contributor (e.g. senior accountant) is not wave 2 by default (no manager term; BM-009 stands). Exception, for **every function**: if no manager, supervisor or head is found for that function at the company, the most senior person in the function may be mapped as W2 with role_confidence "uncertain". | Buyer Mapper CHANGELOG, tests |
+| L1 (Q1) | **Scope of Resolution 56/2024** | Owner's reading: it applies to consumers, not B2B outreach. The 09:00–18:00 window for first messages and follow-ups is kept anyway, as our own standard. | UAE pack |
+| L2 (Q2) | **Reply hours** | Kept: 09:00–21:00 for replies to people who wrote to us first (G8). | UAE pack `reply_hours` |
+| L3 (Q3) | **Weekends** | **No messages of any kind on Saturday or Sunday**: not first messages, not follow-ups, not replies. Weekend replies wait and go out Monday from 09:00, oldest first, still paced (no burst). STOP/opt-out is processed immediately at any hour (it is not a send). The Friday rule is unchanged (first messages before 11:30). | UAE pack, send planner, Conversation Manager timing, dry run |
+| L4 (Q4) | **Lawful basis** | No change: a B2B legitimate-interest record per lead. | `compliance/lawful_basis.py` |
+| L5 (Q5) | **Who we message** | Both published business numbers **and** personal mobiles of the right people; not restricted to business numbers. Imported DNC lists (`paralax import-dnc`) and STOP on every channel are always honoured. The contact source and date stay on every number. | owner switch B1 (on), target gate (source + date required), DNC import |
+| L6 (Q6) | **Retention** | 6-month erasure for people who never replied; the hashed suppression entry is kept forever. Business contacts are kept, as in J1. | `services/retention.py` |
+| L7 (Q7) | **Reading the official texts** | Left as is. | UAE pack |
+| L8 | **WhatsApp frequency cap per recipient** | At most 1 message a day and 2 a week to the same number, counting first messages and follow-ups. Replies to someone who wrote to us don't count. A Gate 8 (compliance) rule with tests. | compliance gate, tests |
+
+All seven legal questions stay on the status page under "Waiting on you: lawyer review before scaling volume", with these answers next to each.
+
+| # | Topic | Owner decision | Where it lives |
+|---|---|---|---|
+| M1 | **How research is chosen** (10 Nov) | The Proxy Researcher plans the research for each campaign itself, for any industry. The industry table is worked examples and a fallback, not the decision. The owner's "How should we research?" brief field wins; an instruction that breaks a locked rule is explained (rule, reason, closest allowed alternative), never silently ignored. The plan needs approval on the Approvals page. A re-plan that only uses methods already approved for that campaign is auto-approved. New methods go through Gate 4 (PR-045: what, why, evidence format, conduct check, cost, risk, pilot on 3–5 companies). The WhatsApp mystery-shop is the planner's `whatsapp_enquiry` method, run from a dedicated mystery-shop number only. Built on Day 6; the Sheets export and Explee move to Day 7 morning. | `docs/BUILD_PLAN_REVISED_2026-11-10.md` Day 6 |

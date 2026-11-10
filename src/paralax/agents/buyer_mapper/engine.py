@@ -85,6 +85,7 @@ EXCLUSION_REASONS = (
     "surname_only",
     "source_forbidden",
 )
+SENIOR_FALLBACK_NOTE = "BM-009 exception (owner decision 10 Nov 2026)"
 FN_PHRASE = {
     "sales": "how fast enquiries and leads are answered",
     "front_desk": "how patient bookings and front-desk enquiries are handled",
@@ -709,6 +710,7 @@ def map_company(
     min_high, min_med, min_low = int(lv["high"]["min"]), int(lv["medium"]["min"]), int(lv["low"]["min"])
     strong = {int(x) for x in lv["high"].get("requires_any_source_worth") or [3, 4]}
     any_stale_only = False
+    fallback: list[tuple[int, int, dict[str, Any]]] = []
 
     for p in people:
         o = p.obs
@@ -819,6 +821,8 @@ def map_company(
             roles_ = ["signer"]
             role_conf = "probable"
             how = f"'{o.title}' names no function; read as the senior title at this company (BM-006)"
+        elif tr.individual_contributor and R.has_seniority_word(o.title):
+            roles_ = ["feels_pain"]  # a senior IC: candidate for the owner's BM-009 exception (below)
         elif tr.individual_contributor:
             exclude(o.id, "individual_contributor", f"'{o.title}' is front-line staff", ["BM-009"])
             continue
@@ -830,9 +834,18 @@ def map_company(
                 ["BM-002", "BM-004"],
             )
             continue
+        # owner decision 10 Nov 2026 (BM-009 exception, every function): a title without a manager term
+        # (a feels_pain title such as "senior accountant", or a senior IC such as "senior sales executive") is
+        # W2 uncertain only when the company has nobody manager-level in the function; decided after every
+        # person is read
+        senior_fallback, fallback_rank = False, 9
         if roles_[0] == "feels_pain" and o.title and not R.has_manager_term(o.title, d):
-            exclude(o.id, "individual_contributor", f"'{o.title}' has no manager term", ["BM-009"])
-            continue
+            senior_fallback, role_conf = True, "uncertain"
+            fallback_rank = 1 if tr.individual_contributor else 0  # role-map W2 titles rank above senior ICs
+            how = (
+                f"{SENIOR_FALLBACK_NOTE}: '{o.title}' has no manager term; mapped only because nobody "
+                f"manager-level was found for the {function} function"
+            )
         if not keys:
             exclude(o.id, "wrong_company", "no source ties the person to the target company", ["BM-021"])
             continue
@@ -888,6 +901,9 @@ def map_company(
             "decision": decision,
             "version": dict(version),
         }
+        if senior_fallback:
+            fallback.append((fallback_rank, points, row))
+            continue
         out["people"].append(row)
         out["decision_log"].append(
             {
@@ -903,6 +919,33 @@ def map_company(
         out["decision_log"].append(
             {"person": g[0], "decision": "merge", "reason": f"merged {g}", "rules": ["BM-023"]}
         )
+
+    # owner decision 10 Nov 2026 (BM-009 exception): nobody manager-level in the function -> the most senior
+    # person in it is W2
+    if fallback:
+        lead_found = any(  # someone manager-level in the function: runs_function or a feels_pain manager
+            {"runs_function", "feels_pain"} & {r["buying_role"], *r["also_roles"]} for r in out["people"]
+        )
+        fallback.sort(key=lambda x: (x[0], -x[1]))
+        for i, (_rank, _pts, row) in enumerate(fallback):
+            if lead_found or i > 0:
+                why = "a manager-level person was found" if lead_found else "a more senior person is mapped"
+                exclude(
+                    row["person_id"],
+                    "individual_contributor",
+                    f"'{row['title']}' has no manager term and {why}",
+                    ["BM-009"],
+                )
+                continue
+            out["people"].append(row)
+            out["decision_log"].append(
+                {
+                    "person": row["person_id"],
+                    "decision": "include",
+                    "reason": "feels_pain (wave 2): most senior in the function, no manager found; uncertain",
+                    "rules": ["BM-009", "BM-030"],
+                }
+            )
 
     # BM-006: at an owner-led SME, a General Manager signs when no owner/signer is found
     if out["people"] and not any(r["buying_role"] == "signer" for r in out["people"]):

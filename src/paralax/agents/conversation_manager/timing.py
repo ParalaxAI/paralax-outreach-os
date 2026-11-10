@@ -115,7 +115,7 @@ def nearest_working_day(d: date, pack: Any, *, not_before: date | None = None) -
 
 def next_allowed(dt: datetime, pack: Any, *, is_reply: bool = False) -> datetime:
     """The earliest moment >= ``dt`` inside the pack's allowed hours (CM-035); replies to someone who wrote
-    first use the pack's reply window (owner decision G8: every day 09:00-21:00 in the UAE)."""
+    first use the pack's reply window (owner decisions G8 + L3: Mon-Fri 09:00-21:00 in the UAE)."""
     tz = tz_of(pack)
     days, start, end = _hours(pack, is_reply=is_reply)
     local = dt.astimezone(tz)

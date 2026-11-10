@@ -18,7 +18,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from paralax.agents.copywriter.information import PEERS_ID, CopyBrief
+from paralax.agents.copywriter.information import HOOK_ID, PEERS_ID, CopyBrief
 from paralax.agents.copywriter.schemas import TASK_REWRITE, TASK_WRITE, MessageDraft
 from paralax.agents.defaults import EffectiveDefaults
 from paralax.agents.knowledge import KnowledgeBase
@@ -179,6 +179,7 @@ def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, b
         "Step: " + STEP_GUIDE[brief.step],
         "Channel: " + CHANNEL_GUIDE[brief.channel],
         GATE_NOTES,
+        HOOK_NOTE if brief.hook is not None and brief.hook.fact is not None else "",
         (
             "Output: subject (email only, else ''), body (without the opt-out line), language, claims (every "
             "sentence stating a fact or a number: claim_text verbatim, about prospect|offer, fact_id "
@@ -242,7 +243,7 @@ def brief_payload(brief: CopyBrief) -> dict[str, Any]:
         "insight_fact_id": brief.insight.id if brief.insight else None,
         "new_fact_ids": [f.id for f in brief.new_facts],
         "close_out": brief.closeout,
-        "hook": {"text": brief.hook.text, "source_url": brief.hook.source_url} if brief.hook else None,
+        "hook": _hook_view(brief),
         "referrer": brief.referrer,
         "offer": {
             "text": brief.offer_text,
@@ -258,6 +259,23 @@ def brief_payload(brief: CopyBrief) -> dict[str, Any]:
         ],
         "cut_lines": brief.cut_lines,
     }
+
+
+def _hook_view(brief: CopyBrief) -> dict[str, Any] | None:
+    if brief.hook is None:
+        return None
+    view: dict[str, Any] = {"text": brief.hook.text, "source_url": brief.hook.source_url}
+    if brief.hook.fact is not None:
+        view["fact_id"] = HOOK_ID  # the personal line is a claim about the prospect: cite it
+    return view
+
+
+HOOK_NOTE = (
+    "Personal line (CW-005, CW-029): the brief has ONE hook with fact_id 'hook'. Use it in one sentence tied "
+    "to why you write, address the person by first name (honorific per the card for formal writers) and add "
+    "a claim {claim_text: that sentence verbatim, about: prospect, fact_id: 'hook'}; set hook_used to its "
+    "source_url. No dates or numbers in the hook sentence. Angle per the person's role and wave (CW-006)."
+)
 
 
 def build_user_prompt(

@@ -388,6 +388,8 @@ class PersonProfiler:
         )
         for f in rows:
             extra = dict(f.extra or {})
+            if extra.get("from_card"):
+                continue  # our own citation record of a card hook (copywriter.hooks), not a source
             stype = str(extra.get("source_type") or ("company_website" if f.kind == "hook" else ""))
             if not stype:
                 continue  # research measurements are the Copywriter's proof, not person hooks

@@ -134,7 +134,8 @@ def test_whatsapp_follow_up_uses_the_same_chat(session, factory, clock, fake) ->
     _send(session, factory, clock, w.message.id, w.lead.id)
     chat_id = next(iter(wa.chats))
 
-    clock.advance(seconds=3600)
+    # the next working day: at most 1 WhatsApp a day to the same number (owner decision 10 Nov 2026)
+    clock.advance(days=1)
     m2 = _follow_up(w)
     sent = _send(session, factory, clock, m2.id, w.lead.id)
     assert sent.status == "sent", sent.gate_results

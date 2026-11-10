@@ -6,15 +6,24 @@
       → agent.proxy_researcher {campaign_company_id}  P1/P2    (findings + evidence)
       → pipeline.research_check  (all research done?)  → agent.report_builder {campaign_id}
       → Gate 2: target-list approval (P1/P2 with a report)    [human]
-      → pipeline.find_contacts: agent.contact_finder {campaign_company_id} per APPROVED company
+      → pipeline.find_contacts, per APPROVED company:
+          agent.buyer_mapper {campaign_company_id}  (named people + leads; Day 5)
+            → its after-run hook queues agent.contact_finder for the company
+          or, when the Buyer Mapper is not qualified, agent.contact_finder directly (company-level, as Day 4)
         (verified WhatsApp numbers, emails, LinkedIn ids; source + collected_at)
-      → pipeline.contacts_check (no contact search due soon?)
-      → pipeline.draft_first_touches: batch + agent.copywriter per lead (jab1, email by default)
+      → pipeline.contacts_check (no people mapping or contact search due soon?)
+      → agent.person_profiler {campaign_company_id} per company with named people (person cards with
+        sourced hooks), then pipeline.profiles_check; skipped when the profiler is not qualified
+      → pipeline.draft_first_touches: batch + agent.copywriter per lead (jab1; channel from the Channel
+        Strategist when qualified, else the brief's ticked channels)
       → pipeline.request_sample: when all drafts exist → Gate 3 sample approval   [human]
       → message.send per message (account from the pool → all gates → outbox)
 
 Each agent's after-run hook persists its domain rows (agents/<name>/persist.py) and enqueues the next step
-in the same transaction. `settings.pipeline_mode == "stub"` keeps the Day-1 demo pipeline (demo DB, tests).
+in the same transaction. An agent that is not qualified (no passing eval for the model config) is never
+queued: the pipeline falls back to the Day-4 behaviour for that step and records why
+(``pipeline.agent_skipped`` event), so the campaign never stalls on "agent not qualified".
+`settings.pipeline_mode == "stub"` keeps the Day-1 demo pipeline (demo DB, tests).
 """
 
 from __future__ import annotations
@@ -32,8 +41,23 @@ from paralax.db.models import CampaignCompany, Job, Lead, Message, MessageBatch,
 from paralax.orchestrator.handlers import JobContext, handler
 from paralax.orchestrator.queue import enqueue, set_waiting
 
-AGENTS = ("market_mapper", "qualifier", "proxy_researcher", "report_builder", "contact_finder", "copywriter")
+AGENTS = (
+    "market_mapper",
+    "qualifier",
+    "proxy_researcher",
+    "report_builder",
+    "buyer_mapper",
+    "contact_finder",
+    "person_profiler",
+    "channel_strategist",  # called in-process by draft_first_touches (plan_channels); no after-run hook
+    "copywriter",
+)
 RESEARCH_KINDS = ("agent.market_mapper", "agent.qualifier", "agent.proxy_researcher")
+CONTACT_KINDS = ("agent.buyer_mapper", "agent.contact_finder")
+# A person-card job re-queued for tomorrow (LinkedIn read cap) is retried at most this many times; after that
+# the lead is drafted with what we have (no card: company-level message).
+MAX_PROFILE_DEFERRALS = 3
+PROFILE_DEFER = timedelta(days=1)
 OPEN = ("queued", "running", "waiting")
 CHECK_DELAY = timedelta(seconds=30)
 FIRST_TOUCH_CHANNEL = "email"  # Day 2 MVP; the Channel Strategist picks channels from Day 4
@@ -76,6 +100,48 @@ def _agent_job(
         run_after=run_after,
         clock=clock,
         **ids,
+    )
+
+
+def _qualified(ctx: Any, agent: str, job: Any) -> tuple[bool, str]:
+    """(qualified, why not). Asked BEFORE queueing a Day-5 agent: a live job of an unqualified agent fails
+    with "agent not qualified", so the pipeline falls back instead of stalling."""
+    from paralax.agents.registry import agent_qualified, list_agents
+
+    if agent not in list_agents():
+        return False, f"{agent} is not installed"
+    try:
+        ok = agent_qualified(ctx, agent, job)
+    except Exception as exc:  # noqa: BLE001 - no model configured, etc.: same as not qualified
+        return False, f"{agent}: qualification check failed ({type(exc).__name__}: {str(exc)[:120]})"
+    return ok, "" if ok else f"{agent} is not qualified (no passing eval for this model config)"
+
+
+def _skipped(session: Session, campaign_id: str, agent: str, why: str, fallback: str, clock: Clock) -> None:
+    """Record that a pipeline step fell back because an agent could not run (visible in the event log)."""
+    record_event(
+        session,
+        entity_type="campaign",
+        entity_id=campaign_id,
+        type="pipeline.agent_skipped",
+        actor_type="system",
+        actor_id="pipeline",
+        campaign_id=campaign_id,
+        payload={"agent": agent, "why": why, "fallback": fallback},
+        clock=clock,
+    )
+
+
+def _approved_ccs(session: Session, campaign_id: str) -> list[CampaignCompany]:
+    return list(
+        session.scalars(
+            select(CampaignCompany)
+            .where(
+                CampaignCompany.campaign_id == campaign_id,
+                CampaignCompany.in_approved_target_list.is_(True),
+            )
+            .order_by(CampaignCompany.id)
+        )
     )
 
 
@@ -286,6 +352,124 @@ def _after_contact_finder(jctx: Any, job: Job, result: Any, applied: dict[str, A
     return {"persisted": persisted, "follow_up": follow}
 
 
+BM_REFUSALS = frozenset({"not_on_approved_target_list", "company_suppressed"})
+
+
+def _after_buyer_mapper(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
+    """Persist the people map (Person + Lead rows, LinkedIn follow-up pass), then verify their contacts: the
+    Contact Finder for the company (named people AND the company-level contact). A refused company (not on the
+    approved list, suppressed) goes no further; any other outcome (mapped, escalated, out of scope, nobody
+    named) still gets its company-level contacts checked."""
+    from paralax.agents.buyer_mapper import persist as bm
+
+    s, clock = jctx.session, jctx.clock
+    out = result.output if hasattr(result, "output") else dict(result or {})
+    res = dict(bm.after_hook(jctx, job, result, applied) or {})
+    cc_id = out.get("campaign_company_id") or (job.payload.get("input") or {}).get("campaign_company_id")
+    decision = str(out.get("decision") or "")
+    if not cc_id or decision in BM_REFUSALS:
+        record_event(
+            s,
+            entity_type="campaign_company",
+            entity_id=str(cc_id or job.id),
+            type="pipeline.buyer_mapper_refused",
+            actor_type="system",
+            actor_id="pipeline",
+            campaign_id=job.campaign_id,
+            payload={"decision": decision},
+            clock=clock,
+        )
+        res["contact_finder"] = None
+        return res
+    cf = bm.enqueue_contact_finder(
+        s, campaign_company_id=str(cc_id), campaign_id=job.campaign_id, clock=clock, key=f"bm:{job.id}"
+    )
+    res["contact_finder"] = cf.id
+    return res
+
+
+def _bm_sources_by_person(session: Session, cc: CampaignCompany) -> dict[str, list[dict[str, Any]]]:
+    """The Buyer Mapper's attributed sightings per named person (``card.buyer_map.sources``), handed to the
+    Person Profiler as ``sources_by_person`` (it maps Buyer Mapper source types itself, ``BM_TYPES``). A
+    company page naming the person is what confirms identity (PP-005)."""
+    from paralax.db.models import Person
+
+    out: dict[str, list[dict[str, Any]]] = {}
+    for lead in session.scalars(select(Lead).where(Lead.campaign_company_id == cc.id)):
+        p = session.get(Person, lead.person_id)
+        if p is None or p.is_company_contact or p.erased_at is not None:
+            continue
+        srcs = [dict(x) for x in ((p.card or {}).get("buyer_map") or {}).get("sources") or [] if x]
+        if srcs:
+            out[p.id] = srcs
+    return out
+
+
+def _named_leads(session: Session, cc: CampaignCompany) -> list[Lead]:
+    from paralax.db.models import Person
+
+    return list(
+        session.scalars(
+            select(Lead)
+            .join(Person, Person.id == Lead.person_id)
+            .where(
+                Lead.campaign_company_id == cc.id,
+                Person.is_company_contact.is_(False),
+                Person.erased_at.is_(None),
+                Lead.state == "new",
+            )
+        )
+    )
+
+
+def _after_person_profiler(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
+    """Store the cards (``person_profiler.persist``), give every usable hook a citable backing record (a
+    ``hook`` finding, ``copywriter.hooks``), re-queue tomorrow what the LinkedIn read cap deferred, and draft
+    the leads that were waiting for this card (a deferred or a pre-first-touch re-check)."""
+    from paralax.agents.copywriter.hooks import ensure_hook_findings
+    from paralax.agents.person_profiler.persist import persist
+    from paralax.db.models import Person
+
+    s, clock = jctx.session, jctx.clock
+    out = result.output if hasattr(result, "output") else dict(result or {})
+    inp = dict(job.payload.get("input") or {})
+    persisted = persist(s, result, campaign_id=job.campaign_id, clock=clock) or {}
+    hooks: dict[str, dict[str, str]] = {}
+    for pid in persisted.get("cards") or []:
+        person = s.get(Person, pid)
+        if person is not None:
+            hooks[pid] = ensure_hook_findings(s, person, campaign_id=job.campaign_id, clock=clock)
+    follow: list[str] = []
+    deferred = [str(d.get("person_id")) for d in out.get("deferred") or [] if d.get("person_id")]
+    done = int(inp.get("deferred_retry") or 0)
+    if deferred and done < MAX_PROFILE_DEFERRALS:
+        retry = {**inp, "deferred_retry": done + 1, "deferred_person_ids": deferred}
+        _agent_job(
+            s,
+            "person_profiler",
+            retry,
+            key=f"{inp.get('campaign_company_id') or inp.get('lead_id')}:deferred:{done + 1}:{job.id}",
+            clock=clock,
+            run_after=clock.now() + PROFILE_DEFER,
+            campaign_id=job.campaign_id,
+            company_id=out.get("company_id") or job.company_id,
+            lead_id=job.lead_id,
+        )
+        follow.append("deferred_to_tomorrow")
+    if (inp.get("deferred_retry") or inp.get("recheck")) and not (deferred and done < MAX_PROFILE_DEFERRALS):
+        # the waiting leads can be drafted now (with the new card, or with what we have after the last try)
+        enqueue(
+            s,
+            kind="pipeline.draft_first_touches",
+            payload={"campaign_id": job.campaign_id, "late": True},
+            idempotency_key=f"pipeline.draft_first_touches:late:{job.id}",
+            campaign_id=job.campaign_id,
+            clock=clock,
+        )
+        follow.append("draft_waiting_leads")
+    return {"persisted": persisted, "hook_findings": hooks, "follow_up": follow}
+
+
 def _schedule_research_check(session: Session, campaign_id: str, clock: Clock) -> None:
     enqueue(
         session,
@@ -332,42 +516,65 @@ def _enqueue_drafts(session: Session, campaign_id: str, approval_id: str, clock:
     )
 
 
-@handler("pipeline.find_contacts")
-def find_contacts(ctx: JobContext, job: Job) -> dict[str, Any]:
-    """After Gate 2: the Contact Finder for every company on the APPROVED target list, before the Copywriter,
-    so first touches (WhatsApp first) go to verified contacts with a source and a date."""
-    s, clock = ctx.session, ctx.clock
-    campaign_id, approval_id = job.payload["campaign_id"], job.payload.get("approval_id") or job.id
-    if not _contact_finder_installed():
-        _enqueue_drafts(s, campaign_id, approval_id, clock)
-        return {"contact_finder": "not installed", "next": "pipeline.draft_first_touches"}
-    ccs = list(
-        s.scalars(
-            select(CampaignCompany).where(
-                CampaignCompany.campaign_id == campaign_id, CampaignCompany.in_approved_target_list.is_(True)
-            )
-        )
+def _contact_finder_job(
+    session: Session, cc: CampaignCompany, campaign_id: str, approval_id: str, clock: Clock
+) -> Job:
+    return _agent_job(
+        session,
+        "contact_finder",
+        {"campaign_company_id": cc.id},
+        key=f"{cc.id}:{approval_id}",
+        clock=clock,
+        campaign_id=campaign_id,
+        company_id=cc.company_id,
     )
-    for cc in ccs:
-        _agent_job(
-            s,
-            "contact_finder",
-            {"campaign_company_id": cc.id},
-            key=f"{cc.id}:{approval_id}",
-            clock=clock,
-            campaign_id=campaign_id,
-            company_id=cc.company_id,
-        )
+
+
+def _schedule_contacts_check(
+    session: Session, campaign_id: str, approval_id: str, clock: Clock, payload: dict[str, Any] | None = None
+) -> None:
     enqueue(
-        s,
+        session,
         kind="pipeline.contacts_check",
-        payload={"campaign_id": campaign_id, "approval_id": approval_id},
+        payload=payload or {"campaign_id": campaign_id, "approval_id": approval_id},
         idempotency_key=f"pipeline.contacts_check:{approval_id}:{clock.now().isoformat()}",
         run_after=clock.now() + CHECK_DELAY,
         campaign_id=campaign_id,
         clock=clock,
     )
-    return {"contact_finder_jobs": len(ccs)}
+
+
+@handler("pipeline.find_contacts")
+def find_contacts(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """After Gate 2, for every company on the APPROVED target list: the Buyer Mapper (named people; its
+    after-run hook queues the Contact Finder), or, when the Buyer Mapper is not qualified, the Contact Finder
+    directly (company-level contacts, the Day-4 behaviour). Contacts come before the Copywriter, so first
+    touches go to verified contacts with a source and a date."""
+    s, clock = ctx.session, ctx.clock
+    campaign_id, approval_id = job.payload["campaign_id"], job.payload.get("approval_id") or job.id
+    if not _contact_finder_installed():
+        _enqueue_drafts(s, campaign_id, approval_id, clock)
+        return {"contact_finder": "not installed", "next": "pipeline.draft_first_touches"}
+    ccs = _approved_ccs(s, campaign_id)
+    mapper, why = _qualified(ctx, "buyer_mapper", job) if ccs else (False, "no approved company")
+    if mapper:
+        for cc in ccs:
+            _agent_job(
+                s,
+                "buyer_mapper",
+                {"campaign_company_id": cc.id},
+                key=f"{cc.id}:{approval_id}",
+                clock=clock,
+                campaign_id=campaign_id,
+                company_id=cc.company_id,
+            )
+    else:
+        if ccs:
+            _skipped(s, campaign_id, "buyer_mapper", why, "company-level contacts only", clock)
+        for cc in ccs:
+            _contact_finder_job(s, cc, campaign_id, approval_id, clock)
+    _schedule_contacts_check(s, campaign_id, approval_id, clock)
+    return {"buyer_mapper_jobs": len(ccs)} if mapper else {"contact_finder_jobs": len(ccs)}
 
 
 def _aware(dt: Any) -> Any:
@@ -376,37 +583,92 @@ def _aware(dt: Any) -> Any:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-@handler("pipeline.contacts_check")
-def contacts_check(ctx: JobContext, job: Job) -> dict[str, Any]:
-    """Draft once no contact search for the campaign is due within CONTACTS_WAIT."""
-    s, clock = ctx.session, ctx.clock
-    campaign_id, approval_id = job.payload["campaign_id"], job.payload["approval_id"]
-    horizon = clock.now() + CONTACTS_WAIT
-    due = [
+def _due_jobs(s: Session, campaign_id: str, kinds: tuple[str, ...], horizon: Any) -> list[Job]:
+    return [
         j
         for j in s.scalars(
-            select(Job).where(
-                Job.campaign_id == campaign_id, Job.kind == "agent.contact_finder", Job.status.in_(OPEN)
-            )
+            select(Job).where(Job.campaign_id == campaign_id, Job.kind.in_(kinds), Job.status.in_(OPEN))
         )
         if j.run_after is None or _aware(j.run_after) <= horizon
     ]
+
+
+@handler("pipeline.contacts_check")
+def contacts_check(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """Once no people mapping or contact search for the campaign is due within CONTACTS_WAIT: person cards for
+    the named people (Person Profiler), or straight to drafting when nobody is named or the profiler is not
+    qualified. A company whose people mapping ended without queueing its Contact Finder (a failed job) still
+    gets its company-level contacts checked first."""
+    s, clock = ctx.session, ctx.clock
+    campaign_id, approval_id = job.payload["campaign_id"], job.payload["approval_id"]
+    due = _due_jobs(s, campaign_id, CONTACT_KINDS, clock.now() + CONTACTS_WAIT)
     if due:
-        enqueue(
-            s,
-            kind="pipeline.contacts_check",
-            payload=job.payload,
-            idempotency_key=f"pipeline.contacts_check:{approval_id}:{clock.now().isoformat()}",
-            run_after=clock.now() + CHECK_DELAY,
-            campaign_id=campaign_id,
-            clock=clock,
-        )
+        _schedule_contacts_check(s, campaign_id, approval_id, clock, payload=job.payload)
         return {"waiting_for_contact_finder": len(due)}
+    ccs = _approved_ccs(s, campaign_id)
+    searched = set(
+        s.scalars(
+            select(Job.company_id).where(Job.campaign_id == campaign_id, Job.kind == "agent.contact_finder")
+        )
+    )
+    missing = [cc for cc in ccs if cc.company_id not in searched]
+    if missing and _contact_finder_installed():
+        for cc in missing:
+            _contact_finder_job(s, cc, campaign_id, approval_id, clock)
+        _schedule_contacts_check(s, campaign_id, approval_id, clock, payload=job.payload)
+        return {"contact_finder_fallback": len(missing)}
+    named = [cc for cc in ccs if _named_leads(s, cc)]
+    if named:
+        ok, why = _qualified(ctx, "person_profiler", job)
+        if ok:
+            for cc in named:
+                _agent_job(
+                    s,
+                    "person_profiler",
+                    {"campaign_company_id": cc.id, "sources_by_person": _bm_sources_by_person(s, cc)},
+                    key=f"{cc.id}:{approval_id}",
+                    clock=clock,
+                    campaign_id=campaign_id,
+                    company_id=cc.company_id,
+                )
+            enqueue(
+                s,
+                kind="pipeline.profiles_check",
+                payload={"campaign_id": campaign_id, "approval_id": approval_id},
+                idempotency_key=f"pipeline.profiles_check:{approval_id}:{clock.now().isoformat()}",
+                run_after=clock.now() + CHECK_DELAY,
+                campaign_id=campaign_id,
+                clock=clock,
+            )
+            return {"next": "agent.person_profiler", "person_profiler_jobs": len(named)}
+        _skipped(s, campaign_id, "person_profiler", why, "no person cards: company-level messages", clock)
     _enqueue_drafts(s, campaign_id, approval_id, clock)
     return {"next": "pipeline.draft_first_touches"}
 
 
-# Until the Channel Strategist (Day 5): the approved brief's ticked channels decide, in this order.
+@handler("pipeline.profiles_check")
+def profiles_check(ctx: JobContext, job: Job) -> dict[str, Any]:
+    """Draft once no person-card job is due within CONTACTS_WAIT. A card deferred to tomorrow (LinkedIn read
+    cap) does not hold the batch: that lead waits for its card and is drafted when it arrives."""
+    s, clock = ctx.session, ctx.clock
+    campaign_id, approval_id = job.payload["campaign_id"], job.payload["approval_id"]
+    due = _due_jobs(s, campaign_id, ("agent.person_profiler",), clock.now() + CONTACTS_WAIT)
+    if due:
+        enqueue(
+            s,
+            kind="pipeline.profiles_check",
+            payload=job.payload,
+            idempotency_key=f"pipeline.profiles_check:{approval_id}:{clock.now().isoformat()}",
+            run_after=clock.now() + CHECK_DELAY,
+            campaign_id=campaign_id,
+            clock=clock,
+        )
+        return {"waiting_for_person_profiler": len(due)}
+    _enqueue_drafts(s, campaign_id, approval_id, clock)
+    return {"next": "pipeline.draft_first_touches"}
+
+
+# Without a qualified Channel Strategist (G7 fallback): the approved brief's ticked channels decide, in order.
 # Each lead gets ONE first message: WhatsApp when ticked and the lead has a verified WhatsApp
 # contact, else email when ticked, else LinkedIn when ticked and verified.
 # (Owner, 10 Nov: ticking WhatsApp on the brief is enough.)
@@ -426,14 +688,25 @@ def _brief_channels(s: Session, campaign_id: str) -> list[str]:
 def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
     """Draft one first message per new wave-1 lead on the approved target list.
 
-    ``payload["channel"]`` forces one channel. Otherwise the approved brief's ticked channels decide (see
-    FIRST_TOUCH_ORDER). On a chat channel (WhatsApp, LinkedIn) only leads with a VERIFIED contact point on it
-    are drafted; the gates still block anything unverified at send time. One batch (and one sample) per
-    channel.
+    Who, per company: the named people (Buyer Mapper) whose card is usable, on a channel where they have a
+    VERIFIED contact; the company-level contact only when no named person can be reached that way (then as
+    on Day 4). A named person whose card says the identity is uncertain is with a human (PP-005/CW-031) and
+    is not drafted; the company-level message goes instead. A lead whose card is still being built (deferred
+    by the LinkedIn read cap) or is older than 14 days (PP-035 re-check before first touch) waits; the
+    card's job drafts it when it arrives (``payload["late"]``: only leads not drafted yet).
+
+    Which channel: ``payload["channel"]`` forces one. Otherwise the Channel Strategist's plan when it is
+    qualified (``_strategist``), else the approved brief's ticked channels (FIRST_TOUCH_ORDER, decision G7):
+    on a chat channel (WhatsApp, LinkedIn) only leads with a VERIFIED contact point on it; the gates still
+    block anything unverified at send time. One batch (and one sample) per channel.
     """
+    from paralax.agents.person_profiler.acceptance import card_needs_recheck
+    from paralax.db.models import Person
+
     s, clock = ctx.session, ctx.clock
     campaign_id = job.payload["campaign_id"]
     forced = job.payload.get("channel")
+    late = bool(job.payload.get("late"))
     channels = [str(forced)] if forced else _brief_channels(s, campaign_id)
     leads = list(
         s.scalars(
@@ -445,16 +718,79 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
                 Lead.state == "new",
                 Lead.wave == 1,
             )
+            .order_by(Lead.created_at, Lead.id)
         )
     )
-    by_channel: dict[str, list[Lead]] = {c: [] for c in channels}
-    for lead in leads:
-        for ch in channels:
-            if ch in CHAT_CHANNELS and not _has_verified_contact(s, lead, ch):
+    if late:  # a late run only drafts what is still undrafted
+        leads = [lead for lead in leads if not _already_drafted(s, lead)]
+    awaiting = _awaiting_cards(s, campaign_id)
+    plan_for = _strategist(s, forced)
+    plans: dict[str, Any] = {}
+    profiler_ok: bool | None = None
+    now = clock.now()
+    out: dict[str, Any] = {"batches": {}, "copywriter_jobs": 0, "waiting_for_card": [], "not_drafted": []}
+
+    def choose(lead: Lead, *, strict: bool) -> tuple[str, dict[str, Any]] | None:
+        """(channel, extra copywriter input) or None. ``strict``: a verified contact on every channel."""
+        if plan_for is not None:
+            if lead.id not in plans:
+                plans[lead.id] = plan_for(lead, clock)
+            plan = plans[lead.id]
+            if plan is not None:
+                ch = plan.first_touch_channel  # None = blocked / nothing verified on a ticked channel
+                if ch in channels:  # never a channel the brief doesn't tick
+                    return ch, _plan_extras(plan)
+                return None
+        for ch in channels:  # G7 fallback: the brief's ticked channels in FIRST_TOUCH_ORDER
+            if (strict or ch in CHAT_CHANNELS) and not _has_verified_contact(s, lead, ch):
                 continue
-            by_channel[ch].append(lead)
-            break
-    out: dict[str, Any] = {"batches": {}, "copywriter_jobs": 0}
+            return ch, {}
+        return None
+
+    picks: list[tuple[Lead, str, dict[str, Any]]] = []
+    by_cc: dict[str, list[Lead]] = {}
+    for lead in leads:
+        by_cc.setdefault(lead.campaign_company_id, []).append(lead)
+    for cc_leads in by_cc.values():
+        people = {lead.id: s.get(Person, lead.person_id) for lead in cc_leads}
+        company = [x for x in cc_leads if people[x.id] is not None and people[x.id].is_company_contact]
+        named: list[Lead] = []
+        waiting = False
+        for lead in cc_leads:
+            person = people[lead.id]
+            if person is None or person.is_company_contact:
+                continue
+            card = dict(person.card or {})
+            if lead.id in awaiting or person.id in awaiting:
+                out["waiting_for_card"].append(lead.id)
+                waiting = True
+                continue
+            if card.get("identity_uncertain") or card.get("decision") == "escalate":
+                out["not_drafted"].append({"lead_id": lead.id, "reason": "identity_uncertain_with_a_human"})
+                continue
+            if card.get("card_version") and card_needs_recheck(card, now=now):
+                if profiler_ok is None:
+                    profiler_ok = _qualified(ctx, "person_profiler", job)[0]
+                if profiler_ok and _recheck_card(s, lead, card, campaign_id, clock):
+                    out["waiting_for_card"].append(lead.id)
+                    waiting = True
+                    continue
+            named.append(lead)
+        if waiting:  # wait for the people's cards (the company contact is drafted then, if still needed)
+            continue
+        reached = [(lead, *c) for lead in named if (c := choose(lead, strict=True)) is not None]
+        if reached:
+            picks += reached
+            out["not_drafted"] += [{"lead_id": x.id, "reason": "named_person_reached"} for x in company]
+            continue
+        for lead in company or named:  # nobody named is reachable: the company-level contact, as on Day 4
+            c = choose(lead, strict=False)
+            if c is not None:
+                picks.append((lead, *c))
+
+    by_channel: dict[str, list[tuple[Lead, dict[str, Any]]]] = {c: [] for c in channels}
+    for lead, ch, extra in picks:
+        by_channel.setdefault(ch, []).append((lead, extra))
     for channel, chan_leads in by_channel.items():
         if not chan_leads:
             continue
@@ -463,12 +799,19 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
         )
         s.add(batch)
         s.flush()
-        for lead in chan_leads:
+        for lead, extra in chan_leads:
             cc = s.get_one(CampaignCompany, lead.campaign_company_id)
+            inp = {
+                "lead_id": lead.id,
+                "step": "jab1",
+                "channel": _copy_channel(channel, extra.get("linkedin_kind")),
+                "batch_id": batch.id,
+            }
+            inp.update({k: v for k, v in extra.items() if v is not None})
             _agent_job(
                 s,
                 "copywriter",
-                {"lead_id": lead.id, "step": "jab1", "channel": channel, "batch_id": batch.id},
+                inp,
                 key=f"{lead.id}:jab1:{channel}",
                 clock=clock,
                 campaign_id=campaign_id,
@@ -488,7 +831,107 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
         out["copywriter_jobs"] += len(chan_leads)
     if len(out["batches"]) == 1:  # backwards compatible single-batch result
         out["batch_id"] = next(iter(out["batches"].values()))
+    out["channel_strategist"] = plan_for is not None
     return out
+
+
+# ------------------------------------------------------------------ INTEGRATION POINT: Channel Strategist
+# Contract (confirmed 10 Nov): ``strategist_qualified(session, kb=kb)`` once per job, then per lead
+# ``plan_channels(session, lead, clock=clock, qualified=True, kb=kb) -> ChannelPlan | None``. None = not
+# qualified -> the brief's ticked channels (FIRST_TOUCH_ORDER, decision G7). ``plan.first_touch_channel``
+# None = do not draft this lead. A forced channel (``payload["channel"]``) skips the strategist.
+
+
+def _strategist(session: Session, forced: Any) -> Any:
+    """A per-lead planner ``fn(lead, clock) -> ChannelPlan | None``, or None when the Channel Strategist is
+    not installed, not qualified, or a forced channel is given (then the G7 fallback decides)."""
+    if forced:
+        return None
+    try:
+        from paralax.agents.channel_strategist.agent import plan_channels, strategist_qualified
+        from paralax.agents.knowledge import KnowledgeBase
+
+        kb = KnowledgeBase.load("channel_strategist")
+        if not strategist_qualified(session, kb=kb):
+            return None
+    except Exception:  # noqa: BLE001 - not built / no model configured: the brief's channels decide (G7)
+        return None
+
+    def plan_for(lead: Lead, clock: Clock) -> Any:
+        return plan_channels(session, lead, clock=clock, qualified=True, kb=kb)
+
+    return plan_for
+
+
+def _plan_extras(plan: Any) -> dict[str, Any]:
+    """What the Copywriter and the send step take from a channel plan."""
+    ft = dict(getattr(plan, "first_touch", None) or {})
+    nb = getattr(plan, "not_before", None)
+    return {
+        "linkedin_kind": ft.get("linkedin_kind"),
+        "contact_point_id": ft.get("contact_point_id"),
+        "not_before": nb.isoformat() if nb is not None else None,
+        "sequence_id": getattr(plan, "sequence_id", None),
+    }
+
+
+def _copy_channel(channel: str, linkedin_kind: Any = None) -> str:
+    """The Copywriter's channel names: LinkedIn is a connection note unless the plan says message."""
+    if channel != "linkedin":
+        return channel
+    message = str(linkedin_kind or "") in ("message", "linkedin_message")
+    return "linkedin_message" if message else "linkedin_note"
+
+
+def _already_drafted(session: Session, lead: Lead) -> bool:
+    if session.scalar(
+        select(Message.id).where(Message.lead_id == lead.id, Message.direction == "out").limit(1)
+    ):
+        return True
+    return bool(
+        session.scalar(
+            select(Job.id)
+            .where(Job.kind == "agent.copywriter", Job.lead_id == lead.id, Job.status.in_(OPEN))
+            .limit(1)
+        )
+    )
+
+
+def _awaiting_cards(session: Session, campaign_id: str) -> set[str]:
+    """Person and lead ids whose card is still being built: a deferred card (re-queued for tomorrow) or an
+    open pre-first-touch re-check."""
+    out: set[str] = set()
+    for j in session.scalars(
+        select(Job).where(
+            Job.campaign_id == campaign_id, Job.kind == "agent.person_profiler", Job.status.in_(OPEN)
+        )
+    ):
+        inp = dict((j.payload or {}).get("input") or {})
+        out.update(str(x) for x in inp.get("deferred_person_ids") or [])
+        if inp.get("recheck") and inp.get("lead_id"):
+            out.add(str(inp["lead_id"]))
+    return out
+
+
+def _recheck_card(session: Session, lead: Lead, card: dict[str, Any], campaign_id: str, clock: Clock) -> bool:
+    """PP-035: queue a re-check of a card older than ``freshness.recheck_days`` before the first touch. True
+    when the lead must wait for it; False when that re-check already ran (draft with the card we have)."""
+    key = f"recheck:{lead.id}:{card.get('built_at')}"
+    prior = session.scalars(select(Job).where(Job.idempotency_key == f"agent.person_profiler:{key}")).first()
+    if prior is not None and prior.status not in OPEN:
+        return False
+    cc = session.get_one(CampaignCompany, lead.campaign_company_id)
+    _agent_job(
+        session,
+        "person_profiler",
+        {"lead_id": lead.id, "first_touch_due": clock.now().date().isoformat(), "recheck": True},
+        key=key,
+        clock=clock,
+        campaign_id=campaign_id,
+        lead_id=lead.id,
+        company_id=cc.company_id,
+    )
+    return True
 
 
 def _has_verified_contact(session: Session, lead: Lead, channel: str) -> bool:
@@ -530,14 +973,17 @@ def request_sample(ctx: JobContext, job: Job) -> dict[str, Any]:
         batch.status = "returned"
         return {"no_messages": True}
     approval = request_sample_approval(s, batch, requested_by="pipeline", clock=clock)
+    not_before = _not_before_by_lead(s, batch.id)
     for m in messages:
         lead = s.get_one(Lead, m.lead_id)
         cc = s.get_one(CampaignCompany, lead.campaign_company_id)
+        nb = not_before.get(lead.id)
         send = enqueue(
             s,
             kind="message.send",
             payload={"message_id": m.id},
             idempotency_key=f"message.send:{m.id}",
+            run_after=nb if nb is not None and nb > clock.now() else None,
             lead_id=lead.id,
             campaign_id=campaign_id,
             company_id=cc.company_id,
@@ -545,6 +991,23 @@ def request_sample(ctx: JobContext, job: Job) -> dict[str, Any]:
         )
         set_waiting(s, send, f"approval:{approval.id}")
     return {"sample_approval_id": approval.id, "messages": len(messages)}
+
+
+def _not_before_by_lead(session: Session, batch_id: str) -> dict[str, Any]:
+    """The Channel Strategist's earliest first-touch time per lead in this batch (``not_before`` on the
+    Copywriter job input), so the send job is not due before it."""
+    from datetime import datetime
+
+    out: dict[str, Any] = {}
+    for j in session.scalars(select(Job).where(Job.kind == "agent.copywriter")):
+        inp = dict((j.payload or {}).get("input") or {})
+        if inp.get("batch_id") != batch_id or not inp.get("not_before") or not j.lead_id:
+            continue
+        try:
+            out[j.lead_id] = _aware(datetime.fromisoformat(str(inp["not_before"])))
+        except ValueError:
+            continue
+    return out
 
 
 def install() -> None:
@@ -556,7 +1019,9 @@ def install() -> None:
         "qualifier": _after_qualifier,
         "proxy_researcher": _after_proxy,
         "report_builder": _after_report_builder,
+        "buyer_mapper": _after_buyer_mapper,
         "contact_finder": _after_contact_finder,
+        "person_profiler": _after_person_profiler,
         "copywriter": _after_copywriter,
     }
     for agent in AGENTS:
@@ -565,7 +1030,8 @@ def install() -> None:
         except ModuleNotFoundError:
             continue  # agent not built yet
         agent_job_handler(agent)
-        register_after_hook(agent, hooks[agent])
+        if agent in hooks:
+            register_after_hook(agent, hooks[agent])
     try:
         from paralax.adapters.impl.email_smtp import register_smtp_senders
 

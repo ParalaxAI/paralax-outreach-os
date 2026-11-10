@@ -696,6 +696,10 @@ def before_send(
             )
             session.flush()
             return Hold("missed", None, "planned time passed; re-planned in the next open window")
+    if (msg.gate_results or {}).get("is_reply"):
+        held = _reply_backlog_hold(session, msg, now, rng, p)
+        if held is not None:
+            return held
     any_gap = float(p["min_any_gap_seconds"])
     new_lo = max(any_gap, float(p["new_chat_gap_seconds"][0]))
     base = select(func.max(Message.sent_at)).where(
@@ -716,6 +720,87 @@ def before_send(
             wait_until = max(wait_until or t, t)
     if wait_until is not None:
         return Hold("wait", wait_until, "minimum gap since this number's previous message")
+    return None
+
+
+PENDING_REPLY_STATUSES = ("approved", "scheduled")
+CM_AGENT = "conversation_manager"
+
+
+def reply_written_at(session: Session, msg: Message) -> datetime | None:
+    """When the person wrote the message this draft answers (the Conversation Manager stores its id)."""
+    meta = (msg.gate_results or {}).get(CM_AGENT) or {}
+    inbound = session.get(Message, meta.get("in_reply_to")) if meta.get("in_reply_to") else None
+    if inbound is None:
+        return None
+    return _aware(inbound.received_at or inbound.created_at)
+
+
+def _recipient_pack(session: Session, msg: Message) -> Any:
+    from paralax.compliance.base import get_pack, resolve_country
+
+    lead = session.get(Lead, msg.lead_id)
+    cc = session.get(CampaignCompany, lead.campaign_company_id) if lead is not None else None
+    co = session.get(Company, cc.company_id) if cc is not None else None
+    cp = session.get(ContactPoint, msg.contact_point_id) if msg.contact_point_id else None
+    return get_pack(resolve_country(co, cp) or "")
+
+
+def _reply_backlog_hold(
+    session: Session, msg: Message, now: datetime, rng: random.Random, p: dict[str, Any]
+) -> Hold | None:
+    """Replies that piled up while replies were not allowed (weekend, night; owner decision 10 Nov 2026) go
+    out when the reply window opens OLDEST FIRST (by when the person wrote, across the channel's numbers) and
+    paced per sending number with
+    the follow-up gaps, never in a burst. Replies written inside the reply window are not held here (they
+    already carry the Conversation Manager's human-pace delay); the 20 s floor still applies to every send.
+    """
+    written = reply_written_at(session, msg)
+    if written is None:
+        return None
+    pack = _recipient_pack(session, msg)
+    if pack is None or pack.allowed_now(written, is_reply=True):
+        return None  # not a backlog reply
+    lo, hi = (float(x) for x in p["follow_up_gap_seconds"])
+    lo = max(lo, float(p["min_any_gap_seconds"]))
+    # an older backlog reply still waiting (on any number of this channel) -> it goes first: the person who
+    # wrote earliest is answered first; the gaps below are per number
+    for other in session.scalars(
+        select(Message).where(
+            Message.channel == msg.channel,
+            Message.direction == "out",
+            Message.status.in_(PENDING_REPLY_STATUSES),
+            Message.id != msg.id,
+        )
+    ):
+        if not (other.gate_results or {}).get("is_reply"):
+            continue
+        w2 = reply_written_at(session, other)
+        if w2 is None or (w2, other.id) >= (written, msg.id):
+            continue
+        jobs = session.scalars(
+            select(Job).where(
+                Job.kind == "message.send",
+                Job.status.in_(("queued", "running")),
+                Job.lead_id == other.lead_id,
+            )
+        )
+        if any((j.payload or {}).get("message_id") == other.id for j in jobs):  # only if it can still go
+            return Hold("wait", now + timedelta(seconds=rng.uniform(lo, hi)), "an older reply goes first")
+    # paced per number: at least the follow-up minimum since this number's previous message
+    last = _aware(
+        session.scalar(
+            select(func.max(Message.sent_at)).where(
+                Message.sending_account_id == msg.sending_account_id,
+                Message.direction == "out",
+                Message.status.in_(COUNTED),
+                Message.id != msg.id,
+                Message.sent_at.isnot(None),
+            )
+        )
+    )
+    if last is not None and (now - last).total_seconds() < lo:
+        return Hold("wait", last + timedelta(seconds=rng.uniform(lo, hi)), "pacing replies after the weekend")
     return None
 
 

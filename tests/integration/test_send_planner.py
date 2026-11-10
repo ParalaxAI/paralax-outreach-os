@@ -568,7 +568,7 @@ def test_dry_run_refuses_real_transports(session, factory, clock, engine) -> Non
         assert not s.scalars(select(Message).where(Message.status == "sent")).all()
 
 
-def test_dry_run_report(monkeypatch) -> None:
+def test_dry_run_report(monkeypatch) -> None:  # noqa: PLR0915
     from paralax.orchestrator.whatsapp_dry_run import run
 
     before = chat_sends._CHAT_SENDERS.get(("fake", "whatsapp"))
@@ -579,6 +579,17 @@ def test_dry_run_report(monkeypatch) -> None:
     assert "dnc:suppressed:phone:manual" in report
     assert "compliance:no_pack:SA" in report
     assert "STOP" in report and "Do-not-contact" in report and "positive" in report and "question" in report
+    # weekend: Saturday replies processed at once, drafts sent Monday morning, oldest first
+    weekend = report.split("Weekend: no messages of any kind on Saturday or Sunday", 1)[1]
+    assert "Sat 21 Nov 10:12:00 Dubai" in weekend and "Processed at once (Sat 21 Nov" in weekend
+    assert "STOP handled at intake at once" in weekend
+    order = weekend.split("Monday morning send order", 1)[1].strip().splitlines()[1:]
+    sent = [ln for ln in order if ln.strip().startswith("Mon 23 Nov")]
+    assert len(sent) == 3
+    assert all(" 09:" in ln for ln in sent)
+    written = [ln.split("written ", 1)[1][:22] for ln in sent]
+    assert written[0].startswith("Sat 21 Nov 10:12") and written[-1].startswith("Sun 22 Nov 16:40")
+    assert "Sat" not in "".join(ln.split("answers")[0] for ln in sent)  # nothing went out on the weekend
 
 
 def test_no_planned_sends_on_the_weekend_and_friday_mornings_only() -> None:
@@ -605,3 +616,170 @@ def test_no_planned_sends_on_the_weekend_and_friday_mornings_only() -> None:
     win, _ = windows_for(None, "whatsapp")
     fri = [w for w in win if 4 in w["days"]]
     assert fri and all(w["to"] <= __import__("datetime").time(11, 30) for w in fri)
+
+
+# ------------------------------------------------------------------------------- owner decisions 10 Nov:
+# weekends (no message of any kind), weekend replies on Monday oldest first, per-recipient WhatsApp cap
+
+
+def _reply_world(session, clock, wa):
+    """A WhatsApp world where both leads already have OUR chat (seeded on the fake provider)."""
+    w = build_world(session, clock, channel="whatsapp")
+    w.account.provider_account_ref = "acc-wa"
+    w.account.warmup_state = {"connected_at": (clock.now() - timedelta(days=30)).isoformat()}
+    from paralax.db.models import Thread
+
+    other_thread = Thread(
+        lead_id=w.other_lead.id,
+        channel="whatsapp",
+        sending_account_id=w.account.id,
+        provider_thread_id="chat-o",
+    )
+    session.add(other_thread)
+    session.flush()
+    w.thread.provider_thread_id = "chat-w"
+    wa.seed_chat("acc-wa", "971501234567@s.whatsapp.net", chat_id="chat-w")
+    wa.seed_chat("acc-wa", "971502222222@s.whatsapp.net", chat_id="chat-o")
+    w.other_cp.source = "https://zenithautos.ae/contact"
+    w.message.status = "draft"  # the builder's first touch is not part of these tests
+    session.flush()
+    return w, other_thread
+
+
+def _inbound(w, lead, thread, at: datetime) -> Message:
+    m = Message(
+        lead_id=lead.id,
+        channel="whatsapp",
+        direction="in",
+        sending_account_id=w.account.id,
+        thread_id=thread.id,
+        body="Hello, tell me more",
+        status="delivered",
+        received_at=at,
+    )
+    w.session.add(m)
+    w.session.flush()
+    return m
+
+
+def _reply_draft(w, lead, cp, thread, inbound: Message, run_after: datetime, name: str = "Feras") -> Message:
+    m = Message(
+        lead_id=lead.id,
+        sequence_step=1,
+        channel="whatsapp",
+        direction="out",
+        sending_account_id=w.account.id,
+        contact_point_id=cp.id,
+        thread_id=thread.id,
+        body=f"Hi {name}, thanks for writing back. Ronit from Paralax will reply personally.\n"
+        "Reply STOP to opt out.",
+        language="en",
+        status="approved",
+        is_first_touch=False,
+    )
+    m.gate_results = {"is_reply": True, "conversation_manager": {"in_reply_to": inbound.id}}
+    w.session.add(m)
+    w.session.flush()
+    key = f"message.send:{m.id}"
+    enqueue(w.session, kind="message.send", payload={"message_id": m.id}, idempotency_key=key,
+            run_after=run_after, lead_id=lead.id, clock=w.clock)  # fmt: skip
+    return m
+
+
+def _dubai(day: int, hh: int, mm: int = 0) -> datetime:
+    return datetime(2026, 11, day, hh, mm, tzinfo=DUBAI).astimezone(UTC)
+
+
+@guardrail
+def test_no_reply_goes_out_on_a_weekend(session, factory, clock, wa) -> None:
+    w, _ = _reply_world(session, clock, wa)
+    inbound = _inbound(w, w.lead, w.thread, _dubai(14, 10))  # Saturday 10:00
+    clock.set(_dubai(14, 10, 5))
+    m = _reply_draft(w, w.lead, w.cp, w.thread, inbound, run_after=clock.now())
+    session.commit()
+    _run_worker(factory, clock)
+    with factory() as s:
+        msg = s.get_one(Message, m.id)
+        assert msg.status == "scheduled", msg.gate_results  # held, not sent
+        later = s.scalars(
+            select(Job).where(Job.kind == "message.send", Job.status == "queued", Job.lead_id == w.lead.id)
+        ).one()
+        at = later.run_after.replace(tzinfo=UTC)
+        assert _dubai(16, 9) <= at < _dubai(16, 9, 15)  # Monday morning, from 09:00
+    assert wa.calls == []
+
+
+@guardrail
+def test_weekend_replies_go_out_monday_oldest_first_and_paced(session, factory, clock, wa) -> None:
+    w, other_thread = _reply_world(session, clock, wa)
+    older = _inbound(w, w.other_lead, other_thread, _dubai(14, 10))  # Saturday 10:00
+    newer = _inbound(w, w.lead, w.thread, _dubai(15, 15))  # Sunday 15:00
+    # the newer one's draft happens to be due first (random human-pace delay)
+    a = _reply_draft(w, w.other_lead, w.other_cp, other_thread, older, _dubai(16, 9, 2), name="Omar")
+    b = _reply_draft(w, w.lead, w.cp, w.thread, newer, run_after=_dubai(16, 9, 1))
+    session.commit()
+    clock.set(_dubai(16, 9, 0))
+    while clock.now() < _dubai(16, 9, 30):
+        _run_worker(factory, clock)
+        clock.advance(seconds=15)
+    with factory() as s:
+        ma, mb = s.get_one(Message, a.id), s.get_one(Message, b.id)
+        assert ma.status == "sent" and mb.status == "sent", (ma.gate_results, mb.gate_results)
+        ta, tb = ma.sent_at.replace(tzinfo=UTC), mb.sent_at.replace(tzinfo=UTC)
+    assert ta < tb  # the person who wrote first is answered first
+    assert (tb - ta).total_seconds() >= 60  # paced per number (follow-up gap), no burst
+    assert ta >= _dubai(16, 9)
+
+
+def _sent_to(w, cp, at: datetime, *, is_reply: bool = False, lead=None) -> Message:
+    m = w.add_sent(lead=lead or w.lead, sent_at=at)
+    m.contact_point_id = cp.id
+    if is_reply:
+        m.gate_results = {"is_reply": True}
+    w.session.flush()
+    return m
+
+
+@guardrail
+def test_whatsapp_recipient_daily_cap(session, clock) -> None:
+    w = build_world(session, clock, channel="whatsapp")
+    w.message.is_first_touch = False
+    w.message.sequence_step = 1
+    _sent_to(w, w.cp, clock.now() - timedelta(hours=2))  # earlier today (Dubai), same number
+    rep = w.run()
+    assert "compliance:whatsapp_recipient_daily_cap" in rep.reasons("compliance")
+    assert "compliance:whatsapp_recipient_weekly_cap" not in rep.reasons("compliance")
+
+
+@guardrail
+def test_whatsapp_recipient_weekly_cap_counts_any_lead(session, clock) -> None:
+    w = build_world(session, clock, channel="whatsapp")
+    # the same number reached twice in the last 7 days, once through another lead (another campaign/person)
+    other_lead = w.other_lead
+    _sent_to(w, w.cp, clock.now() - timedelta(days=2))
+    _sent_to(w, w.cp, clock.now() - timedelta(days=5), lead=other_lead)
+    rep = w.run()
+    assert "compliance:whatsapp_recipient_weekly_cap" in rep.reasons("compliance")
+    assert "compliance:whatsapp_recipient_daily_cap" not in rep.reasons("compliance")
+    # older than a rolling week no longer counts
+    clock.advance(days=3)
+    assert "compliance:whatsapp_recipient_weekly_cap" not in w.run().reasons("compliance")
+
+
+@guardrail
+def test_replies_are_not_counted_or_capped(session, clock) -> None:
+    w = build_world(session, clock, channel="whatsapp")
+    # two replies already sent today to the same number don't count toward the cap
+    _sent_to(w, w.cp, clock.now() - timedelta(hours=1), is_reply=True)
+    _sent_to(w, w.cp, clock.now() - timedelta(hours=2), is_reply=True)
+    caps = ("compliance:whatsapp_recipient_daily_cap", "compliance:whatsapp_recipient_weekly_cap")
+    assert not set(caps) & set(w.run().reasons("compliance"))
+    # and a reply to someone who wrote to us is never capped, even after two first-touch/follow-up sends
+    _sent_to(w, w.cp, clock.now() - timedelta(hours=3))
+    _sent_to(w, w.cp, clock.now() - timedelta(days=2))
+    assert set(caps) <= set(w.run().reasons("compliance"))
+    _inbound(w, w.lead, w.thread, clock.now() - timedelta(minutes=30))
+    w.message.is_first_touch = False
+    w.message.gate_results = {"is_reply": True}
+    session.flush()
+    assert not set(caps) & set(w.run().reasons("compliance"))

@@ -156,3 +156,12 @@ def has_manager_term(title: str | None, d: Any) -> bool:
 def function_words_in(text: str | None, function: str) -> bool:
     tf = fold(text or "")
     return any(w in tf for w in FUNCTION_WORDS.get(function, ()))
+
+
+SENIORITY_WORDS = ("senior", "sr", "principal", "أول", "أقدم")
+
+
+def has_seniority_word(title: str | None) -> bool:
+    """A senior individual contributor (owner decision 10 Nov 2026, the BM-009 exception)."""
+    tf = fold(title or "")
+    return any(_find(tf, w) for w in SENIORITY_WORDS)

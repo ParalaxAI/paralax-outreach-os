@@ -452,7 +452,7 @@ def send_times(
     arrived = tm.as_dt((record.get("reply") or {}).get("at")) or tm.as_dt(record.get("now"))
     if arrived is None:
         return None, None, 0
-    not_before = tm.next_allowed(arrived, pack, is_reply=True)  # G8: replies 09:00-21:00 every day
+    not_before = tm.next_allowed(arrived, pack, is_reply=True)  # G8 + L3: replies Mon-Fri 09:00-21:00
     delay = 0
     if channel in ("whatsapp", "linkedin"):
         lo, hi = defaults.get("response.chat_delay_seconds") or [60, 240]

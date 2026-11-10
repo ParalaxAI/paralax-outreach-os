@@ -164,3 +164,125 @@ def test_scheduler_queues_it_once_a_day(factory, clock) -> None:
         sched.schedule_retention(s)
         s.commit()
         assert len(s.scalars(select(Job).where(Job.kind == "retention.run")).all()) == 1
+
+
+# ------------------------------------------------- business vs personal contacts (owner decision 10 Nov 2026)
+
+
+def _company_contact(session, clock, w, company, cc, values):
+    """A company-level contact record with ``values`` (channel, value), contacted 7 months ago, no reply."""
+    p = Person(company_id=company.id, full_name="", title="", is_company_contact=True)
+    session.add(p)
+    session.flush()
+    lead = Lead(campaign_id=w.campaign.id, person_id=p.id, campaign_company_id=cc.id, state="contacted")
+    session.add(lead)
+    session.flush()
+    cps = []
+    for channel, value in values:
+        cp = ContactPoint(
+            person_id=p.id,
+            company_id=company.id,
+            channel=channel,
+            value_normalized=value,
+            source=f"https://{company.normalized_domain}/contact",
+            verification="verified",
+            publicly_listed=True,
+        )
+        session.add(cp)
+        cps.append(cp)
+    session.flush()
+    session.add(
+        Message(
+            lead_id=lead.id,
+            channel=cps[0].channel,
+            direction="out",
+            contact_point_id=cps[0].id,
+            body="Hello from Paralax. Reply STOP to opt out.",
+            status="sent",
+            sent_at=clock.now() - timedelta(days=215),
+        )
+    )
+    session.flush()
+    return p, lead, cps
+
+
+def test_company_line_role_mailbox_and_listed_number_are_kept(session, clock) -> None:
+    w = _world(session, clock)
+    w.company.phones = ["+971551112233"]
+    office, info, listed = "+97142345678", "info@acmemotors.ae", "+971551112233"
+    p, lead, cps = _company_contact(
+        session, clock, w, w.company, w.cc, [("whatsapp", office), ("email", info), ("whatsapp", listed)]
+    )
+    run_retention(session, clock=clock)
+    session.flush()
+    assert [cp.value_normalized for cp in cps] == [office, info, listed]  # untouched
+    assert all(cp.erased_at is None for cp in cps)
+    assert lead.state == "contacted" and session.get(Person, p.id).erased_at is None
+    assert not is_suppressed(session, contact_values=[("whatsapp", office), ("email", info)])
+    # (+971551112233 is a UAE mobile on the company record: business, as the only named person is a
+    # Sales Manager, not the owner)
+
+
+def test_named_persons_own_mobile_email_and_card_erased_business_ones_kept(session, clock) -> None:
+    w = _world(session, clock)
+    w.company.phones = ["+97142345678"]
+    w.person.card = {"hooks": [{"text": "ran the Dubai Motor Show stand"}]}
+    own_email = ContactPoint(
+        person_id=w.person.id, company_id=w.company.id, channel="email", value_normalized="feras.h@gmail.com"
+    )
+    role = ContactPoint(
+        person_id=w.person.id,
+        company_id=w.company.id,
+        channel="email",
+        value_normalized="sales@acmemotors.ae",
+    )
+    office = ContactPoint(
+        person_id=w.person.id, company_id=w.company.id, channel="phone", value_normalized="+97142345678"
+    )
+    session.add_all([own_email, role, office])
+    session.flush()
+    res = run_retention(session, clock=clock)
+    session.flush()
+    assert res.erased == [w.person.id]
+    person = session.get(Person, w.person.id)
+    assert person.full_name == "" and person.card == {}
+    assert w.cp.value_normalized.startswith("erased:") and own_email.value_normalized.startswith("erased:")
+    assert is_suppressed(session, contact_values=[("whatsapp", CONTACT_VALUES["whatsapp"])])
+    assert is_suppressed(session, contact_values=[("email", "feras.h@gmail.com")])
+    # business contacts on his record: kept and NOT suppressed
+    assert role.value_normalized == "sales@acmemotors.ae" and role.erased_at is None
+    assert office.value_normalized == "+97142345678" and office.erased_at is None
+    assert not is_suppressed(session, contact_values=[("phone", "+97142345678")])
+
+
+def test_sole_owners_personal_mobile_as_company_number_is_erased(session, clock) -> None:
+    w = _world(session, clock)
+    w.other_person.title = "Owner & Founder"  # the only named person at Zenith Autos
+    w.other_company.phones = ["+971509998877", "+97165551234"]
+    mobile, landline = "+971509998877", "+97165551234"
+    p, lead, (m_cp, l_cp) = _company_contact(
+        session, clock, w, w.other_company, w.other_cc, [("whatsapp", mobile), ("phone", landline)]
+    )
+    dry = run_retention(session, clock=clock, dry_run=True)
+    assert [ln.contact_point_id for ln in dry.lines] == [m_cp.id] and m_cp.erased_at is None
+    res = run_retention(session, clock=clock)
+    session.flush()
+    assert res.erased_lines == [m_cp.id]
+    assert m_cp.value_normalized.startswith("erased:") and m_cp.erased_at is not None
+    assert is_suppressed(session, contact_values=[("whatsapp", mobile)])  # hash kept forever
+    assert landline in w.other_company.phones and mobile not in w.other_company.phones
+    assert l_cp.value_normalized == landline and l_cp.erased_at is None  # the office line stays
+    assert session.get(Person, p.id).erased_at is None and lead.state == "contacted"
+    msg = session.scalars(select(Message).where(Message.contact_point_id == m_cp.id)).one()
+    assert msg.body == "[erased]"
+    assert session.get(Company, w.other_company.id).name == "Zenith Autos"
+    # idempotent
+    assert run_retention(session, clock=clock).erased_lines == []
+
+
+def test_contact_finder_personal_flag_on_a_company_record_is_erased(session, clock) -> None:
+    w = _world(session, clock)
+    _, _, (cp,) = _company_contact(session, clock, w, w.company, w.cc, [("whatsapp", "+971502223344")])
+    cp.details = {"personal": True}
+    session.flush()
+    assert run_retention(session, clock=clock).erased_lines == [cp.id]
