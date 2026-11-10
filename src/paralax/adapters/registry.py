@@ -42,7 +42,9 @@ CAPABILITIES = (
 
 # Production defaults when no binding exists. Change with ``set_default``.
 DEFAULTS: dict[str, str] = {
-    "places": "google",
+    # owner decision 10 Nov 2026: Google Places is paid; companies come from OpenStreetMap (free). A "google"
+    # binding still works when a key exists.
+    "places": "osm",
     "reviews": "apify",
     "web_fetch": "httpx",
     "email_verifier": "neverbounce",
@@ -73,6 +75,7 @@ NO_IMPLICIT_FAKE = frozenset({"contact_vendor", "booking"})
 _IMPL_MODULES = (
     "paralax.adapters.impl.places_fake",
     "paralax.adapters.impl.places_google",
+    "paralax.adapters.impl.places_osm",
     "paralax.adapters.impl.reviews_fake",
     "paralax.adapters.impl.reviews_apify",
     "paralax.adapters.impl.reviews_outscraper",

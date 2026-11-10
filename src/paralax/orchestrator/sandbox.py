@@ -27,6 +27,11 @@ MAX_PER_DAY = 10
 EVENT = "sandbox.redirected"
 KIND = "whatsapp_sandbox"
 DUBAI = ZoneInfo("Asia/Dubai")
+# DEMO_ANYTIME: only ``paralax demo-whatsapp run`` sets this, in its own process, and only on a database in
+# testing mode (it refuses otherwise): sending hours, weekends and Friday cut-offs are relaxed so the demo
+# works at any time, because every message goes to the owner's own phone. Never read from .env or the
+# environment.
+DEMO_ANYTIME = False
 _TEST_NUMBER: dict[str, str | None] = {
     "value": None
 }  # tests set this; .env is never read under PARALAX_ENV=test

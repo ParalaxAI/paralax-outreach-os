@@ -170,6 +170,10 @@ def allowed_predicate(pack: Any, windows: list[dict[str, Any]], avoid: list[dict
     tz = ZoneInfo(str((getattr(pack, "rules", {}) or {}).get("timezone") or "Asia/Dubai"))
 
     def ok(t: datetime) -> bool:
+        from paralax.orchestrator import sandbox
+
+        if sandbox.DEMO_ANYTIME:
+            return True
         if not pack.allowed_now(t):
             return False
         local = t.astimezone(tz)

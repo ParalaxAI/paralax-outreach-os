@@ -130,6 +130,12 @@ class UAEPack(CompliancePack):
     def allowed_now(self, dt_utc: datetime, *, is_reply: bool = False) -> bool:
         if dt_utc is None or dt_utc.tzinfo is None:
             return False
+        from paralax.orchestrator import sandbox
+
+        if (
+            sandbox.DEMO_ANYTIME
+        ):  # demo runner on a held database only: every message goes to the owner's phone
+            return True
         local = dt_utc.astimezone(self._tz)
         ah = (self.rules.get("reply_hours") if is_reply else None) or self.rules["allowed_hours"]
         if local.weekday() not in ah["weekdays"]:

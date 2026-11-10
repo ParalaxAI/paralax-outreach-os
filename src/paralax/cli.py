@@ -194,6 +194,10 @@ def build_parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="run an agent's test set and record the eval run (paralax eval <agent>)")
     ev.add_argument("rest", nargs=argparse.REMAINDER)
     ev.set_defaults(func=_cmd_eval)
+    dw = sub.add_parser("demo-whatsapp", help="WhatsApp showcase: prepare a demo database, then run the demo")
+    dw.add_argument("action", choices=["prepare", "run"])
+    dw.add_argument("--db", default="var/demo_wa.db")
+    dw.set_defaults(func=_cmd_demo_whatsapp)
     gl = sub.add_parser("go-live", help="show the go-live hold, or hold (going live is on Home only)")
     gl.add_argument("action", choices=["status", "hold"])
     gl.add_argument("--reason", default="")
@@ -513,6 +517,29 @@ def _cmd_go_live(args: argparse.Namespace) -> int:
     print(
         "Held: testing mode, nothing reaches a real company." if held else "Live: approved messages go out."
     )
+    return 0
+
+
+def _cmd_demo_whatsapp(args: argparse.Namespace) -> int:
+    """The WhatsApp showcase: prepare a demo database, then run the demo worker (see demo_whatsapp.py)."""
+    from pathlib import Path
+
+    from paralax import demo_whatsapp
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    db = Path(args.db)
+    if args.action == "prepare":
+        out = demo_whatsapp.prepare(db)
+        print(f"Demo database ready: {out['db']} (your WhatsApp number {out['number']}, testing mode ON).")
+        print(f"Open the dashboard on it:  paralax web --database-url sqlite:///{db.as_posix()} --port 8001")
+        print(f"Login: {out['login'][0]} / {out['login'][1]}")
+        print("Suggested brief for the demo:")
+        for k, v in demo_whatsapp.SUGGESTED_BRIEF.items():
+            print(f"  {k}: {v}")
+        print("Then run the agents:  paralax demo-whatsapp run")
+        return 0
+    demo_whatsapp.run(db)
     return 0
 
 
