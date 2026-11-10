@@ -307,7 +307,14 @@ def run_eval(
 
 def is_qualified(session: Session, agent_name: str, model_config_hash: str) -> bool:
     """True when the agent's ACTIVE playbook version has a passing, full (non-partial) EvalRun for this
-    model configuration (Gate 1 'agent qualified')."""
+    model configuration (Gate 1 'agent qualified').
+
+    Testing mode (owner, 10 Nov 2026): while the go-live hold is on, nothing reaches a real company, so
+    agents may run before passing their real-model test; going live makes this check strict again."""
+    from paralax.services.ops import is_held
+
+    if is_held(session):
+        return True
     pv = active_playbook_version(session, agent_name)
     if pv is None:
         return False
