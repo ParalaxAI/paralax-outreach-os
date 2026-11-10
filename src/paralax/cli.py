@@ -194,6 +194,10 @@ def build_parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="run an agent's test set and record the eval run (paralax eval <agent>)")
     ev.add_argument("rest", nargs=argparse.REMAINDER)
     ev.set_defaults(func=_cmd_eval)
+    wt = sub.add_parser("whatsapp-test", help="real WhatsApp test to OWNER_TEST_WHATSAPP only (your phone)")
+    wt.add_argument("action", choices=["send", "replies"])
+    wt.add_argument("--kind", choices=["outreach", "mystery-shop"], default="outreach")
+    wt.set_defaults(func=_cmd_whatsapp_test)
     wd = sub.add_parser(
         "whatsapp-dry-run",
         help="simulate one WhatsApp sending day on the fake transport and print a plain-English report",
@@ -487,6 +491,36 @@ def _cmd_enquiry_scripts(args: argparse.Namespace) -> int:
             print(f"  {i}. {m['text']}")
         print(f"  closing: {c['closing_line']}")
         print(f"  if asked 'are you a bot?': {c['bot_answer']}")
+    return 0
+
+
+def _cmd_whatsapp_test(args: argparse.Namespace) -> int:
+    """Real WhatsApp test messages to the owner's own phone (OWNER_TEST_WHATSAPP) and nobody else."""
+    from paralax.core.clock import SystemClock
+    from paralax.core.config import get_settings
+    from paralax.db.session import session_scope
+    from paralax.orchestrator import owner_test
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    clock = SystemClock()
+    try:
+        with session_scope() as s:
+            if args.action == "send":
+                got = owner_test.send(
+                    s, kind=args.kind.replace("-", "_"), settings=get_settings(), clock=clock
+                )
+                print(f"Sent the {got['kind'].replace('_', ' ')} test to your number {got['to']}:")
+                print(f"  {got['text']}")
+                return 0
+            rows = owner_test.replies(s, clock=clock)
+    except owner_test.OwnerTestRefused as exc:
+        print(f"Not sent: {exc}")
+        return 1
+    if not rows:
+        print("No replies from your number in the test chats yet.")
+    for r in rows:
+        print(f"{r['at']}  ({r['kind']} test)  {r['text']}")
     return 0
 
 

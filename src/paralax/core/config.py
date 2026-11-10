@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # Comma-separated E.164 numbers Paralax must NEVER send from or connect (e.g. the DubiCars number).
     # Enforced at connect time and in the health gate (orchestrator/never_send.py).
     paralax_never_send_from: str = ""
+    # The owner's own phone: the ONLY recipient of `paralax whatsapp-test` (orchestrator/owner_test.py).
+    owner_test_whatsapp: str = ""
     # PDPL storage limitation (Day 5, services/retention.py): leads who never replied have their personal data
     # erased this many months after their last contact. Suppression hashes are always kept.
     retention_months: int = 6
