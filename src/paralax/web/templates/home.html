@@ -92,6 +92,27 @@
     </div>
   </div>
 
+  <h3 id="go-live">Go live</h3>
+  {% if go_live_held %}
+  <p><span class="status status-warning">Held</span> Testing mode. Campaigns research, draft and ask for your approvals, but nothing reaches a real company or person: messages wait at the send gate and mystery-shop enquiries wait too. Tests to your own test number still go.</p>
+  {% if user.role == 'admin' %}
+  <form method="post" action="/go-live" class="form inline-form">
+    {{ csrf_field }}
+    <div class="field grow">
+      <label for="f-golive">Type GO LIVE to confirm</label>
+      <input type="text" id="f-golive" name="confirm" maxlength="20" autocomplete="off">
+      <p class="hint">Only when you are ready for real companies to receive messages from the connected numbers.</p>
+    </div>
+    <div class="actions"><button type="submit" name="action" value="release" class="danger">Go live</button></div>
+  </form>
+  {% endif %}
+  {% else %}
+  <p><span class="status status-ok">Live</span> Approved messages go to real companies.</p>
+  {% if user.role == 'admin' %}
+  <form method="post" action="/go-live" class="form inline-form">{{ csrf_field }}<div class="actions"><button type="submit" name="action" value="hold">Back to testing mode (hold)</button></div></form>
+  {% endif %}
+  {% endif %}
+
   <h3>Emergency stop</h3>
   {% set engaged = kill_switches | selectattr('engaged') | list %}
   {% if engaged %}

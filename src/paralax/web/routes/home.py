@@ -60,6 +60,32 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
     )
 
 
+@router.post("/go-live")
+async def go_live(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    form = await request.form()
+    action = str(form.get("action", ""))
+    if action == "release":
+        if str(form.get("confirm", "")).strip().upper() != "GO LIVE":
+            flash(request, "Not live: type GO LIVE to confirm.", "error")
+            return redirect("/#go-live")
+        ops.set_go_live_hold(db, held=False, user=user, reason="owner go-live", clock=request.app.state.clock)
+        db.commit()
+        flash(request, "Live: approved messages now go to real companies.", "warning")
+    elif action == "hold":
+        ops.set_go_live_hold(
+            db, held=True, user=user, reason="back to testing", clock=request.app.state.clock
+        )
+        db.commit()
+        flash(request, "Held: nothing reaches a real company until you go live again.", "info")
+    else:
+        flash(request, "Unknown action.", "error")
+    return redirect("/#go-live")
+
+
 @router.post("/kill-switch/global")
 async def global_kill_switch(
     request: Request,

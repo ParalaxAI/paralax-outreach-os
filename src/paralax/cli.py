@@ -194,6 +194,10 @@ def build_parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("eval", help="run an agent's test set and record the eval run (paralax eval <agent>)")
     ev.add_argument("rest", nargs=argparse.REMAINDER)
     ev.set_defaults(func=_cmd_eval)
+    gl = sub.add_parser("go-live", help="show the go-live hold, or hold (going live is on Home only)")
+    gl.add_argument("action", choices=["status", "hold"])
+    gl.add_argument("--reason", default="")
+    gl.set_defaults(func=_cmd_go_live)
     wt = sub.add_parser("whatsapp-test", help="real WhatsApp test to OWNER_TEST_WHATSAPP only (your phone)")
     wt.add_argument("action", choices=["send", "replies"])
     wt.add_argument("--kind", choices=["outreach", "mystery-shop"], default="outreach")
@@ -491,6 +495,24 @@ def _cmd_enquiry_scripts(args: argparse.Namespace) -> int:
             print(f"  {i}. {m['text']}")
         print(f"  closing: {c['closing_line']}")
         print(f"  if asked 'are you a bot?': {c['bot_answer']}")
+    return 0
+
+
+def _cmd_go_live(args: argparse.Namespace) -> int:
+    """Show or set the go-live hold. Going live is only possible from Home (an admin's click)."""
+    from paralax.core.clock import SystemClock
+    from paralax.db.session import session_scope
+    from paralax.services import ops
+
+    with session_scope() as s:
+        if args.action == "hold":
+            ops.set_go_live_hold(
+                s, held=True, user=None, reason=args.reason or "testing", clock=SystemClock()
+            )
+        held = ops.is_held(s)
+    print(
+        "Held: testing mode, nothing reaches a real company." if held else "Live: approved messages go out."
+    )
     return 0
 
 

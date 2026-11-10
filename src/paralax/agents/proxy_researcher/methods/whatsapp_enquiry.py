@@ -677,6 +677,11 @@ def start(req: EnquiryRequest) -> EnquiryStart:
         nxt = next_allowed(cfg, _day_window(now, cfg)[1], first=True) if st == "deferred" else None
         return out(st, why, rule=RULE_ACCOUNT if st == "refused" else "", next_at=nxt)
 
+    # an enquiry to a real company is live: it waits while the go-live hold or any matching kill switch is on
+    stopped = _stopped(s, account)
+    if stopped:
+        return out("deferred", stopped, rule="go-live", next_at=None)
+
     cp = _target(s, company.id)
     if cp is None:
         return out("skipped", "the company has no verified, publicly listed WhatsApp number")
@@ -870,6 +875,25 @@ def start(req: EnquiryRequest) -> EnquiryStart:
         req.clock,
     )
     return out("started", "enquiry sent from the mystery-shop number", refs={"enquiry_id": e.id})
+
+
+def _stopped(session: Session, account: Any) -> str:
+    """'' when an enquiry may go to a company now, else why not (go-live hold, emergency stop, channel or
+    account kill switch)."""
+    from paralax.db.models import KillSwitch
+
+    for ks in session.scalars(select(KillSwitch).where(KillSwitch.engaged.is_(True))):
+        scope, ref = (ks.scope or "").lower(), ks.scope_ref or ""
+        if scope == "go_live_hold":
+            return "held: not live yet (switch on Go live on Home when ready)"
+        if (
+            scope == "global"
+            or (scope == "channel" and ref == "whatsapp")
+            or (scope == "account" and ref == account.id)
+            or (scope == "pool" and ref == account.pool_id)
+        ):
+            return f"a kill switch is on ({scope})"
+    return ""
 
 
 def _str_map(m: Mapping[str, Any]) -> dict[str, str]:

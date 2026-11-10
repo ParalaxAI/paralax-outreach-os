@@ -32,6 +32,9 @@
 {% if global_kill_engaged %}
 <div class="banner banner-critical" role="alert"><strong>The emergency stop is on.</strong> No message will be sent until an admin turns it off under <a href="/#system-health">System health</a>.</div>
 {% endif %}
+{% if go_live_held and not global_kill_engaged %}
+<div class="banner banner-warning" role="status"><strong>Testing mode: not live.</strong> Campaigns run, draft and ask for your approvals, but no message or enquiry reaches a real company until you switch on <a href="/#go-live">Go live</a>.</div>
+{% endif %}
 {% if banner_alerts %}
 <div class="banner-stack" role="alert">
   {% for a in banner_alerts %}

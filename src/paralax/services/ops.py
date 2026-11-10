@@ -114,6 +114,60 @@ def set_global_kill_switch(
     return ks
 
 
+GO_LIVE_HOLD = "go_live_hold"
+
+
+def go_live_hold(session: Session) -> KillSwitch | None:
+    return session.scalars(
+        select(KillSwitch).where(KillSwitch.scope == GO_LIVE_HOLD).order_by(KillSwitch.created_at).limit(1)
+    ).first()
+
+
+def is_held(session: Session) -> bool:
+    """True while the go-live hold is on: no gated message and no mystery-shop enquiry reaches a real company.
+    Tests to the owner's own test number (`paralax whatsapp-test`) are not affected."""
+    ks = go_live_hold(session)
+    return bool(ks and ks.engaged)
+
+
+def set_go_live_hold(
+    session: Session,
+    *,
+    held: bool,
+    user: User | None,
+    reason: str = "",
+    clock: Clock | None = None,
+    actor: str = "",
+) -> KillSwitch:
+    """Hold (or release) everything that would reach a real company. Releasing is the owner's go-live: only
+    an admin user can do it, from Home. Holding may also come from the CLI (``actor``)."""
+    if not held and (user is None or user.role != "admin"):
+        raise PermissionError("Only an admin can switch Go live on.")
+    if user is not None and user.role != "admin":
+        raise PermissionError("Only an admin can change the go-live hold.")
+    clock = clock or SystemClock()
+    ks = go_live_hold(session)
+    if ks is None:
+        ks = KillSwitch(scope=GO_LIVE_HOLD, scope_ref="", engaged=held)
+        session.add(ks)
+    ks.engaged = held
+    ks.reason = (reason or "").strip()
+    ks.set_by = user.id if user is not None else (actor or "cli")
+    session.flush()
+    record_event(
+        session,
+        entity_type="kill_switch",
+        entity_id=ks.id,
+        type="go_live.held" if held else "go_live.released",
+        actor_type="user" if user is not None else "system",
+        actor_id=user.id if user is not None else (actor or "cli"),
+        payload={"scope": GO_LIVE_HOLD, "reason": ks.reason},
+        clock=clock,
+    )
+    session.flush()
+    return ks
+
+
 # ---------------------------------------------------------------- alerts (lazy)
 
 

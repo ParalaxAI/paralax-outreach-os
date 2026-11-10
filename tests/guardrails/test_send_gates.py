@@ -786,3 +786,9 @@ def test_legacy_channels_key_does_not_allow_sends(w):
     limits = {k: v for k, v in w.brief.limits.items() if k != "channels_allowed"}
     w.brief.limits = {**limits, "channels": ["email", "whatsapp", "linkedin"]}
     assert_blocked(w.run(), "dnc", "dnc:channel_not_allowed")
+
+
+def test_go_live_hold_blocks_every_gated_send(w):
+    """Owner, 10 Nov 2026: campaigns run in testing mode; nothing reaches a real company until Go live."""
+    w.session.add(KillSwitch(scope="go_live_hold", engaged=True, reason="testing"))
+    assert_blocked(w.run(), "health", "health:go_live_hold")

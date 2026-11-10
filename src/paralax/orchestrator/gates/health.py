@@ -18,7 +18,9 @@ NAME = "health"
 SENDABLE_ACCOUNT_STATUSES = frozenset({"active", "warming"})
 # statuses that consumed a send slot today
 COUNTED_STATUSES = ("sending", "sent", "delivered", "bounced")
-KNOWN_KILL_SCOPES = frozenset({"global", "channel", "account", "campaign", "pool"})
+# go_live_hold (owner, 10 Nov 2026): campaigns run (research, drafts, approvals) but no gated message
+# reaches a real company until the owner releases it on Home; unlike "global" it never stops planning.
+KNOWN_KILL_SCOPES = frozenset({"global", "channel", "account", "campaign", "pool", "go_live_hold"})
 
 
 def day_window_utc(now: datetime, tz_name: str) -> tuple[datetime, datetime]:
@@ -65,6 +67,8 @@ def _kill_switch_hits(ctx: SendContext) -> list[str]:
         scope, ref = (ks.scope or "").lower(), ks.scope_ref or ""
         if scope not in KNOWN_KILL_SCOPES:
             out.append(f"health:kill_switch:{scope or 'unknown'}")
+        elif scope == "go_live_hold":
+            out.append("health:go_live_hold")
         elif (
             scope == "global"
             or (scope == "channel" and ref == msg.channel)

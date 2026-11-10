@@ -138,5 +138,6 @@ def render(
         ctx["queue"] = ops.queue_counts(db)
         gks = ops.global_kill_switch(db)
         ctx["global_kill_engaged"] = bool(gks and gks.engaged)
+        ctx["go_live_held"] = ops.is_held(db)
     ctx.update(context or {})
     return app.state.templates.TemplateResponse(request, name, ctx, status_code=status_code)
