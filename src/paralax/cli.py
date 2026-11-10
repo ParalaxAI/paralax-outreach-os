@@ -465,10 +465,14 @@ def _cmd_safety_check(args: argparse.Namespace) -> int:
 
 def _cmd_enquiry_scripts(args: argparse.Namespace) -> int:
     """Put every mystery-shop script up for the owner's approval and print it as the company would see it."""
+    import sys
+
     from paralax.core.clock import SystemClock
     from paralax.db.session import session_scope
     from paralax.services.enquiry_scripts import request_all
 
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Arabic lines on a Windows console
     with session_scope() as s:
         rows = request_all(s, clock=SystemClock())
     for r in rows:
