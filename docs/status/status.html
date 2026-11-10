@@ -133,7 +133,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 
 <header class="top">
   <span class="eyebrow">Project status · Paralax Outreach OS</span>
-  <h1>Build status: Day 5 nearly done on test data; ready to connect a number</h1>
+  <h1>Build status: Day 5 done on test data; ready to connect a number</h1>
   <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 9 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
 </header>
 
@@ -141,11 +141,11 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <section aria-labelledby="s1">
   <div class="sec-head"><span class="sec-num">1</span><h2 id="s1">Summary</h2></div>
   <div class="ledger">
-    <div><span class="k">Build day</span><span class="v">5 of 7</span><span class="n">Days 1–4 done and Day 5 nearly done, all on test data. WhatsApp runs on WAHA on this laptop; no phone linked yet.</span></div>
+    <div><span class="k">Build day</span><span class="v">5 of 7</span><span class="n">Days 1–5 done, all on test data. WhatsApp runs on WAHA on this laptop; no phone linked yet.</span></div>
     <div><span class="k">Overall complete</span><span class="v">≈ 68%</span><div class="bar" aria-hidden="true"><i style="width:68%"></i></div><span class="n">Estimate, explained below</span></div>
     <div><span class="k">Agents built</span><span class="v">11 of 12</span><span class="n">On test data. Buyer Mapper, Person Profiler and Channel Strategist were added on Day 5; only the Analyst (Day 6) is left</span></div>
-    <div><span class="k">Tests passing</span><span class="v">1,650+</span><span class="n">Every test passed in each finished build. Last full run and CI: after today's merge</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">10 Nov 2026</span><span class="n">11:44 Dubai time</span></div>
+    <div><span class="k">Tests passing</span><span class="v">1,672</span><span class="n">490 of them are guardrail tests. 0 failing, and CI on GitHub is green</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">10 Nov 2026</span><span class="n">11:58 Dubai time</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
@@ -173,13 +173,13 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr class="group"><td colspan="6">Research and targeting</td></tr>
       <tr><td><b>1. Market Mapper</b></td><td>Finds every relevant company in the target market and removes duplicates.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>26 sources: 19 / 2 / 5<br>20 test cases</td><td>Day 2</td><td>Pass its test with the real AI model. Run on real UAE companies (needs the Google Places key).</td></tr>
       <tr><td><b>2. Qualifier</b></td><td>Scores each company on size and buying signals, with evidence for every score, and sets its priority.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">38 rules<br>19 sources: 7 / 6 / 4 (+2 not verified)<br>24 test cases</td><td>Day 2</td><td>Pass its test with the real AI model.</td></tr>
-      <tr><td><b>3. Buyer Mapper</b></td><td>Finds the people at each company who own the problem and plans who is contacted first.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>44 sources: 29 / 5 / 7 (+3 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Being wired into the campaign flow.</td></tr>
+      <tr><td><b>3. Buyer Mapper</b></td><td>Finds the people at each company who own the problem and plans who is contacted first.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>44 sources: 29 / 5 / 7 (+3 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Wired into the campaign flow.</td></tr>
       <tr><td><b>4. Proxy Researcher</b></td><td>Measures how each company treats customers: review replies, response channels, booking.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">45 rules<br>35 sources: 10 / 11 / 13 (+1 not verified)<br>29 test cases</td><td>Day 2 (mystery-shop part: Day 6)</td><td>Pass its test with the real AI model. Real reviews need the review-scraper key. Mystery-shop checks on Day 6.</td></tr>
       <tr><td><b>5. Report Builder</b></td><td>Turns the findings into a one-page report per company, ranked against its peers.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">28 rules<br>18 sources: 8 / 5 / 5<br>22 test cases</td><td>Day 2</td><td>Pass its test with the real AI model.</td></tr>
       <tr class="group"><td colspan="6">Reach</td></tr>
-      <tr><td><b>6. Channel Strategist</b></td><td>Chooses the channel and order of contact for each person.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">39 rules<br>31 sources: 19 / 3 / 7 (+2 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Until then the brief's ticked channels decide. Being wired in.</td></tr>
+      <tr><td><b>6. Channel Strategist</b></td><td>Chooses the channel and order of contact for each person.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">39 rules<br>31 sources: 19 / 3 / 7 (+2 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Until then the brief's ticked channels decide. Wired in.</td></tr>
       <tr><td><b>7. Contact Finder</b></td><td>Finds and verifies each person's email, WhatsApp and LinkedIn, recording where each came from.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">45 rules<br>68 sources: 52 / 8 / 7 (+1 not verified)<br>25 test cases</td><td>Day 4</td><td>Pass its test with the real AI model. Named people come with the Buyer Mapper (Day 5).</td></tr>
-      <tr><td><b>8. Person Profiler</b></td><td>Writes a short card on each person with at least two sourced talking points.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">39 rules<br>24 sources: 10 / 7 / 5 (+2 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Being wired into the campaign flow.</td></tr>
+      <tr><td><b>8. Person Profiler</b></td><td>Writes a short card on each person with at least two sourced talking points.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">39 rules<br>24 sources: 10 / 7 / 5 (+2 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Wired into the campaign flow.</td></tr>
       <tr><td><b>9. Copywriter</b></td><td>Writes each message from that company's own findings, with every claim tied to evidence.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">85 rules: 60 writing,<br>13 sounding human,<br>12 human messaging<br>51 sources: 32 / 11 / 8<br>40 test cases</td><td>Day 2 (person cards: Day 4)</td><td>Pass its test with the real AI model. Use person cards for messages to named people (Day 4).</td></tr>
       <tr><td><b>10. Channel Operators</b></td><td>Deliver each approved message on its channel without harming account health.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">58 rules + 7 incident plans<br>48 sources: 34 / 9 / 5<br>32 test cases</td><td>Day 3</td><td>Sending on all three channels, reading chat replies, account health checks, throttling and resting all work on test data. Left: run against the real Unipile account, and have reply reading report complaints and blocks (with the Conversation Manager, Day 5).</td></tr>
       <tr class="group"><td colspan="6">Conversion and learning</td></tr>
@@ -271,10 +271,10 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       </div>
     </div>
     <div class="day">
-      <div class="when"><b>Day 5</b><span class="small muted">10 Nov</span><span class="chip warn">Nearly done (test data)</span></div>
+      <div class="when"><b>Day 5</b><span class="small muted">10 Nov</span><span class="chip warn">Done on test data</span></div>
       <div class="cols">
         <div><h3>Done</h3><ul><li>Buyer Mapper, Person Profiler, Channel Strategist built (test model)</li><li>Booking link connection, using a stand-in until you send the real link</li><li>Full UAE compliance pack, including a data-protection record per lead</li><li>Daily 6-month clean-up of personal data; business contacts kept</li><li>Reply inbox page</li><li>Your decisions: weekends (nothing sent), WhatsApp 1 a day and 2 a week per number, the "most senior person when there's no manager" rule for every function, answers to the 7 lawyer questions</li></ul></div>
-        <div><h3>Finishing now</h3><ul><li>Wiring the three new agents into the campaign flow</li><li>Copywriter writing to named people from person cards</li></ul><h3>Moved</h3><ul><li>Explee connector → Day 6</li></ul></div>
+        <div><h3>Also done</h3><ul><li>The three new agents are wired into the campaign flow (with a fallback to company contacts while they're not yet approved for live work)</li><li>The Copywriter writes to named people, citing a sourced talking point from their card</li></ul><h3>Still open</h3><ul><li>Nothing yet supplies dated news or LinkedIn talking points for live people (tests use sample data)</li><li>Waves 2 and 3 for named people need the wave scheduler</li></ul><h3>Moved</h3><ul><li>Explee connector → Day 6</li></ul></div>
       </div>
     </div>
     <div class="day">
@@ -453,7 +453,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 </section>
 
 <footer>
-  <span>Checked against the repository on 10 Nov 2026, 11:44 Dubai time: code, the test suite (finished builds green; full run and CI after today's merge), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
+  <span>Checked against the repository on 10 Nov 2026, 11:58 Dubai time: code, the test suite (1,672 passing; CI green), the research sources overview, the keys and accounts list, and the owner decisions record.</span>
   <span>Contains no keys, passwords or contact details.</span>
 </footer>
 
