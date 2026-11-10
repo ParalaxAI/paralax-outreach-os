@@ -349,3 +349,61 @@ def test_llm_judge_uses_judge_chain_and_requires_every_criterion() -> None:
     partial = FakeLLM({"judge.echo": {"scores": [{"criterion": "clarity", "score": 4, "reason": "clear"}]}})
     with pytest.raises(JudgeError):
         LLMJudge(partial).score(agent="echo", case={"id": "c1"}, output={}, criteria=crit, kb=None)
+
+
+def test_judge_not_applicable_criteria_are_left_out_but_required_ones_count(session, clock, kb_root) -> None:
+    """Live eval, 10 Nov 2026: the real judge scored every rubric criterion on every case (e.g. "no
+    calibration figures" = 1 on a case with nothing to calibrate). A criterion that cannot apply to a case is
+    now marked not applicable, kept for the reader, left out of the score; one the case names counts."""
+    from paralax.training.judge import LLMJudge
+
+    write_kb(kb_root, "echo", [(f"c{i}", GOOD_BODY, CHECKS) for i in (1, 2)])
+    for f in (kb_root / "echo" / "testset" / "cases").glob("*.yaml"):  # no per-case list: every criterion
+        f.write_text(
+            f.read_text(encoding="utf-8").replace("  judge:\n    - {criterion: clarity, min: 3}\n", "")
+        )
+
+    na = {
+        "scores": [
+            {"criterion": "clarity", "score": 5, "reason": "clear"},
+            {
+                "criterion": "human_tone",
+                "applies": False,
+                "score": 3,
+                "reason": "no message tone to judge here",
+            },
+        ]
+    }
+    run = run_eval(
+        session,
+        "echo",
+        llm=FakeLLM(),
+        clock=clock,
+        judge=LLMJudge(FakeLLM({"judge.echo": na})),
+        agent=EchoAgent(),
+        kb_root=kb_root,
+    )
+    c1 = run.results["cases"][0]
+    assert c1["judge"]["human_tone"] == {
+        "score": None,
+        "applies": False,
+        "reason": "no message tone to judge here",
+        "weight": 1.0,
+    }
+    assert c1["judge_score"] == pytest.approx(5.0) and run.passed is True
+
+    # a case that names the criterion cannot have it waved away
+    write_kb(kb_root / "x", "echo", [("c1", GOOD_BODY, CHECKS)])
+    f = kb_root / "x" / "echo" / "testset" / "cases" / "c1.yaml"
+    f.write_text(f.read_text(encoding="utf-8").replace("criterion: clarity", "criterion: human_tone"))
+    run2 = run_eval(
+        session,
+        "echo",
+        llm=FakeLLM(),
+        clock=clock,
+        judge=LLMJudge(FakeLLM({"judge.echo": na})),
+        agent=EchoAgent(),
+        kb_root=kb_root / "x",
+    )
+    case = run2.results["cases"][0]
+    assert case["judge"]["human_tone"]["score"] == 1 and case["passed"] is False

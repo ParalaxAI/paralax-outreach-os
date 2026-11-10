@@ -19,6 +19,9 @@ from paralax.agents.knowledge import KnowledgeBase
 
 class CriterionScore(BaseModel):
     criterion: str
+    # False when the criterion cannot apply to this case (e.g. "reasons for each industry" on a case whose
+    # expected decision is to return the brief, so there are no industries). Then ``score`` is ignored.
+    applies: bool = True
     score: int = Field(ge=1, le=5)
     reason: str
 
@@ -85,6 +88,18 @@ def case_criteria(case: Mapping[str, Any], criteria: list[Criterion]) -> list[Cr
     return out
 
 
+def case_required_criteria(case: Mapping[str, Any]) -> set[str]:
+    """Criteria the case lists by name (its ``judge`` list): these always apply to it."""
+    expect = case.get("expect", case.get("expected"))
+    listed = case.get("judge") or (expect.get("judge") if isinstance(expect, Mapping) else None) or []
+    out = set()
+    for item in listed:
+        cid = item if isinstance(item, str) else (item.get("criterion") or item.get("id"))
+        if cid:
+            out.add(str(cid))
+    return out
+
+
 class Judge(Protocol):
     def score(
         self,
@@ -94,7 +109,7 @@ class Judge(Protocol):
         output: Mapping[str, Any],
         criteria: list[Criterion],
         kb: KnowledgeBase | None,
-    ) -> dict[str, tuple[int, str]]: ...
+    ) -> dict[str, tuple[int | None, str]]: ...
 
 
 class LLMJudge:
@@ -112,7 +127,7 @@ class LLMJudge:
         output: Mapping[str, Any],
         criteria: list[Criterion],
         kb: KnowledgeBase | None,
-    ) -> dict[str, tuple[int, str]]:
+    ) -> dict[str, tuple[int | None, str]]:
         rule_ids = {r for c in criteria for r in c.rules}
         rules_text = ""
         if kb is not None:
@@ -121,7 +136,13 @@ class LLMJudge:
             f"You are a strict evaluator of the '{agent}' agent. Score the agent output on each "
             "criterion from 1 to 5 using the anchors. Judge only what is in the output; do not reward "
             "intent. Give a one or two sentence reason per criterion, citing rule ids where relevant. "
-            "Return every criterion listed.\n\n"
+            "Return every criterion listed.\n"
+            "Not applicable: a criterion that cannot apply to THIS case, because of what the case is testing "
+            "(see `expect`) or the decision it expects, gets applies=false (score 3, ignored) and a reason "
+            "saying why it cannot apply; e.g. criteria about chosen industries on a case whose expected "
+            "decision is to return the brief, or KPI calibration figures on a case with no calibration. "
+            "Never use applies=false to excuse a weak or missing answer where the criterion does apply: if "
+            "the case calls for it and the output lacks it, score it low.\n\n"
             f"Rules referenced by the criteria:\n{rules_text or '(none)'}"
         )
         payload = {
@@ -143,7 +164,7 @@ class LLMJudge:
             timeout_s=self.timeout_s,
             chain=self.chain,
         )
-        scores = {s.criterion: (s.score, s.reason) for s in verdict.scores}
+        scores = {s.criterion: (s.score if s.applies else None, s.reason) for s in verdict.scores}
         missing = [c.id for c in criteria if c.id not in scores]
         if missing:
             raise JudgeError(f"judge did not score {missing}")

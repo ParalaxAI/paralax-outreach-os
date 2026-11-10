@@ -25,7 +25,13 @@ from paralax.core.clock import Clock
 from paralax.db.events import record_event
 from paralax.db.models import EvalRun
 from paralax.training.hard_checks import CheckInput, case_checks, run_check
-from paralax.training.judge import Judge, LLMJudge, case_criteria, rubric_criteria
+from paralax.training.judge import (
+    Judge,
+    LLMJudge,
+    case_criteria,
+    case_required_criteria,
+    rubric_criteria,
+)
 
 
 def _first(*values: Any, default: Any = None) -> Any:
@@ -164,14 +170,29 @@ def _eval_case(
     if criteria:
         try:
             scores = judge.score(agent=agent_name, case=case, output=output, criteria=criteria, kb=kb)
-            total_w = sum(c.weight for c in criteria) or 1.0
-            case_score = sum(scores[c.id][0] * c.weight for c in criteria) / total_w
+            required = case_required_criteria(case)
+            applied = []
             for c in criteria:
                 s, reason = scores[c.id]
+                if s is None and c.id in required:
+                    # the case itself lists this criterion: it applies, whatever the judge said
+                    s, reason = 1, f"judge called a criterion this case requires not applicable: {reason}"
                 floor = max(x for x in (c.min, rules.item_min, 0) if x is not None)
+                if s is None:  # not applicable to this case: shown to the reader, left out of the score
+                    cr["judge"][c.id] = {
+                        "score": None,
+                        "applies": False,
+                        "reason": reason,
+                        "weight": c.weight,
+                    }
+                    continue
+                applied.append((c, s))
                 cr["judge"][c.id] = {"score": s, "reason": reason, "min": floor or None, "weight": c.weight}
                 if s < floor:
                     cr["errors"].append(f"judge: {c.id} scored {s} < {floor}")
+            if applied:
+                total_w = sum(c.weight for c, _ in applied) or 1.0
+                case_score = sum(s * c.weight for c, s in applied) / total_w
         except Exception as exc:  # noqa: BLE001
             cr["errors"].append(f"judge failed: {type(exc).__name__}: {exc}"[:500])
     cr["judge_score"] = case_score
