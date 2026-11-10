@@ -186,7 +186,40 @@ class Src:
             out["published_at"] = self.published_at
         if self.copy_of:
             out["copy_of"] = self.copy_of
+        shows = self.shows()
+        if shows:
+            out["shows"] = shows  # BM-022: what this source actually showed, in plain words
+        if self.via:
+            out["via"] = self.via  # how it was read (e.g. a profile preview vs a full read)
         return out
+
+    def shows(self) -> str:
+        """One plain sentence on what this source showed (only what its fields say; nothing assumed)."""
+        bits: list[str] = []
+        if self.type == LINKEDIN:
+            if self.current is True:
+                bits.append("a current position")
+            elif self.current is False:
+                bits.append("a past position")
+            if self.company:
+                bits.append(f"at {self.company}")
+            if self.company_link is True:
+                bits.append("tied to this company")
+            elif self.company_link is False:
+                bits.append("not tied to this company")
+            if self.started:
+                bits.append(f"since {self.started}")
+            if self.ended:
+                bits.append(f"until {self.ended}")
+            if self.visibility:
+                bits.append(f"profile visibility {self.visibility}")
+        if self.signed_name:
+            bits.append(f"signed by {self.signed_name}")
+        if self.email or self.phone:
+            bits.append("a published contact detail")
+        if self.excerpt:
+            bits.append(f"excerpt: {self.excerpt[:160]}")
+        return ", ".join(bits)
 
 
 @dataclass
