@@ -1,4 +1,4 @@
-# Copywriter playbook · v1.4
+# Copywriter playbook · v1.5
 
 Agent 9 of the Paralax Outreach OS. Job (SOP §9): write a different message for every person, at any volume, that earns a reply before it asks for anything. KPI: first-message reply rate per person, starting target 15%.
 
@@ -618,3 +618,11 @@ The Buyer Mapper maps everyone at a company in three waves (its BM-004, BM-009, 
 - Check: deterministic: `agents/copywriter/waves.py` (`company_wave_status`), used by the `pipeline.next_wave` job; tests in `tests/agents/copywriter/test_waves.py`.
 - Example: W1 to Hamad sent Thursday 12 Nov → W2 (Karim) due Tuesday 17 Nov from 09:00 Dubai; W3 (Rohan, Dana) eligible Wednesday 25 Nov, unless anyone at Oasis Auto Trading has replied by then.
 - Default or locked: default (agent may propose a change via Gate 4); the company lock itself is locked (CW-018)
+
+### CW-065 · Say the mystery-shop enquiry was ours when the company found out it was an AI
+- Rule: When a mystery-shop enquiry to the company ended with the company asking "are you a bot?" or "who is this?" and our assistant answering truthfully that it is an AI assistant (Proxy Researcher PR-028), the first message to each person at that company carries one sentence, right after the greeting and before the question, saying that enquiry was ours: "Before anything else: the recent WhatsApp enquiry your team got from an AI assistant was ours, part of this research." (Arabic: the matching Gulf Arabic sentence in `domain/mystery_shop.py`). Use the sentence as given: no date, no number, no result, no apology theatre. Not in a LinkedIn connection note (no room); the first LinkedIn message after they accept carries it. Said once per person; the word limit grows by the sentence's length.
+- Why: Owner decision of 10 Nov 2026. The company already knows an AI assistant wrote to it; a first message that ignores this reads as concealment the moment they connect the two, and honesty about being automated is a locked rule of the whole system. Saying it plainly first keeps the curiosity gap (no result revealed, CW-012) and the trust.
+- Source: owner decision 10 Nov 2026; Proxy Researcher PR-028 (truthful bot answer); PROJECT_CONTEXT locked rule "say truthfully they're automated if asked".
+- Check: deterministic: `copywriter.information._disclosure` sets the sentence from `domain.mystery_shop.disclosure_for_company`; `writer.ensure_disclosure` puts it in, after the greeting, if the writer left it out; `self_check` (`copy:disclosure_missing`, `copy:disclosure_after_question`) and the hard check `mystery_shop_disclosed`; tests in `tests/agents/copywriter/test_disclosure.py`.
+- Example: "Hi Hamad, Ronit from Paralax. / Before anything else: the recent WhatsApp enquiry your team got from an AI assistant was ours, part of this research. / We asked 115 UAE used-car dealers about a car as buyers, Oasis Auto Trading included, and timed the replies. Want to see where you rank?"
+- Default or locked: locked

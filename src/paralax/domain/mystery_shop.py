@@ -40,3 +40,40 @@ def is_dedicated_mystery_shop(account: Any) -> bool:
         and getattr(account, "channel", "") == "whatsapp"
         and account_roles(account) == frozenset({MYSTERY_SHOP_ROLE})
     )
+
+
+DISCLOSURE_LINE = {
+    # CW-065: said as given, in a first outreach message to a company whose enquiry ended with the disclosure.
+    # No date and no number: nothing here can be mistaken for a result, and the evidence gate sees no figure.
+    "en": "Before anything else: the recent WhatsApp enquiry your team got from an AI assistant was ours, "
+    "part of this research.",
+    "ar": "قبل كل شي: الاستفسار اللي وصلكم مؤخراً على الواتساب من مساعد ذكاء اصطناعي كان منّا، ضمن هذا البحث.",
+}
+
+
+def disclosure_line(language: str) -> str:
+    return DISCLOSURE_LINE["ar" if str(language or "").startswith("ar") else "en"]
+
+
+def disclosure_for_company(session: Any, company_id: str | None) -> dict[str, Any] | None:
+    """The latest mystery-shop enquiry to this company that ended with the "are you a bot / who is this?"
+    disclosure (PR-028), or None. The enquiry row is the flag: the company knows an AI assistant wrote to it,
+    so outreach must say that enquiry was ours (CW-065)."""
+    if session is None or not company_id:
+        return None
+    from sqlalchemy import select
+
+    from paralax.db.models import ResearchEnquiry
+
+    e = session.scalars(
+        select(ResearchEnquiry)
+        .where(ResearchEnquiry.company_id == company_id, ResearchEnquiry.disclosed_at.is_not(None))
+        .order_by(ResearchEnquiry.disclosed_at.desc())
+    ).first()
+    if e is None:
+        return None
+    return {
+        "enquiry_id": e.id,
+        "channel": e.channel or "whatsapp",
+        "disclosed_at": e.disclosed_at.isoformat() if e.disclosed_at else None,
+    }

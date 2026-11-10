@@ -80,6 +80,7 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
         User,
     )
     from paralax.domain.evidence import allowlist_from_brief
+    from paralax.domain.mystery_shop import disclosure_for_company
 
     s = ctx.session
     assert s is not None
@@ -261,6 +262,8 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
         "linkedin_connected": accepted,
         "links": links,
         "hooks_need_record": True,
+        # CW-065: a mystery-shop enquiry here ended with the AI-assistant disclosure -> say it was ours
+        "mystery_shop_disclosure": disclosure_for_company(s, company.id),
     }
 
 

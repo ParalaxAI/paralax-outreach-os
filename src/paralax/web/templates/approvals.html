@@ -35,6 +35,8 @@
     {{ parts.decision(v.decision) }}
   {% elif a.kind == 'research_plan' %}
     {{ parts.research_plan(v.plan) }}
+  {% elif a.kind == 'enquiry_script' %}
+    {{ parts.enquiry_script(v.script) }}
   {% else %}
     {{ value(v.generic) }}
   {% endif %}

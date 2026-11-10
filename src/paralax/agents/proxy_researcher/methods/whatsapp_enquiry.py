@@ -178,6 +178,26 @@ class Config:
     closing_ar: str
     bot_answer: str
     time_bands: dict[str, Any] = field(default_factory=dict)
+    bot_answer_ar: str = ""
+    first_band_name: str = ""
+    after_hours_allowed: bool = False  # owner decision pending (evening enquiries): off until the owner says
+    listing_paths: dict[str, list[str]] = field(default_factory=dict)
+    listing_prefer: dict[str, list[str]] = field(default_factory=dict)
+    require_script_approval: bool = True  # locked: the owner sees every script before it is used
+
+    def closing_for(self, language: str) -> str:
+        return self.closing_ar if language == "ar" and self.closing_ar else self.closing_en
+
+    def bot_answer_for(self, language: str) -> str:
+        return self.bot_answer_ar if language == "ar" and self.bot_answer_ar else self.bot_answer
+
+    def band_for(self, arch: Mapping[str, Any] | None) -> tuple[str, dict[str, Any] | None]:
+        """(band name, band) for a script: its own ``band``, else the default first-message band."""
+        name = str((arch or {}).get("band") or self.first_band_name or "")
+        band = self.time_bands.get(name) if name else None
+        if band is None and name == self.first_band_name:
+            band = self.band
+        return name, (dict(band) if band else None)
 
 
 def _hm(s: str) -> time:
@@ -233,6 +253,12 @@ def load_config(defaults: Any) -> Config:
             )
         ),
         time_bands=bands,
+        bot_answer_ar=str(g("bot_question.ai_agent_answer_ar", "")),
+        first_band_name=str(band_name or ""),
+        after_hours_allowed=bool(we.get("after_hours_allowed", False)),
+        listing_paths={k: list(v) for k, v in dict(we.get("listing_paths") or {}).items()},
+        listing_prefer={k: list(v) for k, v in dict(we.get("listing_prefer") or {}).items()},
+        require_script_approval=True,  # locked; not read from configuration
     )
 
 
@@ -253,40 +279,83 @@ def _tz(cfg: Config) -> Any:
     return tz_of(cfg.tz_name)
 
 
-def _windows_for_day(cfg: Config, weekday: int, *, first: bool) -> tuple[time, time] | None:
-    """Today's sending window: UAE weekday hours, intersected with the run's time band for a first enquiry."""
-    if weekday in WEEKEND or weekday not in cfg.send_days:
-        return None  # L3 (locked): nothing on Saturday or Sunday
-    lo, hi = cfg.send_start, cfg.send_end
-    if first and cfg.band:
-        if weekday not in _day_set(cfg.band.get("days")):
-            return None
-        lo = max(lo, _hm(cfg.band.get("start") or "00:00"))
-        hi = min(hi, _hm(cfg.band.get("end") or "23:59"))
+AFTER_HOURS = "after_hours"  # the A4 band: evening enquiries, only once the owner allows them
+
+
+def _band_window(band: Mapping[str, Any], weekday: int) -> tuple[time, time] | None:
+    if weekday not in _day_set(band.get("days")):
+        return None
+    lo, hi = _hm(band.get("start") or "00:00"), _hm(band.get("end") or "23:59")
     return (lo, hi) if lo < hi else None
 
 
-def sending_allowed(cfg: Config, at: datetime, *, first: bool = False) -> bool:
+def _windows_for_day(
+    cfg: Config, weekday: int, *, first: bool, band: Mapping[str, Any] | None = None, band_name: str = ""
+) -> list[tuple[time, time]]:
+    """Today's sending windows. UAE weekday hours, intersected with the script's time band for a first
+    enquiry. An after-hours script (only when the owner allows evening enquiries) sends its first line inside
+    its own evening band, and its later lines in weekday hours or that band."""
+    if weekday in WEEKEND or weekday not in cfg.send_days:
+        return []  # L3 (locked): nothing on Saturday or Sunday
+    band = cfg.band if band is None and first and not band_name else band
+    evening = band_name == AFTER_HOURS and cfg.after_hours_allowed and band is not None
+    day = (cfg.send_start, cfg.send_end)
+    if evening:
+        bw = _band_window(band or {}, weekday)
+        if first:
+            return [bw] if bw else []
+        return [day] + ([bw] if bw else [])
+    if first and band:
+        bw = _band_window(band, weekday)
+        if not bw:
+            return []
+        lo, hi = max(day[0], bw[0]), min(day[1], bw[1])
+        return [(lo, hi)] if lo < hi else []
+    return [day] if day[0] < day[1] else []
+
+
+def sending_allowed(
+    cfg: Config,
+    at: datetime,
+    *,
+    first: bool = False,
+    band: Mapping[str, Any] | None = None,
+    band_name: str = "",
+) -> bool:
     local = at.astimezone(_tz(cfg))
-    win = _windows_for_day(cfg, local.weekday(), first=first)
-    return bool(win) and win[0] <= local.time().replace(tzinfo=None) < win[1]
+    now_t = local.time().replace(tzinfo=None)
+    wins = _windows_for_day(cfg, local.weekday(), first=first, band=band, band_name=band_name)
+    return any(lo <= now_t < hi for lo, hi in wins)
 
 
-def next_allowed(cfg: Config, at: datetime, *, first: bool = False, days: int = 14) -> datetime | None:
+def next_allowed(
+    cfg: Config,
+    at: datetime,
+    *,
+    first: bool = False,
+    days: int = 14,
+    band: Mapping[str, Any] | None = None,
+    band_name: str = "",
+) -> datetime | None:
     """The earliest instant at or after ``at`` when we may send (None if nothing within ``days``)."""
     tz = _tz(cfg)
     local = at.astimezone(tz)
     for i in range(days + 1):
         day = (local + timedelta(days=i)).replace(hour=0, minute=0, second=0, microsecond=0)
-        win = _windows_for_day(cfg, day.weekday(), first=first)
-        if not win:
-            continue
-        start = day.replace(hour=win[0].hour, minute=win[0].minute)
-        end = day.replace(hour=win[1].hour, minute=win[1].minute)
-        cand = max(start, local)
-        if cand < end:
-            return cand.astimezone(UTC)
+        for lo, hi in sorted(
+            _windows_for_day(cfg, day.weekday(), first=first, band=band, band_name=band_name)
+        ):
+            start = day.replace(hour=lo.hour, minute=lo.minute)
+            end = day.replace(hour=hi.hour, minute=hi.minute)
+            cand = max(start, local)
+            if cand < end:
+                return cand.astimezone(UTC)
     return None
+
+
+def _enquiry_band(e: Any, cfg: Config) -> tuple[str, dict[str, Any] | None]:
+    name = str((e.snapshot or {}).get("band") or "")
+    return cfg.band_for({"band": name} if name else None)
 
 
 # ============================================================================================ conduct
@@ -655,21 +724,45 @@ def start(req: EnquiryRequest) -> EnquiryStart:
     arch = dict(cfg.scripts.get(arch_id) or {})
     if not arch:
         return out("skipped", f"no script for archetype {arch_id or '(none)'}")
-    if isinstance(params.get("fill"), Mapping):
-        arch["fill"] = {**dict(arch.get("fill") or {}), **{k: str(v) for k, v in params["fill"].items()}}
-    rules, reasons = screen_archetype(arch, cfg)
+    template = dict(arch)  # the script as approved: {listing} still a slot
+    given_fill = dict(params["fill"]) if isinstance(params.get("fill"), Mapping) else {}
+    arch["fill"] = {k: str(v) for k, v in given_fill.items() if k != "listing"}
+    rules, reasons = screen_archetype({**arch, "fill": {**arch["fill"], **_str_map(given_fill)}}, cfg)
     if rules:
         return out("refused", "; ".join(reasons), rule=rules[0])
 
-    # time: UAE weekday hours and the run's band; never on a weekend (L3)
-    if not sending_allowed(cfg, now, first=True):
+    # the owner sees and approves every script before it is used (locked)
+    from paralax.services import enquiry_scripts
+
+    content = enquiry_scripts.script_content(arch_id, template, cfg)
+    approval = enquiry_scripts.status(s, template, content)
+    if approval != "approved":
+        enquiry_scripts.request(s, arch_id, template, content, clock=req.clock)
+        sid = enquiry_scripts.subject_id(template)
+        why = (
+            f"script {sid} was rejected; it is not used"
+            if approval == "rejected"
+            else f"script {sid} is waiting for your approval (Approvals, Enquiry scripts)"
+        )
+        _skip_event(s, cc, why, req.clock, archetype_id=arch_id)
+        return out("skipped", why, rule="PR-006")
+
+    # after-hours enquiries (A4) wait on the owner's decision about evening enquiries
+    band_name, band = cfg.band_for(template)
+    if band_name == AFTER_HOURS and not cfg.after_hours_allowed:
+        why = "after-hours enquiries are off until you decide whether evening enquiries are allowed"
+        _skip_event(s, cc, why, req.clock, archetype_id=arch_id)
+        return out("skipped", why, rule="owner decision pending")
+
+    # time: UAE weekday hours and the script's band; never on a weekend (L3)
+    if not sending_allowed(cfg, now, first=True, band=band, band_name=band_name):
         local = now.astimezone(_tz(cfg))
         weekend = local.weekday() in WEEKEND
         return out(
             "deferred",
             "weekend: nothing is sent on Saturday or Sunday" if weekend else "outside the enquiry time band",
             rule=RULE_WEEKEND if weekend else "PR-007",
-            next_at=next_allowed(cfg, now, first=True),
+            next_at=next_allowed(cfg, now, first=True, band=band, band_name=band_name),
         )
     last = s.scalar(
         select(func.max(ResearchEnquiry.sent_at)).where(ResearchEnquiry.sending_account_id == account.id)
@@ -678,8 +771,40 @@ def start(req: EnquiryRequest) -> EnquiryStart:
         nxt = _aware(last) + timedelta(seconds=cfg.min_gap_seconds)
         return out("deferred", "too soon after the last enquiry from this number (human pace)", next_at=nxt)
 
+    # a real, specific public listing of this company; none found -> skipped with the reason (never generic)
     msgs = [dict(m) for m in arch.get("messages") or []]
-    opening = fill(str(msgs[0]["text"]), arch)
+    listing = None
+    if any("{listing}" in str(m.get("text") or "") for m in msgs):
+        from paralax.agents.proxy_researcher import listings as lst
+
+        listing = lst.given_listing(given_fill, now=now)
+        if listing is None:
+            fetcher = (req.adapters or {}).get("web_fetch")
+            kind = str(arch.get("listing_kind") or "service")
+            found = lst.search(
+                fetcher,
+                company.website or "",
+                kind,
+                now=now,
+                paths=cfg.listing_paths.get(kind) or None,
+                prefer=cfg.listing_prefer.get(kind) or [],
+            )
+            listing = found.listing
+            if listing is None:
+                why = f"no enquiry: {found.reason}"
+                _skip_event(s, cc, why, req.clock, archetype_id=arch_id, pages_checked=found.pages_checked)
+                return out("skipped", why, refs={"pages_checked": found.pages_checked})
+        arch["fill"] = {**arch["fill"], "listing": listing.text}
+    filled = [fill(str(m.get("text") or ""), arch) for m in msgs]
+    if any(re.search(r"\{\w+\}", t) for t in filled):
+        why = "no enquiry: a script line still has an empty slot"
+        _skip_event(s, cc, why, req.clock, archetype_id=arch_id)
+        return out("skipped", why)
+    for t in filled:
+        bad = screen_line(t)
+        if bad:  # the listing text itself must not break a conduct rule (e.g. name a person)
+            return out("refused", f"{bad[0]}: {t!r}", rule=bad[0])
+    opening = filled[0]
     sender = _sender(account, req.adapters.get("whatsapp_sender") if req.adapters else None)
     try:
         sent = sender.start_chat(account.provider_account_ref or account.id, target, opening)
@@ -691,16 +816,21 @@ def start(req: EnquiryRequest) -> EnquiryStart:
         "archetype_id": arch_id,
         "type": arch.get("type"),
         "language": language,
-        "band": arch.get("band"),
+        "band": band_name or arch.get("band"),
         "story_fields": dict(arch.get("story") or {}),
         "fill": dict(arch.get("fill") or {}),
+        "listing": listing.as_dict() if listing is not None else None,
+        "script_approval": (
+            f"{enquiry_scripts.subject_id(template)} {enquiry_scripts.content_hash(content)[:12]}"
+        ),
         "operator_first_name": None,  # PR-029: fictional archetype, no name used
         "script_id": arch.get("script_id"),
         "script_version": arch.get("version"),
         "messages": [
-            {"text": fill(str(m.get("text") or ""), arch), "asks": list(m.get("asks") or [])} for m in msgs
+            {"text": t, "asks": list(m.get("asks") or [])} for t, m in zip(filled, msgs, strict=True)
         ],
-        "closing_line": cfg.closing_ar if language == "ar" and cfg.closing_ar else cfg.closing_en,
+        "closing_line": cfg.closing_for(language),
+        "bot_answer": cfg.bot_answer_for(language),
         "industry": industry,
         "frozen_at": _iso(now),
     }
@@ -742,6 +872,25 @@ def start(req: EnquiryRequest) -> EnquiryStart:
     return out("started", "enquiry sent from the mystery-shop number", refs={"enquiry_id": e.id})
 
 
+def _str_map(m: Mapping[str, Any]) -> dict[str, str]:
+    return {str(k): str(v) for k, v in m.items()}
+
+
+def _skip_event(session: Session, cc: Any, why: str, clock: Any, **payload: Any) -> None:
+    """Record why no enquiry went to this company (shown on the company's timeline)."""
+    record_event(
+        session,
+        entity_type="campaign_company",
+        entity_id=cc.id,
+        type="research.enquiry_skipped",
+        actor_type="agent",
+        actor_id=f"{AGENT}.{METHOD}",
+        campaign_id=cc.campaign_id,
+        payload={"reason": why, **payload},
+        clock=clock,
+    )
+
+
 PARAM_KEYS = ("archetype_id", "account_id", "fill", "instruction")
 
 
@@ -767,6 +916,8 @@ def run(call: Any) -> MethodOutcome:
             clock=ctx.clock,
             campaign_company_id=call.campaign_company_id,
             params=params,
+            # only the read-only web fetcher (to find the listing); never the context's WhatsApp sender
+            adapters={"web_fetch": (getattr(ctx, "adapters", None) or {}).get("web_fetch")},
             defaults=getattr(ctx, "defaults", None),
             job_id=getattr(ctx, "job_id", None),
         )
@@ -915,7 +1066,10 @@ def advance(session: Session, e: Any, *, clock: Any, cfg: Config) -> str:
         # person, stop measuring (nothing after the question is measured)
         e.disclosed_at = first_q.at or now
         e.pending = []
-        _queue(e, "bot_answer", cfg.bot_answer, now)
+        language = str((e.snapshot or {}).get("language") or "en")
+        _queue(
+            e, "bot_answer", str((e.snapshot or {}).get("bot_answer") or cfg.bot_answer_for(language)), now
+        )
         e.status = HANDED_OVER
         e.stop_reason = "e_bot_question"
         _hand_over(session, e, clock=clock)
@@ -984,6 +1138,19 @@ def _hand_over(session: Session, e: Any, *, clock: Any) -> None:
     )
     session.flush()
     _event(session, e, "research.enquiry_handed_over", {"reason": "bot_question"}, clock)
+    # the company now knows an AI assistant wrote to it: flag it so the first outreach message says that
+    # enquiry was ours instead of ignoring it (Copywriter CW-065; domain.mystery_shop.disclosure_for_company)
+    record_event(
+        session,
+        entity_type="company",
+        entity_id=e.company_id,
+        type="research.disclosure_flagged",
+        actor_type="agent",
+        actor_id=f"{AGENT}.{METHOD}",
+        campaign_id=e.campaign_id,
+        payload={"enquiry_id": e.id, "channel": "whatsapp"},
+        clock=clock,
+    )
 
 
 def tick_enquiry(
@@ -1004,8 +1171,9 @@ def tick_enquiry(
         if due > now:
             keep.append(p)
             continue
-        if not sending_allowed(cfg, now):
-            nxt = next_allowed(cfg, now)  # L3: weekend lines wait for Monday
+        bname, band = _enquiry_band(e, cfg)
+        if not sending_allowed(cfg, now, band=band, band_name=bname):
+            nxt = next_allowed(cfg, now, band=band, band_name=bname)  # L3: weekend lines wait for Monday
             keep.append({**p, "due_at": _iso(nxt or now + timedelta(days=1))})
             out["held"] += 1
             continue
@@ -1171,7 +1339,8 @@ def build_findings(e: Any, company: Any, cfg: Config, *, now: datetime) -> Resea
     ]
     when = _when(sent, wclock.tz)
     band = str(e.snapshot.get("band") or "")
-    comparable = bool(cfg.band is None or sending_allowed(cfg, sent, first=True))
+    bname, bband = _enquiry_band(e, cfg)
+    comparable = bool(bband is None or sending_allowed(cfg, sent, first=True, band=bband, band_name=bname))
     extra = {
         "archetype_id": e.archetype_id,
         "script": f"{e.script_id} {e.script_version}",

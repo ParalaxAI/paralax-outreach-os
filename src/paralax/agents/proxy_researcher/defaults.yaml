@@ -130,12 +130,13 @@ classification:                             # PR-017, PR-018, PR-019
 stop_rule:                                  # PR-026 (locked)
   stop_when: [script_complete_after_human_reply, outbound_limit_reached, company_requests_call_visit_booking_deposit_documents, observation_window_ended, bot_question_asked]
   closing_line_en: "Thanks, that's helpful. I'll think about it and get back to you."
-  closing_line_ar: "شكراً، هذا مفيد. سأفكر وأعود إليك."
+  closing_line_ar: "مشكور، واضح. بفكر فيها وأرد عليك."   # 10 Nov 2026: Gulf Arabic, as the A3 buyer writes
   locked: true
 
 bot_question:                               # PR-028 (locked)
   human_operator_answer_en: "Yes, I'm a real person."
   ai_agent_answer_en: "I'm an AI assistant helping a buyer. A colleague will take over from here."
+  ai_agent_answer_ar: "أنا مساعد ذكاء اصطناعي أساعد مشتري. زميل بيكمل معك من هني."   # used in Arabic enquiries (A3)
   action_after: [escalate_to_human, stop_measuring]
   locked: true
 
@@ -245,52 +246,100 @@ whatsapp_enquiry:                           # Day 6 (owner decision M1): the pla
     real_estate_brokers: B1
     clinics: C1
     default: G1
+  after_hours_allowed: false                # owner decision pending (evening enquiries): A4 is skipped until this is true
+  listing_paths:                            # owner decision 10 Nov: {listing} names a real, specific listing from the company's own pages
+    car: ["/used-cars", "/inventory", "/cars", "/stock", "/showroom", "/"]
+    flat: ["/properties", "/rent", "/for-rent", "/listings", "/"]
+    service: ["/services", "/our-services", "/treatments", "/what-we-do"]
+  listing_prefer:                           # a service whose name contains one of these is chosen first
+    service: ["check-up", "checkup", "consultation", "cleaning", "whitening", "physiotherapy", "audit", "bookkeeping"]
+  # No generic fill: if no specific listing is found the enquiry is skipped and the reason recorded.
+  # Every script needs the owner's approval of its exact text before it is used (Approvals, Enquiry scripts).
   scripts:                                  # PR-006 frozen scripts; PR-009 limits (<= 3 questions, <= 3 outbound incl. closing)
     A1:
       type: cash_buyer
       language: en
       band: core
       script_id: dealer_cash_en
-      version: v1
+      version: v2
+      listing_kind: car
       story: {wants: "a used car this month", pays: "cash"}
       messages:
         - text: "Hi, is the {listing} still available? What's the price?"
           asks: [availability, price]
         - text: "Thanks. Does it come with a service history?"
           asks: [any]
-      fill: {listing: "car you have listed"}
+    A2:
+      type: finance_buyer
+      language: en
+      band: core
+      script_id: dealer_finance_en
+      version: v1
+      listing_kind: car
+      story: {wants: "a used car this month", pays: "bank finance"}
+      messages:
+        - text: "Hi, is the {listing} still available? Can I buy it on bank finance through you?"
+          asks: [availability, finance]
+        - text: "Thanks. Roughly what would the monthly instalment be over 5 years?"
+          asks: [finance_terms]
+    A3:
+      type: arabic_speaking_buyer
+      language: ar
+      band: core
+      script_id: dealer_buyer_ar
+      version: v1
+      listing_kind: car
+      story: {wants: "a used car this month", writes: "Gulf Arabic"}
+      messages:
+        - text: "السلام عليكم، {listing} للحين موجودة؟ وبكم سعرها؟"
+          asks: [availability, price]
+        - text: "مشكور. عليها ضمان أو سيرفس من الوكالة؟"
+          asks: [any]
+    A4:
+      type: after_hours_enquiry
+      language: en
+      band: after_hours
+      script_id: dealer_evening_en
+      version: v1
+      listing_kind: car
+      story: {wants: "a used car this month", writes: "in the evening, after work"}
+      messages:
+        - text: "Hi, is the {listing} still available? What's the price?"
+          asks: [availability, price]
+        - text: "Thanks. Has it had any accidents?"
+          asks: [any]
     B1:
       type: tenant
       language: en
       band: core
       script_id: broker_rent_en
-      version: v1
+      version: v2
+      listing_kind: flat
       story: {wants: "a 1-bedroom flat to rent"}
       messages:
         - text: "Hi, is the {listing} still available? What's the yearly rent?"
           asks: [availability, price]
         - text: "Thanks. How many cheques do you accept?"
           asks: [any]
-      fill: {listing: "flat you have listed"}
     C1:
       type: new_patient
       language: en
       band: core
       script_id: clinic_newpatient_en
-      version: v1
-      story: {wants: "a general check-up"}
+      version: v2
+      listing_kind: service
+      story: {wants: "the treatment the clinic lists"}
       messages:
-        - text: "Hi, do you have availability for a {listing} this week? What does it cost without insurance?"
+        - text: "Hi, do you have availability for {listing} this week? What does it cost without insurance?"
           asks: [availability, price]
-      fill: {listing: "general check-up"}
     G1:
       type: customer
       language: en
       band: core
       script_id: general_enquiry_en
-      version: v1
+      version: v2
+      listing_kind: service
       story: {wants: "the service the company advertises"}
       messages:
-        - text: "Hi, I saw your {listing}. Is it available, and what does it cost?"
+        - text: "Hi, I saw {listing} on your website. Is it available, and what does it cost?"
           asks: [availability, price]
-      fill: {listing: "service on your website"}

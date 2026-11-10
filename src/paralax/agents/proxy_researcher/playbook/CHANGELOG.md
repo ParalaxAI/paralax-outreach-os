@@ -2,6 +2,12 @@
 
 Format: `vMAJOR.MINOR · date · author`, followed by what changed and why. Locked-rule changes need a founder edit (MAJOR bump). Default changes approved through Gate 4 get a MINOR bump, plus the decision id.
 
+## v1.2 · 10 Nov 2026 · mystery-shop fixes before live (owner, 10 Nov)
+- New rule **PR-047**: `{listing}` is a real, specific listing read from the company's own site at send time (car year/make/model, flat building/area, named service); none found -> the enquiry is skipped and the reason recorded; the generic fills were removed from `defaults.yaml`.
+- New rule **PR-048**: every script needs the owner's approval of its exact text (approval kind `enquiry_script`); A4 after-hours is off until the owner decides on evening enquiries.
+- New scripts A2 (finance buyer), A3 (Gulf Arabic buyer), A4 (after-hours); A1, B1, C1, G1 are v2 (no generic fill; C1 and G1 reworded for a named service). Arabic closing line in Gulf Arabic; Arabic bot answer added.
+- An enquiry that ends with the bot / who-is-this disclosure flags the company (`research.disclosure_flagged`); the Copywriter's CW-065 then says the enquiry was ours.
+
 ## v1.1 · 10 Nov 2026 · Research Planner (owner decision M1)
 - New rule **PR-046**: the Research Planner plans how to research each campaign (moment, methods with a reason each, sample size, cost, time, risks, Qualifier feeds) for any industry, from the approved brief, its new optional "How should we research?" field and this playbook. Cited to owner decision M1 (`docs/decisions/2026-11-09-owner-decisions.md`).
   - Owner instructions win; an instruction that breaks a locked rule is answered with the rule, the reason and the closest allowed alternative, never silently ignored.

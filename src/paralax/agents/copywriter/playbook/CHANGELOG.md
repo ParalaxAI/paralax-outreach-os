@@ -1,5 +1,9 @@
 # Copywriter playbook changelog
 
+## v1.5 · 10 Nov 2026 · say the mystery-shop enquiry was ours (owner, 10 Nov)
+
+- **CW-065 (new, locked).** If a mystery-shop enquiry to a company ended with the truthful "I'm an AI assistant" answer, the first message to each person there says, in one fixed sentence right after the greeting, that the enquiry was ours. No date, number or result; not in a LinkedIn connection note (the first message after acceptance carries it). Enforced in code (the sentence is inserted if the writer leaves it out), checked by `self_check` and the hard check `mystery_shop_disclosed`; test case cw-046.
+
 ## v1.4 · 10 Nov 2026 · every wave has a message (owner, 10 Nov)
 
 Waves 2 and 3 now get their own first message, written for the person's role, and the pipeline sends each wave on time. Every jab-1 rule is unchanged (no number, rank or verdict, no link, no meeting ask, one question, the opt-out line, every claim cited, unique within the company).

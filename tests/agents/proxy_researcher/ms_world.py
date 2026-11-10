@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from paralax.adapters.capabilities.chat import ChatMessage, ChatSummary, wa_attendee
 from paralax.adapters.impl.chat_fake import FakeChatProvider
+from paralax.adapters.impl.web_fetch_fake import FakeWebFetcher
 from paralax.agents.proxy_researcher.methods import whatsapp_enquiry as we
 from paralax.core.clock import FrozenClock
 from paralax.db.models import (
@@ -29,6 +30,13 @@ TUE_1030 = datetime(2026, 11, 10, 6, 30, tzinfo=UTC)
 SAT_1030 = datetime(2026, 11, 14, 6, 30, tzinfo=UTC)
 MS_REF = "paralax-971500000099"
 COMPANY_NUMBER = "+971501112222"
+LISTING_URL = "https://dealer.example/used-cars"
+LISTING_PAGE = (
+    "<html><body><h1>Used cars</h1><ul>"
+    "<li>2021 Toyota Land Cruiser GXR - AED 189,000 - 64,000 km</li>"
+    "<li>Nissan Patrol LE 2019 - AED 145,000</li></ul></body></html>"
+)
+LISTING = "2021 Toyota Land Cruiser GXR"
 
 
 @dataclass
@@ -42,6 +50,7 @@ class MSWorld:
     account: SendingAccount
     cp: ContactPoint
     fake: FakeChatProvider
+    web: FakeWebFetcher | None = None
     extra_ccs: list[CampaignCompany] = field(default_factory=list)
 
     def req(self, cc: CampaignCompany | None = None, **params: Any) -> we.EnquiryRequest:
@@ -50,7 +59,7 @@ class MSWorld:
             clock=self.clock,
             campaign_company_id=(cc or self.cc).id,
             params=params,
-            adapters={"whatsapp_sender": self.fake},
+            adapters={"whatsapp_sender": self.fake, "web_fetch": self.web},
         )
 
     def start(self, cc: CampaignCompany | None = None, **params: Any) -> we.EnquiryStart:
@@ -99,7 +108,10 @@ class MSWorld:
 
 def add_company(w: MSWorld, name: str, number: str, *, industry: Industry | None = None) -> CampaignCompany:
     s = w.session
-    c = Company(name=name, country="AE", website=f"https://{name.lower().replace(' ', '')}.example")
+    site = f"https://{name.lower().replace(' ', '')}.example"
+    c = Company(name=name, country="AE", website=site)
+    if w.web is not None:
+        w.web.pages.setdefault(f"{site}/used-cars", LISTING_PAGE)
     s.add(c)
     s.flush()
     cc = CampaignCompany(campaign_id=w.campaign.id, company_id=c.id, industry_id=w.cc.industry_id)
@@ -126,6 +138,8 @@ def build_ms_world(
     industry: str = "Used car dealers",
     roles: list[str] | None = None,
     published_hours: dict[str, Any] | None = None,
+    approve_scripts: bool = True,
+    listing_page: str | None = LISTING_PAGE,
 ) -> MSWorld:
     clock = FrozenClock(now)
     campaign = Campaign(name="Dealers test", status="active")
@@ -175,4 +189,18 @@ def build_ms_world(
     session.flush()
     fake = FakeChatProvider(channel="whatsapp", now=now)
     fake.add_account(MS_REF)
-    return MSWorld(session, clock, campaign, company, cc, pool, account, cp, fake)
+    web = FakeWebFetcher({LISTING_URL: listing_page} if listing_page else {}, clock=clock)
+    if approve_scripts:
+        approve_all_scripts(session, clock)
+    return MSWorld(session, clock, campaign, company, cc, pool, account, cp, fake, web)
+
+
+def approve_all_scripts(session: Session, clock: Any) -> None:
+    """The owner has approved every script exactly as it is in the defaults (PR-048)."""
+    from paralax.db.models import Approval
+    from paralax.services import enquiry_scripts
+
+    enquiry_scripts.request_all(session, clock=clock)
+    for a in session.query(Approval).filter_by(kind=enquiry_scripts.KIND, status="pending"):
+        a.status, a.decided_at = "approved", clock.now()
+    session.flush()

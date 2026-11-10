@@ -251,6 +251,8 @@ class CopyBrief:
     angle: Angle | None = None  # CW-006, CW-061, CW-062
     # CW-063: {level: person|company, reason_code, reason}: why the message is (not) personal
     personalisation: dict[str, Any] = field(default_factory=dict)
+    # CW-065: the sentence that says the mystery-shop enquiry this company saw disclosed was ours (or None)
+    disclosure: str | None = None
 
     # ------------------------------------------------------------------ helpers
 
@@ -833,6 +835,7 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
         _is_acceptance(t) or t.channel == "linkedin_message" for t in thread
     )
     brief.referrer = _referrer(raw, thread, first_name)
+    _disclosure(brief, raw)
 
     _choose(brief, raw)
     _escalation(brief, raw)
@@ -841,6 +844,27 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
         brief.variant_id = f"{step}:default"
     brief.rule_ids = list(dict.fromkeys(brief.rule_ids))
     return brief
+
+
+def _disclosure(brief: CopyBrief, raw: Mapping[str, Any]) -> None:
+    """CW-065: a mystery-shop enquiry to this company ended with the truthful "I'm an AI assistant" answer.
+    Our first message to each person there says, in one sentence, that the enquiry was ours, instead of
+    ignoring it. Not in a LinkedIn connection note (no room, no pitch): the first message after they accept
+    carries it. The sentence has no number, and the word limit grows by its length."""
+    from paralax.domain.mystery_shop import disclosure_line
+
+    if not raw.get("mystery_shop_disclosure") or brief.channel == "linkedin_note":
+        return
+    line = disclosure_line(brief.language)
+    if any(t.who == "us" and _norm(line) in _norm(t.text) for t in brief.thread):
+        return  # already said to this person
+    brief.disclosure = line
+    brief.limits["max_words"] = int(brief.limits["max_words"]) + len(line.split())
+    brief.rule_ids.append("CW-065")
+
+
+def _norm(text: str) -> str:
+    return " ".join(str(text or "").split()).casefold()
 
 
 def _referrer(raw: Mapping[str, Any], thread: Sequence[ThreadItem], first_name: str) -> dict[str, str] | None:

@@ -34,7 +34,15 @@ from paralax.db.models import (
     User,
 )
 
-APPROVAL_KINDS = ("brief", "target_list", "message_sample", "decision", "escalation", "research_plan")
+APPROVAL_KINDS = (
+    "brief",
+    "target_list",
+    "message_sample",
+    "decision",
+    "escalation",
+    "research_plan",
+    "enquiry_script",
+)
 DECISIONS = ("approved", "rejected", "changes_requested")
 RESEARCH_GUIDANCE_MAX = 1500  # "How should we research?" (owner decision M1)
 
@@ -164,6 +172,7 @@ def load_approval_modules() -> None:
         "paralax.services.batches",
         "paralax.services.decisions",
         "paralax.services.research_plans",
+        "paralax.services.enquiry_scripts",
     ):
         importlib.import_module(name)
 

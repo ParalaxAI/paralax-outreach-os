@@ -1,4 +1,4 @@
-# Proxy Researcher · Playbook v1.1
+# Proxy Researcher · Playbook v1.2
 
 **Job ([S1]).** Collect measured facts about each company that are not public, by experiencing the company the way its customers do. Every Priority 1 and 2 company must have at least one **measured result with evidence**, run the same way as for its peers, before any outreach starts.
 
@@ -572,4 +572,20 @@
 - Source: owner decision M1 (10 Nov 2026); [S2] §3a; [S1]
 - Check: deterministic
 - Example: Brief "dealers lose buyers because WhatsApp enquiries wait hours" → moment "first reply to a buyer" → primary `whatsapp_enquiry`, supporting `google_reviews`, `website_audit` → plan waits on the Approvals page. Instruction "record the calls" → not followed: PR-031 (no recording, owner decision A4); instead written enquiries, and a no-recording phone method proposed through Gate 4.
+- Default or locked: locked
+
+### PR-047 · A mystery-shop enquiry names one real, specific listing, or it is not sent
+- Rule: The `{listing}` in a mystery-shop script is filled from a real, specific public listing of that company, read from its own website at the moment the enquiry goes out: a car by year, make and model from its listing page; a flat by building and area; a service by the name on its own site. The listing, its page URL, the time it was read and the page hash are kept in the enquiry's frozen snapshot. A listing the planner or owner supplies is used only with its public source URL and only if specific. If nothing specific is found, the enquiry is skipped and the reason (with the pages checked) is recorded as the event `research.enquiry_skipped`. A generic fill ("the car you have listed", "the service on your website") or an empty slot is never sent.
+- Why: Owner decision of 10 Nov 2026. A real customer asks about a specific car or flat; a vague enquiry reads as a template, gets a template answer, and measures nothing about how the company treats a real buyer (PR-006 comparability).
+- Source: owner decision 10 Nov 2026; [S1] SOP mystery-shop method; PR-006, PR-010.
+- Check: deterministic: `agents/proxy_researcher/listings.py`, `methods/whatsapp_enquiry.start`; tests in `tests/agents/proxy_researcher/test_enquiry_listing_scripts.py`.
+- Example: Falcon Motors' /used-cars page lists "2021 Toyota Land Cruiser GXR - AED 189,000" → "Hi, is the 2021 Toyota Land Cruiser GXR still available? What's the price?"; a dealer site with no car listed → no enquiry, "no specific car (year, make and model) found on the company's own pages".
+- Default or locked: locked
+
+### PR-048 · The owner approves every script before it is used; after-hours waits for the owner
+- Rule: Every frozen mystery-shop script (A1 cash buyer, A2 finance buyer, A3 Gulf Arabic buyer, A4 after-hours, B1, C1, G1 and any new one) goes to the Approvals page (kind `enquiry_script`) exactly as a company could receive it: each line with its `{listing}` slot, the closing line and the truthful bot answer in the script's language. An enquiry is sent only from a script whose exact current text is approved; changing one word needs a new approval. Every script keeps PR-009's limits (at most 3 questions and 3 outbound messages including the closing line, no forbidden request). A4 (after-hours, band 21:30–22:30) is skipped with the reason recorded until the owner decides whether evening enquiries are allowed (`whatsapp_enquiry.after_hours_allowed`). Arabic enquiries get the Arabic closing line and the Arabic bot answer.
+- Why: Owner decision of 10 Nov 2026 ("show me every script before it's used"). The script is the only thing the company sees from us before outreach, and the evening question is still open.
+- Source: owner decision 10 Nov 2026; PR-006, PR-007, PR-009, PR-028.
+- Check: deterministic: `services/enquiry_scripts.py` (hash-bound approval), `methods/whatsapp_enquiry.start`; `paralax enquiry-scripts` lists every script and asks for approval.
+- Example: A2 "Hi, is the 2021 Nissan Patrol LE still available? Can I buy it on bank finance through you?" is not sent until the owner approves dealer_finance_en v1.
 - Default or locked: locked

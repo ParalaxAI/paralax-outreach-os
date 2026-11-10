@@ -282,6 +282,8 @@ def brief_payload(brief: CopyBrief) -> dict[str, Any]:
         "close_out": brief.closeout,
         "hook": _hook_view(brief),
         "referrer": brief.referrer,
+        # CW-065: say this sentence, as given, right after the greeting (the enquiry they saw was ours)
+        "disclosure_line": brief.disclosure,
         "offer": {
             "text": brief.offer_text,
             "allowlist": [{"value": a["value"], "unit": a["unit"]} for a in brief.allowlist],
@@ -436,10 +438,27 @@ def apply_signature(body: str, brief: CopyBrief) -> str:
     return "\n".join(lines).rstrip() + "\n\n" + sig
 
 
+def ensure_disclosure(body: str, brief: CopyBrief) -> str:
+    """CW-065 (locked): when this company saw our mystery-shop enquiry disclose itself as an AI assistant, the
+    message carries the disclosure sentence verbatim. If the writer left it out, it is put in code, right
+    after the greeting line (or the first sentence), never after the closing question."""
+    line = brief.disclosure
+    if not line or " ".join(line.split()).casefold() in " ".join(body.split()).casefold():
+        return body
+    if "\n" in body.strip():
+        first, rest = body.strip().split("\n", 1)
+        sep = "\n\n" if brief.channel == "email" else "\n"
+        return f"{first}{sep}{line}{sep}{rest.lstrip()}"
+    m = re.search(r"[.!?\u061f](\s+)", body)
+    if m:
+        return f"{body[: m.start() + 1]} {line} {body[m.end() :]}"
+    return f"{line} {body}"
+
+
 def assemble(
     *, body: str, subject: str, draft: MessageDraft, brief: CopyBrief, claims: list[dict[str, Any]]
 ) -> dict[str, Any]:
-    clean = apply_signature(strip_opt_out(body).rstrip(), brief)
+    clean = apply_signature(ensure_disclosure(strip_opt_out(body).rstrip(), brief), brief)
     language = draft.language or brief.language
     full = f"{clean}\n{opt_out_block(brief, language)}"
     return {

@@ -213,3 +213,21 @@
   </dl>
 </details>
 {%- endmacro %}
+
+{% macro enquiry_script(s) -%}
+<p class="lead-q"><strong>A mystery-shop script, exactly as a company could receive it.</strong> It is never used until you approve this exact text; change one word and it comes back here.</p>
+<dl class="kv">
+  <dt>Script</dt><dd>{{ s.script }} · {{ s.archetype }}</dd>
+  <dt>Language</dt><dd>{{ s.language }}</dd>
+  <dt>When the first line goes</dt><dd>{{ s.band }}</dd>
+  <dt>{listing} is filled with</dt><dd>{{ s.listing }}; if none is found, no enquiry is sent and the reason is recorded</dd>
+  {% if s.story %}<dt>The buyer</dt><dd dir="auto">{{ s.story }}</dd>{% endif %}
+  <dt>Lines we send</dt><dd>
+    <ol class="plain">
+      {% for l in s.lines %}<li><span dir="auto"{% if s.rtl %} lang="ar"{% endif %}>{{ l.text }}</span> <span class="muted small">(asks: {{ l.asks or 'nothing' }})</span></li>{% endfor %}
+      <li><span dir="auto"{% if s.rtl %} lang="ar"{% endif %}>{{ s.closing }}</span> <span class="muted small">(closing line, when the chat ends)</span></li>
+    </ol>
+  </dd>
+  <dt>If asked "are you a bot?" or "who is this?"</dt><dd><span dir="auto"{% if s.rtl %} lang="ar"{% endif %}>{{ s.bot_answer }}</span> <span class="muted small">(then a person takes over and measuring stops)</span></dd>
+</dl>
+{%- endmacro %}

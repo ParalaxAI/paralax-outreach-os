@@ -537,6 +537,14 @@ CANNED: dict[str, dict[str, Any]] = {
         subject="Oasis Auto Trading vs 115 UAE used-car dealers",
         rules=("CW-062", "CW-063", "CW-007"),
     ),
+    "cw-046": draft(
+        "Hi Feras, Ali from Paralax :)\nBefore anything else: the recent WhatsApp enquiry your team got "
+        "from an AI assistant was ours, part of this research.\n"
+        "We enquired as buyers at 115 dealers across the UAE, Falcons GT Motors included. "
+        "Would you like to see where you rank?",
+        [("We enquired as buyers at 115 dealers across the UAE, Falcons GT Motors included.", "f1")],
+        rules=("CW-011", "CW-065"),
+    ),
     "cw-045": draft(
         "Hi Sofia,\n\nWe sent new-patient booking requests to 64 Dubai dental clinics and timed how long "
         "each one waited for an answer, Pearl Dental Care included. You run the front desk, so I thought "

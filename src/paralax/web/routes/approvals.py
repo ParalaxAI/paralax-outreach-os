@@ -28,6 +28,7 @@ KIND_LABELS = {
     "decision": "Agent decisions",
     "escalation": "Escalations",
     "research_plan": "Research plans",
+    "enquiry_script": "Enquiry scripts",
 }
 DECISION_LABELS = {
     "approved": "approved",

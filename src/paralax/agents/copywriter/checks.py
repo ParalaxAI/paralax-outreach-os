@@ -333,6 +333,26 @@ def referrer_named(ci: CheckInput) -> list[str]:
     return _per_message(ci, one)
 
 
+@register_check("mystery_shop_disclosed", agent=AGENT)
+def mystery_shop_disclosed(ci: CheckInput) -> list[str]:
+    """CW-065: the company saw our mystery-shop enquiry say it was an AI assistant; the first message says,
+    in the brief's sentence, that the enquiry was ours, before the question and with no result revealed."""
+    brief = brief_for(ci)
+    if not brief.disclosure:
+        return ["no mystery-shop disclosure for this company in the input"]
+    said = " ".join(brief.disclosure.split()).casefold()
+
+    def one(m: Mapping[str, Any]) -> list[str]:
+        flat = " ".join(main_text(str(m.get("body") or "")).split()).casefold()
+        if said not in flat:
+            return ["the mystery-shop enquiry is not mentioned as ours"]
+        if flat.rfind(said) > max(flat.rfind("?"), flat.rfind("؟")):
+            return ["the disclosure comes after the question"]
+        return []
+
+    return _per_message(ci, one)
+
+
 @register_check("after_accept_only", agent=AGENT)
 def after_accept_only(ci: CheckInput) -> list[str]:
     brief = brief_for(ci)

@@ -71,7 +71,9 @@ def test_registry_run_contract_started_then_skipped(session, monkeypatch) -> Non
 
     w = build_ms_world(session)
     monkeypatch.setitem(chat_sends._CHAT_SENDERS, ("fake", "whatsapp"), w.fake)
-    ctx = SimpleNamespace(session=session, clock=w.clock, defaults=None, job_id=None)
+    ctx = SimpleNamespace(
+        session=session, clock=w.clock, defaults=None, job_id=None, adapters={"web_fetch": w.web}
+    )
 
     def call(cc, entry=None):
         return method_registry.MethodCall(
@@ -112,7 +114,7 @@ def test_full_enquiry_latency_classification_and_findings(session) -> None:
     assert e.target == COMPANY_NUMBER and e.status == "open"
     assert e.snapshot["archetype_id"] == "A1" and e.snapshot["script_id"] == "dealer_cash_en"
     assert e.snapshot["operator_first_name"] is None  # PR-029: fictional archetype
-    assert w.sent_texts() == ["Hi, is the car you have listed still available? What's the price?"]
+    assert w.sent_texts() == ["Hi, is the 2021 Toyota Land Cruiser GXR still available? What's the price?"]
 
     w.reply(
         "Thank you for contacting Falcon Motors! Our team will get back to you shortly.",
@@ -138,7 +140,7 @@ def test_full_enquiry_latency_classification_and_findings(session) -> None:
     assert head.kind == "measured" and head.captured_by == "proxy_researcher"
     assert head.extra["primary"] is True and head.extra["censored"] is False
     assert head.extra["clock_plain"] == "working hours, 09:00-21:00 Dubai time, every day"
-    assert head.extra["archetype_id"] == "A1" and head.extra["script"] == "dealer_cash_en v1"
+    assert head.extra["archetype_id"] == "A1" and head.extra["script"] == "dealer_cash_en v2"
     assert f["first_human_reply_wall_minutes"].value_num == pytest.approx(22 * 60 + 45)
     assert f["first_response_wall_minutes"].extra["value"] == "within a minute"
     assert f["reply_handler"].extra["value"] == "auto_then_human"
@@ -343,7 +345,7 @@ def test_evidence_is_the_redacted_transcript(session) -> None:
     body = snap["data"].decode("utf-8")
     assert "Sam" not in body and "123 4567" not in body and "[staff]" in body and "[number]" in body
     data = json.loads(body)
-    assert data["method"] == "whatsapp_enquiry" and data["script"] == "dealer_cash_en v1"
+    assert data["method"] == "whatsapp_enquiry" and data["script"] == "dealer_cash_en v2"
     for f in res.output["findings"]:
         assert "Sam" not in f["text"] and f["evidence"][0]["type"] == "transcript"
         assert set(f["evidence"][0]["redacted"]) == {"staff_names", "personal_phone_numbers"}

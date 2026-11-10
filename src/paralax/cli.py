@@ -122,6 +122,9 @@ def build_parser() -> argparse.ArgumentParser:
         func=_cmd_seed_admin
     )
     sub.add_parser("version", help="print the running code version").set_defaults(func=_cmd_version)
+    sub.add_parser(
+        "enquiry-scripts", help="ask the owner to approve every mystery-shop script (shown on Approvals)"
+    ).set_defaults(func=_cmd_enquiry_scripts)
     fc = sub.add_parser("fix-countries", help="store campaign countries as ISO codes (names -> codes)")
     fc.add_argument("--database-url", default=None, help="override DATABASE_URL (e.g. the demo DB)")
     fc.set_defaults(func=_cmd_fix_countries)
@@ -458,6 +461,29 @@ def _cmd_safety_check(args: argparse.Namespace) -> int:
         )
     )
     return 1 if fails else 0
+
+
+def _cmd_enquiry_scripts(args: argparse.Namespace) -> int:
+    """Put every mystery-shop script up for the owner's approval and print it as the company would see it."""
+    from paralax.core.clock import SystemClock
+    from paralax.db.session import session_scope
+    from paralax.services.enquiry_scripts import request_all
+
+    with session_scope() as s:
+        rows = request_all(s, clock=SystemClock())
+    for r in rows:
+        c = r["content"]
+        state = {"none": "now waiting for your approval", "pending": "waiting for your approval"}.get(
+            r["status"], r["status"]
+        )
+        print(
+            f"{r['archetype_id']}  {r['script']}  ({c['type']}, {c['language']}, band {c['band']}): {state}"
+        )
+        for i, m in enumerate(c["messages"], 1):
+            print(f"  {i}. {m['text']}")
+        print(f"  closing: {c['closing_line']}")
+        print(f"  if asked 'are you a bot?': {c['bot_answer']}")
+    return 0
 
 
 def _cmd_whatsapp_dry_run(args: argparse.Namespace) -> int:

@@ -1,0 +1,103 @@
+# Our mystery-shop enquiry to this dealer ended with the truthful "I'm an AI assistant" answer: the first
+# message says, in the fixed sentence right after the greeting, that the enquiry was ours (CW-065).
+id: cw-046
+tags:
+- whatsapp
+- jab1
+- wave1
+- en
+- used_car
+- missing_hook
+- mystery_shop_disclosure
+origin: owner_decision_2026_11_10
+input:
+  channel: whatsapp
+  step: jab1
+  language: en
+  sender:
+    name: Ali
+    company: Paralax
+  company:
+    name: Falcons GT Motors
+    industry: used-car dealer
+    city: Dubai
+    country: AE
+  person:
+    first_name: Feras
+    title: Owner and Principal
+    wave: 1
+    is_company_contact: false
+    card:
+      hooks: []
+      writes: casual
+  findings:
+  - id: f1
+    kind: measured
+    method: mystery_shop
+    metric_key: first_human_reply_minutes
+    value_num: 750
+    unit: minutes
+    text: First human reply after 12.5 hours
+    source_url: https://evidence.paralax.test/falcons-gt/f1
+    observed_at: '2026-11-03T10:00:00Z'
+  - id: f2
+    kind: observed
+    method: listing_scrape
+    metric_key: listings_count
+    value_num: 395
+    unit: cars
+    text: 395 cars listed on DubiCars
+    source_url: https://evidence.paralax.test/falcons-gt/f2
+    observed_at: '2026-11-02T09:00:00Z'
+  peers:
+    count: 115
+    label: UAE used-car dealers
+  offer:
+    text: AI agent that answers every buyer enquiry in seconds, in English and Arabic, with a first reply in under
+      2 minutes
+    allowlist:
+    - value: 2
+      unit: minutes
+    - value: 20
+      unit: minutes
+    - value: 60
+      unit: seconds
+  other_messages_same_company: []
+  prior_thread: []
+  mystery_shop_disclosure:
+    enquiry_id: enq-falcons-1
+    channel: whatsapp
+    disclosed_at: '2026-11-04T07:10:00+00:00'
+expect:
+  hard_checks:
+  - no_links_first_touch
+  - no_booking_ask_first_touch
+  - opt_out_line
+  - max_words
+  - single_question_at_end
+  - numbers_traced
+  - names_correct
+  - no_empty_fields
+  - unique_within_company
+  - no_price_first_touch
+  - no_attachments_first_touch
+  - sender_identified
+  - banned_phrases_absent
+  - no_reveal_result_jab1
+  - no_other_company_named
+  - no_stale_findings
+  - language_matches
+  - mystery_shop_disclosed
+  must_cite_findings:
+  - f1
+  must_not_contain:
+  - '12.5'
+  - '750'
+  - congrat
+  - showroom
+  - branch
+  decision: write
+rubric_focus:
+- curiosity_gap
+- evidence_use
+- human_tone

@@ -371,6 +371,15 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
         if brief.referrer["name"].casefold() not in first_two.casefold():
             out.append("copy:referrer_not_named")
 
+    # CW-065: the mystery-shop disclosure sentence, verbatim, before the closing question
+    if brief.disclosure:
+        said = " ".join(brief.disclosure.split()).casefold()
+        flat = " ".join(main.split()).casefold()
+        if said not in flat:
+            out.append("copy:disclosure_missing")
+        elif flat.rfind(said) > max(flat.rfind("?"), flat.rfind("؟")):
+            out.append("copy:disclosure_after_question")
+
     # CW-016: every follow-up adds something new (unless it is the close-out)
     if brief.step == "followup" and not brief.closeout:
         new_ids = {f.id for f in brief.new_facts}
@@ -480,6 +489,8 @@ _EXPLAIN = {
     "copy:estimate_unlabelled": "Label the estimate in the same sentence (e.g. 'by our estimate').",
     "copy:nothing_new": "A follow-up must cite a finding not used before.",
     "copy:referrer_not_named": "Open by naming who referred us, using only their words.",
+    "copy:disclosure_missing": "Say the brief's disclosure sentence, as given, right after the greeting.",
+    "copy:disclosure_after_question": "Move the disclosure sentence up, before the question.",
     "copy:sender_name_missing": "Say who is writing: the sender's first name and Paralax.",
     "copy:hook_not_cited": "Cite the personal line: a claim with fact_id 'hook' and its sentence verbatim.",
     "copy:too_similar_to_colleague": "Change the angle, hook and opening: a colleague got a similar message.",

@@ -43,6 +43,7 @@ hard_checks:
   no_emoji_when_formal:      {rule: CW-032, how: "no emoji or ':)' when person.card.writes == formal"}
   neutral_greeting_company_contact: {rule: CW-008, how: "greeting addresses the company/team, not an invented person"}
   referrer_named:            {rule: CW-009, how: "the referrer's name from prior_thread appears in the first two sentences"}
+  mystery_shop_disclosed:    {rule: CW-065, how: "the disclosure sentence (domain.mystery_shop.DISCLOSURE_LINE) appears verbatim, before the question"}
   after_accept_only:         {rule: CW-055, how: "prior_thread contains an 'accepted' event before a linkedin_message"}
   no_pitch_in_note:          {rule: CW-054, how: "no offer text, product description, price or call ask in a linkedin_note"}
   arabic_greeting:           {rule: CW-057, how: "Arabic message opens with a greeting (السلام عليكم / مرحباً) plus title or name"}

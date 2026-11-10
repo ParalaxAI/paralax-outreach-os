@@ -652,6 +652,39 @@ def raw_details(approval: Approval) -> dict[str, Any]:
     }
 
 
+BAND_PLAIN = {
+    "core": "Mon-Thu 10:00-12:00 Dubai time",
+    "after_hours": "Mon-Thu 21:30-22:30 Dubai time (evening; off until you allow evening enquiries)",
+}
+LANG_PLAIN = {"en": "English", "ar": "Arabic (Gulf)"}
+LISTING_PLAIN = {
+    "car": "a real car from their own listing page (year, make and model)",
+    "flat": "a real flat from their own listings (building and area)",
+    "service": "a service named on their own website",
+}
+
+
+def enquiry_script_view(approval: Approval) -> dict[str, Any]:
+    """A mystery-shop script exactly as the company could receive it (services.enquiry_scripts)."""
+    s = dict(approval.snapshot or {})
+    lines = [
+        {"n": i + 1, "text": m.get("text") or "", "asks": ", ".join(m.get("asks") or [])}
+        for i, m in enumerate(s.get("messages") or [])
+    ]
+    return {
+        "script": f"{s.get('script_id')} {s.get('version')}",
+        "archetype": f"{s.get('archetype_id')}: {str(s.get('type') or '').replace('_', ' ')}",
+        "language": LANG_PLAIN.get(str(s.get("language")), str(s.get("language") or "")),
+        "rtl": str(s.get("language")) == "ar",
+        "band": BAND_PLAIN.get(str(s.get("band")), str(s.get("band") or "")),
+        "listing": LISTING_PLAIN.get(str(s.get("listing_kind")), "nothing to fill"),
+        "story": "; ".join(f"{k}: {v}" for k, v in (s.get("story") or {}).items()),
+        "lines": lines,
+        "closing": s.get("closing_line") or "",
+        "bot_answer": s.get("bot_answer") or "",
+    }
+
+
 def build_view(session: Session, approval: Approval, *, clock: Clock) -> dict[str, Any]:
     view: dict[str, Any] = {"raw": raw_details(approval)}
     kind = approval.kind
@@ -667,6 +700,8 @@ def build_view(session: Session, approval: Approval, *, clock: Clock) -> dict[st
         view["decision"] = decision_view(session, approval)
     elif kind == "research_plan":
         view["plan"] = research_plan_view(session, approval)
+    elif kind == "enquiry_script":
+        view["script"] = enquiry_script_view(approval)
     else:
         view["generic"] = readable(approval.snapshot or {})
     view["requested_by"] = _requester(session, approval.requested_by or "")
