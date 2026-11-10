@@ -245,3 +245,33 @@ def test_sandbox_daily_cap_blocks_the_rest(factory, fakes, monkeypatch) -> None:
     finally:
         sandbox.set_test_number(None)
     assert sum(len(v) for v in fakes.messages.values()) == 2
+
+
+def test_sandbox_replies_from_the_owners_phone_take_the_normal_reply_path(
+    factory, fakes, monkeypatch
+) -> None:
+    """Testing mode: the owner answers a "[TEST, not sent to X]" message; it is handled as a reply from X:
+    stored, classified, the company paused, a task for the owner (pricing goes to a human)."""
+    from paralax.db.models import HumanTask, Lead
+
+    sandbox.set_test_number("+971507778888")
+    monkeypatch.setattr(sandbox, "MAX_PER_DAY", 50)
+    try:
+        clock = FrozenClock(demo_day2.START)
+        admin_id, _ = _start(factory, clock, held=True)
+        worker = _run_to_sample(factory, clock, admin_id)
+        _approve(factory, clock, admin_id, "message_sample")
+        _send_day(factory, clock, worker, SETTINGS, steps=20)
+        chat = next(c for c in fakes.chats.values() if "971507778888" in c.attendee_provider_id)
+        fakes.now = clock.now()  # the simulated WhatsApp stamps messages with its own clock
+        fakes.receive(chat.chat_id, "How much does it cost per month?")
+        _send_day(factory, clock, worker, SETTINGS, steps=6)
+    finally:
+        sandbox.set_test_number(None)
+    assert _failed(factory) == []
+    with factory() as s:
+        inbound = s.scalars(select(Message).where(Message.direction == "in")).all()
+        assert [m.body for m in inbound] == ["How much does it cost per month?"]
+        lead = s.get_one(Lead, inbound[0].lead_id)
+        assert lead.state == "replied"
+        assert s.scalars(select(HumanTask)).all(), "a pricing reply must reach a human"

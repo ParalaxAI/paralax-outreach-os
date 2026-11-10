@@ -309,3 +309,20 @@ def test_request_all_lists_every_script_for_review(session) -> None:
     assert len(pending) == 7 and all(p.status == "pending" for p in pending)
     approve_all_scripts(session, clock)
     assert all(r["status"] == "approved" for r in enquiry_scripts.request_all(session, clock=clock))
+
+
+def test_pilot_limit_stops_the_campaign_after_five_enquiries(session) -> None:
+    """First real run (owner, 10 Nov): at most 5 enquiries per campaign until the owner raises the limit."""
+    from tests.agents.proxy_researcher.ms_world import add_company
+
+    w = build_ms_world(session)
+    assert w.start().status == "started"
+    for i in range(4):
+        cc = add_company(w, f"Pilot Motors {i}", f"+97150555000{i}")
+        w.clock.set(w.clock.now() + timedelta(minutes=10))
+        assert w.start(cc).status == "started", i
+    sixth = add_company(w, "Pilot Motors Six", "+971505550099")
+    w.clock.set(w.clock.now() + timedelta(minutes=10))
+    got = w.start(sixth)
+    assert got.status == "deferred" and got.rule == "PR-011" and "pilot limit" in got.reason
+    assert len(session.scalars(select(ResearchEnquiry)).all()) == 5

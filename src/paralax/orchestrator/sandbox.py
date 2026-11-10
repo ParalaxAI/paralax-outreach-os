@@ -76,3 +76,100 @@ def prefix_for(session: Session, msg: Any) -> str:
     cc = session.get(CampaignCompany, lead.campaign_company_id) if lead is not None else None
     company = session.get(Company, cc.company_id) if cc is not None else None
     return f"[TEST, not sent to {company.name if company is not None else 'the company'}] "
+
+
+# ------------------------------------------------------------------------------------------- replies
+
+
+def process_owner_replies(
+    session: Session, account: Any, inbox: Any, chats: list[Any], *, clock: Any, job_id: str | None = None
+) -> dict[str, int]:
+    """Testing mode: what the owner types in the test chat is treated as a reply from the company whose
+    "[TEST, not sent to X]" message arrived last. It then takes the normal reply path (STOP, classification,
+    drafts, tasks), and any answer is redirected back to the owner like every other message.
+
+    The owner's chat is recorded as a foreign chat (it existed before the number was connected), so it never
+    matches a lead the normal way; this is the one deliberate exception, and only while testing mode is on."""
+    from paralax.db.events import record_event
+    from paralax.db.models import Event, Lead, Message
+    from paralax.orchestrator.inbound import process_inbound
+
+    counts = {"owner_replies": 0, "sandbox_duplicates": 0, "sandbox_unattributed": 0}
+    to = active_number(session)
+    if not to or account.channel != "whatsapp":
+        return counts
+    chat = next((c for c in chats if not c.is_group and c.attendee_phone == to), None)
+    if chat is None:
+        return counts
+    redirects = list(
+        session.scalars(
+            select(Event).where(Event.type == EVENT, Event.actor_id == "sandbox").order_by(Event.occurred_at)
+        )
+    )
+    redirects = [e for e in redirects if (e.payload or {}).get("lead_id")]
+    if not redirects:
+        return counts
+    cfg = dict(account.config or {})
+    key = f"sandbox_cursor:{chat.chat_id}"
+    first = redirects[0].occurred_at
+    first = first if first.tzinfo else first.replace(tzinfo=UTC)
+    since_raw = cfg.get(key)
+    since = datetime.fromisoformat(since_raw) if since_raw else first
+    try:
+        messages = inbox.list_messages(chat.chat_id, since=since, account_id=account.provider_account_ref)
+    except TypeError:  # a reader that takes no account id (one session per process)
+        messages = inbox.list_messages(chat.chat_id, since=since)
+    latest = since
+    for m in sorted(messages, key=lambda x: x.sent_at):
+        latest = max(latest, m.sent_at)
+        if m.is_from_us or not (m.text or "").strip():
+            continue
+        already = session.scalars(
+            select(Message.id).where(
+                Message.channel == "whatsapp",
+                Message.direction == "in",
+                Message.provider_message_id == m.message_id,
+            )
+        ).first()
+        if already is not None:
+            counts["sandbox_duplicates"] += 1
+            continue
+        before = [
+            e
+            for e in redirects
+            if (e.occurred_at if e.occurred_at.tzinfo else e.occurred_at.replace(tzinfo=UTC)) <= m.sent_at
+        ]
+        lead = session.get(Lead, (before[-1].payload or {}).get("lead_id")) if before else None
+        if lead is None:
+            counts["sandbox_unattributed"] += 1
+            continue
+        msg = Message(
+            lead_id=lead.id,
+            channel="whatsapp",
+            direction="in",
+            sending_account_id=account.id,
+            body=m.text,
+            provider_message_id=m.message_id,
+            status="delivered",
+            received_at=m.sent_at,
+        )
+        session.add(msg)
+        session.flush()
+        record_event(
+            session,
+            entity_type="lead",
+            entity_id=lead.id,
+            type="message.received",
+            actor_type="system",
+            actor_id="sandbox",
+            campaign_id=lead.campaign_id,
+            payload={"message_id": msg.id, "channel": "whatsapp", "matched_by": "sandbox_owner_reply"},
+            job_id=job_id,
+            clock=clock,
+        )
+        process_inbound(session, lead=lead, message=msg, clock=clock, job_id=job_id)
+        counts["owner_replies"] += 1
+    cfg[key] = latest.isoformat()
+    account.config = cfg
+    session.flush()
+    return counts

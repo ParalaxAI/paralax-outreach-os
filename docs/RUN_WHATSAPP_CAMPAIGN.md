@@ -36,8 +36,11 @@ keys; your own WhatsApp number is connected under Accounts of the real dashboard
 5. **Approvals, Target list: Approve** (check the companies and why each was picked).
 6. **Approvals, Message samples: read the drafts, Approve.** Each cites its evidence and ends "Reply STOP to opt out".
 7. **Look at your phone.** Messages arrive spaced out (human gaps), each starting `[TEST, not sent to <company>]`. Up to 10 a day.
-8. **Reply** on your phone ("How much does it cost?", "STOP"). Replies in the test chat are read, not sent on to a company; the full
-   reply handling (STOP, no time promises, "are you a bot?", pricing to a human, weekends) is shown by:
+8. **Reply on your phone** to one of the test messages (e.g. "How much does it cost per month?", or "STOP"). Your reply is treated as
+   a reply from the company named in the `[TEST, not sent to ...]` message you answered last: it appears on the **Replies** page,
+   the company is paused, and the Conversation Manager classifies it. A pricing or "are you automated?" question becomes a task
+   for you; an answer, if one is allowed, is delivered back to your phone the same way. (Allow a minute: replies are read
+   when the worker next checks the chat.) For the full set of reply cases at volume, run:
    ```bash
    uv run --no-sync paralax whatsapp-dry-run --seed 7 --date 2026-11-11
    ```

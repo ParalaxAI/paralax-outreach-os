@@ -129,3 +129,33 @@ def test_is_a_places_search_unbilled_and_the_default_binding() -> None:
     assert o.details("osm:node/1") if o.search("used car dealers") else False
     assert registry.DEFAULTS["places"] == "osm"
     assert "osm" in registry.implementations("places")
+
+
+def test_car_dealer_searches_drop_rental_parts_and_repair_businesses() -> None:
+    els = {
+        "elements": [
+            {
+                "type": "node",
+                "id": 10,
+                "lat": 25.2,
+                "lon": 55.27,
+                "tags": {"name": "Europcar Rent a Car", "shop": "car", "phone": "+971 4 1"},
+            },
+            {
+                "type": "node",
+                "id": 11,
+                "lat": 25.2,
+                "lon": 55.27,
+                "tags": {"name": "Homsi Used Auto Spare Parts", "shop": "car", "phone": "+971 4 2"},
+            },
+            {
+                "type": "node",
+                "id": 12,
+                "lat": 25.2,
+                "lon": 55.27,
+                "tags": {"name": "Prime Motors", "shop": "car", "phone": "+971 4 3"},
+            },
+        ]
+    }
+    o = osm.OsmPlaces(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=els)), cache_dir=None)
+    assert [p.name for p in o.search("used car dealers").places] == ["Prime Motors"]

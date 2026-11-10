@@ -322,6 +322,15 @@ def poll_account(
     cfg[CURSOR_KEY] = cursors
     account.config = cfg
     session.flush()
+
+    # (4) testing mode: what the owner types in the test chat is a reply from the company last "messaged"
+    if account.channel == "whatsapp":
+        from paralax.orchestrator import sandbox
+
+        for k, v in sandbox.process_owner_replies(
+            session, account, inbox, chats, clock=clock, job_id=job_id
+        ).items():
+            totals[k] = v
     return totals
 
 
@@ -343,7 +352,13 @@ def poll_chats(
             with session.begin_nested():
                 counts = poll_account(session, account, inbox_for(account), clock=clock, job_id=job_id)
         except Exception as exc:  # noqa: BLE001 - one bad account must not stop the others
-            log.warning("chat poll failed for %s (%s): %s", account.id, account.channel, type(exc).__name__)
+            log.warning(
+                "chat poll failed for %s (%s): %s: %s",
+                account.id,
+                account.channel,
+                type(exc).__name__,
+                str(exc)[:200],
+            )
             totals["failed"] += 1
             continue
         totals["accounts"] += 1

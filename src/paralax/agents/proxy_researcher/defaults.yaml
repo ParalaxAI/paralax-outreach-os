@@ -240,6 +240,7 @@ whatsapp_enquiry:                           # Day 6 (owner decision M1): the pla
   max_enquiries_per_number_per_day: 10      # PR-011 cap per mystery-shop number (also never above the account's daily volume)
   min_gap_seconds: 120                      # PR-011 between two new enquiries from one number
   repeat_window_days: 180                   # PR-011: no second enquiry to the same company or number within this window
+  pilot_max_enquiries_per_campaign: 5      # first real run: stop after 5 enquiries per campaign until you review them and raise this
   per_company: 1                            # one enquiry per company per campaign
   archetype_by_industry:                    # PR-005/PR-008: the primary archetype per industry; others via params
     used_car_dealers: A1

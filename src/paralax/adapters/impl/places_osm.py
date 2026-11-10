@@ -83,6 +83,12 @@ TAG_GROUPS: list[tuple[re.Pattern[str], list[str]]] = [
     (re.compile(r"\b(furniture)\b", re.I), ["shop=furniture"]),
     (re.compile(r"\b(supermarket|grocery|groceries)\b", re.I), ["shop=supermarket|convenience"]),
 ]
+# not a dealer / broker / clinic even though OSM tags it close by: rental brands, parts, repair, tyres, wash
+NOT_DEALERS = re.compile(
+    r"\b(rent|rental|rent a car|leasing|spare|spares|parts|garage|workshop|repair|service cent(?:er|re)|"
+    r"tyre|tyres|tire|tires|car wash|accessories|insurance|towing|recovery|driving school|scrap)\b",
+    re.I,
+)
 STOP = {
     "in",
     "the",
@@ -253,10 +259,12 @@ class OsmPlaces:
             if r.status_code == 200:
                 els = r.json().get("elements") or []
                 seen: dict[str, Place] = {}
+                dealers = any(f.startswith(("shop=car", "amenity=car_dealer")) for f in flts)
                 for el in els:
                     p = to_place(el)
-                    if p is not None:
-                        seen.setdefault(p.id, p)
+                    if p is None or (dealers and NOT_DEALERS.search(p.name)):
+                        continue
+                    seen.setdefault(p.id, p)
                 return list(seen.values())
             last = (
                 Retryable(f"overpass {r.status_code}")

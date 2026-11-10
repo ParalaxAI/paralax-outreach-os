@@ -184,6 +184,7 @@ class Config:
     listing_paths: dict[str, list[str]] = field(default_factory=dict)
     listing_prefer: dict[str, list[str]] = field(default_factory=dict)
     require_script_approval: bool = True  # locked: the owner sees every script before it is used
+    pilot_max_per_campaign: int = 5  # first real run: at most this many enquiries until the owner raises it
 
     def closing_for(self, language: str) -> str:
         return self.closing_ar if language == "ar" and self.closing_ar else self.closing_en
@@ -259,6 +260,7 @@ def load_config(defaults: Any) -> Config:
         listing_paths={k: list(v) for k, v in dict(we.get("listing_paths") or {}).items()},
         listing_prefer={k: list(v) for k, v in dict(we.get("listing_prefer") or {}).items()},
         require_script_approval=True,  # locked; not read from configuration
+        pilot_max_per_campaign=int(we.get("pilot_max_enquiries_per_campaign") or 5),
     )
 
 
@@ -708,6 +710,21 @@ def start(req: EnquiryRequest) -> EnquiryStart:
             "skipped",
             "already enquired at this company in this campaign",
             refs={"enquiry_id": in_campaign[0].id},
+        )
+    done_in_campaign = int(
+        s.scalar(
+            select(func.count(ResearchEnquiry.id)).where(
+                ResearchEnquiry.method == METHOD, ResearchEnquiry.campaign_id == cc.campaign_id
+            )
+        )
+        or 0
+    )
+    if done_in_campaign >= cfg.pilot_max_per_campaign:
+        return out(
+            "deferred",
+            f"pilot limit: {done_in_campaign} enquiries sent in this campaign; review them, then raise "
+            "whatsapp_enquiry.pilot_max_enquiries_per_campaign to continue",
+            rule="PR-011",
         )
     since = now - timedelta(days=cfg.repeat_window_days)
     recent = [e for e in prior if e.sent_at is not None and _aware(e.sent_at) >= since]
