@@ -117,3 +117,45 @@ def test_owner_can_raise_the_pilot_cap_and_it_is_logged(session, tmp_path, monke
     w.clock.set(w.clock.now() + timedelta(minutes=10))
     got = w.start(seventh)
     assert got.status == "deferred" and "mystery-pilot" in got.reason
+
+
+def _imported_world(session, tmp_path, monkeypatch, *, public: bool):
+    """A dealer whose WhatsApp number came from the owner's list: unverified, published only if attested."""
+    from paralax.db.models import ContactPoint
+    from paralax.storage.blobs import BlobStore
+
+    monkeypatch.setattr("paralax.agents.proxy_researcher.persist.default_store", lambda: BlobStore(tmp_path))
+    w = build_ms_world(session)
+    w.cp.verification, w.cp.publicly_listed = "unverified", public  # as the importer stores it
+    w.account.created_at = w.clock.now() - timedelta(days=3)  # not freshly connected (CF-026)
+    ops.set_go_live_hold(session, held=True, user=None, clock=w.clock)
+    set_options(
+        session, session.get(type(w.campaign), w.campaign.id), {"mystery_shop_pilot": True}, user_id="u"
+    )
+    assert session.get(ContactPoint, w.cp.id).verification == "unverified"
+    return w
+
+
+def test_imported_dealer_number_is_checked_on_whatsapp_then_the_enquiry_goes(
+    session, tmp_path, monkeypatch
+) -> None:
+    sandbox.set_test_number("+971507778888")
+    try:
+        w = _imported_world(session, tmp_path, monkeypatch, public=True)
+        assert w.start().status == "started"
+        assert w.cp.verification == "verified" and w.cp.verifier
+    finally:
+        sandbox.set_test_number(None)
+
+
+def test_imported_dealer_numbers_not_attested_as_published_are_not_used(
+    session, tmp_path, monkeypatch
+) -> None:
+    sandbox.set_test_number("+971507778888")
+    try:
+        w = _imported_world(session, tmp_path, monkeypatch, public=False)
+        got = w.start()
+        assert got.status == "skipped" and "--numbers-public" in got.reason
+        assert w.cp.verification == "unverified"  # nothing was checked or sent
+    finally:
+        sandbox.set_test_number(None)

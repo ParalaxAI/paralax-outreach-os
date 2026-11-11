@@ -688,6 +688,15 @@ def start(req: EnquiryRequest) -> EnquiryStart:
 
     cp = _target(s, company.id)
     if cp is None:
+        # an imported company (the owner's list): its numbers are checked on WhatsApp now, paced, first
+        verified, why, retry_at = _verify_company_numbers(s, company, req.clock)
+        if verified:
+            cp = _target(s, company.id)
+        elif retry_at is not None:
+            return out("deferred", why, next_at=retry_at)
+        elif why:
+            return out("skipped", why)
+    if cp is None:
         return out("skipped", "the company has no verified, publicly listed WhatsApp number")
     target = cp.value_normalized
     if is_dedicated_mystery_shop(account) and target == account.address:
@@ -920,6 +929,76 @@ def _stopped(session: Session, account: Any, campaign: Any = None) -> str:
         ):
             return f"a kill switch is on ({scope})"
     return ""
+
+
+def _verify_company_numbers(session: Session, company: Any, clock: Any) -> tuple[bool, str, datetime | None]:
+    """Check the company's unverified WhatsApp numbers (at most 3, in order) through the paced checker.
+    Returns (a number is now verified, why not, when to retry). A number that is not marked publicly listed is
+    never checked for the mystery-shop: only the owner can attest that (import --numbers-public)."""
+    from paralax.adapters.impl._common import AdapterNotConfigured
+    from paralax.adapters.registry import get_adapter
+    from paralax.db.models import ContactPoint
+    from paralax.orchestrator.whatsapp_checks import WhatsAppCheckDeferred
+
+    rows = list(
+        session.scalars(
+            select(ContactPoint)
+            .where(
+                ContactPoint.company_id == company.id,
+                ContactPoint.person_id.is_(None),
+                ContactPoint.channel == "whatsapp",
+                ContactPoint.verification == "unverified",
+                ContactPoint.erased_at.is_(None),
+            )
+            .order_by(ContactPoint.created_at)
+        )
+    )
+    if not rows:
+        return False, "", None
+    rows = [r for r in rows if r.publicly_listed]
+    if not rows:
+        return (
+            False,
+            "the company's numbers are not marked as published business numbers "
+            "(import with --numbers-public if they are)",
+            None,
+        )
+    try:
+        checker = get_adapter("whatsapp_check", session=session, clock=clock)
+    except AdapterNotConfigured as exc:
+        return False, f"no WhatsApp number checker is available: {exc}", None
+    now = clock.now()
+    for cp in rows[:3]:
+        try:
+            chk = checker.check(cp.value_normalized)
+        except WhatsAppCheckDeferred as exc:
+            return (
+                False,
+                f"waiting for the number checker: {getattr(exc, 'reason', 'busy')}",
+                getattr(exc, "retry_at", None) or now + timedelta(minutes=30),
+            )
+        except Exception as exc:  # noqa: BLE001 - a failed lookup is not a verdict
+            return (
+                False,
+                f"number check failed ({type(exc).__name__}); will retry",
+                now + timedelta(minutes=30),
+            )
+        if chk.live is True:
+            cp.verification, cp.verified_at, cp.verifier = (
+                "verified",
+                now,
+                str(chk.provider or "whatsapp_check"),
+            )
+            session.flush()
+            return True, "", None
+        if chk.live is False:
+            cp.verification, cp.verified_at, cp.verifier = (
+                "failed",
+                now,
+                str(chk.provider or "whatsapp_check"),
+            )
+    session.flush()
+    return False, "none of the company's numbers is on WhatsApp", None
 
 
 def _str_map(m: Mapping[str, Any]) -> dict[str, str]:

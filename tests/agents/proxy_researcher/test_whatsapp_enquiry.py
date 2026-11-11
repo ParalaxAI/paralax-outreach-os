@@ -387,7 +387,8 @@ def test_no_target_or_no_mystery_number_is_skipped(session) -> None:
     w = build_ms_world(session)
     w.cp.verification = "unverified"
     session.flush()
-    assert "no verified" in w.start().reason
+    got = w.start()  # unverified: the number is checked first; with no checker account it waits (not skipped)
+    assert got.status == "deferred" and "number checker" in got.reason and w.fake.calls == []
     w.cp.verification = "verified"
     w.account.config = {"roles": ["send"]}
     session.flush()
