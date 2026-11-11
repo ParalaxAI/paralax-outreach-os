@@ -202,6 +202,22 @@ def build_parser() -> argparse.ArgumentParser:
     mp.add_argument("--campaign", required=True)
     mp.add_argument("--cap", type=int, default=None)
     mp.set_defaults(func=_cmd_mystery_pilot)
+    bk = sub.add_parser("backup", help="verified backup of the SQLite database into var/backups")
+    bk.add_argument("--dir", default="var/backups")
+    bk.add_argument("--keep", type=int, default=14)
+    bk.set_defaults(func=_cmd_backup)
+    ic = sub.add_parser(
+        "import-companies", help="load your company list (xlsx/csv) into a campaign (dry run by default)"
+    )
+    ic.add_argument("--campaign", required=True)
+    ic.add_argument("--file", required=True)
+    ic.add_argument("--apply", action="store_true")
+    ic.add_argument(
+        "--numbers-public",
+        action="store_true",
+        help="I confirm these are the companies' own published business numbers",
+    )
+    ic.set_defaults(func=_cmd_import_companies)
     gl = sub.add_parser("go-live", help="show the go-live hold, or hold (going live is on Home only)")
     gl.add_argument("action", choices=["status", "hold"])
     gl.add_argument("--reason", default="")
@@ -574,6 +590,75 @@ def _cmd_mystery_pilot(args: argparse.Namespace) -> int:
             f"Campaign {camp.name}: pilot switch {'ON' if on else 'off'}, "
             f"cap {cap or 'default (5)'}, sent {sent}."
         )
+    return 0
+
+
+def _cmd_backup(args: argparse.Namespace) -> int:
+    """A verified copy of the SQLite database in var/backups (keeps the newest N)."""
+    from pathlib import Path
+
+    from paralax.core.config import get_settings
+    from paralax.services.backup import BackupError, backup_sqlite, sqlite_path
+
+    try:
+        out = backup_sqlite(sqlite_path(get_settings().database_url), Path(args.dir), keep=args.keep)
+    except BackupError as exc:
+        print(f"Backup failed: {exc}")
+        return 1
+    print(f"Backup saved and verified: {out} (keeping the newest {args.keep}).")
+    return 0
+
+
+def _cmd_import_companies(args: argparse.Namespace) -> int:
+    """Load the owner's company list (xlsx or csv) into a campaign. Without --apply it only reports."""
+    from paralax.core.clock import SystemClock
+    from paralax.db.models import Campaign
+    from paralax.db.session import session_scope
+    from paralax.orchestrator.pipeline import start_imported_research
+    from paralax.services import company_import as ci
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    try:
+        plan = ci.parse(args.file)
+    except (ValueError, OSError) as exc:
+        print(f"Cannot read the file: {exc}")
+        return 1
+    print("Read the file:", ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in plan.summary().items()))
+    for line in plan.skipped[:10]:
+        print("  skipped:", line)
+    for line in plan.issues[:20]:
+        print("  check:", line)
+    if len(plan.issues) > 20:
+        print(f"  ... and {len(plan.issues) - 20} more to check")
+    if not args.apply:
+        print("Nothing stored (dry run). Add --apply to import. Nobody is contacted by importing.")
+        return 0
+    with session_scope() as s:
+        camp = s.get(Campaign, args.campaign)
+        if camp is None:
+            print(f"No campaign {args.campaign}.")
+            return 1
+        res = ci.apply(
+            s,
+            camp,
+            plan,
+            numbers_public=args.numbers_public,
+            source_name=Path(args.file).name,
+            clock=SystemClock(),
+        )
+        started = start_imported_research(s, camp.id, SystemClock()) if camp.approved_brief_id else 0
+    print(
+        f"Imported {res.created} companies ({res.contacts} contact details); "
+        f"{res.already_there} were already there."
+    )
+    for line in res.blocked_by_dnc:
+        print("  not imported (do-not-contact):", line)
+    print(
+        f"Research queued for {started} companies."
+        if started
+        else "Research starts when the brief is approved (or the research plan is approved)."
+    )
     return 0
 
 

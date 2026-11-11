@@ -76,3 +76,28 @@ The provider chain comes from `.env`: `LLM_CHAIN=openai,gemini,anthropic` by def
 ## CI (GitHub Actions)
 
 Enabled 9 Nov 2026: `.github/workflows/ci.yml` runs on every push and pull request. It runs a gitleaks secrets scan, ruff, the guardrail suite, the full test suite, and an Alembic upgrade + drift check.
+
+## Operating it day to day (laptop, no server)
+Start (three terminals): `uv run --no-sync paralax web --port 8000`, `... paralax worker`, `... paralax scheduler`.
+The demo (fictional dealers) is separate: `paralax demo-whatsapp prepare`, then `paralax web --database-url sqlite:///var/demo_wa.db --port 8001` and `paralax demo-whatsapp run`.
+
+| Job | Command |
+|---|---|
+| Is anything held back? | `paralax go-live status`; the Home page shows a "Testing mode" chip while it is on |
+| Hold everything (testing mode) | `paralax go-live hold` (going live is only possible on Home, typing GO LIVE) |
+| Real mystery-shop pilot: see or raise the cap | `paralax mystery-pilot --campaign <id> [--cap 12]` (switch it on per campaign on the campaign page) |
+| Test message to your own phone | `paralax whatsapp-test send --kind outreach` then `paralax whatsapp-test replies` |
+| Ask for approval of the mystery-shop scripts | `paralax enquiry-scripts` (then approve on Approvals, Enquiry scripts) |
+| Real-model test of one agent | `paralax eval <agent>` (use a scratch database: set `DATABASE_URL=sqlite:///var/eval_scratch.db` and run `paralax migrate` first, so the worker is not blocked) |
+| Back up the database | `paralax backup` (verified copy in `var/backups`, newest 14 kept) |
+
+**Daily backup on Windows:** Task Scheduler, daily, action `uv run --no-sync paralax backup` in the project folder.
+**Restore:** stop the web, worker and scheduler; copy the chosen file from `var/backups` over `var/paralax.db`; start them again.
+
+**After a crash or power cut:** start the three processes again. Jobs that were running are picked up once their lease expires.
+A message that was being sent at the moment of the crash is never sent twice: if the provider cannot confirm it, it is
+marked "unknown" and a person gets a "check this send" task. (Covered by tests, including a worker killed mid-send in a
+WhatsApp campaign.)
+
+**Not done yet (Day 7, waiting on you):** the server, HTTPS and Postgres (use `pg_dump` for backups there); the Google Sheets
+export (waits for your sheet); the Explee connector (waits for its key).

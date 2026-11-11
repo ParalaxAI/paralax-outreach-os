@@ -162,6 +162,18 @@ def research_start(ctx: JobContext, job: Job) -> dict[str, Any]:
         from paralax.orchestrator.stub_pipeline import research_start as stub
 
         return {"mode": "stub", **stub(ctx, job)}
+    imported = imported_campaign_companies(ctx.session, campaign_id)
+    if imported:
+        # the owner's own list (services.company_import): no discovery, no scoring; research starts at once
+        started = start_imported_research(ctx.session, campaign_id, ctx.clock)
+        plan = _start_research_plan(ctx, job, campaign_id)
+        return {
+            "mode": "real",
+            "next": "agent.proxy_researcher",
+            "imported": len(imported),
+            "started": started,
+            "research_plan": plan,
+        }
     _agent_job(
         ctx.session,
         "market_mapper",
@@ -172,6 +184,44 @@ def research_start(ctx: JobContext, job: Job) -> dict[str, Any]:
     )
     plan = _start_research_plan(ctx, job, campaign_id)
     return {"mode": "real", "next": "agent.market_mapper", "research_plan": plan}
+
+
+def imported_campaign_companies(session: Any, campaign_id: str) -> list[CampaignCompany]:
+    """The campaign's companies the owner imported from a spreadsheet (not discovered)."""
+    from paralax.services.company_import import SOURCE
+
+    return [
+        cc
+        for cc in session.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == campaign_id))
+        if (cc.scores or {}).get("source") == SOURCE
+    ]
+
+
+def start_imported_research(session: Any, campaign_id: str, clock: Any) -> int:
+    """Queue the Proxy Researcher for every imported company (priority 2, chosen by the owner). While the
+    research plan waits for approval nothing starts; approving it releases them
+    (research_plans.release_research).
+    Safe to call again: jobs are keyed per company."""
+    from paralax.services.research_plans import proxy_input, research_gate
+
+    gate = research_gate(session, campaign_id)
+    if gate.hold:
+        return 0
+    n = 0
+    for cc in imported_campaign_companies(session, campaign_id):
+        inp, key = proxy_input(gate.plan, cc.id)
+        _agent_job(
+            session,
+            "proxy_researcher",
+            inp,
+            key=key,
+            clock=clock,
+            campaign_id=campaign_id,
+            company_id=cc.company_id,
+        )
+        n += 1
+    _schedule_research_check(session, campaign_id, clock)
+    return n
 
 
 def _start_research_plan(ctx: JobContext, job: Job, campaign_id: str) -> str | None:

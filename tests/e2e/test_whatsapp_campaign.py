@@ -275,3 +275,42 @@ def test_sandbox_replies_from_the_owners_phone_take_the_normal_reply_path(
         lead = s.get_one(Lead, inbound[0].lead_id)
         assert lead.state == "replied"
         assert s.scalars(select(HumanTask)).all(), "a pricing reply must reach a human"
+
+
+def test_worker_killed_mid_send_never_sends_twice(factory, fakes, monkeypatch) -> None:
+    """Day 7 crash test: the provider delivers a message, then the process dies before the result is stored.
+    After a restart that message is NOT sent again (it waits for a person to check), and the rest still go."""
+    from paralax.db.models import HumanTask, SendAttempt
+
+    class Died(BaseException):
+        """The process was killed."""
+
+    real_start = fakes.start_chat
+    state = {"died": False}
+
+    def delivered_then_killed(account_id, attendee, text):
+        out = real_start(account_id, attendee, text)  # delivered...
+        if not state["died"]:
+            state["died"] = True
+            raise Died  # ...then the process dies before the outbox stores the result
+        return out
+
+    monkeypatch.setattr(fakes, "start_chat", delivered_then_killed)
+    clock = FrozenClock(demo_day2.START)
+    admin_id, _ = _start(factory, clock, held=False)
+    worker = _run_to_sample(factory, clock, admin_id)
+    _approve(factory, clock, admin_id, "message_sample")
+    with pytest.raises(Died):
+        _send_day(factory, clock, worker, SETTINGS)
+    clock.advance(minutes=30)  # the restart happens later: leases and the intent have gone stale
+    _send_day(factory, clock, _worker(factory, clock), SETTINGS)
+    texts = [m.text for msgs in fakes.messages.values() for m in msgs]
+    assert len(texts) == len(set(texts)), "a message was sent twice"
+    from paralax.orchestrator import outbox
+
+    with factory() as s:
+        statuses = [a.status for a in s.scalars(select(SendAttempt))]
+        assert "unknown" in statuses and statuses.count("sent") >= 1
+        outbox.reconcile_unknown(s, lambda key: None, clock)  # the provider cannot confirm: a person checks
+        s.commit()
+        assert s.scalars(select(HumanTask).where(HumanTask.kind == "manual_review")).all()
