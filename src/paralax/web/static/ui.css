@@ -110,3 +110,15 @@ ul.campaign-cards { display: grid; grid-template-columns: repeat(auto-fill, minm
   ol.ptrack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ptrack .pt::after { display: none; }
 }
+
+/* declutter (11 Nov): grouped nav, testing-mode chip */
+.nav .more { position: relative; }
+.nav .more summary { list-style: none; cursor: pointer; color: #c9d3de; padding: 0.3rem 0.65rem; border-radius: 6px; }
+.nav .more summary::-webkit-details-marker { display: none; }
+.nav .more summary::after { content: " BE"; font-size: 0.8em; }
+.nav .more summary:hover, .nav .more[open] summary { background: #24303f; }
+.nav .more summary.active { background: #2c3b4f; color: #fff; }
+.more-menu { position: absolute; z-index: 20; top: 100%; left: 0; min-width: 11rem; margin-top: 0.25rem; padding: 0.3rem; display: flex; flex-direction: column; background: #17202c; border: 1px solid #2c3b4f; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+.more-menu a { display: block; padding: 0.4rem 0.7rem; }
+.chip-test { background: #5b4a14; color: #ffe9a6; border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.8rem; font-weight: 600; text-decoration: none; }
+.chip-test:hover { background: #75601a; text-decoration: none; }

@@ -15,15 +15,25 @@
 <header class="topbar">
   <a class="brand" href="/">Paralax <span>Outreach OS</span></a>
   <nav class="nav">
-    {% set links = [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/inbox", "Replies"), ("/leads", "Leads"), ("/accounts", "Accounts"),("/pipeline", "Pipeline"), ("/results", "Results"), ("/research", "Research"), ("/agents", "Agents"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")] %}
     {% if path.endswith('/pipeline') %}{% set section = '/pipeline' %}
     {% elif '/research' in path or path.startswith('/reports/') or path.startswith('/evidence/') %}{% set section = '/research' %}
     {% else %}{% set section = path %}{% endif %}
-    {% for href, label in links %}
+    {% set main = [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/inbox", "Replies"), ("/accounts", "Accounts"), ("/results", "Results")] %}
+    {% set more = [("/leads", "Leads"), ("/pipeline", "Pipeline"), ("/research", "Research"), ("/agents", "Agents"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")] %}
+    {% for href, label in main %}
       <a href="{{ href }}" class="{% if (href == '/' and section == '/') or (href != '/' and section.startswith(href)) %}active{% endif %}">{{ label }}</a>
     {% endfor %}
+    {% set ns = namespace(on=false) %}
+    {% for href, label in more %}{% if section.startswith(href) %}{% set ns.on = true %}{% endif %}{% endfor %}
+    <details class="more">
+      <summary class="{% if ns.on %}active{% endif %}">More</summary>
+      <div class="more-menu">
+        {% for href, label in more %}<a href="{{ href }}" class="{% if section.startswith(href) %}active{% endif %}">{{ label }}</a>{% endfor %}
+      </div>
+    </details>
   </nav>
   <div class="who">
+    {% if go_live_held and not global_kill_engaged %}<a class="chip-test" href="/#go-live" title="Campaigns run, draft and ask for your approvals, but nothing reaches a real company until you go live.">Testing mode</a>{% endif %}
     <span dir="auto">{{ user.name }}</span>{% if user.role == 'admin' %} <span class="tag">admin</span>{% endif %}
     <form method="post" action="/logout" class="inline">{{ csrf_field }}<button class="link" type="submit">Sign out</button></form>
   </div>
@@ -32,20 +42,15 @@
 {% if global_kill_engaged %}
 <div class="banner banner-critical" role="alert"><strong>The emergency stop is on.</strong> No message will be sent until an admin turns it off under <a href="/#system-health">System health</a>.</div>
 {% endif %}
-{% if go_live_held and not global_kill_engaged %}
-<div class="banner banner-warning" role="status"><strong>Testing mode: not live.</strong> Campaigns run, draft and ask for your approvals, but no message or enquiry reaches a real company until you switch on <a href="/#go-live">Go live</a>.</div>
-{% endif %}
 {% if banner_alerts %}
+{% set first = banner_alerts[0] %}
 <div class="banner-stack" role="alert">
-  {% for a in banner_alerts %}
-  <div class="banner banner-{{ a.severity }}">
-    <span class="sev">{{ "Urgent" if a.severity == "critical" else "Warning" }}</span>
-    <strong dir="auto">{{ a.subject }}</strong>
-    {% if a.occurrences and a.occurrences > 1 %}<span class="muted">×{{ a.occurrences }}</span>{% endif %}
-    <span class="muted">last {{ fmt_time(a.last_seen_at) }}</span>
+  <div class="banner banner-{{ first.severity }}">
+    <span class="sev">{{ "Urgent" if first.severity == "critical" else "Warning" }}</span>
+    <strong dir="auto">{{ first.subject }}</strong>
+    {% if banner_alerts | length > 1 %}<span class="muted">and {{ banner_alerts | length - 1 }} more</span>{% endif %}
     <a href="/alerts">Open alerts</a>
   </div>
-  {% endfor %}
 </div>
 {% endif %}
 
