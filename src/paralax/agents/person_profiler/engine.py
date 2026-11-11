@@ -756,7 +756,7 @@ class Profiler:
             years = int(months // 12) if isinstance(months, int) else None
             line = f"{title} for {years} years: peer proof on {topic}, without changing what already works."
         else:
-            line = f"As {title}, {topic} sits with this role; peer proof is the low-risk angle."
+            line = f"As {title}, {topic} sits with this role; tenure unknown, so the angle stays role-level."
         tail = {"finance": "the cost of lost requests lands.", "sales": "lost leads are the measure."}.get(
             str(bg)
         )

@@ -532,7 +532,8 @@ def score_company(
                 | {
                     "urls": s.get("urls") or ([s["source_url"]] if s.get("source_url") else []),
                     "kind": "public_fact",
-                    "how_judged": (labels.get(sid) or {}).get("how_judged", ""),
+                    "how_judged": (labels.get(sid) or {}).get("how_judged")
+                    or "Read from the findings as given; counted by the scoring rules (QL-010).",
                 }
             )
     # an item excluded from one score but counted in another is not "not counted"
@@ -544,10 +545,15 @@ def score_company(
             seen_nc.add(n["id"])
             nc_out.append(n)
 
+    considered = sorted(counted | {str(s.get("id")) for s in sigs if s.get("id")})
+
     def score(value: int, ev: list[str], note: str) -> dict[str, Any]:
         if not ev:
             value = 0  # evidence or zero (QL-004)
-        return {"value": value, "evidence": ev, "how_judged": note if ev else ""}
+        # a zero says why and names what was checked (QL-004, QL-028): nothing is assumed
+        seen = f" Checked evidence {', '.join(considered[:6])}: none supports it." if considered else ""
+        zero_note = f"Scored 0 under QL-004 (evidence or zero).{seen or ' No evidence was supplied.'}"
+        return {"value": value, "evidence": ev, "how_judged": note if ev else zero_note}
 
     out = {
         "company_id": cid,

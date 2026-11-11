@@ -143,7 +143,8 @@ def test_job_post_freshness_windows(cfg) -> None:
     stale = score(cfg, [job("E", 31, duties)])
     assert stale["scores"]["hard_intent"]["value"] == 1 and "stale_hard_signal" in stale["flags"]
     old = score(cfg, [job("E", 91, duties)])
-    assert old["scores"]["hard_intent"] == {"value": 0, "evidence": [], "how_judged": ""}
+    assert old["scores"]["hard_intent"]["value"] == 0 and old["scores"]["hard_intent"]["evidence"] == []
+    assert "Scored 0" in old["scores"]["hard_intent"]["how_judged"]  # a zero says why (QL-028)
     assert old["evidence_not_counted"] == [{"id": "E", "reason": "older_than_90_days"}]
 
 
