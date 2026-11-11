@@ -721,11 +721,14 @@ def start(req: EnquiryRequest) -> EnquiryStart:
         )
         or 0
     )
-    if done_in_campaign >= cfg.pilot_max_per_campaign:
+    from paralax.services.campaign_options import pilot_cap
+
+    cap = pilot_cap(s.get(Campaign, cc.campaign_id)) or cfg.pilot_max_per_campaign
+    if done_in_campaign >= cap:
         return out(
             "deferred",
             f"pilot limit: {done_in_campaign} enquiries sent in this campaign; review them, then raise "
-            "whatsapp_enquiry.pilot_max_enquiries_per_campaign to continue",
+            "the cap: paralax mystery-pilot --campaign <id> --cap <n>",
             rule="PR-011",
         )
     since = now - timedelta(days=cfg.repeat_window_days)

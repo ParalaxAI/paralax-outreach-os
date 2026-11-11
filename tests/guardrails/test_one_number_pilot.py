@@ -89,3 +89,31 @@ def test_mystery_shop_chats_lose_their_text_after_the_window(session, tmp_path, 
     assert all(r.get("erased") and "text" not in r for r in e.transcript) and e.extra["transcript_erased_at"]
     assert run_retention(session, clock=w.clock).enquiries_erased == []  # once
     assert owner_test.MAX_PER_DAY  # (imports kept honest)
+
+
+def test_owner_can_raise_the_pilot_cap_and_it_is_logged(session, tmp_path, monkeypatch) -> None:
+    from paralax.db.models import Event
+    from paralax.services.campaign_options import pilot_cap, set_pilot_cap
+    from paralax.storage.blobs import BlobStore
+    from tests.agents.proxy_researcher.ms_world import add_company
+
+    monkeypatch.setattr("paralax.agents.proxy_researcher.persist.default_store", lambda: BlobStore(tmp_path))
+    w = build_ms_world(session)
+    assert pilot_cap(w.campaign) is None
+    set_pilot_cap(session, w.campaign, 6, user_id="owner", clock=w.clock)
+    assert pilot_cap(w.campaign) == 6
+    ev = session.scalars(select(Event).where(Event.type == "campaign.pilot_cap_changed")).one()
+    assert ev.payload == {"from": None, "to": 6}
+    with pytest.raises(ValueError):
+        set_pilot_cap(session, w.campaign, 0, user_id="owner", clock=w.clock)
+    with pytest.raises(ValueError):
+        set_pilot_cap(session, w.campaign, 500, user_id="owner", clock=w.clock)
+    assert w.start().status == "started"
+    for i in range(5):  # the default would stop at 5; the raised cap allows a sixth
+        cc = add_company(w, f"Cap Motors {i}", f"+97150666000{i}")
+        w.clock.set(w.clock.now() + timedelta(minutes=10))
+        assert w.start(cc).status == "started", i
+    seventh = add_company(w, "Cap Motors Seven", "+971506660099")
+    w.clock.set(w.clock.now() + timedelta(minutes=10))
+    got = w.start(seventh)
+    assert got.status == "deferred" and "mystery-pilot" in got.reason

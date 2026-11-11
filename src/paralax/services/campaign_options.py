@@ -54,6 +54,41 @@ def option(campaign: Any, key: str) -> bool:
     return campaign_options(campaign)[key]
 
 
+PILOT_CAP_KEY = "mystery_shop_pilot_cap"  # an integer stored beside the on/off switches
+PILOT_CAP_MAX = 60
+
+
+def pilot_cap(campaign: Any) -> int | None:
+    """The owner's cap on real mystery-shop enquiries for this campaign, or None (the default applies)."""
+    raw = (getattr(campaign, "options", None) or {}).get(PILOT_CAP_KEY)
+    return int(raw) if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0 else None
+
+
+def set_pilot_cap(
+    session: Session, campaign: Any, cap: int, *, user_id: str, clock: Clock | None = None
+) -> int:
+    """Raise (or lower) the pilot cap. Whole numbers from 1 to PILOT_CAP_MAX; the change is logged."""
+    if not 1 <= int(cap) <= PILOT_CAP_MAX:
+        raise ValueError(f"the pilot cap is a whole number from 1 to {PILOT_CAP_MAX}")
+    before = pilot_cap(campaign)
+    stored = dict(getattr(campaign, "options", None) or {})
+    stored[PILOT_CAP_KEY] = int(cap)
+    campaign.options = stored
+    record_event(
+        session,
+        entity_type="campaign",
+        entity_id=campaign.id,
+        type="campaign.pilot_cap_changed",
+        actor_type="user",
+        actor_id=user_id,
+        campaign_id=campaign.id,
+        payload={"from": before, "to": int(cap)},
+        clock=clock or SystemClock(),
+    )
+    session.flush()
+    return int(cap)
+
+
 def as_policies(campaign: Any) -> dict[str, bool]:
     """The options as gate-readable keys, e.g. {"campaign.linkedin_automation": True}."""
     return {f"{POLICY_PREFIX}{k}": v for k, v in campaign_options(campaign).items()}

@@ -198,6 +198,10 @@ def build_parser() -> argparse.ArgumentParser:
     dw.add_argument("action", choices=["prepare", "run"])
     dw.add_argument("--db", default="var/demo_wa.db")
     dw.set_defaults(func=_cmd_demo_whatsapp)
+    mp = sub.add_parser("mystery-pilot", help="show or raise a campaign's mystery-shop pilot cap")
+    mp.add_argument("--campaign", required=True)
+    mp.add_argument("--cap", type=int, default=None)
+    mp.set_defaults(func=_cmd_mystery_pilot)
     gl = sub.add_parser("go-live", help="show the go-live hold, or hold (going live is on Home only)")
     gl.add_argument("action", choices=["status", "hold"])
     gl.add_argument("--reason", default="")
@@ -540,6 +544,36 @@ def _cmd_demo_whatsapp(args: argparse.Namespace) -> int:
         print("Then run the agents:  paralax demo-whatsapp run")
         return 0
     demo_whatsapp.run(db)
+    return 0
+
+
+def _cmd_mystery_pilot(args: argparse.Namespace) -> int:
+    """Show a campaign's mystery-shop pilot (switch, cap, enquiries sent) or raise its cap (owner action)."""
+    from sqlalchemy import func, select
+
+    from paralax.core.clock import SystemClock
+    from paralax.db.models import Campaign, ResearchEnquiry
+    from paralax.db.session import session_scope
+    from paralax.services.campaign_options import option, pilot_cap, set_pilot_cap
+
+    with session_scope() as s:
+        camp = s.get(Campaign, args.campaign)
+        if camp is None:
+            print(f"No campaign {args.campaign}.")
+            return 1
+        if args.cap is not None:
+            try:
+                set_pilot_cap(s, camp, args.cap, user_id="owner-cli", clock=SystemClock())
+            except ValueError as exc:
+                print(f"Not changed: {exc}")
+                return 1
+        sent = s.scalar(select(func.count(ResearchEnquiry.id)).where(ResearchEnquiry.campaign_id == camp.id))
+        cap = pilot_cap(camp)
+        on = option(camp, "mystery_shop_pilot")
+        print(
+            f"Campaign {camp.name}: pilot switch {'ON' if on else 'off'}, "
+            f"cap {cap or 'default (5)'}, sent {sent}."
+        )
     return 0
 
 
