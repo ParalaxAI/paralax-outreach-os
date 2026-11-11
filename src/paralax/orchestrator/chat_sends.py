@@ -124,8 +124,14 @@ def prepare(session: Session, msg: Message) -> ChatCall:
     from paralax.domain.mystery_shop import is_mystery_shop_account
 
     if is_mystery_shop_account(account):
-        # locked (M1): outreach never goes out from the mystery-shop number (the gates block it too)
-        raise Permanent(f"sending account {account.id} is the mystery-shop number; it never sends outreach")
+        from paralax.orchestrator import sandbox as _sandbox
+
+        # locked (M1): outreach never goes out from the mystery-shop number (the gates block it too), except
+        # in testing mode, where the sandbox delivers only to the owner's own phone
+        if not (msg.channel == "whatsapp" and _sandbox.active_number(session)):
+            raise Permanent(
+                f"sending account {account.id} is the mystery-shop number; it never sends outreach"
+            )
     cp = session.get_one(ContactPoint, msg.contact_point_id)
     ref = account.provider_account_ref or ""
     if not ref and account.provider != "fake":

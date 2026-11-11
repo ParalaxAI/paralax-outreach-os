@@ -106,12 +106,16 @@ def check(ctx: SendContext) -> list[GateBlock]:
     if sa.channel != msg.channel:
         r.append("health:account_channel_mismatch")
     roles = (sa.config or {}).get("roles")
-    if isinstance(roles, list | tuple) and roles and "send" not in roles:
-        r.append("health:account_not_for_sending")  # a read-only (reader) account never sends
     from paralax.domain.mystery_shop import GATE_REASON as MYSTERY_SHOP_REASON
     from paralax.domain.mystery_shop import is_mystery_shop_account
+    from paralax.orchestrator import sandbox
 
-    if is_mystery_shop_account(sa):
+    # testing mode (owner, 10 Nov): with one number only, the mystery-shop number may deliver the sandbox's
+    # redirected messages, which go to the owner's own phone and never to a company
+    sandboxed = bool(is_mystery_shop_account(sa) and msg.channel == "whatsapp" and sandbox.active_number(s))
+    if isinstance(roles, list | tuple) and roles and "send" not in roles and not sandboxed:
+        r.append("health:account_not_for_sending")  # a read-only (reader) account never sends
+    if is_mystery_shop_account(sa) and not sandboxed:
         r.append(MYSTERY_SHOP_REASON)  # locked (M1): the mystery-shop number never carries outreach
     from paralax.domain.never_send import GATE_REASON, is_never_send
 

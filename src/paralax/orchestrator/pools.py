@@ -81,11 +81,17 @@ def headroom(session: Session, account: SendingAccount, now: datetime, *, new_ch
     if pool is None or pool.status != "active":
         return 0
     roles = (account.config or {}).get("roles")
-    if isinstance(roles, list | tuple) and roles and "send" not in roles:
-        return 0  # a reader / number-checker account never sends
     from paralax.domain.mystery_shop import is_mystery_shop_account
+    from paralax.orchestrator import sandbox
 
-    if is_mystery_shop_account(account):
+    # testing mode with one number (owner, 10 Nov): the mystery-shop number may carry the sandbox's redirected
+    # messages, which go only to the owner's own phone
+    sandboxed = bool(
+        account.channel == "whatsapp" and is_mystery_shop_account(account) and sandbox.active_number(session)
+    )
+    if isinstance(roles, list | tuple) and roles and "send" not in roles and not sandboxed:
+        return 0  # a reader / number-checker account never sends
+    if is_mystery_shop_account(account) and not sandboxed:
         return 0  # locked (M1): the mystery-shop number is never picked for outreach, whatever its roles
     from paralax.domain.never_send import is_never_send
 

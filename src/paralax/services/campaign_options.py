@@ -28,6 +28,8 @@ DEFAULT_OPTIONS: dict[str, bool] = {
     "review_scraping": True,
     "arabic_auto_send": True,
     "linkedin_profile_reading": True,
+    # owner decision 10 Nov: real mystery-shop enquiries while testing mode is on (capped pilot)
+    "mystery_shop_pilot": False,
 }
 LABELS: dict[str, str] = {
     "whatsapp_cold_first_touch": "Cold WhatsApp first touch (any verified number, not only listed ones)",
@@ -35,6 +37,7 @@ LABELS: dict[str, str] = {
     "review_scraping": "Review scraping (Apify/Outscraper) when the Places API's 5 reviews aren't enough",
     "arabic_auto_send": "Copywriter writes and sends Arabic messages automatically",
     "linkedin_profile_reading": "Read LinkedIn profiles (Unipile lookups first, Apify only as fallback)",
+    "mystery_shop_pilot": "Mystery-shop pilot: real enquiries to real companies in testing mode (capped)",
 }
 POLICY_PREFIX = "campaign."
 

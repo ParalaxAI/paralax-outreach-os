@@ -232,13 +232,13 @@ def test_no_disclosure_no_flag(session) -> None:
     assert session.scalars(select(Event).where(Event.type == "research.disclosure_flagged")).first() is None
 
 
-def test_a4_after_hours_is_off_until_the_owner_decides(session) -> None:
+def test_a4_after_hours_can_be_switched_off(session) -> None:
+    """Evening enquiries are allowed (owner, 10 Nov); the switch still turns script A4 off."""
     w = build_ms_world(session)
-    got = w.start(archetype_id="A4")
+    off = _defaults(after_hours_allowed=False)
+    got = we.start(dataclasses.replace(w.req(archetype_id="A4"), defaults=off))
     assert got.status == "skipped" and got.rule == "owner decision pending"
-    assert "evening enquiries" in got.reason
     assert session.scalars(select(ResearchEnquiry)).first() is None
-    assert any("evening enquiries" in r for r in _skips(w))
 
 
 def test_a4_runs_only_in_its_evening_band_once_allowed(session) -> None:

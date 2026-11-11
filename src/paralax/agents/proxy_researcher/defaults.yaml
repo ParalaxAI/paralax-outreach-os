@@ -247,7 +247,7 @@ whatsapp_enquiry:                           # Day 6 (owner decision M1): the pla
     real_estate_brokers: B1
     clinics: C1
     default: G1
-  after_hours_allowed: false                # owner decision pending (evening enquiries): A4 is skipped until this is true
+  after_hours_allowed: true                 # owner decision 10 Nov: evening enquiries (script A4) are allowed
   listing_paths:                            # owner decision 10 Nov: {listing} names a real, specific listing from the company's own pages
     car: ["/used-cars", "/inventory", "/cars", "/stock", "/showroom", "/"]
     flat: ["/properties", "/rent", "/for-rent", "/listings", "/"]

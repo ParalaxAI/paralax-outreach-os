@@ -680,7 +680,9 @@ def start(req: EnquiryRequest) -> EnquiryStart:
         return out(st, why, rule=RULE_ACCOUNT if st == "refused" else "", next_at=nxt)
 
     # an enquiry to a real company is live: it waits while the go-live hold or any matching kill switch is on
-    stopped = _stopped(s, account)
+    from paralax.db.models import Campaign
+
+    stopped = _stopped(s, account, s.get(Campaign, cc.campaign_id))
     if stopped:
         return out("deferred", stopped, rule="go-live", next_at=None)
 
@@ -894,7 +896,7 @@ def start(req: EnquiryRequest) -> EnquiryStart:
     return out("started", "enquiry sent from the mystery-shop number", refs={"enquiry_id": e.id})
 
 
-def _stopped(session: Session, account: Any) -> str:
+def _stopped(session: Session, account: Any, campaign: Any = None) -> str:
     """'' when an enquiry may go to a company now, else why not (go-live hold, emergency stop, channel or
     account kill switch)."""
     from paralax.db.models import KillSwitch
@@ -902,7 +904,11 @@ def _stopped(session: Session, account: Any) -> str:
     for ks in session.scalars(select(KillSwitch).where(KillSwitch.engaged.is_(True))):
         scope, ref = (ks.scope or "").lower(), ks.scope_ref or ""
         if scope == "go_live_hold":
-            return "held: not live yet (switch on Go live on Home when ready)"
+            from paralax.services.campaign_options import option
+
+            if campaign is not None and option(campaign, "mystery_shop_pilot"):
+                continue  # the owner allowed a capped real-enquiry pilot for this campaign (testing mode)
+            return "held: not live yet (switch on Go live, or the campaign's mystery-shop pilot, to start)"
         if (
             scope == "global"
             or (scope == "channel" and ref == "whatsapp")

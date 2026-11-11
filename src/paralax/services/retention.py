@@ -104,6 +104,8 @@ class RetentionResult:
     erased: list[str] = field(default_factory=list)
     erased_lines: list[str] = field(default_factory=list)
     erasure_request_ids: list[str] = field(default_factory=list)
+    enquiries: list[str] = field(default_factory=list)  # mystery-shop chats older than the window
+    enquiries_erased: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -114,6 +116,8 @@ class RetentionResult:
             "erased": len(self.erased),
             "eligible_lines": len(self.lines),
             "erased_lines": len(self.erased_lines),
+            "eligible_enquiries": len(self.enquiries),
+            "erased_enquiries": len(self.enquiries_erased),
         }
 
 
@@ -238,6 +242,41 @@ def find_candidates(
     return people, lines
 
 
+def find_old_enquiries(session: Session, *, now: datetime, months: int) -> list[Any]:
+    """Mystery-shop chats (owner decision 10 Nov: included in the clean-up) that ended at least ``months``
+    ago and still hold the company's message text."""
+    from paralax.db.models import ResearchEnquiry
+
+    cutoff = add_months(now, -months)
+    out = []
+    for e in session.scalars(select(ResearchEnquiry).where(ResearchEnquiry.status != "open")):
+        when = _aware(e.closed_at) or _aware(e.sent_at) or _aware(e.created_at)
+        if when is not None and when <= cutoff and not (e.extra or {}).get("transcript_erased_at"):
+            out.append(e)
+    return out
+
+
+def erase_enquiry_text(session: Session, e: Any, *, clock: Clock) -> None:
+    """Remove what the company's staff wrote (and our queued lines); keep who/when/how, the findings and their
+    redacted evidence."""
+    e.transcript = [
+        {"dir": r.get("dir"), "at_utc": r.get("at_utc"), "erased": True} for r in (e.transcript or [])
+    ]
+    e.pending = []
+    e.extra = {**(e.extra or {}), "transcript_erased_at": clock.now().isoformat()}
+    record_event(
+        session,
+        entity_type="research_enquiry",
+        entity_id=e.id,
+        type="retention.enquiry_erased",
+        actor_type="system",
+        actor_id=ACTOR,
+        campaign_id=e.campaign_id,
+        payload={"company_id": e.company_id},
+        clock=clock,
+    )
+
+
 def run_retention(
     session: Session,
     *,
@@ -253,8 +292,14 @@ def run_retention(
     res = RetentionResult(dry_run=dry_run, months=months, cutoff=add_months(now, -months))
     # classify everything BEFORE erasing anyone (the sole-owner rule reads the owner's title)
     res.candidates, res.lines = find_candidates(session, now=now, months=months)
+    old_enquiries = find_old_enquiries(session, now=now, months=months)
+    res.enquiries = [e.id for e in old_enquiries]
     if dry_run:
         return res  # nothing written: the owner sees what WOULD be erased
+
+    for e in old_enquiries:
+        erase_enquiry_text(session, e, clock=clock)
+        res.enquiries_erased.append(e.id)
 
     for line in res.lines:
         cp = session.get(ContactPoint, line.contact_point_id)

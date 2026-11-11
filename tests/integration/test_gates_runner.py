@@ -14,6 +14,7 @@ OWNER_SWITCHES = {
     "campaign.review_scraping": True,
     "campaign.arabic_auto_send": True,
     "campaign.linkedin_profile_reading": True,
+    "campaign.mystery_shop_pilot": False,
 }
 
 

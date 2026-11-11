@@ -21,13 +21,14 @@ def em(session, clock):
     return build_world(session, clock, channel="email")
 
 
-def test_owner_defaults_are_all_on() -> None:
+def test_owner_defaults_are_all_on_except_the_pilot_switch() -> None:
     assert DEFAULT_OPTIONS == {
         "whatsapp_cold_first_touch": True,
         "linkedin_automation": True,
         "review_scraping": True,
         "arabic_auto_send": True,
         "linkedin_profile_reading": True,
+        "mystery_shop_pilot": False,  # real enquiries in testing mode: off until the owner switches it on
     }
     assert campaign_options(None) == DEFAULT_OPTIONS
 

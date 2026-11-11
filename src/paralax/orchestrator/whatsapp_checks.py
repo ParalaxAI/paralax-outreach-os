@@ -154,11 +154,19 @@ def checker_candidates(session: Session, now: datetime, cfg: CheckerConfig) -> l
     sending number only when no account at all has the ``check`` role)."""
     from paralax.domain.mystery_shop import is_mystery_shop_account
 
+    all_rows = list(session.scalars(select(SendingAccount).where(SendingAccount.channel == "whatsapp")))
     rows = [
         a
-        for a in session.scalars(select(SendingAccount).where(SendingAccount.channel == "whatsapp"))
+        for a in all_rows
         if not is_mystery_shop_account(a)  # the mystery-shop number is used for its enquiries only (M1)
     ]
+    if not rows:
+        # testing mode with a single number (owner, 10 Nov): checking whether a number is on WhatsApp sends
+        # nothing, so the mystery-shop number may do it when it is the only WhatsApp number there is
+        from paralax.orchestrator import sandbox
+
+        if sandbox.active_number(session):
+            return [a for a in all_rows if _usable(session, a, now, cfg)]
     any_checker = any("check" in account_roles(a) for a in rows)
     usable = [a for a in rows if _usable(session, a, now, cfg)]
     check_only = [a for a in usable if "check" in account_roles(a) and "send" not in account_roles(a)]
