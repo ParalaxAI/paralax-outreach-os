@@ -407,3 +407,74 @@ def test_judge_not_applicable_criteria_are_left_out_but_required_ones_count(sess
     )
     case = run2.results["cases"][0]
     assert case["judge"]["human_tone"]["score"] == 1 and case["passed"] is False
+
+
+def test_judge_uses_the_median_of_three_votes(session, clock, kb_root) -> None:
+    """Owner, 11 Nov: one judgement of the same output varies, so each case is judged 3 times and the (lower)
+    median counts; a criterion most votes call not applicable is not applicable."""
+    from paralax.agents.knowledge import load_yaml
+    from paralax.training.judge import LLMJudge, case_criteria, rubric_criteria
+
+    crit = rubric_criteria(load_yaml(RUBRIC))
+    votes = iter(
+        [
+            {
+                "scores": [
+                    {"criterion": "clarity", "score": 5, "reason": "a"},
+                    {"criterion": "human_tone", "applies": False, "score": 3, "reason": "n/a"},
+                ]
+            },
+            {
+                "scores": [
+                    {"criterion": "clarity", "score": 2, "reason": "b"},
+                    {"criterion": "human_tone", "applies": False, "score": 3, "reason": "n/a"},
+                ]
+            },
+            {
+                "scores": [
+                    {"criterion": "clarity", "score": 4, "reason": "c"},
+                    {"criterion": "human_tone", "score": 5, "reason": "d"},
+                ]
+            },
+        ]
+    )
+
+    class Rotating(FakeLLM):
+        def complete_json(self, task, **kw):  # noqa: ANN001, ANN201
+            return kw["schema"].model_validate(next(votes))
+
+    scores = LLMJudge(Rotating(), votes=3).score(
+        agent="echo",
+        case={"id": "c1", "input": {}},
+        output={},
+        criteria=case_criteria({"id": "c1"}, crit),
+        kb=None,
+    )
+    assert scores["clarity"] == (4, "c")  # sorted 2, 4, 5 -> the median
+    assert scores["human_tone"][0] is None  # two of three votes: not applicable
+
+
+def test_pass_needs_90_percent_of_cases_but_every_hard_check(session, clock, kb_root) -> None:
+    write_kb(kb_root, "echo", [(f"c{i}", GOOD_BODY, CHECKS) for i in range(1, 11)])
+    kw = dict(llm=FakeLLM(), clock=clock, agent=EchoAgent(), kb_root=kb_root)
+    one_low = run_eval(
+        session, "echo", judge=FixedJudge({"clarity": 5}, by_case={"c3": {"clarity": 2}}), **kw
+    )
+    assert one_low.passed is True and one_low.results["summary"]["cases_passed"] == 9
+    assert "c3" in one_low.results["summary"]["notes"][0]
+    two_low = run_eval(
+        session,
+        "echo",
+        judge=FixedJudge({"clarity": 5}, by_case={"c3": {"clarity": 2}, "c4": {"clarity": 2}}),
+        **kw,
+    )
+    assert two_low.passed is False and "80% passed, 90% needed" in two_low.results["summary"]["reasons"][-1]
+    bad = write_kb(kb_root, "echo2", [(f"c{i}", GOOD_BODY, CHECKS) for i in range(1, 11)])
+    f = bad / "testset" / "cases" / "c1.yaml"
+    f.write_text(
+        f.read_text(encoding="utf-8").replace("included.", "included, see paralax.ai/r.")
+    )
+    hard_fail = run_eval(session, "echo2", judge=FixedJudge({"clarity": 5}), **kw)
+    assert hard_fail.passed is False and "hard-check pass rate" in " ".join(
+        hard_fail.results["summary"]["reasons"]
+    )

@@ -113,13 +113,24 @@ class Judge(Protocol):
 
 
 class LLMJudge:
-    def __init__(self, llm: Any, *, model_tier: str = "strong", chain: str = "judge", timeout_s: float = 90):
+    def __init__(
+        self,
+        llm: Any,
+        *,
+        model_tier: str = "strong",
+        chain: str = "judge",
+        timeout_s: float = 90,
+        votes: int = 3,
+    ):
         self.llm = llm
+        self.votes = max(
+            1, int(votes)
+        )  # owner decision 11 Nov: each case is judged 3 times, the median counts
         self.model_tier = model_tier
         self.chain = chain
         self.timeout_s = timeout_s
 
-    def score(
+    def _vote(
         self,
         *,
         agent: str,
@@ -169,3 +180,28 @@ class LLMJudge:
         if missing:
             raise JudgeError(f"judge did not score {missing}")
         return {c.id: scores[c.id] for c in criteria}
+
+    def score(
+        self,
+        *,
+        agent: str,
+        case: Mapping[str, Any],
+        output: Mapping[str, Any],
+        criteria: list[Criterion],
+        kb: KnowledgeBase | None,
+    ) -> dict[str, tuple[int | None, str]]:
+        """The median of ``votes`` independent judgements per criterion (not applicable when most votes say
+        so), because one judgement of the same output varies from run to run."""
+        runs = [
+            self._vote(agent=agent, case=case, output=output, criteria=criteria, kb=kb)
+            for _ in range(self.votes)
+        ]
+        out: dict[str, tuple[int | None, str]] = {}
+        for c in criteria:
+            got = [r[c.id] for r in runs]
+            scored = sorted((s, why) for s, why in got if s is not None)
+            if len(scored) * 2 <= len(got):  # most votes: not applicable
+                out[c.id] = (None, next((why for s, why in got if s is None), ""))
+            else:
+                out[c.id] = scored[(len(scored) - 1) // 2]  # the lower median (never rounds a doubt upward)
+        return out

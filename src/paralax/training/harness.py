@@ -48,6 +48,7 @@ def _get(d: Any, key: str) -> Any:
 @dataclass
 class PassRules:
     hard_pass_rate: float = 1.0
+    case_pass_rate: float = 0.9  # owner decision 11 Nov: pass with at least 90% of cases passing
     judge_mean_min: float | None = 4.0
     item_min: float | None = None
     case_min: float | None = None
@@ -83,6 +84,7 @@ class PassRules:
                     default=1.0,
                 )
             ),
+            case_pass_rate=float(_first(_get(p, "case_pass_rate"), _get(d, "case_pass_rate"), default=0.9)),
             judge_mean_min=float(mean) if mean is not None else None,
             item_min=_first(_get(j, "min_any_criterion"), _get(j, "per_item_min"), _get(p, "judge_item_min")),
             case_min=_first(_get(p, "judge_case_min"), _get(d, "judge_case_min")),
@@ -259,8 +261,18 @@ def run_eval(
     if judge_mean is not None and rules.judge_mean_min is not None and judge_mean < rules.judge_mean_min:
         reasons.append(f"judge mean {judge_mean:.2f} < {rules.judge_mean_min}")
     failed_cases = [cr["id"] for cr in case_results if not cr["passed"]]
+    notes: list[str] = []
     if failed_cases:
-        reasons.append(f"failed cases: {', '.join(map(str, failed_cases))}")
+        passing = (len(selected) - len(failed_cases)) / len(selected) if selected else 0.0
+        if passing < rules.case_pass_rate:
+            reasons.append(
+                f"failed cases: {', '.join(map(str, failed_cases))} ({passing:.0%} passed, "
+                f"{rules.case_pass_rate:.0%} needed)"
+            )
+        else:
+            notes.append(
+                f"within the {rules.case_pass_rate:.0%} tolerance: {', '.join(map(str, failed_cases))}"
+            )
     passed = not reasons
 
     summary = {
@@ -271,6 +283,7 @@ def run_eval(
         "judge_mean": judge_mean,
         "passed": passed,
         "reasons": reasons,
+        "notes": notes,
     }
     run = EvalRun(
         agent=agent_name,
