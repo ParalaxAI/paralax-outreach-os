@@ -545,15 +545,20 @@ def score_company(
             seen_nc.add(n["id"])
             nc_out.append(n)
 
-    considered = sorted(counted | {str(s.get("id")) for s in sigs if s.get("id")})
+    considered = sorted(
+        counted
+        | {str(s.get("id")) for s in sigs if s.get("id")}
+        | {str(n.get("id")) for n in not_counted if n.get("id")}
+    )
 
     def score(value: int, ev: list[str], note: str) -> dict[str, Any]:
         if not ev:
             value = 0  # evidence or zero (QL-004)
-        # a zero says why and names what was checked (QL-004, QL-028): nothing is assumed
+        # every note names its evidence ids and the rules (QL-028); a zero names what was checked
         seen = f" Checked evidence {', '.join(considered[:6])}: none supports it." if considered else ""
         zero_note = f"Scored 0 under QL-004 (evidence or zero).{seen or ' No evidence was supplied.'}"
-        return {"value": value, "evidence": ev, "how_judged": note if ev else zero_note}
+        counted_note = f"{note} Evidence {', '.join(ev)} (QL-010, QL-028).".strip()
+        return {"value": value, "evidence": ev, "how_judged": counted_note if ev else zero_note}
 
     out = {
         "company_id": cid,
