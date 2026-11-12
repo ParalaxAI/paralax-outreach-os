@@ -1,142 +1,230 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_header %}
 {% block title %}Home{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/static/office/office.css">
+<script type="module" src="/static/office/office.js"></script>
+{% endblock %}
 {% block content %}
-{{ page_header("Home", "What needs your attention today, and how each campaign is doing.") }}
-
+{% set s = office.summary %}
 {% set attention = pending_total + (alerts | length) + (takeovers | length) %}
-<section class="card attention" aria-labelledby="attn-h">
-  <h2 id="attn-h">What needs your attention {% if attention %}<span class="count">{{ attention }}</span>{% endif %}</h2>
-  {% if not attention %}
-    <p class="all-clear">Nothing needs you right now. No approvals waiting, no alerts, no conversations to take over.</p>
-  {% else %}
-  <div class="attn-grid">
-    <div class="attn-col">
-      <h3>Approvals waiting</h3>
-      {% if approvals %}
-      <ul class="plain attn-list">
-        {% for label, href, n in approvals %}<li><a class="button primary" href="{{ href }}">{{ label }}{% if n > 1 %} ({{ n }}){% endif %}</a></li>{% endfor %}
-      </ul>
-      {% else %}<p class="muted">None.</p>{% endif %}
-    </div>
-    <div class="attn-col">
-      <h3>Alerts</h3>
-      {% if alerts %}
-      <ul class="plain attn-list">
-        {% for a in alerts[:5] %}<li><span class="status status-{{ a.severity }}">{{ 'Urgent' if a.severity == 'critical' else 'Warning' }}</span> <span dir="auto">{{ a.subject }}</span> <span class="muted small">{{ fmt_time(a.last_seen_at) }}</span></li>{% endfor %}
-      </ul>
-      <p><a href="/alerts">All alerts</a></p>
-      {% else %}<p class="muted">None.</p>{% endif %}
-    </div>
-    <div class="attn-col">
-      <h3>Replies to take over</h3>
-      {% if takeovers %}
-      <ul class="plain attn-list">
-        {% for t in takeovers[:5] %}<li><a href="{{ t.href }}" dir="auto"><strong>{{ t.who }}</strong></a>: <span dir="auto">{{ t.why }}</span></li>{% endfor %}
-      </ul>
-      {% else %}<p class="muted">None.</p>{% endif %}
-    </div>
-  </div>
-  {% endif %}
-</section>
+<div class="office-page{% if panel %} has-panel{% endif %}" id="office-page"
+     data-state-url="/office/state.json" data-panel-url="/office/agent/">
 
-<section class="card" aria-labelledby="camp-h">
-  <h2 id="camp-h">Campaigns</h2>
-  {% if campaign_rows %}
-  <ul class="plain campaign-cards">
-    {% for c, prog in campaign_rows %}
-    {% set cur = prog.current %}
-    <li class="campaign-card">
-      <div class="cc-head">
-        <a href="/campaigns/{{ c.id }}" dir="auto"><strong>{{ c.name }}</strong></a>
-        <span class="muted small">{{ c.target_countries | country_names }}</span>
-      </div>
-      <div class="mini-track" aria-label="{{ prog.done_count }} of {{ prog.steps | length }} steps done">
-        {% for s in prog.steps %}<span class="seg seg-{{ s.state }}" title="{{ s.label }}: {{ s.note }}"></span>{% endfor %}
-      </div>
-      <p class="small">{% if cur %}Now: <strong>{{ cur.label }}</strong> · {{ cur.note }}{% else %}All steps done{% endif %}</p>
-      {% if prog.waiting %}<p class="small">{% for w in prog.waiting %}<a class="pill pill-warn" href="{{ w.href }}">{{ w.label }}</a> {% endfor %}</p>{% endif %}
-    </li>
-    {% endfor %}
-  </ul>
-  {% else %}
-  <p class="muted">No campaigns yet. <a href="/campaigns#new-campaign">Create the first one.</a></p>
-  {% endif %}
-</section>
-
-<section class="card" id="system-health">
-<details>
-  <summary><h2>System health</h2></summary>
-  <p class="muted">The background processes, the job queue and the emergency stop. You normally don't need this.</p>
-  <div class="grid">
+  <header class="office-top">
     <div>
-      <h3>Background processes</h3>
-      {% if system_health %}
-      <div class="table-wrap"><table class="compact">
-        <thead><tr><th>Process</th><th>Version</th><th>Last seen</th><th>State</th></tr></thead>
-        <tbody>
-        {% for hb in system_health %}
-        <tr><td>{{ hb.role | capitalize }}</td><td>{{ hb.version }}</td><td>{{ fmt_time(hb.last_beat_at) }}</td>
-          <td>{% if hb.stale and demo_mode %}<span class="status">Not running (demo)</span>{% elif hb.stale %}<span class="status status-stale">Not responding</span>{% else %}<span class="status status-active">Running</span>{% endif %}</td></tr>
+      <h1>The office</h1>
+      <p class="purpose" id="office-summary">
+        <span class="sum sum-working"><span class="dot dot-working" aria-hidden="true"></span> <b data-sum="working">{{ s.working }}</b> working</span>
+        <span class="sum sum-waiting"><span class="dot dot-waiting" aria-hidden="true"></span> <b data-sum="waiting">{{ s.waiting }}</b> waiting on you</span>
+        <span class="sum sum-problem"><span class="dot dot-problem" aria-hidden="true"></span> <b data-sum="problem">{{ s.problem }}</b> need a look</span>
+        <span class="sum sum-idle"><span class="dot dot-idle" aria-hidden="true"></span> <b data-sum="idle">{{ s.idle }}</b> free</span>
+        <span class="muted">· Click any employee to see what they are doing.</span>
+      </p>
+    </div>
+    <div class="office-actions">
+      <a class="button{% if pending_total %} primary{% endif %}" href="/approvals">Approvals{% if pending_total %} <span class="count" data-sum="approvals">{{ pending_total }}</span>{% endif %}</a>
+      <a class="button" href="/inbox">Replies{% if takeovers %} <span class="count">{{ takeovers | length }}</span>{% endif %}</a>
+      <a class="button" href="#control-desk" data-open-control>Control desk{% if alerts %} <span class="count count-warn">{{ alerts | length }}</span>{% endif %}</a>
+    </div>
+  </header>
+
+  {# initial state for the 3D view (a data block, never executed; CSP-safe) #}
+  <script type="application/json" id="office-data">{{ office | tojson }}</script>
+
+  <div class="office-body">
+    <div class="office-stage" id="office-stage">
+      <canvas id="office-canvas" aria-hidden="true"></canvas>
+      <div class="office-overlay" id="office-overlay"></div>
+      <div class="office-zoom" id="office-zoom" hidden>
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+        <button type="button" data-zoom="reset" aria-label="Reset view">⟲</button>
+      </div>
+
+      {# The flat office: shown when 3D is not available (and while it loads). Same data, same links. #}
+      <div class="office-flat" id="office-flat">
+        <div class="flat-walls">
+          <div class="flat-screen">
+            <h2>Funnel</h2>
+            <ul class="plain funnel">
+              {% for f in office.office.funnel %}
+              <li><span class="f-label">{{ f.label }}</span><progress class="f-bar" max="1" value="{{ f.share }}">{{ f.n }}</progress><b>{{ f.n }}</b></li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div class="flat-vault">
+            <h2>Lead Vault</h2>
+            <p><b>{{ office.office.vault.leads }}</b> leads · {{ office.office.vault.companies }} companies · {{ office.office.vault.people }} people stored</p>
+          </div>
+          <div class="flat-board">
+            <h2>Replies board</h2>
+            <p><b>{{ office.office.replies_to_take_over }}</b> conversation{{ '' if office.office.replies_to_take_over == 1 else 's' }} need a person · <a href="/inbox">Open replies</a></p>
+          </div>
+        </div>
+        {% for team in office.teams %}
+        <section class="flat-zone zone-{{ team.key }}" aria-labelledby="zone-{{ team.key }}">
+          <h2 id="zone-{{ team.key }}">{{ team.label }}</h2>
+          <p class="muted small">{{ team.blurb }}</p>
+          <ul class="plain desks">
+            {% for d in office.desks if d.team == team.key %}
+            <li class="desk status-{{ d.status }}" data-agent="{{ d.name }}">
+              <a class="desk-link" href="/?agent={{ d.name }}" data-agent-link="{{ d.name }}">
+                <span class="desk-avatar team-{{ d.team }}" aria-hidden="true">{{ d.first_name[0] }}</span>
+                <span class="desk-who">
+                  <span class="desk-name"><span class="dot dot-{{ d.status }}" aria-hidden="true"></span> {{ d.first_name }}</span>
+                  <span class="desk-role">{{ d.role }}{% if d.rules_only %} · rules only{% endif %}</span>
+                  <span class="desk-now">{{ d.now }}</span>
+                </span>
+              </a>
+              {% if d.bubble %}<a class="desk-bubble" href="{{ d.bubble.href }}"><span dir="auto">{{ d.bubble.text }}</span> <b>{{ d.bubble.action }} ▸</b></a>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
         {% endfor %}
-        </tbody>
-      </table></div>
-      {% else %}<p class="muted">No background process has checked in yet.</p>{% endif %}
-      <p class="muted small">Web version {{ version }}</p>
+      </div>
     </div>
-    <div>
-      <h3>Job queue</h3>
-      <div class="table-wrap"><table class="compact">
-        <tbody>{% for status, n in queue.items() %}<tr><td>{{ status | humanize | capitalize }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody>
-      </table></div>
-    </div>
+
+    <aside class="office-panel" id="office-panel" aria-labelledby="op-title"{% if not panel %} hidden{% endif %}>
+      {% if panel %}{% include "office_panel.html" %}{% endif %}
+    </aside>
   </div>
+</div>
 
-  <h3 id="go-live">Go live</h3>
-  {% if go_live_held %}
-  <p><span class="status status-warning">Held</span> Testing mode. Campaigns research, draft and ask for your approvals, but nothing reaches a real company or person: messages wait at the send gate and mystery-shop enquiries wait too. Tests to your own test number still go.</p>
-  {% if user.role == 'admin' %}
-  <form method="post" action="/go-live" class="form inline-form">
-    {{ csrf_field }}
-    <div class="field grow">
-      <label for="f-golive">Type GO LIVE to confirm</label>
-      <input type="text" id="f-golive" name="confirm" maxlength="20" autocomplete="off">
-      <p class="hint">Only when you are ready for real companies to receive messages from the connected numbers.</p>
-    </div>
-    <div class="actions"><button type="submit" name="action" value="release" class="danger">Go live</button></div>
-  </form>
-  {% endif %}
-  {% else %}
-  <p><span class="status status-ok">Live</span> Approved messages go to real companies.</p>
-  {% if user.role == 'admin' %}
-  <form method="post" action="/go-live" class="form inline-form">{{ csrf_field }}<div class="actions"><button type="submit" name="action" value="hold">Back to testing mode (hold)</button></div></form>
-  {% endif %}
-  {% endif %}
+<details class="card control-desk" id="control-desk"{% if attention %} data-attention="{{ attention }}"{% endif %}>
+  <summary><h2>Control desk</h2> <span class="muted small">What needs your attention, campaigns, system health, go live and the emergency stop.</span></summary>
 
-  <h3>Emergency stop</h3>
-  {% set engaged = kill_switches | selectattr('engaged') | list %}
-  {% if engaged %}
-  <ul class="plain">{% for ks in engaged %}<li><span class="status status-critical">On</span> Stops {{ 'all sending' if ks.scope == 'global' else ks.scope | humanize ~ ' sending' }}{% if ks.reason %}: <span dir="auto">{{ ks.reason }}</span>{% endif %} <span class="muted small">{{ fmt_time(ks.updated_at) }}</span></li>{% endfor %}</ul>
-  {% else %}<p class="muted">Off. Sending runs normally.</p>{% endif %}
-  {% if user.role == 'admin' %}
-  <form method="post" action="/kill-switch/global" class="form inline-form">
-    {{ csrf_field }}
-    <div class="field grow">
-      <label for="f-ks-reason">Reason</label>
-      <input type="text" id="f-ks-reason" name="reason" maxlength="500">
-      <p class="hint">Say why, so the log explains it later. Example: checking a complaint.</p>
-    </div>
-    <div class="actions">
-    {% if global_kill_engaged %}
-      <button type="submit" name="action" value="release">Turn the emergency stop off</button>
+  <section class="attention" aria-labelledby="attn-h">
+    <h3 id="attn-h">What needs your attention {% if attention %}<span class="count">{{ attention }}</span>{% endif %}</h3>
+    {% if not attention %}
+      <p class="all-clear">Nothing needs you right now. No approvals waiting, no alerts, no conversations to take over.</p>
     {% else %}
-      <button type="submit" name="action" value="engage" class="danger">Stop all sending now</button>
-    {% endif %}
+    <div class="attn-grid">
+      <div class="attn-col">
+        <h3>Approvals waiting</h3>
+        {% if approvals %}
+        <ul class="plain attn-list">
+          {% for label, href, n in approvals %}<li><a class="button primary" href="{{ href }}">{{ label }}{% if n > 1 %} ({{ n }}){% endif %}</a></li>{% endfor %}
+        </ul>
+        {% else %}<p class="muted">None.</p>{% endif %}
+      </div>
+      <div class="attn-col">
+        <h3>Alerts</h3>
+        {% if alerts %}
+        <ul class="plain attn-list">
+          {% for a in alerts[:5] %}<li><span class="status status-{{ a.severity }}">{{ 'Urgent' if a.severity == 'critical' else 'Warning' }}</span> <span dir="auto">{{ a.subject }}</span> <span class="muted small">{{ fmt_time(a.last_seen_at) }}</span></li>{% endfor %}
+        </ul>
+        <p><a href="/alerts">All alerts</a></p>
+        {% else %}<p class="muted">None.</p>{% endif %}
+      </div>
+      <div class="attn-col">
+        <h3>Replies to take over</h3>
+        {% if takeovers %}
+        <ul class="plain attn-list">
+          {% for t in takeovers[:5] %}<li><a href="{{ t.href }}" dir="auto"><strong>{{ t.who }}</strong></a>: <span dir="auto">{{ t.why }}</span></li>{% endfor %}
+        </ul>
+        {% else %}<p class="muted">None.</p>{% endif %}
+      </div>
     </div>
-  </form>
-  {% else %}
-  <p class="muted">Only an admin can turn the emergency stop on or off.</p>
-  {% endif %}
+    {% endif %}
+  </section>
+
+  <section aria-labelledby="camp-h">
+    <h3 id="camp-h">Campaigns</h3>
+    {% if campaign_rows %}
+    <ul class="plain campaign-cards">
+      {% for c, prog in campaign_rows %}
+      {% set cur = prog.current %}
+      <li class="campaign-card">
+        <div class="cc-head">
+          <a href="/campaigns/{{ c.id }}" dir="auto"><strong>{{ c.name }}</strong></a>
+          <span class="muted small">{{ c.target_countries | country_names }}</span>
+        </div>
+        <div class="mini-track" aria-label="{{ prog.done_count }} of {{ prog.steps | length }} steps done">
+          {% for s in prog.steps %}<span class="seg seg-{{ s.state }}" title="{{ s.label }}: {{ s.note }}"></span>{% endfor %}
+        </div>
+        <p class="small">{% if cur %}Now: <strong>{{ cur.label }}</strong> · {{ cur.note }}{% else %}All steps done{% endif %}</p>
+        {% if prog.waiting %}<p class="small">{% for w in prog.waiting %}<a class="pill pill-warn" href="{{ w.href }}">{{ w.label }}</a> {% endfor %}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No campaigns yet. <a href="/campaigns#new-campaign">Create the first one.</a></p>
+    {% endif %}
+  </section>
+
+  <section id="system-health">
+    <h3>System health</h3>
+    <p class="muted">The background processes, the job queue and the emergency stop. You normally don't need this.</p>
+    <div class="grid">
+      <div>
+        <h3>Background processes</h3>
+        {% if system_health %}
+        <div class="table-wrap"><table class="compact">
+          <thead><tr><th>Process</th><th>Version</th><th>Last seen</th><th>State</th></tr></thead>
+          <tbody>
+          {% for hb in system_health %}
+          <tr><td>{{ hb.role | capitalize }}</td><td>{{ hb.version }}</td><td>{{ fmt_time(hb.last_beat_at) }}</td>
+            <td>{% if hb.stale and demo_mode %}<span class="status">Not running (demo)</span>{% elif hb.stale %}<span class="status status-stale">Not responding</span>{% else %}<span class="status status-active">Running</span>{% endif %}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+        {% else %}<p class="muted">No background process has checked in yet.</p>{% endif %}
+        <p class="muted small">Web version {{ version }}</p>
+      </div>
+      <div>
+        <h3>Job queue</h3>
+        <div class="table-wrap"><table class="compact">
+          <tbody>{% for status, n in queue.items() %}<tr><td>{{ status | humanize | capitalize }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </div>
+    </div>
+
+    <h3 id="go-live">Go live</h3>
+    {% if go_live_held %}
+    <p><span class="status status-warning">Held</span> Testing mode. Campaigns research, draft and ask for your approvals, but nothing reaches a real company or person: messages wait at the send gate and mystery-shop enquiries wait too. Tests to your own test number still go.</p>
+    {% if user.role == 'admin' %}
+    <form method="post" action="/go-live" class="form inline-form">
+      {{ csrf_field }}
+      <div class="field grow">
+        <label for="f-golive">Type GO LIVE to confirm</label>
+        <input type="text" id="f-golive" name="confirm" maxlength="20" autocomplete="off">
+        <p class="hint">Only when you are ready for real companies to receive messages from the connected numbers.</p>
+      </div>
+      <div class="actions"><button type="submit" name="action" value="release" class="danger">Go live</button></div>
+    </form>
+    {% endif %}
+    {% else %}
+    <p><span class="status status-ok">Live</span> Approved messages go to real companies.</p>
+    {% if user.role == 'admin' %}
+    <form method="post" action="/go-live" class="form inline-form">{{ csrf_field }}<div class="actions"><button type="submit" name="action" value="hold">Back to testing mode (hold)</button></div></form>
+    {% endif %}
+    {% endif %}
+
+    <h3>Emergency stop</h3>
+    {% set engaged = kill_switches | selectattr('engaged') | list %}
+    {% if engaged %}
+    <ul class="plain">{% for ks in engaged %}<li><span class="status status-critical">On</span> Stops {{ 'all sending' if ks.scope == 'global' else ks.scope | humanize ~ ' sending' }}{% if ks.reason %}: <span dir="auto">{{ ks.reason }}</span>{% endif %} <span class="muted small">{{ fmt_time(ks.updated_at) }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted">Off. Sending runs normally.</p>{% endif %}
+    {% if user.role == 'admin' %}
+    <form method="post" action="/kill-switch/global" class="form inline-form">
+      {{ csrf_field }}
+      <div class="field grow">
+        <label for="f-ks-reason">Reason</label>
+        <input type="text" id="f-ks-reason" name="reason" maxlength="500">
+        <p class="hint">Say why, so the log explains it later. Example: checking a complaint.</p>
+      </div>
+      <div class="actions">
+      {% if global_kill_engaged %}
+        <button type="submit" name="action" value="release">Turn the emergency stop off</button>
+      {% else %}
+        <button type="submit" name="action" value="engage" class="danger">Stop all sending now</button>
+      {% endif %}
+      </div>
+    </form>
+    {% else %}
+    <p class="muted">Only an admin can turn the emergency stop on or off.</p>
+    {% endif %}
+  </section>
 </details>
-</section>
 {% endblock %}

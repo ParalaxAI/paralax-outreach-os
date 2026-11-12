@@ -1,0 +1,8 @@
+# Default gitleaks rules, plus: skip vendored third-party minified libraries (false positives on random-looking
+# identifiers). Nothing of ours lives under static/vendor/.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "vendored third-party libraries"
+paths = ['''src/paralax/web/static/vendor/''']

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, HumanTask, Lead, Person, User
-from paralax.services import ops
+from paralax.services import office, ops
 from paralax.services.campaign_progress import APPROVAL_LABELS, campaign_progress
 from paralax.services.campaigns import pending_approval_counts
 from paralax.web.auth import require_admin, require_user
@@ -44,11 +45,15 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
     health = ops.heartbeats(
         db, stale_after_seconds=settings.heartbeat_stale_seconds, clock=request.app.state.clock
     )
+    now = request.app.state.clock.now()
+    agent = request.query_params.get("agent", "")
     return render(
         request,
         db,
         "home.html",
         {
+            "office": office.office_state(db, now),
+            "panel": office.agent_dashboard(db, agent, now) if agent else None,
             "alerts": ops.safe_open_alerts(db, min_severity="warning"),
             "approvals": approvals,
             "pending_total": sum(counts.values()),
@@ -58,6 +63,27 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
             "system_health": health,
         },
     )
+
+
+@router.get("/office/state.json")
+async def office_state(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
+    """Every desk's status for the 3D office (polled every few seconds while the page is visible)."""
+    state = office.office_state(db, request.app.state.clock.now())
+    return JSONResponse(state, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/office/agent/{name}")
+async def office_agent_panel(
+    name: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_user),  # noqa: B008
+):
+    """One employee's dashboard as an HTML fragment for the half-page panel."""
+    panel = office.agent_dashboard(db, name, request.app.state.clock.now())
+    if panel is None:
+        raise HTTPException(status_code=404, detail="No such employee.")
+    return render(request, db, "office_panel.html", {"panel": panel, "fragment": True})
 
 
 @router.post("/go-live")

@@ -144,8 +144,8 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
     <div><span class="k">Build day</span><span class="v">6 of 7</span><span class="n">Days 1–6 done on test data, plus a testing mode, a free company source and a WhatsApp showcase (10 Nov). Your own number is linked for testing only; no real company has been contacted.</span></div>
     <div><span class="k">Overall complete</span><span class="v">≈ 82%</span><div class="bar" aria-hidden="true"><i style="width:82%"></i></div><span class="n">Estimate, explained below</span></div>
     <div><span class="k">Agents built</span><span class="v">12 of 12</span><span class="n">All built. The OpenAI key is set and each agent's real-model test ran on 10 Nov: none passes yet (section 2). Under the new pass rule (90% of cases, median-of-3 judge) 2 of 11 pass in a clean run: Contact Finder and Buyer Mapper; not yet recorded on the real database. Testing mode lets agents run anyway; going live needs every pass</span></div>
-    <div><span class="k">Tests passing</span><span class="v">1,970</span><span class="n">All pass on this laptop and on CI (GitHub), including the secret check</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">11 Nov 2026</span><span class="n">23:04 Dubai time</span></div>
+    <div><span class="k">Tests passing</span><span class="v">2,000</span><span class="n">All pass on this laptop (12 Nov, with the new office Home). Not yet run on CI: the office work is not pushed</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">12 Nov 2026</span><span class="n">Home office added</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
@@ -253,6 +253,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>One-number pilot (10 Nov)</td><td><span class="chip ok">Done</span></td><td>Your connected number is the mystery-shop number. Per-campaign "Mystery-shop pilot" switch (off by default) allows capped real enquiries in testing mode; <code>paralax mystery-pilot</code> shows and raises the cap (default 5). Evening enquiries allowed. An imported dealer's number is checked on WhatsApp (paced) before an enquiry; numbers not attested as published are never used.</td></tr>
       <tr><td>Company import from your spreadsheet (11 Nov)</td><td><span class="chip ok">Done</span></td><td><code>paralax import-companies</code>: reads .xlsx or .csv, imports only "Not contacted" rows, UAE mobiles as WhatsApp contacts, "Useful" emails, skips do-not-contact, reports every issue, contacts nobody. Your file: 119 dealers, 118 with UAE mobiles, 16 items to check.</td></tr>
       <tr><td>Backups and crash safety (Day 7, no server)</td><td><span class="chip ok">Done</span></td><td><code>paralax backup</code> makes a verified copy (newest 14 kept). A worker killed mid-send in a WhatsApp campaign never sends twice (tested). Runbook updated. Server, Postgres, HTTPS: deferred by you.</td></tr>
+      <tr><td>Home as an office (12 Nov)</td><td><span class="chip ok">Done</span></td><td>Home shows the 12 agents as employees at desks in three teams (Manager, Lead generation, Outreach) in a light 3D office: green = working, yellow = waiting on you (with a Review/Decide bubble), red = a failure in the last 24 hours. Click anyone for their own half-page dashboard: what they are doing now, what needs you, work done, results and last test, playbook. GO LIVE, the emergency stop and system health moved into the Control desk on Home. Phones get a flat version. About 180 KB of code, nothing drawn while idle.</td></tr>
       <tr><td>Dashboard declutter (11 Nov)</td><td><span class="chip ok">Done</span></td><td>Six main links plus a More menu, a small "Testing mode" chip instead of a banner, one alert line instead of a stack.</td></tr>
       <tr><td>LinkedIn (Unipile, Sales Navigator)</td><td><span class="chip bad">Built, waiting on Unipile</span></td><td>Invitations, messages after acceptance, InMail with credit tracking, the daily budget and the read cap all work on test data. Three Sales Navigator settings must be checked once the account is connected.</td></tr>
       <tr class="group"><td colspan="3">Running the system</td></tr>
@@ -505,7 +506,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 </section>
 
 <footer>
-  <span>Checked against the repository on 11 Nov 2026, 23:04 Dubai time: code, the test suite (1,970 passing on the last full run; CI green), the real-model test runs, and the owner decisions record. Context file: docs/CONTEXT_2026-11-12.md.</span>
+  <span>Checked against the repository on 12 Nov 2026: code, the test suite (2,000 passing locally on the last full run; CI not yet run on the office work), the real-model test runs, and the owner decisions record. Context file: docs/CONTEXT_2026-11-12.md.</span>
   <span>Contains no keys, passwords or contact details.</span>
 </footer>
 

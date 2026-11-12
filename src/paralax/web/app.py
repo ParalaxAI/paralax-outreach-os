@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 
 from paralax.core.clock import Clock, SystemClock
 from paralax.core.config import Settings, get_settings
@@ -59,7 +60,11 @@ def create_app(
 
     add_session_middleware(app, settings)  # added last = outermost, so the session exists everywhere
 
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    # Static files only are gzip-compressed (three.js for the Home office is ~690 KB raw, ~170 KB gzipped).
+    # Pages are not compressed: they carry CSRF tokens next to reflected input (BREACH).
+    app.mount(
+        "/static", GZipMiddleware(StaticFiles(directory=str(STATIC_DIR)), minimum_size=1024), name="static"
+    )
     for router in ROUTERS:
         app.include_router(router)
 
