@@ -150,6 +150,18 @@ def numbers_section(brief: CopyBrief) -> str:
             f"fact_id '{brief.proof.id}', its claim_text copied word for word from one sentence of your body "
             "that says what we measured about them, WITHOUT stating the result."
         )
+    if (
+        brief.step == "jab1"
+        and brief.wave >= 2
+        and brief.headline is not None
+        and brief.proof is not None
+        and brief.headline.id != brief.proof.id
+    ):
+        lines.append(
+            f"ROLE-SPECIFIC HEADLINE: finding '{brief.headline.id}' is why this person should hear from us. "
+            f"Mention its topic without revealing its result, and cite it in claims with fact_id "
+            f"'{brief.headline.id}'. Also cite measured proof '{brief.proof.id}'. One sentence may cite both."
+        )
     lines.append(f"Write the company's name exactly as '{brief.company_name}' somewhere in the body.")
     if brief.channel == "linkedin_note":
         left = int(brief.limits.get("max_chars_note", 200)) - len(opt_out_block(brief, brief.language)) - 1

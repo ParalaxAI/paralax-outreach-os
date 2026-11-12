@@ -435,6 +435,11 @@ SENTENCES: dict[str, Sentence] = {
     "message.send_unknown": lambda it, lk: (
         "Send outcome unknown: it will be checked with the provider, never resent blindly"
     ),
+    "meeting.attended": lambda it, lk: "Meeting attended",
+    "meeting.no_show": lambda it, lk: "Meeting did not happen",
+    "proposal.sent": lambda it, lk: "Proposal sent",
+    "deal.won": lambda it, lk: "Deal won",
+    "deal.lost": lambda it, lk: "Deal lost",
     "copywriter.message_drafted": _drafted("drafted"),
     "copywriter.message_redrafted": _drafted("rewrote"),
     "copywriter.personal_line_fallback": lambda it, lk: (
@@ -574,6 +579,9 @@ TYPE_ORDER = {
     "message.auto_reply": 60,
     "suppression.added": 65,
     "lead.state_changed": 70,
+    "meeting": 71,
+    "proposal": 72,
+    "deal": 73,
     "company.locked_by_reply": 80,
 }
 

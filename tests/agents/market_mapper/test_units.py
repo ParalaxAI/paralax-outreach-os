@@ -311,6 +311,32 @@ def test_one_industry_per_company_with_also_fits(cfg) -> None:
     assert seg2 == {"used_car_dealers": ["d1", "d2"]}
 
 
+def test_explicit_wrong_places_category_is_rejected_but_unknown_type_is_kept_for_review(cfg) -> None:
+    listings = [
+        listing_from_fixture(cfg, fx("dealer", "Desert Motors", phone="04 321 5500", type="car_dealer")),
+        listing_from_fixture(cfg, fx("rental", "Coastline Rentals", phone="04 222 3344", type="car_rental")),
+        listing_from_fixture(
+            cfg,
+            fx(
+                "unknown",
+                "Desert Services",
+                phone="04 999 7788",
+                web="https://desertservices.example",
+                type="accounting",
+            ),
+        ),
+    ]
+    rows = build_rows(dedupe(listings, cfg), cfg, retrieved_at=NOW)
+    kept, rejected = reject_rows(
+        rows,
+        do_not_target=[],
+        cfg=cfg,
+        allowed_industries=["used_car_dealers"],
+    )
+    assert {row["ref"] for row in kept} == {"dealer", "unknown"}
+    assert [(row["fixture_id"], row["reason"]) for row in rejected] == [("rental", "irrelevant_to_brief")]
+
+
 # ----------------------------------------------------------------------------------------- geography
 
 

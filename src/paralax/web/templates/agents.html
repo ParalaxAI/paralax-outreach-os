@@ -10,7 +10,7 @@ The source columns count where each agent's know-how comes from, from strongest 
   <div class="table-wrap">
   <table class="agents-table">
     <tr>
-      <th>Agent</th><th>Ready?</th><th>Playbook</th>
+      <th>Agent</th><th>Code</th><th>Playbook</th>
       {% for s in statuses %}<th class="num">{{ s | capitalize }}</th>{% endfor %}<th class="num">All sources</th>
       <th>Test cases</th><th>Last test</th>
     </tr>
@@ -36,10 +36,12 @@ The source columns count where each agent's know-how comes from, from strongest 
       <td class="small">
         {% set e = c.last_eval %}
         {% if e %}
-          <span class="status {{ 'status-active' if e.passed else 'status-rejected' }}">{{ 'passed' if e.passed else 'failed' }}</span>
+          {% if e.incomplete %}<span class="status">incomplete</span>
+          {% else %}<span class="status {{ 'status-active' if e.passed else 'status-rejected' }}">{{ 'passed' if e.passed else 'failed' }}</span>{% endif %}
           {% if e.pass_rate is not none %}{{ e.cases_passed }}/{{ e.cases }} cases ({{ '%.0f' % (e.pass_rate * 100) }}%){% endif %}
           {% if e.hard_pass_rate is not none %}<br>must-pass checks {{ '%.0f' % (e.hard_pass_rate * 100) }}%{% endif %}
           {% if e.partial %}<br><span class="muted">only part of the test ran</span>{% endif %}
+          {% if e.incomplete %}<br><span class="muted">model or judge unavailable; this run cannot qualify the agent</span>{% endif %}
           <br><span class="muted">{{ fmt_time(e.run_at) }}{% if e.playbook_version %} · playbook {{ e.playbook_version }}{% endif %}</span>
         {% else %}<span class="muted">never tested</span>{% endif %}
       </td>
@@ -53,5 +55,5 @@ The source columns count where each agent's know-how comes from, from strongest 
   </table>
   </div>
 </section>
-<p class="muted small">"Built" means the agent has working code in the system; "research only" means its knowledge base exists but nothing runs it yet. "Last test" is the most recent time the agent was checked against its test cases.</p>
+<p class="muted small">"Built" means the agent has working code in the system; "research only" means its knowledge base exists but nothing runs it yet. "Last test" shows the most recent real-model evaluation recorded in this database. Scripted demo runs are excluded.</p>
 {% endblock %}

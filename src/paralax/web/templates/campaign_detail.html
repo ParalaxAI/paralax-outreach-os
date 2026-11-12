@@ -240,6 +240,51 @@
 </details>
 </section>
 
+<section class="card">
+  <h2>Mystery-shop pilot</h2>
+  <p class="muted">{{ pilot_sent }} real {{ 'enquiry' if pilot_sent == 1 else 'enquiries' }} recorded. The pilot stays off until you switch it on above; the cap only limits how many eligible enquiries it may send while testing mode is on.</p>
+  {% if user.role == 'admin' %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/pilot-cap" class="form">
+    {{ csrf_field }}
+    <div class="row">
+      <label for="pilot-cap">Maximum enquiries
+        <input id="pilot-cap" name="cap" type="number" min="1" max="{{ pilot_cap_max }}" required value="{{ pilot_cap or 5 }}" aria-describedby="pilot-cap-help{% if pilot_cap_error %} pilot-cap-error{% endif %}">
+      </label>
+      <p id="pilot-cap-help" class="hint">Use 5 for the first review. You can set 1–{{ pilot_cap_max }}; every change is recorded.</p>
+      <div class="actions"><button type="submit">Save pilot cap</button></div>
+    </div>
+    {% if pilot_cap_error %}<p id="pilot-cap-error" class="error-text" role="alert">{{ pilot_cap_error }}</p>{% endif %}
+  </form>
+  {% else %}<p class="muted">Only an admin can change the pilot cap.</p>{% endif %}
+</section>
+
+{% if user.role == 'admin' %}
+<section class="card">
+  <h2>Import a company list</h2>
+  <p class="muted">Upload an .xlsx or .csv list to add companies to this campaign. Preview checks it without storing anything. Importing stores the list but never contacts anyone.</p>
+  <form method="post" action="/campaigns/{{ campaign.id }}/import-companies" enctype="multipart/form-data" class="form">
+    {{ csrf_field }}
+    <div class="field {% if import_error %}has-error{% endif %}">
+      <label for="company-file">Company list</label>
+      <input id="company-file" name="file" type="file" accept=".xlsx,.csv" required aria-describedby="company-file-help{% if import_error %} company-file-error{% endif %}">
+      <p id="company-file-help" class="hint">Recognised columns include Company, New Number, Old Number, Email, Email Label, Why, LinkedIn, Designation and Status. Files up to 10 MB.</p>
+      {% if import_error %}<p id="company-file-error" class="error-text" role="alert">{{ import_error }}</p>{% endif %}
+    </div>
+    <label class="toggle"><input type="checkbox" name="numbers_public"> I confirm these are the companies’ own published business numbers. This permits the WhatsApp number check; it does not send an enquiry.</label>
+    <label class="toggle"><input type="checkbox" name="confirm_import"> I understand that import adds this list to the campaign but does not contact anyone.</label>
+    <div class="actions"><button type="submit" name="action" value="preview">Preview list</button><button type="submit" name="action" value="import" class="primary">Import list</button></div>
+  </form>
+  {% if import_preview %}
+  <div class="callout" aria-live="polite">
+    <h3>Preview</h3>
+    <p>{{ import_preview.summary.companies }} companies; {{ import_preview.summary.with_whatsapp_number }} with WhatsApp; {{ import_preview.summary.with_email }} with email; {{ import_preview.summary.skipped }} skipped; {{ import_preview.summary.issues }} items to check.</p>
+    {% if import_preview.skipped %}<p class="small"><b>Skipped:</b> {{ import_preview.skipped | join('; ') }}</p>{% endif %}
+    {% if import_preview.issues %}<p class="small"><b>Check:</b> {{ import_preview.issues | join('; ') }}</p>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if briefs | length > 1 %}
 <section class="card">
 <details>

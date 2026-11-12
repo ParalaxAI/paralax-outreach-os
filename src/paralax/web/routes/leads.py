@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person, User
 from paralax.domain.lead_states import LeadState
 from paralax.services.campaigns import lead_timeline
-from paralax.web.auth import require_user
+from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
-from paralax.web.render import render
+from paralax.web.render import flash, redirect, render
 from paralax.web.timeline import humanize_timeline
 
 router = APIRouter()
@@ -59,6 +59,7 @@ async def lead_detail(
     user: User = Depends(require_user),  # noqa: B008
 ):
     from paralax.compliance.lawful_basis import get_record as get_lawful_basis
+    from paralax.services.lead_outcomes import available_outcomes
 
     lead = db.get(Lead, lead_id)
     if lead is None:
@@ -86,5 +87,37 @@ async def lead_detail(
             "messages": messages,
             "timeline": humanize_timeline(db, lead_timeline(db, lead.id)),
             "lawful_basis": get_lawful_basis(db, lead.id),
+            "outcome_choices": available_outcomes(db, lead),
         },
     )
+
+
+@router.post("/leads/{lead_id}/outcome")
+async def lead_outcome(
+    lead_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Record an owner-observed meeting or commercial outcome for the Analyst funnel."""
+    from paralax.services.lead_outcomes import record_outcome
+
+    lead = db.get(Lead, lead_id)
+    if lead is None:
+        raise HTTPException(status_code=404, detail="Lead not found.")
+    form = await request.form()
+    try:
+        label = record_outcome(
+            db,
+            lead,
+            str(form.get("outcome") or ""),
+            user_id=user.id,
+            note=str(form.get("note") or ""),
+            clock=request.app.state.clock,
+        )
+    except ValueError as exc:
+        flash(request, str(exc), "error")
+        return redirect(f"/leads/{lead.id}")
+    db.commit()
+    flash(request, f"{label} recorded.", "info")
+    return redirect(f"/leads/{lead.id}")

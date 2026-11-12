@@ -59,7 +59,7 @@ def test_timeout_falls_through_to_next_provider() -> None:
     )
     assert out == Answer(label="ok", inner=Inner(score=3))
     assert len(a.calls) == 1 and len(b.calls) == 1 and c.calls == []
-    assert a.calls[0]["timeout_s"] == 5 and b.calls[0]["model"] == "gemini-3.8-pro"
+    assert a.calls[0]["timeout_s"] == 5 and b.calls[0]["model"] == "gemini-3.5-flash"
 
 
 def test_invalid_json_retries_same_provider_then_falls_back() -> None:
@@ -110,11 +110,11 @@ def test_calls_are_metered(session, clock) -> None:
     rows = session.scalars(select(AdapterCall).order_by(AdapterCall.started_at)).all()
     assert [(r.implementation, r.ok) for r in rows] == [
         ("openai:gpt-5.4", False),
-        ("gemini:gemini-3.8-pro", True),
+        ("gemini:gemini-3.5-flash", True),
     ]
     ok = rows[1]
     assert ok.capability == "llm" and ok.units == 1500 and ok.job_id == "job-9"
-    assert ok.cost_usd == pytest.approx((1000 * 1.25 + 500 * 10.0) / 1_000_000)
+    assert ok.cost_usd == pytest.approx((1000 * 1.50 + 500 * 9.0) / 1_000_000)
     assert rows[0].error_class == "ProviderError"
 
 

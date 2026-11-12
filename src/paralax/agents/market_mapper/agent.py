@@ -547,7 +547,13 @@ class _Run:
         kept, rejected = prefilter(listings, self.cfg, allowed_emirates=allowed_emirates)
         res = dedupe(kept, self.cfg)
         rows = build_rows(res, self.cfg, retrieved_at=self.now_iso)
-        rows, rejected2 = reject_rows(rows, do_not_target=do_not_target)
+        allowed_industries = [mapped_industry] if mapped_industry else list(segments or [])
+        rows, rejected2 = reject_rows(
+            rows,
+            do_not_target=do_not_target,
+            cfg=self.cfg,
+            allowed_industries=allowed_industries,
+        )
         rejected += rejected2
         seg = assign_industries(rows, self.cfg, mapped_industry=mapped_industry, segments=segments)
         self.log(
@@ -561,7 +567,8 @@ class _Run:
             for r in rejected:
                 reasons[r["reason"]] = reasons.get(r["reason"], 0) + 1
             self.log(
-                f"rejected {len(rejected)} rows: {reasons}", rules=["MM-010", "MM-020", "MM-028", "MM-029"]
+                f"rejected {len(rejected)} rows: {reasons}",
+                rules=["MM-010", "MM-012", "MM-020", "MM-028", "MM-029"],
             )
         if res.review:
             self.flags.append("dedupe_review_pending")

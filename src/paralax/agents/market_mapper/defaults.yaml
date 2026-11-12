@@ -97,7 +97,7 @@ rows:
   require_one_of: [website, phone]   # MM-028 LOCKED (Agent 2 acceptance)
   require: [name, emirate, city, size_signal, sources]   # MM-028
   one_industry_per_company: true  # MM-031 LOCKED
-  reject_reasons: [no_contact, platform_only, closed, outside_geography, do_not_target, duplicate]   # MM-010 / MM-020 / MM-028 / MM-029
+  reject_reasons: [no_contact, platform_only, closed, outside_geography, do_not_target, irrelevant_to_brief, duplicate]   # MM-010 / MM-012 / MM-020 / MM-028 / MM-029
 
 coverage:                         # MM-033 .. MM-037
   target: 0.90                    # [S1 KPI]

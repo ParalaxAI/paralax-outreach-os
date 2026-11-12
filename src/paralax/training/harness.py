@@ -24,6 +24,7 @@ from paralax.agents.knowledge import KnowledgeBase, active_playbook_version, reg
 from paralax.core.clock import Clock
 from paralax.db.events import record_event
 from paralax.db.models import EvalRun
+from paralax.llm.errors import LLMBudgetExceeded, LLMUnavailable
 from paralax.training.hard_checks import CheckInput, case_checks, run_check
 from paralax.training.judge import (
     Judge,
@@ -151,6 +152,8 @@ def _eval_case(
             raise TypeError(f"agent returned {type(result).__name__}, not AgentResult")
     except Exception as exc:  # noqa: BLE001 - a crashing agent fails the case, the run goes on
         cr["errors"].append(f"agent raised {type(exc).__name__}: {exc}"[:500])
+        if isinstance(exc, (LLMUnavailable, LLMBudgetExceeded)):
+            cr["incomplete"] = True
         cr["passed"] = False
         return cr
     output = dict(result.output or {})
@@ -197,6 +200,7 @@ def _eval_case(
                 case_score = sum(s * c.weight for c, s in applied) / total_w
         except Exception as exc:  # noqa: BLE001
             cr["errors"].append(f"judge failed: {type(exc).__name__}: {exc}"[:500])
+            cr["incomplete"] = True
     cr["judge_score"] = case_score
     if case_score is not None and rules.case_min is not None and case_score < float(rules.case_min):
         cr["errors"].append(f"judge: case score {case_score:.2f} < {rules.case_min}")
@@ -261,6 +265,10 @@ def run_eval(
     if judge_mean is not None and rules.judge_mean_min is not None and judge_mean < rules.judge_mean_min:
         reasons.append(f"judge mean {judge_mean:.2f} < {rules.judge_mean_min}")
     failed_cases = [cr["id"] for cr in case_results if not cr["passed"]]
+    incomplete_cases = [cr["id"] for cr in case_results if cr.get("incomplete")]
+    if incomplete_cases:
+        affected = ", ".join(map(str, incomplete_cases))
+        reasons.append(f"evaluation incomplete: model or judge unavailable in {affected}")
     notes: list[str] = []
     if failed_cases:
         passing = (len(selected) - len(failed_cases)) / len(selected) if selected else 0.0
@@ -278,6 +286,7 @@ def run_eval(
     summary = {
         "cases": len(selected),
         "cases_passed": len(selected) - len(failed_cases),
+        "incomplete_cases": incomplete_cases,
         "hard_checks": len(hard),
         "hard_pass_rate": hard_rate,
         "judge_mean": judge_mean,

@@ -57,6 +57,12 @@ CASUAL = re.compile(r"\b(guys|hey|lol|haha|btw|gonna|wanna|folks)\b|!{2,}", re.I
 GREETING = re.compile(
     r"^(dear [\w ]+|hi (?:all|everyone|team)|hello(?: all| everyone)?|good morning|السلام عليكم)", re.I
 )
+RELIGIOUS_GREETING = re.compile(r"^\s*السلام عليكم\s*[,،:؛.-]?\s*")
+
+
+def _work_text(text: str) -> str:
+    """Drop a salutation before using a public post as outreach material."""
+    return RELIGIOUS_GREETING.sub("", text)
 
 
 @dataclass
@@ -359,7 +365,7 @@ class Profiler:
         card["shared_ground"] = shared
         card["company_moment"] = moments
         card["hooks"] = hooks
-        card["usable_hook_count"] = len(hooks)
+        card["usable_hook_count"] = sum(h.get("reason") != "weak" for h in hooks)
 
         # 7. angle (PP-011, PP-019)
         b = card["role_tenure"]["bucket"]
@@ -367,7 +373,7 @@ class Profiler:
         card["their_angle"] = self._angle(card, person, campaign)
 
         # 8. flags (PP-021, PP-022, PP-034) and the decision (PP-037)
-        if len(hooks) < int(dget(d, "hooks.min_per_person") or 2):
+        if card["usable_hook_count"] < int(dget(d, "hooks.min_per_person") or 2):
             flags.append("low_public_footprint")
             card["suggestions"] = [
                 "a dated company moment from the company's own site or trade press",
@@ -510,7 +516,7 @@ class Profiler:
                 {
                     "date": _iso(s.date),
                     "kind": s.kind or "authored",
-                    "summary_15w": clip15(s.excerpt),
+                    "summary_15w": clip15(_work_text(s.excerpt)),
                     "source_url": s.url,
                     "source": s.id,
                 }
@@ -543,6 +549,8 @@ class Profiler:
         greeting = next(
             (GREETING.match(b.strip()).group(1) for b in bodies if GREETING.match(b.strip())), None
         )
+        if greeting == "السلام عليكم":
+            greeting = None
         detail: dict[str, Any] = {
             "length": None if not n else ("short" if avg <= 8 else "medium" if avg <= 25 else "long"),
             "greeting": greeting,
@@ -609,7 +617,7 @@ class Profiler:
                 considered.append({"source": s.id, "outcome": "excluded:old"})
                 env.log("excluded", person=pid, source=s.id, reason="old", rules=["PP-020", "PP-028"])
                 continue
-            if is_generic(s.excerpt, d) or not words(strip_emoji(s.excerpt)):
+            if is_generic(s.excerpt, d) or not words(strip_emoji(_work_text(s.excerpt))):
                 considered.append({"source": s.id, "outcome": "not_a_hook:generic"})
                 env.log("not_a_hook", person=pid, source=s.id, reason="generic", rules=["PP-020", "PP-027"])
                 continue
@@ -698,9 +706,9 @@ class Profiler:
         in
         the hook (the Copywriter adds it), never praise."""
         exc = (
-            clip15(re.sub(re.escape(person.company), "the company", s.excerpt, flags=re.I))
+            clip15(re.sub(re.escape(person.company), "the company", _work_text(s.excerpt), flags=re.I))
             if person.company
-            else clip15(s.excerpt)
+            else clip15(_work_text(s.excerpt))
         )
         exc = re.sub(
             r"^(?:reshared|shared|commented)\s*:\s*", "", exc.strip().strip('"').rstrip("."), flags=re.I

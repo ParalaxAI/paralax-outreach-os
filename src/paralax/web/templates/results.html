@@ -13,9 +13,9 @@
     <select id="campaign" name="campaign" onchange="this.form.submit()">
       {% for c in campaigns %}<option value="{{ c.id }}" {% if c.id == campaign.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
     </select>
-    <noscript><button type="submit">Show</button></noscript>
+    <button type="submit">Show</button>
   </form>
-  <p class="muted small">Rates only count people contacted at least 21 days ago (35 for meetings), so everyone has had time to answer. "Not enough data yet" means the range is still too wide to say whether a target is met.</p>
+  <p class="muted small">Reply rates only count people contacted at least 21 days ago (35 for meetings). Operational checkpoints show whether every contacted company met the rule; their ranges describe what a larger group might show.</p>
 </section>
 
 <section class="card">
@@ -28,7 +28,7 @@
 
 <section class="card">
   <h2>The funnel</h2>
-  <p class="muted small">{{ funnel.counts.contacted }} people contacted at {{ funnel.counts.companies_contacted }} companies; {{ funnel.counts.replied }} replied, {{ funnel.counts.positive }} replied positively, {{ funnel.counts.meetings }} booked a meeting.{% if funnel.in_progress %} {{ funnel.in_progress }} were contacted too recently to count in the rates.{% endif %}</p>
+  <p class="muted small">{{ funnel.counts.contacted }} people contacted at {{ funnel.counts.companies_contacted }} companies; {{ funnel.counts.replied }} replied, {{ funnel.counts.positive }} replied positively, {{ funnel.counts.meetings }} booked a meeting, {{ funnel.counts.attended }} attended, {{ funnel.counts.proposals }} received a proposal and {{ funnel.counts.won }} became clients.{% if funnel.in_progress %} {{ funnel.in_progress }} were contacted too recently to count in the rates.{% endif %}</p>
   <div class="table-wrap">
   <table class="results-funnel">
     <tr><th>Step</th><th class="num">How many</th><th class="num">Rate</th><th>Likely range</th></tr>

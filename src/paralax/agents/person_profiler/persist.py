@@ -57,7 +57,7 @@ def _clean_card(card: Mapping[str, Any], *, now_date: Any, company: str, name: s
     for i, h in enumerate(hooks, start=1):
         h["rank"] = i
     out["hooks"] = hooks
-    out["usable_hook_count"] = len(hooks)
+    out["usable_hook_count"] = sum(h.get("reason") != "weak" for h in hooks)
     return out
 
 

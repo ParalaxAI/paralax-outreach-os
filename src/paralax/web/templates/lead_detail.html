@@ -43,6 +43,32 @@
   </section>
 </div>
 
+{% if user.role == 'admin' %}
+<section class="card">
+  <h2>Record an outcome</h2>
+  <p class="muted">Use this after you know what happened. It adds an audit event and updates the lead status where appropriate; it never sends a message.</p>
+  {% if outcome_choices %}
+  <form method="post" action="/leads/{{ lead.id }}/outcome" class="form">
+    {{ csrf_field }}
+    <div class="row">
+      <label for="outcome">Outcome
+        <select id="outcome" name="outcome" required>
+          <option value="">Choose…</option>
+          {% for value, label in outcome_choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="grow" for="outcome-note">Note <span class="optional">optional</span>
+        <input id="outcome-note" name="note" maxlength="1000" autocomplete="off">
+      </label>
+      <div class="actions"><button type="submit">Record outcome</button></div>
+    </div>
+  </form>
+  {% else %}
+  <p class="muted">There is no next commercial outcome to record while this lead is {{ lead.state | humanize }}.</p>
+  {% endif %}
+</section>
+{% endif %}
+
 {% if messages %}
 <section class="card">
   <h2>Messages</h2>

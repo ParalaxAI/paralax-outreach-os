@@ -329,6 +329,18 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
                 out.append("copy:result_revealed_jab1")
                 break
 
+    # CW-006: a later-wave first touch must address this person's own area, even when the measured
+    # proof is a different finding. Citing only the proof loses the role-specific reason to write.
+    if (
+        brief.step == "jab1"
+        and brief.wave >= 2
+        and brief.headline is not None
+        and brief.proof is not None
+        and brief.headline.id != brief.proof.id
+        and brief.headline.id not in {f.id for f in cited_facts(msg, brief)}
+    ):
+        out.append("copy:headline_not_cited")
+
     # CW-047: estimates labelled in the claim's sentence; never in jab 1
     labels = defaults.get(f"evidence.estimate_labels.{'ar' if lang.startswith('ar') else 'en'}") or []
     for c in msg.get("claims") or []:
@@ -479,6 +491,10 @@ _EXPLAIN = {
     "copy:question_not_at_end": "The question must be the last sentence (before the sign-off).",
     "copy:more_than_one_question": "At most one question in this step.",
     "copy:result_revealed_jab1": "Jab 1 teases: no finding value (time, count, rank), peer count only.",
+    "copy:headline_not_cited": (
+        "Mention the role-specific headline topic and cite its finding id; "
+        "also keep the measured proof claim."
+    ),
     "copy:link_before_reply": "No links until the person has replied.",
     "copy:booking_ask_before_right_hook": "No booking link or meeting ask before the right hook.",
     "copy:booking_link_missing": "Include the booking link exactly once.",

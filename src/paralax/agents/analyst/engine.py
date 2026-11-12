@@ -53,9 +53,7 @@ _TRIGGER_RANK = {
 }
 # Event types a KPI needs that the system does not record yet (AN-011, CHANGELOG open point 1).
 MISSING_EVENTS = {
-    "conversation_manager__attendance": ["meeting.attended", "meeting.no_show"],
     "channel_operator__inbox_placement": ["seed_test.placement"],
-    "north_star__client_conversion": ["deal.won"],
     "market_mapper__coverage": ["market_mapper.coverage_sample_checked"],
 }
 # Health KPIs: a breach is reported at once and never becomes a change proposal (AN-022, AN-038).

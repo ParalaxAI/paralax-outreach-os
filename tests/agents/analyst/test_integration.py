@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from paralax.agents.analyst import engine as en
 from paralax.agents.analyst import kpis as live
 from paralax.agents.analyst.review import analyst_defaults, review_campaign, schedule_review
+from paralax.db.events import record_event
 from paralax.db.models import Approval, Decision, Event, KpiDefinition, KpiSnapshot
 from tests.agents.analyst import world
 
@@ -27,14 +28,14 @@ def test_cards_cover_all_12_agents_and_trace_to_events(session, clock) -> None:
     assert cw["event_ids_sample"] and set(cw["event_ids_sample"]) <= ids
     assert cards["proxy_researcher__p1_p2_with_finding_before_outreach"]["status"] == "pass"
     for key, missing in (
-        ("conversation_manager__attendance", "meeting.attended"),
         ("channel_operator__inbox_placement", "seed_test.placement"),
-        ("north_star__client_conversion", "deal.won"),
         ("market_mapper__coverage", "market_mapper.coverage_sample_checked"),
     ):
         assert cards[key]["status"] == "not_measurable" and cards[key]["value"] is None
         assert missing in cards[key]["missing_events"]
-    assert set(m["funnel"]["not_measurable"]) == {"attended", "proposal", "won"}
+    assert cards["conversation_manager__attendance"]["status"] == "insufficient_data"
+    assert cards["north_star__client_conversion"]["status"] == "insufficient_data"
+    assert not m["funnel"]["not_measurable"]
     assert m["funnel"]["overall"]["reply"]["numerator"] == 1
 
 
@@ -43,6 +44,30 @@ def test_immature_cohort_shows_no_rate(session, clock) -> None:
     m = live.campaign_kpis(session, w.campaign.id, now=clock.now(), d=analyst_defaults())
     cw = live.card_by_key(m["cards"])["copywriter__first_message_reply_rate"]
     assert cw["denominator"] == 0 and cw["status"] == "insufficient_data" and m["funnel"]["in_progress"] == 40
+
+
+def test_owner_recorded_commercial_outcomes_feed_the_funnel_and_north_star(session, clock) -> None:
+    w = world.build(session, clock, people=60, replies=1, days_ago=40)
+    lead = w.leads[0]
+    for event_type in ("meeting.booked", "meeting.attended", "proposal.sent", "deal.won"):
+        record_event(
+            session,
+            entity_type="lead",
+            entity_id=lead.id,
+            type=event_type,
+            actor_type="user",
+            actor_id="owner-test",
+            campaign_id=w.campaign.id,
+            clock=clock,
+        )
+    session.flush()
+
+    metrics = live.campaign_kpis(session, w.campaign.id, now=clock.now(), d=analyst_defaults())
+    overall = metrics["funnel"]["overall"]
+    assert [overall[key]["numerator"] for key in ("meeting", "attended", "proposal", "won")] == [1, 1, 1, 1]
+    assert metrics["counters"]["proposals"] == 1 and metrics["counters"]["won"] == 1
+    north = live.card_by_key(metrics["cards"])["north_star__client_conversion"]
+    assert (north["numerator"], north["denominator"]) == (1, 60)
 
 
 def test_kpi_fail_triggers_one_gate4_proposal_and_snapshots(session, clock) -> None:

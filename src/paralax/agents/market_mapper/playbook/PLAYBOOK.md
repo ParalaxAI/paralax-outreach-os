@@ -408,6 +408,6 @@ company:
   size_signal: [{kind, value, source_url, observed_at}] | [{kind: none_found}]  # MM-032
   sources: [{kind: places|website|marketplace|register|association, url_or_id, retrieved_at}]  # MM-019, MM-028
   external_ids: {google_place_id}
-rejected: [{source_ref, reason: no_contact|platform_only|closed|outside_geography|do_not_target|duplicate}]
+rejected: [{source_ref, reason: no_contact|platform_only|closed|outside_geography|do_not_target|irrelevant_to_brief|duplicate}]
 coverage: {sample_source, independence_note, sample, matched, point, ci95, unmatched: [{name, status}]}
 ```

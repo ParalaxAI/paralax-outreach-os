@@ -1,12 +1,23 @@
 from __future__ import annotations
 
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from paralax.db.models import Approval, Brief, Campaign, User
+from paralax.db.models import Approval, Brief, Campaign, ResearchEnquiry, User
 from paralax.domain import countries as country_list
-from paralax.services.campaign_options import DEFAULT_OPTIONS, LABELS, campaign_options, set_options
+from paralax.services.campaign_options import (
+    DEFAULT_OPTIONS,
+    LABELS,
+    PILOT_CAP_MAX,
+    campaign_options,
+    pilot_cap,
+    set_options,
+    set_pilot_cap,
+)
 from paralax.services.campaign_progress import campaign_progress
 from paralax.services.campaigns import campaign_today, create_campaign, latest_brief, submit_brief
 from paralax.web import forms
@@ -125,7 +136,15 @@ def _brief_form_values(campaign: Campaign, brief: Brief | None) -> dict:
 
 
 def _detail_ctx(
-    db: Session, campaign: Campaign, clock, *, values: dict | None = None, errors: dict | None = None
+    db: Session,
+    campaign: Campaign,
+    clock,
+    *,
+    values: dict | None = None,
+    errors: dict | None = None,
+    import_preview: dict | None = None,
+    import_error: str = "",
+    pilot_cap_error: str = "",
 ) -> dict:
     brief = latest_brief(db, campaign.id)
     briefs = db.scalars(
@@ -158,6 +177,15 @@ def _detail_ctx(
         "languages_all": forms.LANGUAGES,
         "options": campaign_options(campaign),
         "option_labels": LABELS,
+        "pilot_cap": pilot_cap(campaign),
+        "pilot_cap_max": PILOT_CAP_MAX,
+        "pilot_sent": db.scalar(
+            select(func.count(ResearchEnquiry.id)).where(ResearchEnquiry.campaign_id == campaign.id)
+        )
+        or 0,
+        "import_preview": import_preview,
+        "import_error": import_error,
+        "pilot_cap_error": pilot_cap_error,
     }
 
 
@@ -186,6 +214,125 @@ async def campaign_options_update(
     set_options(db, campaign, changes, user_id=user.id, clock=request.app.state.clock)
     db.commit()
     flash(request, "Campaign switches saved.", "info")
+    return redirect(f"/campaigns/{campaign.id}")
+
+
+@router.post("/campaigns/{campaign_id}/pilot-cap")
+async def campaign_pilot_cap_update(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    campaign = _get_campaign(db, campaign_id)
+    form = await request.form()
+    try:
+        cap = int(str(form.get("cap") or ""))
+        set_pilot_cap(db, campaign, cap, user_id=user.id, clock=request.app.state.clock)
+    except ValueError as exc:
+        return render(
+            request,
+            db,
+            "campaign_detail.html",
+            _detail_ctx(db, campaign, request.app.state.clock, pilot_cap_error=str(exc)),
+            status_code=422,
+        )
+    db.commit()
+    flash(request, f"Mystery-shop pilot cap set to {cap} enquiries.", "info")
+    return redirect(f"/campaigns/{campaign.id}")
+
+
+async def _import_plan_from_form(form):  # type: ignore[no-untyped-def]
+    """Parse an uploaded spreadsheet in a temporary local file; no uploaded data is retained."""
+    from paralax.services import company_import
+
+    upload = form.get("file")
+    filename = str(getattr(upload, "filename", "") or "").strip()
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".xlsx", ".csv"}:
+        raise ValueError("choose an .xlsx or .csv company list")
+    body = await upload.read()
+    if not body:
+        raise ValueError("the company list is empty")
+    if len(body) > 10 * 1024 * 1024:
+        raise ValueError("the company list must be 10 MB or smaller")
+    tmp_name = ""
+    try:
+        with NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            tmp.write(body)
+            tmp_name = tmp.name
+        return company_import.parse(tmp_name), filename
+    finally:
+        if tmp_name:
+            Path(tmp_name).unlink(missing_ok=True)
+
+
+@router.post("/campaigns/{campaign_id}/import-companies")
+async def campaign_companies_import(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Preview or import the owner's company list. Importing never contacts anyone."""
+    from paralax.services import company_import
+
+    campaign = _get_campaign(db, campaign_id)
+    form = await request.form()
+    try:
+        plan, filename = await _import_plan_from_form(form)
+    except (OSError, ValueError) as exc:
+        return render(
+            request,
+            db,
+            "campaign_detail.html",
+            _detail_ctx(db, campaign, request.app.state.clock, import_error=str(exc)),
+            status_code=422,
+        )
+    preview = {"summary": plan.summary(), "skipped": plan.skipped[:10], "issues": plan.issues[:20]}
+    if form.get("action") != "import":
+        return render(
+            request,
+            db,
+            "campaign_detail.html",
+            _detail_ctx(db, campaign, request.app.state.clock, import_preview=preview),
+        )
+    if form.get("confirm_import") != "on":
+        return render(
+            request,
+            db,
+            "campaign_detail.html",
+            _detail_ctx(
+                db,
+                campaign,
+                request.app.state.clock,
+                import_preview=preview,
+                import_error="Tick the confirmation before importing the list.",
+            ),
+            status_code=422,
+        )
+    result = company_import.apply(
+        db,
+        campaign,
+        plan,
+        numbers_public=form.get("numbers_public") == "on",
+        source_name=filename,
+        clock=request.app.state.clock,
+    )
+    started = 0
+    if campaign.approved_brief_id:
+        # The pipeline is deliberately imported only after the owner confirms an actual import. A preview
+        # must work even when background workers are unavailable, and must never schedule research.
+        from paralax.orchestrator.pipeline import start_imported_research
+
+        started = start_imported_research(db, campaign.id, request.app.state.clock)
+    db.commit()
+    message = (
+        f"Imported {result.created} companies and {result.contacts} contact details. Nobody was contacted."
+    )
+    if started:
+        message += f" Research started for {started} imported companies."
+    flash(request, message, "info")
     return redirect(f"/campaigns/{campaign.id}")
 
 

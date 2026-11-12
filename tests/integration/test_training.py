@@ -16,7 +16,7 @@ from paralax.agents.registry import (
 )
 from paralax.core.config import Settings
 from paralax.db.models import DecisionLog, EvalRun, Job
-from paralax.llm import FakeLLM
+from paralax.llm import FakeLLM, LLMUnavailable
 from paralax.orchestrator import queue
 from paralax.orchestrator.worker import Worker
 from paralax.training import PassRules, is_qualified, run_eval
@@ -210,6 +210,25 @@ def test_eval_judge_thresholds(session, clock, kb_root) -> None:
     partial = run_eval(session, "echo", judge=FixedJudge(), cases=["c1"], **kw)
     assert partial.passed is True and partial.results["partial"] is True
     assert not is_qualified(session, "echo", FakeLLM().model_config_hash())  # a subset never qualifies
+
+
+def test_eval_provider_outage_cannot_pass_inside_case_tolerance(session, clock, kb_root) -> None:
+    write_kb(kb_root, "echo", [(f"c{i}", GOOD_BODY, CHECKS) for i in range(10)])
+
+    class OutageJudge(FixedJudge):
+        def score(self, *, agent, case, output, criteria, kb):
+            if case["id"] == "c9":
+                raise LLMUnavailable("provider quota reached")
+            return super().score(agent=agent, case=case, output=output, criteria=criteria, kb=kb)
+
+    run = run_eval(
+        session, "echo", llm=FakeLLM(), clock=clock, judge=OutageJudge(), agent=EchoAgent(), kb_root=kb_root
+    )
+    assert run.passed is False
+    assert run.results["summary"]["cases_passed"] == 9
+    assert run.results["summary"]["incomplete_cases"] == ["c9"]
+    assert any("evaluation incomplete" in reason for reason in run.results["summary"]["reasons"])
+    assert not is_qualified(session, "echo", FakeLLM().model_config_hash())
 
 
 def test_agent_crash_and_missing_adapter_fail_the_case(session, clock, kb_root) -> None:

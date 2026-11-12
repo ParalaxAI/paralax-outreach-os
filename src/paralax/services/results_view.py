@@ -113,6 +113,19 @@ def _sentence(card: Mapping[str, Any]) -> str:
         return f"The system does not record {what} yet, so nothing is shown and nothing is estimated."
     if card.get("in_progress"):
         return "In progress: these people were contacted too recently to count yet."
+    if card.get("method") == "exact_share" and s in ("pass", "fail"):
+        n = int(card.get("denominator") or 0)
+        missed = n - int(card.get("numerator") or 0)
+        observed = (
+            f"All {n} contacted companies met this checkpoint."
+            if not missed
+            else f"{missed} of {n} contacted companies missed this checkpoint."
+        )
+        return observed + (f" For a larger group, the rate could be {words}." if words else "")
+    if card.get("key") == "channel_operator__bans" and s in ("pass", "fail"):
+        n = int(card.get("numerator") or 0)
+        observed = f"{n} account ban or suspension {'event' if n == 1 else 'events'} recorded."
+        return observed + (f" The expected count under similar exposure could be {words}." if words else "")
     if s == "pass":
         return f"The true figure is likely {words}." if words else "On target."
     if s == "fail":
@@ -248,6 +261,9 @@ def results_page(session: Session, campaign_id: str | None, *, now: datetime) ->
                         ("Replied", "reply"),
                         ("Positive reply", "positive"),
                         ("Meeting booked", "meeting"),
+                        ("Meeting attended", "attended"),
+                        ("Proposal sent", "proposal"),
+                        ("Deal won", "won"),
                     )
                 ],
                 "slices": {
@@ -260,6 +276,9 @@ def results_page(session: Session, campaign_id: str | None, *, now: datetime) ->
                                     ("Replied", "reply"),
                                     ("Positive", "positive"),
                                     ("Meeting", "meeting"),
+                                    ("Attended", "attended"),
+                                    ("Proposal", "proposal"),
+                                    ("Won", "won"),
                                 )
                             ],
                         }

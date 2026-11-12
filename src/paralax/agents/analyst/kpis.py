@@ -15,8 +15,8 @@ Built from the ``events`` table and the rows those events point at:
 ``analyst.change_concluded``.
 
 An event type the system does not record yet makes its card ``not_measurable`` with the event named (AN-011):
-meeting attended / no-show, proposal sent, deal won, seed-test inbox placement, the Market Mapper's
-known-sample coverage check and the cost ledger. Nothing is estimated.
+seed-test inbox placement, the Market Mapper's known-sample coverage check and the cost ledger. Nothing is
+estimated.
 """
 
 from __future__ import annotations
@@ -45,11 +45,7 @@ from paralax.db.models import (
     SendingAccount,
 )
 
-FUNNEL_MISSING = {
-    "attended": ["meeting.attended", "meeting.no_show"],
-    "proposal": ["proposal.sent"],
-    "won": ["deal.won"],
-}
+FUNNEL_MISSING: dict[str, list[str]] = {}
 COST_MISSING = ["cost.item_recorded (Channel Strategist cost items, CS-026)"]
 _SAMPLE = 20
 
@@ -78,6 +74,11 @@ class Person:
     positive_at: datetime | None = None
     positive_event: str | None = None
     meeting_event: str | None = None
+    attended_event: str | None = None
+    no_show_event: str | None = None
+    proposal_event: str | None = None
+    won_event: str | None = None
+    lost_event: str | None = None
     sends: list[datetime] = field(default_factory=list)
 
 
@@ -165,6 +166,17 @@ def load_facts(session: Session, campaign_id: str, now: datetime) -> Facts:
         p = people.get(ev.entity_id)
         if p is not None and p.meeting_event is None:
             p.meeting_event = ev.id
+    for event_type, attr in (
+        ("meeting.attended", "attended_event"),
+        ("meeting.no_show", "no_show_event"),
+        ("proposal.sent", "proposal_event"),
+        ("deal.won", "won_event"),
+        ("deal.lost", "lost_event"),
+    ):
+        for ev in by_type.get(event_type, []):
+            p = people.get(ev.entity_id)
+            if p is not None and getattr(p, attr) is None:
+                setattr(p, attr, ev.id)
     return Facts(campaign_id, aware(now) or now, people, events, by_type, names)
 
 
@@ -537,10 +549,17 @@ def conversation_cards(f: Facts, d: Any) -> list[dict[str, Any]]:
         "min_sample_met": len(minutes) >= en.floor_n(d),
         "event_ids_sample": _ids(ids),
     }
-    attendance = en.not_measurable_card(
-        "conversation_manager__attendance", en.MISSING_EVENTS["conversation_manager__attendance"]
+    attended = [p for p in booked if p.attended_event]
+    attendance = en.proportion_card(
+        "conversation_manager__attendance",
+        len(attended),
+        len(booked),
+        target=_target(d, "conversation_manager__attendance"),
+        d=d,
+        agent="conversation_manager",
+        event_ids=_ids([p.attended_event for p in attended] + [p.meeting_event for p in booked]),
+        label="Booked meetings that took place",
     )
-    attendance["label"] = "Booked meetings that took place"
     return [p2m, speed, attendance]
 
 
@@ -658,8 +677,7 @@ def _rate_row(name: str, k: int, n: int, d: Any, *, event_ids: Iterable[str | No
 
 
 def funnel(f: Facts, d: Any) -> dict[str, Any]:
-    """Contacted -> replied -> positive -> meeting booked (matured cohorts only, AN-006), then the stages that
-    have no event yet. Sliced by channel, wave and industry with n on every slice (AN-007)."""
+    """The measurable funnel, using mature cohorts for early outreach stages (AN-006)."""
     maturity = int(d.get("cohort.maturity_days") or 21)
     m_maturity = int(d.get("cohort.meeting_maturity_days") or 35)
     contacted = [p for p in f.people.values() if p.first_touch_at is not None]
@@ -670,6 +688,9 @@ def funnel(f: Facts, d: Any) -> dict[str, Any]:
         replied = [p for p in group if p.reply_at]
         pos = [p for p in group if p.positive_at]
         met = [p for p in group_m if p.meeting_event]
+        attended = [p for p in met if p.attended_event]
+        proposed = [p for p in attended if p.proposal_event]
+        won = [p for p in proposed if p.won_event]
         return {
             "slice": label,
             "reply": _rate_row(
@@ -681,6 +702,13 @@ def funnel(f: Facts, d: Any) -> dict[str, Any]:
             "meeting": _rate_row(
                 "meeting", len(met), len(group_m), d, event_ids=[p.meeting_event for p in met]
             ),
+            "attended": _rate_row(
+                "attended", len(attended), len(met), d, event_ids=[p.attended_event for p in attended]
+            ),
+            "proposal": _rate_row(
+                "proposal", len(proposed), len(attended), d, event_ids=[p.proposal_event for p in proposed]
+            ),
+            "won": _rate_row("won", len(won), len(proposed), d, event_ids=[p.won_event for p in won]),
         }
 
     slices: dict[str, list[dict[str, Any]]] = {}
@@ -700,6 +728,9 @@ def funnel(f: Facts, d: Any) -> dict[str, Any]:
             "replied": sum(1 for p in contacted if p.reply_at),
             "positive": sum(1 for p in contacted if p.positive_at),
             "meetings": sum(1 for p in contacted if p.meeting_event),
+            "attended": sum(1 for p in contacted if p.attended_event),
+            "proposals": sum(1 for p in contacted if p.proposal_event),
+            "won": sum(1 for p in contacted if p.won_event),
             "companies_contacted": len({p.cc_id for p in contacted}),
         },
         "matured": {"people": len(mature), "people_meeting_window": len(mature_m)},
@@ -720,6 +751,9 @@ def counters(f: Facts) -> dict[str, Any]:
         "first_touches": dict(by_channel),
         "positive_replies": sum(1 for p in f.people.values() if p.positive_at),
         "meetings": sum(1 for p in f.people.values() if p.meeting_event),
+        "attended": sum(1 for p in f.people.values() if p.attended_event),
+        "proposals": sum(1 for p in f.people.values() if p.proposal_event),
+        "won": sum(1 for p in f.people.values() if p.won_event),
     }
 
 
@@ -733,10 +767,18 @@ def campaign_kpis(session: Session, campaign_id: str, *, now: datetime, d: Any) 
     cost = en.not_measurable_card("channel_strategist__cost_per_meeting_vs_forecast", COST_MISSING)
     cost["label"] = "Cost per booked meeting vs forecast"
     cost["meetings"] = counters(f)["meetings"]
-    north = en.not_measurable_card(
-        "north_star__client_conversion", en.MISSING_EVENTS["north_star__client_conversion"]
+    contacted_companies = {p.cc_id for p in f.people.values() if p.first_touch_at is not None}
+    won_companies = {p.cc_id for p in f.people.values() if p.won_event}
+    north = en.proportion_card(
+        "north_star__client_conversion",
+        len(won_companies),
+        len(contacted_companies),
+        target=_target(d, "north_star__client_conversion"),
+        d=d,
+        agent="analyst",
+        event_ids=_ids([p.won_event for p in f.people.values() if p.won_event]),
+        label="Signed client companies / companies contacted",
     )
-    north["label"] = "Signed clients / companies contacted"
     handover, handover_shares = handover_card(session, d)
     cards = [
         market,

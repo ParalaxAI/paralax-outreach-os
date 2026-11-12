@@ -46,6 +46,7 @@ class DedupeConfig:
     generic_tokens: Mapping[str, tuple[str, ...]]
     type_to_industry: Mapping[str, str]
     default_region: str
+    strict_type_filtering: bool
     drop_status: frozenset[str]
     flag_status: frozenset[str]
 
@@ -74,6 +75,7 @@ class DedupeConfig:
             generic_tokens=generic,
             type_to_industry=t2i,
             default_region=str(need("geography.default_phone_region")),
+            strict_type_filtering=bool(need("places.strict_type_filtering")),
             drop_status=frozenset(str(x) for x in need("places.drop_business_status")),
             flag_status=frozenset(str(x) for x in need("places.flag_business_status")),
         )
@@ -675,12 +677,22 @@ def build_rows(result: DedupeResult, cfg: DedupeConfig, *, retrieved_at: str) ->
 
 
 def reject_rows(
-    rows: list[dict[str, Any]], *, do_not_target: Sequence[str]
+    rows: list[dict[str, Any]],
+    *,
+    do_not_target: Sequence[str],
+    cfg: DedupeConfig | None = None,
+    allowed_industries: Sequence[str] = (),
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Company-level rejections: do-not-target (MM-010), no website or phone (MM-028), platform only
-    (MM-029)."""
+    """Reject do-not-targets, explicit wrong business categories and unreachable rows.
+
+    Places can return a nearby-but-wrong category even for a categorical query. With strict type filtering
+    enabled, discard only a row whose *known* mapped types are outside the brief's selected industries.
+    An unfamiliar Places type remains available for human review rather than being guessed at or silently
+    lost.
+    """
     dnt = [basic(x) for x in do_not_target if basic(x)]
     dnt_domains = {normalize_domain(x) for x in do_not_target if "." in str(x)}
+    allowed = {str(x) for x in allowed_industries if str(x)}
     keep, rejected = [], []
     for r in rows:
         names = [basic(r["name"]), basic(r.get("name_ar") or "")]
@@ -688,6 +700,18 @@ def reject_rows(
         if any(d and any(d in n for n in names) for d in dnt) or (doms & dnt_domains):
             rejected.append(
                 {"fixture_id": r["ref"], "refs": r["refs"], "name": r["name"], "reason": "do_not_target"}
+            )
+            continue
+        mapped = {cfg.type_to_industry[t] for t in r["types"] if cfg and t in cfg.type_to_industry}
+        if cfg and cfg.strict_type_filtering and allowed and mapped and not (mapped & allowed):
+            rejected.append(
+                {
+                    "fixture_id": r["ref"],
+                    "refs": r["refs"],
+                    "name": r["name"],
+                    "reason": "irrelevant_to_brief",
+                    "mapped_industries": sorted(mapped),
+                }
             )
             continue
         if not r["website"] and not r["phones"]:

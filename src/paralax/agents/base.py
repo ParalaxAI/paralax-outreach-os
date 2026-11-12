@@ -308,6 +308,8 @@ def apply_result(
         data = dict(task)
         data.setdefault("campaign_id", campaign_id)
         data.setdefault("lead_id", getattr(job, "lead_id", None))
+        data.setdefault("created_at", clock.now())
+        data.setdefault("updated_at", data["created_at"])
         row = HumanTask(**data)
         session.add(row)
         session.flush()

@@ -78,7 +78,7 @@ expect:
   brief: {accepted: bool, reasons: [], reasons_include: [substr], reasons_count_min: int}
   industries: {count|min_count, must_include: [[alt ids]], primary_any_of: [ids], each_has_reason: bool, reason_max_words: int}
   dedupe: {groups: [[fixture_ids]], distinct: [[a, b]], review: [[a, b]], merge_log_has_keys: {...}}
-  rejected: [{fixture_id, reason: no_contact|platform_only|closed|outside_geography|do_not_target|duplicate}]
+  rejected: [{fixture_id, reason: no_contact|platform_only|closed|outside_geography|do_not_target|irrelevant_to_brief|duplicate}]
   rows: {count: int, <fixture_id>: {field: value}}
   segments: {industry_id: [fixture_ids]}
   tiles: {tile_id: {status, action, children}}

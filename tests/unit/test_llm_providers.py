@@ -66,6 +66,21 @@ def test_gemini_request_and_response() -> None:
     assert (r.text, r.input_tokens, r.output_tokens) == ('{"a": 1, "b": {"c": "x"}}', 10, 7)
 
 
+def test_gemini_retries_transient_server_error(monkeypatch) -> None:
+    monkeypatch.setattr("paralax.llm.providers.base.sleep", lambda _: None)
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return httpx.Response(503)
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
+
+    response = GeminiProvider("gkey", transport=httpx.MockTransport(handler)).complete(model="m", **KW)
+    assert calls == 2 and response.text == "{}"
+
+
 @pytest.mark.parametrize(
     ("response", "kind"),
     [

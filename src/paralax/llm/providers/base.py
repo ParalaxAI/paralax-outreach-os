@@ -1,6 +1,6 @@
 """Provider contract and shared helpers (schema preparation, httpx error mapping).
 
-A provider makes ONE request with a hard timeout enforced by the HTTP client (httpx / the SDK), so a hung
+A provider request has a hard timeout enforced by the HTTP client (httpx / the SDK), so a hung
 call is cancelled and its connection closed; nothing is left running in a background thread.
 """
 
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass
+from time import sleep
 from typing import Any, Protocol
 
 import httpx
@@ -89,10 +90,14 @@ def post_json(
     timeout_s: float,
     transport: httpx.BaseTransport | None = None,
 ) -> dict[str, Any]:
-    """POST and return the decoded JSON body, mapping every failure to a ProviderError."""
+    """POST and decode JSON, retrying transient gateway failures before mapping errors."""
     try:
         with httpx.Client(timeout=httpx.Timeout(timeout_s), transport=transport) as client:
-            resp = client.post(url, headers=headers, json=body)
+            for attempt in range(3):
+                resp = client.post(url, headers=headers, json=body)
+                if resp.status_code not in (502, 503, 504) or attempt == 2:
+                    break
+                sleep(0.5 * (attempt + 1))
     except httpx.TimeoutException as exc:
         raise ProviderError(provider, "timeout", type(exc).__name__) from None
     except httpx.TransportError as exc:

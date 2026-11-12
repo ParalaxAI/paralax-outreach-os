@@ -5,7 +5,7 @@ Everything is overridable from the environment / .env (pydantic-settings, case-i
     LLM_CHAIN=openai,gemini,anthropic          generation chain, tried in order
     LLM_JUDGE_CHAIN=anthropic,openai,gemini    eval judge chain (a different provider first on purpose)
     LLM_MODEL_STRONG_OPENAI=gpt-5.4            one variable per tier x provider
-    LLM_MODEL_FAST_GEMINI=gemini-3.8-flash
+    LLM_MODEL_FAST_GEMINI=gemini-3.5-flash
     LLM_PRICES='{"gpt-5.4": [1.25, 10.0]}'    USD per 1M tokens (input, output); merged over the table below
     LLM_MONTHLY_BUDGET_USD=50                  0 disables the cap
     LLM_BUDGET_WARN_RATIO=0.8
@@ -29,8 +29,7 @@ PROVIDERS = ("openai", "gemini", "anthropic")
 DEFAULT_PRICES: dict[str, tuple[float, float]] = {
     "gpt-5.4": (1.25, 10.0),
     "gpt-5.4-mini": (0.25, 2.0),
-    "gemini-3.8-pro": (1.25, 10.0),
-    "gemini-3.8-flash": (0.30, 2.50),
+    "gemini-3.5-flash": (1.50, 9.0),
     "claude-opus-5-5": (4.0, 20.0),
     "claude-sonnet-5-5": (2.0, 10.0),
     "claude-haiku-5-5": (0.10, 0.50),
@@ -47,8 +46,8 @@ class LLMSettings(BaseSettings):
 
     llm_model_strong_openai: str = "gpt-5.4"
     llm_model_fast_openai: str = "gpt-5.4-mini"
-    llm_model_strong_gemini: str = "gemini-3.8-pro"
-    llm_model_fast_gemini: str = "gemini-3.8-flash"
+    llm_model_strong_gemini: str = "gemini-3.5-flash"
+    llm_model_fast_gemini: str = "gemini-3.5-flash"
     llm_model_strong_anthropic: str = "claude-opus-5-5"
     llm_model_fast_anthropic: str = "claude-haiku-5-5"
 

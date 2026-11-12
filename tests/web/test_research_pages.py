@@ -432,6 +432,64 @@ def test_built_or_research_only_and_last_eval(tmp_path, factory, clock) -> None:
     assert cards["beta_agent"].last_eval["passed"] is False and cards["beta_agent"].last_eval["partial"]
 
 
+def test_agent_catalog_ignores_fake_qualification_runs(factory, clock) -> None:
+    with factory() as s:
+        s.add(EvalRun(agent="copywriter", passed=False, run_at=clock.now() - timedelta(days=1)))
+        s.add(
+            EvalRun(
+                agent="copywriter",
+                passed=True,
+                run_at=clock.now(),
+                results={"test_qualification": True, "note": "fakes only; not a real eval"},
+            )
+        )
+        s.add(
+            EvalRun(
+                agent="qualifier", passed=True, run_at=clock.now(), results={"test_qualification": True})
+        )
+        s.commit()
+        assert agent_catalog._last_eval(s, "copywriter")["passed"] is False
+        assert agent_catalog._last_eval(s, "qualifier") is None
+
+
+def test_agent_catalog_marks_historical_provider_outage_incomplete(factory, clock) -> None:
+    with factory() as s:
+        s.add(
+            EvalRun(
+                agent="qualifier",
+                passed=False,
+                run_at=clock.now(),
+                results={
+                    "summary": {"cases": 10, "cases_passed": 9},
+                    "cases": [{"id": "c10", "errors": ["judge failed: LLMUnavailable: quota reached"]}],
+                },
+            )
+        )
+        s.commit()
+        assert agent_catalog._last_eval(s, "qualifier")["incomplete"] is True
+
+
+def test_agents_page_calls_provider_outage_incomplete(rclient, factory, clock) -> None:
+    with factory() as s:
+        s.add(
+            EvalRun(
+                agent="qualifier",
+                passed=False,
+                run_at=clock.now(),
+                results={
+                    "summary": {"cases": 10, "cases_passed": 9, "incomplete_cases": ["c10"]},
+                    "cases": [{"id": "c10", "errors": ["judge failed: LLMUnavailable: quota reached"]}],
+                },
+            )
+        )
+        s.commit()
+    page = rclient.get("/agents")
+    assert page.status_code == 200
+    row = re.search(r'href="/agents/qualifier/playbook"(.*?)</tr>', page.text, re.S).group(1)
+    assert ">incomplete</span>" in row
+    assert "model or judge unavailable; this run cannot qualify the agent" in row
+
+
 # ------------------------------------------------------------------------------------------ demo mode
 
 

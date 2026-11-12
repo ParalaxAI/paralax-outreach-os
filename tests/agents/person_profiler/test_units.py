@@ -11,9 +11,11 @@ import pytest
 from paralax.agents.defaults import EffectiveDefaults
 from paralax.agents.knowledge import KnowledgeBase
 from paralax.agents.person_profiler import agent as _agent  # noqa: F401  (registers the checks)
+from paralax.agents.person_profiler.acceptance import card_failures
 from paralax.agents.person_profiler.engine import Campaign, Env, PersonIn, Profiler, judge_request
 from paralax.agents.person_profiler.inline import run_inline
 from paralax.agents.person_profiler.kpis import wilson
+from paralax.agents.person_profiler.persist import _clean_card
 from paralax.agents.person_profiler.rules import (
     Src,
     ar_match,
@@ -46,6 +48,28 @@ def _run(case_id: str) -> dict:
 def _check(name: str, case_id: str, output: dict) -> tuple[bool, str]:
     r = run_check(name, CheckInput(case=CASES[case_id], output=output, now=NOW), agent="person_profiler")
     return r.passed, r.message
+
+
+def test_weak_reshare_stays_ranked_but_does_not_count_as_usable() -> None:
+    output = _run("pp-tc-018")
+    card = output["cards"]["p18"]
+    assert [(h["source"], h["reason"]) for h in card["hooks"]] == [
+        ("S2", "ok"),
+        ("S1", "weak"),
+    ]
+    assert card["usable_hook_count"] == 1
+    assert "low_public_footprint" in card["flags"]
+    assert _check("P21_usable_count", "pp-tc-018", output)[0]
+    assert card_failures(card, now=NOW) == []
+    cleaned = _clean_card(card, now_date=NOW.date(), company="Jebel Freight Services", name="Fatima Noor")
+    assert cleaned["usable_hook_count"] == 1
+
+
+def test_arabic_work_post_does_not_carry_religious_greeting_into_card() -> None:
+    card = _run("pp-tc-007")["cards"]["p7"]
+    assert card["usable_hook_count"] >= 1
+    assert "السلام عليكم" not in str(card)
+    assert any("تم إقفال الربع الثالث" in h["text"] for h in card["hooks"])
 
 
 # --------------------------------------------------------------------------------------------- rules

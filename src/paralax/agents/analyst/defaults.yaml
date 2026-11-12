@@ -177,7 +177,6 @@ kpis:                                        # AN-013 .. AN-026 · targets [S1 s
     target: 0.80
     direction: up
     unit: meeting
-    status_now: not_measurable               # AN-011: no meeting.attended event yet [S5]
     rule: AN-023
   analyst__changes_improved_share:
     target: 0.50

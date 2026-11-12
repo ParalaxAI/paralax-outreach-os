@@ -741,7 +741,9 @@ def p20(ci: CheckInput) -> list[str]:
 def p21(ci: CheckInput) -> list[str]:
     fails = []
     for pid, c in _cards(ci).items():
-        good = [h for h in c.get("hooks") or [] if not _hook_problems(h, c, ci)]
+        good = [
+            h for h in c.get("hooks") or [] if h.get("reason") != "weak" and not _hook_problems(h, c, ci)
+        ]
         if int(c.get("usable_hook_count") or 0) != len(good):
             fails.append(
                 f"{pid}: usable_hook_count {c.get('usable_hook_count')} "

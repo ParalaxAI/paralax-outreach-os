@@ -79,6 +79,68 @@ def test_leads_list_and_timeline_in_order(member_client, factory, clock) -> None
     assert member_client.get("/leads/nope").status_code == 404
 
 
+def test_admin_can_record_a_lead_outcome_with_audit_events(admin_client, factory, clock) -> None:
+    lead_id = _lead(factory, clock)
+    with factory() as s:
+        lead = s.get(Lead, lead_id)
+        assert lead is not None
+        transition_lead(
+            s,
+            lead,
+            "meeting_booked",
+            actor_type="user",
+            actor_id="owner-test",
+            clock=clock,
+        )
+        s.commit()
+    page = admin_client.get(f"/leads/{lead_id}").text
+    assert "Record an outcome" in page
+    r = post(
+        admin_client,
+        f"/leads/{lead_id}/outcome",
+        {"outcome": "proposal_sent", "note": "Shared after the meeting."},
+        page=f"/leads/{lead_id}",
+    )
+    assert r.status_code == 303
+    with factory() as s:
+        lead = s.get(Lead, lead_id)
+        assert lead.state == "proposal_sent"
+        events = list(s.scalars(select(Event).where(Event.entity_id == lead_id).order_by(Event.occurred_at)))
+        assert [e.type for e in events[-2:]] == ["lead.state_changed", "proposal.sent"]
+        assert events[-1].payload["note"] == "Shared after the meeting."
+
+
+def test_member_cannot_record_a_lead_outcome(member_client, factory, clock) -> None:
+    lead_id = _lead(factory, clock)
+    assert "Record an outcome" not in member_client.get(f"/leads/{lead_id}").text
+    r = post(
+        member_client,
+        f"/leads/{lead_id}/outcome",
+        {"outcome": "proposal_sent"},
+        page=f"/leads/{lead_id}",
+    )
+    assert r.status_code == 403
+
+
+def test_outcome_control_refuses_a_step_that_does_not_match_the_lead_state(
+    admin_client, factory, clock
+) -> None:
+    lead_id = _lead(factory, clock)
+    page = admin_client.get(f"/leads/{lead_id}").text
+    assert "Deal lost" in page and "Deal won" not in page
+    r = post(
+        admin_client,
+        f"/leads/{lead_id}/outcome",
+        {"outcome": "deal_won"},
+        page=f"/leads/{lead_id}",
+    )
+    assert r.status_code == 303
+    with factory() as s:
+        lead = s.get(Lead, lead_id)
+        assert lead is not None and lead.state == "replied"
+        assert not s.scalars(select(Event).where(Event.type == "deal.won")).all()
+
+
 def _all_routes(routes):  # type: ignore[no-untyped-def]
     """Flatten app routes (FastAPI may wrap included routers)."""
     for r in routes:

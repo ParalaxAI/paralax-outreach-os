@@ -214,6 +214,7 @@ def _last_eval(db: Session, name: str) -> dict[str, Any] | None:
     run = db.scalars(
         select(EvalRun)
         .where(EvalRun.agent == name)
+        .where(EvalRun.results["test_qualification"].as_boolean().is_not(True))
         .order_by(EvalRun.run_at.desc(), EvalRun.id.desc())
         .limit(1)
     ).first()
@@ -221,6 +222,15 @@ def _last_eval(db: Session, name: str) -> dict[str, Any] | None:
         return None
     results = run.results or {}
     summary = results.get("summary") or {}
+    incomplete = bool(summary.get("incomplete_cases")) or any(
+        any(
+            str(error).startswith("judge failed:")
+            or "LLMUnavailable" in str(error)
+            or "LLMBudgetExceeded" in str(error)
+            for error in case.get("errors") or []
+        )
+        for case in results.get("cases") or []
+    )
     cases = summary.get("cases")
     passed_cases = summary.get("cases_passed")
     rate = (
@@ -235,6 +245,7 @@ def _last_eval(db: Session, name: str) -> dict[str, Any] | None:
         "pass_rate": rate,
         "hard_pass_rate": summary.get("hard_pass_rate"),
         "partial": bool(results.get("partial")),
+        "incomplete": incomplete,
         "playbook_version": results.get("playbook_version"),
     }
 

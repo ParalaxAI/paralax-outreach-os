@@ -122,6 +122,7 @@ def test_apply_result_writes_transitions_logs_decisions(session, clock) -> None:
     assert f.captured_by == "tester" and f.campaign_id == w.campaign.id
     task = session.get(HumanTask, out["human_task_ids"][0])
     assert task.lead_id == w.lead.id and task.kind == "manual_review"
+    assert task.created_at == clock.now() and task.updated_at == clock.now()
 
 
 def test_illegal_transition_raises(session, clock) -> None:

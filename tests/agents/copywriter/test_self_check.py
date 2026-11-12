@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 
 import pytest
 
@@ -89,6 +90,18 @@ def test_result_revealed_in_jab1_and_estimate_rules() -> None:
     )
     out = run(FakeLLM({"copywriter.write": reveal, "copywriter.rewrite": GOOD}), case_input("cw-001")).output
     assert "copy:result_revealed_jab1" in out["self_check"]["first_failures"]
+
+
+def test_later_wave_cites_role_headline_as_well_as_measured_proof() -> None:
+    missing_headline = deepcopy(CANNED["cw-031"])
+    missing_headline["claims"] = [c for c in missing_headline["claims"] if c["fact_id"] != "f1"]
+    llm = FakeLLM({"copywriter.write": missing_headline, "copywriter.rewrite": CANNED["cw-031"]})
+
+    out = run(llm, case_input("cw-031")).output
+
+    assert out["decision"] == "write"
+    assert "copy:headline_not_cited" in out["self_check"]["first_failures"]
+    assert {c["fact_id"] for c in out["message"]["claims"]} >= {"f1", "f2"}
 
 
 def test_humanizer_removes_tells_and_keeps_the_claims() -> None:

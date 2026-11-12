@@ -79,11 +79,11 @@ def test_one_ban_fails_at_once_with_no_sample() -> None:
 
 def test_missing_event_is_not_measurable_never_estimated() -> None:
     out = en.run_case(
-        {"kpis": [{"key": "conversation_manager__attendance", "events_available": ["meeting.booked"]}]}, D
+        {"kpis": [{"key": "channel_operator__inbox_placement", "events_available": ["message.sent"]}]}, D
     )
     card = out["kpis"][0]
     assert card["status"] == "not_measurable" and card["value"] is None
-    assert "meeting.attended" in out["not_measurable"]
+    assert "seed_test.placement" in out["not_measurable"]
 
 
 # ---------------------------------------------------------------------------------------- reviews

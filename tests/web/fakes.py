@@ -71,6 +71,22 @@ def install_fakes(monkeypatch) -> Recorder:  # type: ignore[no-untyped-def]
     suppression.hash_value = hash_value  # type: ignore[attr-defined]
     suppression.suppress = suppress  # type: ignore[attr-defined]
 
+    def is_suppressed(session, *, contact_values=(), **_ignored):  # type: ignore[no-untyped-def]
+        """Small faithful enough stand-in for dashboard flows that check contact-level DNC."""
+        matched = []
+        for kind, value in contact_values:
+            kind = "phone" if kind in {"whatsapp", "sms"} else kind
+            row = session.scalars(
+                select(Suppression).where(
+                    Suppression.type == kind, Suppression.value_hash == hash_value(kind, value)
+                )
+            ).first()
+            if row is not None:
+                matched.append(f"suppressed:{kind}:{row.reason}")
+        return sorted(set(matched))
+
+    suppression.is_suppressed = is_suppressed  # type: ignore[attr-defined]
+
     queue = types.ModuleType("paralax.orchestrator.queue")
 
     def enqueue(

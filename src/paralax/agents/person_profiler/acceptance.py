@@ -46,7 +46,7 @@ def card_failures(card: Mapping[str, Any], *, now: datetime, d: Any = None) -> l
             probs.append("shared ground not confirmed")
         if probs:
             fails.append(f"hook {h.get('id')}: {', '.join(probs)}")
-        else:
+        elif h.get("reason") != "weak":
             usable += 1
     need = int(dget(d, "hooks.min_per_person") or 2)
     if usable < need and "low_public_footprint" not in (card.get("flags") or []):
