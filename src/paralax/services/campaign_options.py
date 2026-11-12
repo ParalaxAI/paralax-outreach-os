@@ -89,6 +89,44 @@ def set_pilot_cap(
     return int(cap)
 
 
+MAP_CAP_KEY = "map_company_cap"  # owner, 13 Nov 2026: a pilot-sized campaign (e.g. a demo of 12 companies)
+MAP_CAP_MAX = 500
+
+
+def map_cap(campaign: Any) -> int | None:
+    """The owner's limit on how many companies the Market Mapper maps for this campaign (None: no cap)."""
+    raw = (getattr(campaign, "options", None) or {}).get(MAP_CAP_KEY)
+    return int(raw) if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0 else None
+
+
+def set_map_cap(
+    session: Session, campaign: Any, cap: int | None, *, user_id: str, clock: Clock | None = None
+) -> int | None:
+    """Set (whole number 1..MAP_CAP_MAX) or clear (None) the company cap. The change is logged."""
+    if cap is not None and not 1 <= int(cap) <= MAP_CAP_MAX:
+        raise ValueError(f"the company cap is a whole number from 1 to {MAP_CAP_MAX}")
+    before = map_cap(campaign)
+    stored = dict(getattr(campaign, "options", None) or {})
+    if cap is None:
+        stored.pop(MAP_CAP_KEY, None)
+    else:
+        stored[MAP_CAP_KEY] = int(cap)
+    campaign.options = stored
+    record_event(
+        session,
+        entity_type="campaign",
+        entity_id=campaign.id,
+        type="campaign.map_cap_changed",
+        actor_type="user",
+        actor_id=user_id,
+        campaign_id=campaign.id,
+        payload={"from": before, "to": None if cap is None else int(cap)},
+        clock=clock or SystemClock(),
+    )
+    session.flush()
+    return map_cap(campaign)
+
+
 def as_policies(campaign: Any) -> dict[str, bool]:
     """The options as gate-readable keys, e.g. {"campaign.linkedin_automation": True}."""
     return {f"{POLICY_PREFIX}{k}": v for k, v in campaign_options(campaign).items()}

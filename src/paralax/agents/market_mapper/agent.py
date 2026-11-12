@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -57,6 +58,7 @@ from paralax.orchestrator.errors import Permanent
 
 AGENT = "market_mapper"
 SPEND_KEY = "places.propose_if_projected_spend_usd_over"
+ENRICH_SITES_AT_ONCE = 6  # different companies' sites read in parallel (each site keeps its own pacing gap)
 CONTACT_LINK_WORDS = (
     "contact",
     "about",
@@ -607,11 +609,15 @@ class _Run:
             "personal_emails_skipped": 0,
             "whatsapp": 0,
         }
-        for r in rows:
+
+        def read_site(r: dict[str, Any]) -> tuple[dict[str, str], dict[str, str], dict[str, int], list[Any]]:
+            """Read one company's own site (runs in a worker thread; touches only its own row)."""
             emails: dict[str, str] = {}
             whatsapp: dict[str, str] = {}
+            local = dict.fromkeys(stats, 0)
+            logs: list[dict[str, Any]] = []
             if fetcher is not None and r.get("website"):
-                stats["sites"] += 1
+                local["sites"] += 1
                 queue, seen, fetched = [r["website"]], set(), 0
                 while queue and fetched < max_pages:
                     url = queue.pop(0)
@@ -621,12 +627,10 @@ class _Run:
                     try:
                         page = fetcher.fetch(url)
                     except RobotsDisallowed:
-                        self.run_log.append(
-                            {"capability": "web_fetch", "action": "robots_disallowed", "url": url}
-                        )
+                        logs.append({"capability": "web_fetch", "action": "robots_disallowed", "url": url})
                         continue
                     except Exception as exc:  # noqa: BLE001 - one bad page never fails the run
-                        self.run_log.append(
+                        logs.append(
                             {
                                 "capability": "web_fetch",
                                 "action": "error",
@@ -636,8 +640,8 @@ class _Run:
                         )
                         continue
                     fetched += 1
-                    stats["pages"] += 1
-                    self.run_log.append(
+                    local["pages"] += 1
+                    logs.append(
                         {"capability": "web_fetch", "action": "fetch", "url": url, "status": page.status}
                     )
                     if page.status >= 400:
@@ -661,7 +665,7 @@ class _Run:
                         if is_role_address(e):
                             emails.setdefault(normalize_email(e), src)
                         else:
-                            stats["personal_emails_skipped"] += 1  # MM-040: people belong to Agents 3 and 7
+                            local["personal_emails_skipped"] += 1  # MM-040: people belong to Agents 3 and 7
                     for p in c.phones:
                         e164 = normalize_phone(p, region)
                         if not e164:
@@ -681,6 +685,22 @@ class _Run:
                             hit["confirmed_on_site"] = True
                     for w in c.whatsapp:
                         whatsapp.setdefault(w.number, w.source_url)
+            return emails, whatsapp, local, logs
+
+        # Sites are read side by side (owner, 13 Nov 2026: a 12-company demo must not take an hour).
+        # Pacing is per site (MM-039, enforced by the fetcher), so reading different sites at once keeps
+        # every site's own gap. Email verification stays in this thread: it writes metering rows to the
+        # job's DB session.
+        workers = min(ENRICH_SITES_AT_ONCE, max(1, len(rows)))
+        if workers > 1:
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                read = list(pool.map(read_site, rows))
+        else:
+            read = [read_site(r) for r in rows]
+        for r, (emails, whatsapp, local, logs) in zip(rows, read, strict=True):
+            for k, v in local.items():
+                stats[k] += v
+            self.run_log.extend(logs)
             contacts: list[dict[str, Any]] = [
                 {
                     "channel": "phone",
@@ -1067,6 +1087,22 @@ class MarketMapper:
             segments=None,
         )
         out.update(res)
+        # Owner's company cap (a pilot or demo campaign): keep the first N, companies with a website
+        # first, and drop the rest from THIS run before any site is read. Nothing is rejected: the others
+        # were not mapped.
+        from paralax.services.campaign_options import map_cap
+
+        cap = map_cap(campaign)
+        if cap is not None and len(out["companies"]) > cap:
+            found = len(out["companies"])
+            ordered = sorted(out["companies"], key=lambda row: not row.get("website"))  # stable
+            out["companies"] = ordered[:cap]
+            out["not_mapped_over_cap"] = found - cap
+            r.log(
+                f"company cap: mapped {cap} of {found} companies found (owner's cap for this campaign)",
+                rules=["MM-012"],
+                reasoning="companies with their own website first, so contacts can be read from it",
+            )
         out["enrichment"] = r.enrich(out["companies"])
         if inp.get("coverage_sample"):
             out["coverage"] = r.coverage_sample(inp["coverage_sample"], out["companies"])

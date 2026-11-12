@@ -241,6 +241,24 @@
 </section>
 
 <section class="card">
+  <h2>Company cap</h2>
+  <p class="muted">The most companies the Market Mapper takes into this campaign, companies with their own website first. Use a small number (for example 12) for a pilot or a demo. Set it before you approve the brief: mapping starts as soon as the brief is approved.</p>
+  {% if user.role == 'admin' %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/map-cap" class="form">
+    {{ csrf_field }}
+    <div class="row">
+      <label for="map-cap">Maximum companies
+        <input id="map-cap" name="cap" type="number" min="1" max="{{ map_cap_max }}" value="{{ map_cap or '' }}" placeholder="No cap" aria-describedby="map-cap-help{% if map_cap_error %} map-cap-error{% endif %}">
+      </label>
+      <p id="map-cap-help" class="hint">{% if map_cap %}Now: at most {{ map_cap }} companies.{% else %}Now: no cap.{% endif %} Leave empty to remove the cap; every change is recorded.</p>
+      <div class="actions"><button type="submit">Save company cap</button></div>
+    </div>
+    {% if map_cap_error %}<p id="map-cap-error" class="error-text" role="alert">{{ map_cap_error }}</p>{% endif %}
+  </form>
+  {% else %}<p class="muted">Only an admin can change the company cap.</p>{% endif %}
+</section>
+
+<section class="card">
   <h2>Mystery-shop pilot</h2>
   <p class="muted">{{ pilot_sent }} real {{ 'enquiry' if pilot_sent == 1 else 'enquiries' }} recorded. The pilot stays off until you switch it on above; the cap only limits how many eligible enquiries it may send while testing mode is on.</p>
   {% if user.role == 'admin' %}

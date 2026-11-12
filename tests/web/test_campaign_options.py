@@ -88,3 +88,32 @@ def test_company_import_preview_then_confirmed_import_stores_no_outreach(
         contacts = s.scalars(select(ContactPoint).where(ContactPoint.source.like("owners.csv%"))).all()
         assert len(companies) == 1 and len(contacts) == 2
         assert not s.scalars(select(Event).where(Event.type == "message.sent")).all()
+
+
+def test_admin_sets_and_clears_the_company_cap(admin_client, factory, users) -> None:
+    from paralax.services.campaign_options import map_cap
+
+    cid = _campaign(factory, users)
+    page = admin_client.get(f"/campaigns/{cid}").text
+    assert "Company cap" in page and "Now: no cap." in page
+    r = post(admin_client, f"/campaigns/{cid}/map-cap", {"cap": "12"}, page=f"/campaigns/{cid}")
+    assert r.status_code == 303
+    with factory() as s:
+        assert map_cap(s.get(Campaign, cid)) == 12
+        ev = s.scalars(select(Event).where(Event.type == "campaign.map_cap_changed")).one()
+        assert ev.payload == {"from": None, "to": 12}
+    assert "Now: at most 12 companies." in admin_client.get(f"/campaigns/{cid}").text
+
+    bad = post(admin_client, f"/campaigns/{cid}/map-cap", {"cap": "abc"}, page=f"/campaigns/{cid}")
+    assert bad.status_code == 422 and "whole number" in bad.text
+    r = post(admin_client, f"/campaigns/{cid}/map-cap", {"cap": ""}, page=f"/campaigns/{cid}")
+    assert r.status_code == 303
+    with factory() as s:
+        assert map_cap(s.get(Campaign, cid)) is None
+
+
+def test_member_cannot_change_the_company_cap(member_client, factory, users) -> None:
+    cid = _campaign(factory, users)
+    assert "Only an admin can change the company cap" in member_client.get(f"/campaigns/{cid}").text
+    r = post(member_client, f"/campaigns/{cid}/map-cap", {"cap": "5"}, page=f"/campaigns/{cid}")
+    assert r.status_code == 403

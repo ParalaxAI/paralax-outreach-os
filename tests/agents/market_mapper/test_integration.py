@@ -202,3 +202,19 @@ def test_a_geography_outside_the_uae_is_proposed_not_mapped(session, clock, hand
     assert out["output"]["decision"] == "blocked_geography"
     keys = [p["default_key"] for p in out["would_apply"]["proposed_decisions"]]
     assert "geography.tiling_area" in keys
+
+
+def test_the_owners_company_cap_limits_a_pilot_campaign(session, clock, handler) -> None:
+    """Owner, 13 Nov 2026: a demo/pilot campaign maps at most N companies (with a website first)."""
+    from paralax.services.campaign_options import map_cap, set_map_cap
+
+    camp = world.campaign(session)
+    assert set_map_cap(session, camp, 1, user_id="owner") == 1 and map_cap(camp) == 1
+    out = _dry_run(session, clock, handler, camp.id)["output"]
+    assert out["decision"] == "mapped"
+    assert len(out["companies"]) == 1 and out["not_mapped_over_cap"] == 1
+    assert out["companies"][0]["website"]  # a company with its own site is kept first
+    assert out["enrichment"]["sites"] == 1  # the dropped company's site was never read
+    with pytest.raises(ValueError):
+        set_map_cap(session, camp, 0, user_id="owner")
+    assert set_map_cap(session, camp, None, user_id="owner") is None

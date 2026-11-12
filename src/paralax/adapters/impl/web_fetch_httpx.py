@@ -76,12 +76,16 @@ class PoliteFetcher:
         return f"{p.scheme}://{(p.hostname or '').lower()}{':' + str(p.port) if p.port else ''}"
 
     def _pace(self, host: str, interval: float) -> None:
+        # Reserve this host's next slot under the lock, then wait OUTSIDE it: a pause for one site never holds
+        # up requests to other sites (several sites are read side by side), and two requests to the same site
+        # still get their full gap because each takes the slot after the one already reserved.
         with self._lock:
-            last = self._last.get(host)
             now = self._mono()
-            if last is not None and now - last < interval:
-                self._sleep(interval - (now - last))
-            self._last[host] = self._mono()
+            last = self._last.get(host)
+            slot = now if last is None else max(now, last + interval)
+            self._last[host] = slot
+        if slot > now:
+            self._sleep(slot - now)
 
     def _interval_for(self, host: str) -> float:
         rp, _ = self._robots.get(host, (None, True))

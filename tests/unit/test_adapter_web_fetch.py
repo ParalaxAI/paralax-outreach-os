@@ -60,6 +60,41 @@ def test_per_domain_pacing_at_least_two_seconds() -> None:
     assert ft.slept == [2.0, 2.0, 2.0]
 
 
+def test_a_wait_for_one_host_does_not_block_other_hosts() -> None:
+    """Sites are read side by side (Market Mapper, 13 Nov 2026): the per-host gap is reserved under the lock
+    but slept outside it, so a 30 s wait for one dealer's site never holds up another site."""
+    import threading
+    import time
+
+    entered, release = threading.Event(), threading.Event()
+
+    def blocking_sleep(_s: float) -> None:
+        entered.set()
+        release.wait(5)
+
+    f = PoliteFetcher(sleep=blocking_sleep, monotonic=time.monotonic, min_interval_s=30)
+    f._pace("https://a.ae", 30)  # first request to a.ae: no wait
+    t = threading.Thread(target=f._pace, args=("https://a.ae", 30))  # second: waits ~30 s
+    t.start()
+    assert entered.wait(2)
+    done = threading.Event()
+    threading.Thread(target=lambda: (f._pace("https://b.ae", 30), done.set())).start()
+    try:
+        assert done.wait(1), "b.ae waited behind a.ae's pause"
+    finally:
+        release.set()
+        t.join(5)
+
+
+def test_the_gap_holds_per_host_even_when_requests_overlap() -> None:
+    ft = FakeTime()
+    f = _fetcher(ft, min_interval_s=30)
+    f._pace("https://a.ae", 30)
+    f._pace("https://a.ae", 30)
+    f._pace("https://a.ae", 30)
+    assert ft.slept == [30.0, 30.0]
+
+
 def test_crawl_delay_is_honoured_when_longer() -> None:
     ft = FakeTime()
     with respx.mock(assert_all_called=False) as router:

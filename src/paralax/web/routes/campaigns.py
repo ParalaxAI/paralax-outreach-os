@@ -12,9 +12,12 @@ from paralax.domain import countries as country_list
 from paralax.services.campaign_options import (
     DEFAULT_OPTIONS,
     LABELS,
+    MAP_CAP_MAX,
     PILOT_CAP_MAX,
     campaign_options,
+    map_cap,
     pilot_cap,
+    set_map_cap,
     set_options,
     set_pilot_cap,
 )
@@ -145,6 +148,7 @@ def _detail_ctx(
     import_preview: dict | None = None,
     import_error: str = "",
     pilot_cap_error: str = "",
+    map_cap_error: str = "",
 ) -> dict:
     brief = latest_brief(db, campaign.id)
     briefs = db.scalars(
@@ -186,6 +190,9 @@ def _detail_ctx(
         "import_preview": import_preview,
         "import_error": import_error,
         "pilot_cap_error": pilot_cap_error,
+        "map_cap": map_cap(campaign),
+        "map_cap_max": MAP_CAP_MAX,
+        "map_cap_error": map_cap_error,
     }
 
 
@@ -239,6 +246,34 @@ async def campaign_pilot_cap_update(
         )
     db.commit()
     flash(request, f"Mystery-shop pilot cap set to {cap} enquiries.", "info")
+    return redirect(f"/campaigns/{campaign.id}")
+
+
+@router.post("/campaigns/{campaign_id}/map-cap")
+async def campaign_map_cap_update(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """How many companies the Market Mapper takes into this campaign (empty: no cap)."""
+    campaign = _get_campaign(db, campaign_id)
+    form = await request.form()
+    raw = str(form.get("cap") or "").strip()
+    try:
+        cap = int(raw) if raw else None
+        set_map_cap(db, campaign, cap, user_id=user.id, clock=request.app.state.clock)
+    except ValueError as exc:
+        msg = str(exc) if "company cap" in str(exc) else "Enter a whole number, or leave it empty for no cap."
+        return render(
+            request,
+            db,
+            "campaign_detail.html",
+            _detail_ctx(db, campaign, request.app.state.clock, map_cap_error=msg),
+            status_code=422,
+        )
+    db.commit()
+    flash(request, f"Company cap set to {cap}." if cap else "Company cap removed.", "info")
     return redirect(f"/campaigns/{campaign.id}")
 
 
