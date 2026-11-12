@@ -1,7 +1,7 @@
 # Running Paralax on a server (24/7)
 
 **Live deployment (12 Nov 2026):** Hostinger VPS **KVM 2** (2 vCPU, 8 GB, 100 GB), India, **Ubuntu 26.04 LTS**,
-IP `189.72.151.145`, dashboard **https://srv2155148.hstgr.cloud** (Hostinger's hostname; Let's Encrypt via Caddy).
+IP `189.72.151.145`, dashboard **https://paralaxai.tech** (also www, and Hostinger's `srv2155148.hstgr.cloud` as a backup address; Let's Encrypt via Caddy; `PARALAX_DOMAIN` lists all three).
 App user `paralax`, code in `/home/paralax/app` (sent with `git archive`, no GitHub access on the server), settings
 in `/home/paralax/app/.env` (built from the laptop's .env with `make-env.sh`). SSH: keys only (`paralax-deploy`,
 private key on the deploying laptop at `~/.ssh/paralax_server`). Started in testing mode (go-live hold engaged).
