@@ -68,6 +68,7 @@ h3 { font-size: 0.95rem; font-weight: 650; }
 
 .nav a[href="/"] { --icon: url(/static/icons/home.svg); }
 .nav a[href="/campaigns"] { --icon: url(/static/icons/campaigns.svg); }
+.nav a[href="/outreach"] { --icon: url(/static/icons/outreach.svg); }
 .nav a[href="/approvals"] { --icon: url(/static/icons/approvals.svg); }
 .nav a[href="/inbox"] { --icon: url(/static/icons/replies.svg); }
 .nav a[href="/analytics"] { --icon: url(/static/icons/analytics.svg); }

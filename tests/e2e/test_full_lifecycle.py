@@ -152,6 +152,7 @@ def test_a_campaign_runs_from_the_brief_to_a_signed_client(factory, fakes) -> No
             "/?agent=copywriter&tab=technical",
             "/workflow",
             f"/analytics?campaign={campaign_id}",
+            f"/outreach?campaign={campaign_id}",
             "/costs",
             "/results",
             f"/leads/{lead_id}",

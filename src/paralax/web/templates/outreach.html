@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header %}
+{% block title %}Outreach plan{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/insights.css">{% endblock %}
+{% macro tone_class(t) %}{% if t == 'ok' %}pill pill-ok{% elif t == 'warn' %}pill pill-warn{% elif t == 'crit' %}pill pill-crit{% elif t == 'info' %}status status-info{% else %}pill pill-muted{% endif %}{% endmacro %}
+{% block content %}
+{{ page_header("Outreach plan", "For one campaign: the companies the agents found, which ones are relevant and why, the people found there, the channel suggested for each person and the first message drafted for them.") }}
+
+{% if not campaign %}
+<section class="card"><p class="muted">No campaigns yet. Start one under <a href="/campaigns">Campaigns</a>; its plan shows here as the agents work.</p></section>
+{% else %}
+<form method="get" action="/outreach" class="an-filter">
+  <label for="op-campaign">Campaign</label>
+  <select id="op-campaign" name="campaign">
+    {% for c in campaigns %}<option value="{{ c.id }}" {% if campaign.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">Show</button>
+</form>
+
+{% set h = summary %}
+<section class="an-tiles" aria-label="Summary">
+  <div class="an-tile"><span class="k">Companies found</span><span class="v">{{ h.companies }}</span></div>
+  <div class="an-tile"><span class="k">Relevant</span><span class="v">{{ h.relevant }}</span><span class="n">priority 1 or 2</span></div>
+  <div class="an-tile"><span class="k">People found</span><span class="v">{{ h.people }}</span></div>
+  <div class="an-tile"><span class="k">Drafts written</span><span class="v">{{ h.drafts }}</span></div>
+  <div class="an-tile"><span class="k">Waiting for approval</span><span class="v">{{ h.waiting }}</span>{% if h.waiting %}<span class="n"><a href="/approvals">Open approvals</a></span>{% endif %}</div>
+  <div class="an-tile"><span class="k">Sent</span><span class="v">{{ h.sent }}</span></div>
+</section>
+
+<section class="card" aria-labelledby="op-people-h">
+  <h2 id="op-people-h">People and their first message</h2>
+  {% if rows %}
+  <p class="muted small">{{ rows | length }} {{ 'person' if rows | length == 1 else 'people' }}, best-fit companies first. The brief ticks: {{ brief_channels | join(', ') if brief_channels else 'no channel' }}.</p>
+  <div class="table-wrap">
+  <table class="compact op-table">
+    <thead><tr><th>Company</th><th>Person</th><th>How to reach them</th><th>Suggested channel</th><th>Drafted first message</th><th>Status</th><th><span class="sr-only">Lead</span></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td><a href="{{ r.company.href }}" dir="auto">{{ r.company.name }}</a>{% if r.company.priority %}<br><span class="muted small">{{ r.company.priority_label }}</span>{% endif %}</td>
+      <td>{% if r.person.erased %}<span class="muted">(details erased)</span>{% elif r.person.name %}<span dir="auto">{{ r.person.name }}</span>{% if r.person.title %}<br><span class="muted small" dir="auto">{{ r.person.title }}</span>{% endif %}{% else %}<span class="muted">(company contact)</span>{% endif %}</td>
+      <td>{% if r.contacts %}<ul class="plain op-contacts">{% for c in r.contacts %}<li>{{ c.label }} <span class="{{ 'pill pill-ok' if c.verified else ('pill pill-crit' if c.state == 'failed' else 'pill pill-muted') }}">{{ c.state_label }}</span></li>{% endfor %}</ul>{% else %}<span class="muted">No contact found yet</span>{% endif %}</td>
+      <td>{% if r.channel.label %}<strong>{{ r.channel.label }}</strong>{% else %}<span class="muted">None yet</span>{% endif %}
+        <br><span class="muted small">{% if r.channel.by == 'strategist' %}Channel Strategist: {% endif %}{{ r.channel.reason }}</span></td>
+      <td class="op-draft">{% if r.draft %}
+        {% if r.draft.subject %}<span class="small"><b>Subject:</b> <span dir="auto">{{ r.draft.subject }}</span></span><br>{% endif %}
+        {% if r.draft.truncated %}
+        <span dir="auto">{{ r.draft.preview }}</span>
+        <details><summary class="small">Show the full message</summary><p class="pre op-full" dir="auto">{{ r.draft.full }}</p></details>
+        {% else %}<span class="pre" dir="auto">{{ r.draft.full or '(empty)' }}</span>{% endif %}
+        {% else %}<span class="muted">Not drafted yet</span>{% endif %}</td>
+      <td><span class="{{ tone_class(r.status.tone) }}">{{ r.status.label }}</span>
+        {% if r.status.sent_at %}<br><span class="muted small">{{ fmt_time(r.status.sent_at, campaign.timezone) }}</span>{% endif %}
+        {% if r.status.detail %}<br><span class="muted small">{{ r.status.detail }}</span>{% endif %}
+        {% if r.status.block_codes %}<ul class="plain small op-blocks">{% for code in r.status.block_codes %}<li>{{ gate_text(code) }}</li>{% endfor %}</ul>{% endif %}</td>
+      <td><a href="/leads/{{ r.lead_id }}">Open lead</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Nobody found yet. People appear here once the target list is approved and the agents find who to contact at each company.</p>
+  {% endif %}
+  {% if no_people %}
+  <p class="small"><b>Relevant companies with nobody found yet:</b>
+    {% for c in no_people %}<a href="{{ c.href }}" dir="auto">{{ c.name }}</a> ({{ c.priority_label }}{% if not c.approved %}, not on the approved target list yet{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="op-nr-h">
+  <h2 id="op-nr-h">Not relevant</h2>
+  {% if not_relevant %}
+  <p class="muted small">Companies the Qualifier excluded or scored low (priority 3). Nobody there is contacted.</p>
+  <div class="table-wrap">
+  <table class="compact op-table">
+    <thead><tr><th>Company</th><th>Verdict</th><th>Scores</th><th>Why</th></tr></thead>
+    <tbody>
+    {% for c in not_relevant %}
+    <tr>
+      <td><a href="{{ c.href }}" dir="auto">{{ c.name }}</a></td>
+      <td>{{ c.verdict }}</td>
+      <td class="small">{% if c.scores %}{% for k, v in c.scores.items() %}{{ k }} {{ v if v is not none else '–' }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}–{% endif %}</td>
+      <td class="small" dir="auto">{{ c.reason or 'No reason recorded.' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">No company has been excluded or scored low yet.</p>{% endif %}
+  {% if not_judged %}<p class="muted small">{{ not_judged }} compan{{ 'y is' if not_judged == 1 else 'ies are' }} still waiting for the Qualifier.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}
