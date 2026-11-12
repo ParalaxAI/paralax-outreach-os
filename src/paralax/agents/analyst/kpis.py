@@ -608,7 +608,7 @@ def handover_card(session: Session, d: Any) -> tuple[dict[str, Any], dict[str, f
         agent="handover",
         unit="handover",
         event_ids=ids,
-        label="Handovers sent back by the next agent",
+        label="Handovers sent back by the next agent (all campaigns)",  # checks carry no campaign yet
     )
     card["by_agent"] = {a: {"rejected": sum(1 for x in v if not x), "total": len(v)} for a, v in per.items()}
     return card, {a: s for a, s in shares.items() if len(per[a]) >= en.floor_n(d)}

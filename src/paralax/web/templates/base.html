@@ -8,74 +8,91 @@
   <link rel="stylesheet" href="/static/research.css">
   <link rel="stylesheet" href="/static/pages.css">
   <link rel="stylesheet" href="/static/ui.css">
+  <link rel="stylesheet" href="/static/theme.css">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body class="{% if user %}has-shell{% else %}no-shell{% endif %}">
 {% if user %}
-<header class="topbar">
-  <a class="brand" href="/">Paralax <span>Outreach OS</span></a>
-  <nav class="nav">
-    {% if path.endswith('/pipeline') %}{% set section = '/pipeline' %}
-    {% elif '/research' in path or path.startswith('/reports/') or path.startswith('/evidence/') %}{% set section = '/research' %}
-    {% else %}{% set section = path %}{% endif %}
-    {% set main = [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/inbox", "Replies"), ("/accounts", "Accounts"), ("/results", "Results")] %}
-    {% set more = [("/workflow", "Workflow"), ("/analytics", "Analytics"), ("/leads", "Leads"), ("/pipeline", "Pipeline"), ("/research", "Research"), ("/agents", "Agents"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")] %}
-    {% for href, label in main %}
-      <a href="{{ href }}" class="{% if (href == '/' and section == '/') or (href != '/' and section.startswith(href)) %}active{% endif %}">{{ label }}</a>
+{% if path.endswith('/pipeline') %}{% set section = '/pipeline' %}
+{% elif '/research' in path or path.startswith('/reports/') or path.startswith('/evidence/') %}{% set section = '/research' %}
+{% else %}{% set section = path %}{% endif %}
+{% set groups = [
+  ("Workspace", [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/inbox", "Replies")]),
+  ("Insights", [("/analytics", "Analytics"), ("/costs", "Costs"), ("/workflow", "Workflow"), ("/results", "Results"), ("/pipeline", "Pipeline")]),
+  ("Data", [("/leads", "Leads"), ("/research", "Research"), ("/agents", "Agents")]),
+  ("Setup and safety", [("/accounts", "Accounts"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")]),
+] %}
+<div class="shell">
+<aside class="sidebar">
+  <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">P</span> Paralax <span>Outreach OS</span></a>
+  <nav class="nav" aria-label="Main">
+    {% for group, links in groups %}
+    <p class="nav-group">{{ group }}</p>
+    <ul class="plain nav-list">
+      {% for href, label in links %}
+      <li><a href="{{ href }}" class="{% if (href == '/' and section == '/') or (href != '/' and section.startswith(href)) %}active{% endif %}">{{ label }}</a>{% if href == '/approvals' and nav_approvals %}<span class="nav-count">{{ nav_approvals }}</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
     {% endfor %}
-    {% set ns = namespace(on=false) %}
-    {% for href, label in more %}{% if section.startswith(href) %}{% set ns.on = true %}{% endif %}{% endfor %}
-    <details class="more">
-      <summary class="{% if ns.on %}active{% endif %}">More</summary>
-      <div class="more-menu">
-        {% for href, label in more %}<a href="{{ href }}" class="{% if section.startswith(href) %}active{% endif %}">{{ label }}</a>{% endfor %}
-      </div>
-    </details>
   </nav>
   <div class="who">
+    <span class="who-avatar" aria-hidden="true">{{ (user.name or '?')[0] }}</span>
+    <span class="who-name"><span dir="auto">{{ user.name }}</span>{% if user.role == 'admin' %} <span class="tag">admin</span>{% endif %}</span>
+    <form method="post" action="/logout" class="inline">{{ csrf_field }}<button class="link signout" type="submit">Sign out</button></form>
+  </div>
+</aside>
+
+<div class="main-col">
+  {% set stale = health | selectattr('stale') | list %}
+  {% set dead = queue.get('dead', 0) if queue else 0 %}
+  <header class="topbar">
+    <div class="health-line">
+      {% if demo_mode %}
+        <a class="hl hl-demo" href="/#system-health">Demo data · background processes not running</a>
+      {% elif not health %}
+        <a class="hl hl-bad" href="/#system-health">Background processes haven't started</a>
+      {% elif stale %}
+        <a class="hl hl-bad" href="/#system-health">{{ stale | length }} background process{{ 'es' if stale|length > 1 }} not responding</a>
+      {% elif dead %}
+        <a class="hl hl-warn" href="/#system-health">{{ dead }} job{{ 's' if dead > 1 }} failed and need a look</a>
+      {% else %}
+        <a class="hl hl-ok" href="/#system-health">System running normally</a>
+      {% endif %}
+    </div>
     {% if go_live_held and not global_kill_engaged %}<a class="chip-test" href="/#go-live" title="Campaigns run, draft and ask for your approvals, but nothing reaches a real company until you go live.">Testing mode</a>{% endif %}
-    <span dir="auto">{{ user.name }}</span>{% if user.role == 'admin' %} <span class="tag">admin</span>{% endif %}
-    <form method="post" action="/logout" class="inline">{{ csrf_field }}<button class="link" type="submit">Sign out</button></form>
-  </div>
-</header>
+  </header>
 
-{% if global_kill_engaged %}
-<div class="banner banner-critical" role="alert"><strong>The emergency stop is on.</strong> No message will be sent until an admin turns it off under <a href="/#system-health">System health</a>.</div>
-{% endif %}
-{% if banner_alerts %}
-{% set first = banner_alerts[0] %}
-<div class="banner-stack" role="alert">
-  <div class="banner banner-{{ first.severity }}">
-    <span class="sev">{{ "Urgent" if first.severity == "critical" else "Warning" }}</span>
-    <strong dir="auto">{{ first.subject }}</strong>
-    {% if banner_alerts | length > 1 %}<span class="muted">and {{ banner_alerts | length - 1 }} more</span>{% endif %}
-    <a href="/alerts">Open alerts</a>
-  </div>
-</div>
-{% endif %}
-
-{% set stale = health | selectattr('stale') | list %}
-{% set dead = queue.get('dead', 0) if queue else 0 %}
-<div class="health-line">
-  {% if demo_mode %}
-    <a class="hl hl-demo" href="/#system-health">Demo data · background processes not running</a>
-  {% elif not health %}
-    <a class="hl hl-bad" href="/#system-health">Background processes haven't started</a>
-  {% elif stale %}
-    <a class="hl hl-bad" href="/#system-health">{{ stale | length }} background process{{ 'es' if stale|length > 1 }} not responding</a>
-  {% elif dead %}
-    <a class="hl hl-warn" href="/#system-health">{{ dead }} job{{ 's' if dead > 1 }} failed and need a look</a>
-  {% else %}
-    <a class="hl hl-ok" href="/#system-health">System running normally</a>
+  {% if global_kill_engaged %}
+  <div class="banner banner-critical" role="alert"><strong>The emergency stop is on.</strong> No message will be sent until an admin turns it off under <a href="/#system-health">System health</a>.</div>
   {% endif %}
-</div>
-{% endif %}
+  {% if banner_alerts %}
+  {% set first = banner_alerts[0] %}
+  <div class="banner-stack" role="alert">
+    <div class="banner banner-{{ first.severity }}">
+      <span class="sev">{{ "Urgent" if first.severity == "critical" else "Warning" }}</span>
+      <strong dir="auto">{{ first.subject }}</strong>
+      {% if banner_alerts | length > 1 %}<span class="muted">and {{ banner_alerts | length - 1 }} more</span>{% endif %}
+      <a href="/alerts">Open alerts</a>
+    </div>
+  </div>
+  {% endif %}
 
-<main class="{% if user %}page{% else %}page narrow{% endif %}">
+  <main class="page">
+    {% for f in flashes %}
+      <div class="flash flash-{{ f.category }}" role="status" dir="auto">{{ f.message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</div>
+{% else %}
+<main class="page narrow">
+  <p class="login-brand"><span class="brand-mark" aria-hidden="true">P</span> Paralax <span>Outreach OS</span></p>
   {% for f in flashes %}
     <div class="flash flash-{{ f.category }}" role="status" dir="auto">{{ f.message }}</div>
   {% endfor %}
-  {% block content %}{% endblock %}
+  {{ self.content() }}
 </main>
+{% endif %}
 </body>
 </html>

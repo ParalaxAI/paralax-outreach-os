@@ -34,7 +34,7 @@ from paralax.db.models import (
     Lead,
     Person,
 )
-from paralax.services import agent_catalog
+from paralax.services import agent_catalog, agent_tech, costs
 
 log = logging.getLogger(__name__)
 
@@ -535,9 +535,12 @@ def _performance(db: Session, name: str, now: datetime) -> dict[str, Any]:
     return {"campaign": campaign, "cards": cards, "error": False}
 
 
-def agent_dashboard(db: Session, name: str, now: datetime) -> dict[str, Any] | None:
+def agent_dashboard(db: Session, name: str, now: datetime, *, tab: str = "overview") -> dict[str, Any] | None:
+    """The panel. ``tab`` "technical" adds the technical view (model, AI tasks, prompt, tools, settings)."""
     if name not in TEAM_OF:
         return None
+    if tab not in ("overview", "technical"):
+        tab = "overview"
     state = office_state(db, now)
     desk = next(d for d in state["desks"] if d["name"] == name)
     kinds = job_kinds_for(name, [k for (k,) in db.execute(select(Job.kind).distinct())])
@@ -568,4 +571,7 @@ def agent_dashboard(db: Session, name: str, now: datetime) -> dict[str, Any] | N
         "activity": _activity(db, name, _campaign_names(db, campaign_ids)),
         "performance": _performance(db, name, now),
         "knowledge": card,
+        "costs": costs.for_agent(db, name, now),
+        "tab": tab,
+        "tech": agent_tech.tech(db, name, now) if tab == "technical" else None,
     }

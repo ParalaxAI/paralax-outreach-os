@@ -3,42 +3,46 @@
 One small server runs everything with Docker Compose (PROJECT_CONTEXT decision #3): the dashboard, the worker,
 the scheduler, WhatsApp (WAHA), Postgres, HTTPS (Caddy) and nightly backups. Same code as the laptop.
 
-Recommended: **Hetzner Cloud CX33** (4 vCPU, 8 GB RAM), Ubuntu 24.04, Germany or Finland, with Hetzner backups
-on. About €9 a month plus 20% for backups (prices checked 12 Nov 2026; they rose twice in 2026, check before
-ordering). The team works from India; the dashboard shows India time (`DEFAULT_TIMEZONE=Asia/Kolkata`). Sending
-windows are unchanged: they follow the recipient (UAE companies: Dubai time), and STOP works at any hour, which is
-why the server stays on around the clock.
+Recommended (owner, 12 Nov 2026: monthly billing, nothing upfront): **Hetzner Cloud CX23** (2 vCPU, 4 GB RAM,
+40 GB), Ubuntu 24.04, Nuremberg / Falkenstein / Helsinki; about €6 a month with IPv4 (plus ~20% if Hetzner
+backups are on). If CX23 is sold out, CX33 (8 GB, about €9). No browser runs in the image, so 4 GB is enough; the
+bootstrap adds a 2 GB swap file as a safety net. Resize later in the Hetzner console without losing data.
+The team works from India; the dashboard shows India time (`DEFAULT_TIMEZONE=Asia/Kolkata`). Sending windows
+are unchanged: they follow the recipient (UAE companies: Dubai time), and STOP works at any hour, which is why
+the server stays on around the clock.
 
-## 1. Server and domain (once)
+## 1. Server (once)
 
-1. Create the server with your SSH key (no password login). Turn on Hetzner backups.
-2. Point a DNS **A record** for the dashboard name (for example `os.yourdomain.com`) at the server's IPv4.
-3. On the server, as root:
+1. Hetzner console: project **Paralax** → Add server → location as above, image **Ubuntu 24.04**, type
+   **Shared vCPU · x86 · CX23**, IPv4 on, **SSH key**: paste the deploy public key (`paralax-deploy`), backups
+   optional, name `paralax-1` → Create. Note the IPv4 address.
+2. Dashboard address: point a DNS **A record** (for example `os.yourdomain.com`) at the IPv4. No domain yet?
+   Use `<ip-with-dashes>.sslip.io` (for example `203-0-113-7.sslip.io`): it resolves to the server and gets a
+   real HTTPS certificate. Switch to your own domain later by changing `PARALAX_DOMAIN` and restarting Caddy.
+3. Prepare the server (as root, one command; safe to repeat):
 
    ```bash
-   apt-get update && apt-get -y upgrade
-   curl -fsSL https://get.docker.com | sh            # Docker Engine + the compose plugin
-   ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
-   adduser --disabled-password paralax && usermod -aG docker paralax
+   curl -fsSL https://raw.githubusercontent.com/ParalaxAI/paralax-outreach-os/main/deploy/server/bootstrap.sh -o bootstrap.sh  # private repo: copy it with scp instead
+   sh bootstrap.sh
    ```
 
-   Docker publishes only ports 80 and 443 (Caddy). Postgres, WAHA and the app are on the private network.
+   It installs updates, Docker, the firewall (SSH, 80, 443 only), a 2 GB swap file, automatic security
+   updates, and a `paralax` user with your SSH key; password logins are turned off.
 
 ## 2. Code and settings
 
 ```bash
 su - paralax
-git clone https://github.com/ParalaxAI/paralax-outreach-os.git app && cd app   # private: use a deploy key
-cp .env.example .env && chmod 600 .env && nano .env
+git clone git@github.com:ParalaxAI/paralax-outreach-os.git app && cd app   # private repo: add a read-only deploy key
+sh deploy/server/make-env.sh <dashboard-domain> <your-admin-email>
+nano .env   # add OPENAI_API_KEY; optional: OWNER_TEST_WHATSAPP, PARALAX_NEVER_SEND_FROM, alert Gmail, other keys
 ```
 
-In `.env` set at least: `PARALAX_ENV=prod` (the compose file also forces it), `SECRET_KEY`, `SUPPRESSION_SALT`
-(**the same value as on the laptop**, or the do-not-contact list stops matching), `ADMIN_EMAIL`, `ADMIN_PASSWORD`,
-`POSTGRES_PASSWORD`, `PARALAX_DOMAIN`, `DEFAULT_TIMEZONE=Asia/Kolkata`, `OPENAI_API_KEY`, the WAHA block
-(`WAHA_API_KEY`, `WAHA_DASHBOARD_PASSWORD`, `WAHA_WEBHOOK_SECRET`), `OWNER_TEST_WHATSAPP`,
-`PARALAX_NEVER_SEND_FROM`, and the alert Gmail settings. `DATABASE_URL` and `WAHA_BASE_URL` are set by the compose
-file; leave them out. Generate random values with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`.
-Secrets live only in this file: never in git, logs or chat.
+`make-env.sh` copies `.env.example` and generates every internal secret (session key, suppression salt, database
+password, WAHA keys, the first admin password) on the server; nothing is printed or sent anywhere. Read the admin
+password yourself with `grep '^ADMIN_PASSWORD=' .env`. **Copying the laptop's data?** Put the laptop's
+`SUPPRESSION_SALT` in `.env` before step 4, or the do-not-contact list stops matching. `DATABASE_URL` and
+`WAHA_BASE_URL` are set by the compose file. Secrets live only in this file: never in git, logs or chat.
 
 ## 3. Start
 

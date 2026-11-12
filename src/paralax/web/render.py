@@ -65,6 +65,26 @@ def humanize(value: Any) -> str:
     return str(value).replace("_", " ")
 
 
+def usd(value: Any) -> str:
+    """$12.34; under a cent shows "<$0.01"; nothing spent shows "$0"."""
+    v = float(value or 0.0)
+    if v == 0:
+        return "$0"
+    if v < 0.01:
+        return "<$0.01"
+    return f"${v:,.2f}"
+
+
+def tokens(value: Any) -> str:
+    """1234 -> 1.2k, 2_500_000 -> 2.5M."""
+    v = float(value or 0.0)
+    if v >= 1_000_000:
+        return f"{v / 1_000_000:.1f}M"
+    if v >= 1000:
+        return f"{v / 1000:.1f}k"
+    return f"{v:.0f}"
+
+
 def http_url(value: Any) -> str:
     """The URL when it is plain http(s), else "" (never render javascript:/data: links from stored data)."""
     url = str(value or "").strip()
@@ -90,6 +110,8 @@ def make_templates(clock: Clock, default_tz: str) -> Jinja2Templates:
     env.filters["fmt_date"] = fmt_date
     env.filters["humanize"] = humanize
     env.filters["http_url"] = http_url
+    env.filters["usd"] = usd
+    env.filters["tokens"] = tokens
     from paralax.domain.countries import name_of
 
     env.filters["country_names"] = lambda codes: ", ".join(name_of(c) for c in (codes or []))
@@ -139,5 +161,8 @@ def render(
         gks = ops.global_kill_switch(db)
         ctx["global_kill_engaged"] = bool(gks and gks.engaged)
         ctx["go_live_held"] = ops.is_held(db)
+        from paralax.services.campaigns import pending_approval_counts
+
+        ctx["nav_approvals"] = sum(pending_approval_counts(db).values())  # the sidebar's Approvals badge
     ctx.update(context or {})
     return app.state.templates.TemplateResponse(request, name, ctx, status_code=status_code)

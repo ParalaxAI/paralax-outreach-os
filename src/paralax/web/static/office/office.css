@@ -11,7 +11,7 @@
   --st-idle: #a3a9b4;
 }
 
-.page:has(.office-page) { max-width: none; padding: 0.8rem 1rem 2rem; }
+.page:has(.office-page) { max-width: none; padding: 1.1rem 1.5rem 2rem; }
 
 .office-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
 .office-top h1 { margin: 0 0 0.2rem; font-size: 1.45rem; }
@@ -31,7 +31,7 @@
 /* layout: office | panel */
 .office-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; align-items: start; }
 .office-page.has-panel .office-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.office-stage { position: relative; background: var(--office-bg); border: 1px solid #dcdbe8; border-radius: 14px; overflow: hidden; height: calc(100vh - 10.5rem); min-height: 540px; }
+.office-stage { position: relative; background: var(--office-bg); border: 1px solid #e3e1f0; border-radius: 16px; box-shadow: 0 1px 2px rgba(30, 28, 70, 0.05), 0 6px 20px rgba(30, 28, 70, 0.04); overflow: hidden; height: calc(100vh - 8.75rem); min-height: 540px; }
 #office-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
 .office-stage.is-3d #office-canvas { display: block; }
 .office-stage.is-3d.hovering #office-canvas { cursor: pointer; }
@@ -90,7 +90,7 @@ progress.f-bar::-moz-progress-bar { background: var(--team-leadgen); border-radi
 .desk-bubble b { color: #9db4ff; white-space: nowrap; }
 
 /* half-page panel */
-.office-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; height: calc(100vh - 10.5rem); min-height: 540px; overflow-y: auto; overscroll-behavior: contain; }
+.office-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; height: calc(100vh - 8.75rem); min-height: 540px; overflow-y: auto; overscroll-behavior: contain; }
 .office-panel[hidden] { display: none; }
 .office-panel.is-loading { opacity: 0.6; }
 .op { padding: 1rem 1.2rem 1.4rem; }
@@ -135,3 +135,18 @@ progress.f-bar::-moz-progress-bar { background: var(--team-leadgen); border-radi
   .flat-walls { grid-template-columns: 1fr; }
   .funnel li { grid-template-columns: 7.5rem 1fr 2.5rem; }
 }
+
+/* panel tabs and the Technical tab (12 Nov) */
+.op-tabs { display: flex; gap: 0.25rem; margin: 0.6rem 0 0.2rem; border-bottom: 1px solid var(--line); }
+.op-tabs a { padding: 0.4rem 0.85rem; border-radius: 8px 8px 0 0; color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+.op-tabs a:hover { color: var(--ink); text-decoration: none; }
+.op-tabs a.active { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.bad { color: var(--st-problem); }
+.op-cost-table { width: 100%; margin-top: 0.6rem; }
+.op-tech dl.kv { font-size: 0.9rem; }
+.op-tasks li { padding: 0.55rem 0; border-bottom: 1px dashed #eceef2; }
+.op-tasks li p { margin: 0 0 0.25rem; }
+.op-pre { max-height: 22rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #f7f6fc; border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.75rem; font-size: 0.78rem; line-height: 1.45; margin: 0.4rem 0 0; }
+.op-tools li { padding: 0.2rem 0; }
+.op-defaults td:first-child { white-space: nowrap; }
+.op-tech details > summary { color: var(--accent); }

@@ -53,7 +53,9 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
         "home.html",
         {
             "office": office.office_state(db, now),
-            "panel": office.agent_dashboard(db, agent, now) if agent else None,
+            "panel": office.agent_dashboard(db, agent, now, tab=request.query_params.get("tab", "overview"))
+            if agent
+            else None,
             "alerts": ops.safe_open_alerts(db, min_severity="warning"),
             "approvals": approvals,
             "pending_total": sum(counts.values()),
@@ -76,11 +78,12 @@ async def office_state(request: Request, db: Session = Depends(get_db), user: Us
 async def office_agent_panel(
     name: str,
     request: Request,
+    tab: str = "overview",
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
-    """One employee's dashboard as an HTML fragment for the half-page panel."""
-    panel = office.agent_dashboard(db, name, request.app.state.clock.now())
+    """One employee's dashboard as an HTML fragment for the half-page panel (tab: overview | technical)."""
+    panel = office.agent_dashboard(db, name, request.app.state.clock.now(), tab=tab)
     if panel is None:
         raise HTTPException(status_code=404, detail="No such employee.")
     return render(request, db, "office_panel.html", {"panel": panel, "fragment": True})

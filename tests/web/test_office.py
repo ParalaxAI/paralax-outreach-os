@@ -171,7 +171,7 @@ def test_employee_panel_fragment(member_client, factory, clock) -> None:
     r = member_client.get("/office/agent/qualifier")
     assert r.status_code == 200
     html = r.text
-    assert "<html" not in html and "<nav" not in html  # a fragment, not a page
+    assert "<html" not in html and 'aria-label="Main"' not in html  # a fragment, not a page
     assert "Hana" in html and "Qualifier" in html and "Lead generation team" in html
     assert "Needs a look" in html  # a failure in the last 24 h
     assert "Transient: model timed out" in html and "Traceback" not in html  # last error line only

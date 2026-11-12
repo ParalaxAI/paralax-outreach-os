@@ -216,8 +216,10 @@ def _owner_switch_blocks(capability: str, name: str, *, campaign_id: str | None,
             if not apify_fallback_approved(session, campaign_id):
                 return "the Apify fallback needs an approved linkedin_profile.apify_fallback decision"
         return None
-    if capability != "reviews" or name not in REVIEW_SCRAPERS or not campaign_id:
+    if capability != "reviews" or name not in REVIEW_SCRAPERS:
         return None
+    if not campaign_id:  # the switch is per campaign: no campaign, no scraping (fail closed)
+        return "review scraping needs a campaign (fail closed)"
     if session is None:
         return "review_scraping switch can't be checked without a session (fail closed)"
     from paralax.db.models import Campaign

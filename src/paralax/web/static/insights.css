@@ -88,3 +88,9 @@ a.wf-name:hover { color: var(--accent); }
   .wf-side { position: static; }
   .an-bar-col { width: 35%; }
 }
+
+/* ---------- Costs */
+.bad { color: var(--st-problem); }
+.an-fill.co-warn { fill: var(--st-waiting); }
+svg.co-budget { margin: 0.2rem 0 0.6rem; }
+.card table + h3 { margin-top: 1.2rem; }

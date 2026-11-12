@@ -116,3 +116,83 @@ def test_thread_continuity_keeps_the_same_account(session, clock, world) -> None
         choose_account(session, channel="email", lead_id=world["lead"].id, now=clock.now()).account.id
         == a0.id
     )
+
+
+# ------------------------------------------------------------------ CO-017 (12 Nov alignment audit)
+
+
+def _msg(session, world, acc, *, first: bool = True, thread_id=None):
+    m = Message(
+        lead_id=world["lead"].id,
+        channel="email",
+        direction="out",
+        status="approved",
+        is_first_touch=first,
+        sending_account_id=acc.id,
+        thread_id=thread_id,
+    )
+    session.add(m)
+    session.flush()
+    return m
+
+
+def _factory_for(session):
+    from contextlib import contextmanager
+
+    @contextmanager
+    def factory():
+        yield session
+
+    return factory
+
+
+def test_a_rested_accounts_first_touch_moves_to_a_healthy_account(session, clock, world) -> None:
+    from sqlalchemy import select
+
+    from paralax.db.models import Event
+    from paralax.orchestrator.sends import _assign_account
+
+    a0, a1 = world["accs"]
+    a0.rested_until = clock.now() + timedelta(days=1)
+    m = _msg(session, world, a0)
+    assert _assign_account(_factory_for(session), m.id, clock) is True
+    assert m.sending_account_id == a1.id
+    ev = session.scalars(select(Event).where(Event.type == "message.account_released")).one()
+    assert ev.payload == {"from_account_id": a0.id, "reason": "resting"}
+
+
+def test_a_message_in_an_existing_chat_never_hops(session, clock, world) -> None:
+    from paralax.orchestrator.sends import _assign_account
+
+    a0, _a1 = world["accs"]
+    t = Thread(lead_id=world["lead"].id, channel="email", sending_account_id=a0.id)
+    session.add(t)
+    session.flush()
+    a0.status = "paused"
+    m = _msg(session, world, a0, first=False, thread_id=t.id)
+    assert _assign_account(_factory_for(session), m.id, clock) is True
+    assert m.sending_account_id == a0.id  # waits on its own account; the health gate holds it
+
+
+def test_a_healthy_pinned_account_is_kept(session, clock, world) -> None:
+    from paralax.orchestrator.sends import _assign_account
+
+    a0, _a1 = world["accs"]
+    m = _msg(session, world, a0)
+    assert _assign_account(_factory_for(session), m.id, clock) is True
+    assert m.sending_account_id == a0.id
+
+
+def test_a_resting_accounts_thread_waits_instead_of_hopping(session, clock, world) -> None:
+    """CO-014: the follow-up waits for its thread's account; it does not move to another account."""
+    a0, _a1 = world["accs"]
+    session.add(Thread(lead_id=world["lead"].id, channel="email", sending_account_id=a0.id))
+    a0.rested_until = clock.now() + timedelta(hours=48)
+    session.flush()
+    assert choose_account(session, channel="email", lead_id=world["lead"].id, now=clock.now()) is None
+    a0.rested_until = None
+    session.flush()
+    assert (
+        choose_account(session, channel="email", lead_id=world["lead"].id, now=clock.now()).account.id
+        == a0.id
+    )

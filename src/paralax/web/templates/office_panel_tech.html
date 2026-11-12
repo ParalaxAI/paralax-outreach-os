@@ -1,0 +1,76 @@
+{# The Technical tab of an employee's panel (included by office_panel.html). Read from the agent's own code and
+   knowledge base by services/agent_tech.py; the campaign-specific part of a prompt is never stored. #}
+{% set t = p.tech %}
+<section class="op-sec op-tech" aria-labelledby="op-model-h">
+  <h3 id="op-model-h">AI model</h3>
+  {% if t.ai %}
+  <dl class="kv">
+    <dt>Model used</dt>
+    <dd>{% for m in t.models %}{% if loop.first %}<b>{{ m.provider }}</b>: {% for tier in t.tiers %}<code>{{ m[tier] }}</code> ({{ tier }}){% if not loop.last %}, {% endif %}{% endfor %}{% endif %}{% endfor %}</dd>
+    <dt>If it fails</dt>
+    <dd>{% for m in t.models[1:] %}{{ m.provider }} (<code>{{ m.strong }}</code>){% if not loop.last %}, then {% endif %}{% else %}no fallback set{% endfor %}</dd>
+    <dt>Monthly AI budget</dt><dd>{{ t.budget_usd | usd }} for the whole system; AI calls stop when it is reached</dd>
+    <dt>Qualified</dt>
+    <dd>{% if t.qualified and not t.testing_mode %}<span class="status status-active">passed its test</span> for this model setup
+        {% elif t.testing_mode %}<span class="status status-pending">testing mode</span> may run before passing; going live needs a pass
+        {% else %}<span class="status status-rejected">not yet</span> no passing test for this model setup{% endif %}
+        <span class="muted small">· model setup <code>{{ t.config_hash }}</code></span></dd>
+  </dl>
+  {% else %}
+  <p>This employee uses <b>no AI model</b>: everything it does is rules written in code{% if p.rules_only %}, and it has no agent code yet (only its knowledge base){% endif %}.</p>
+  {% endif %}
+</section>
+
+{% if t.tasks %}
+<section class="op-sec op-tech" aria-labelledby="op-tasks-h">
+  <h3 id="op-tasks-h">AI tasks <span class="count">{{ t.tasks | length }}</span></h3>
+  <ul class="plain op-tasks">
+    {% for task in t.tasks %}
+    <li>
+      <p><code>{{ task.task }}</code> <span class="status">{{ task.tier }} model</span>{% if task.schema %} <span class="muted small">returns <code>{{ task.schema }}</code></span>{% endif %}</p>
+      {% if task.fixed_text %}
+      <details><summary class="small">Fixed instructions in the code</summary><pre class="op-pre">{{ task.fixed_text }}</pre></details>
+      {% endif %}
+      <p class="muted small"><code>{{ task.where }}</code></p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="op-sec op-tech" aria-labelledby="op-prompt-h">
+  <h3 id="op-prompt-h">System prompt</h3>
+  <p class="small">Every AI call's system prompt is: a role line, <b>its playbook</b> (below, exactly as sent: {{ t.prompt_rules }} rules, about {{ '{:,}'.format(t.prompt_tokens) }} tokens, playbook {{ t.playbook_version }}), the task's fixed instructions (above), and the campaign's own data for that call (brief, findings, the person). That last part is built per call and never stored: prompts are not logged.</p>
+  {% if t.prompt %}
+  <details><summary class="small">Show the playbook part of the prompt</summary><pre class="op-pre">{{ t.prompt }}</pre></details>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="op-sec op-tech" aria-labelledby="op-tools-h">
+  <h3 id="op-tools-h">Tools</h3>
+  {% if t.tools %}
+  <ul class="plain op-tools">{% for tool in t.tools %}<li><code>{{ tool.name }}</code> <span class="small">{{ tool.words }}</span></li>{% endfor %}</ul>
+  <p class="muted small">Which provider answers each tool is set on the server (adapter bindings); every paid call is metered.</p>
+  {% else %}<p class="muted">No external tools.</p>{% endif %}
+</section>
+
+<section class="op-sec op-tech" aria-labelledby="op-settings-h">
+  <h3 id="op-settings-h">Settings <span class="muted small">({{ t.defaults | length }}, {{ t.locked_count }} locked)</span></h3>
+  {% if t.defaults %}
+  <details><summary class="small">Show all settings</summary>
+  <table class="compact op-defaults">
+    <tbody>{% for d in t.defaults %}<tr><td><code>{{ d.key }}</code>{% if d.locked %} <span class="tag">locked</span>{% endif %}</td><td>{{ d.value }}</td></tr>{% endfor %}</tbody>
+  </table>
+  </details>
+  <p class="muted small">Locked settings can never be changed by an agent. Any other change is proposed to you first.</p>
+  {% else %}<p class="muted">No settings file.</p>{% endif %}
+</section>
+
+<section class="op-sec op-tech" aria-labelledby="op-run-h">
+  <h3 id="op-run-h">How it runs</h3>
+  <dl class="kv">
+    <dt>Job types</dt><dd>{% for k in t.job_kinds %}<code>{{ k }}</code>{% if not loop.last %} · {% endif %}{% endfor %}</dd>
+    <dt>Tests</dt><dd>{{ t.cases }} test case{{ '' if t.cases == 1 else 's' }}, {{ t.checks }} must-pass check{{ '' if t.checks == 1 else 's' }}</dd>
+    <dt>Knowledge base</dt><dd><a href="/agents/{{ p.name }}/playbook">Playbook and sources</a></dd>
+  </dl>
+</section>

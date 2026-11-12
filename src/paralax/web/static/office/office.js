@@ -129,16 +129,20 @@ function wireControlDesk() {
 function makePanel(panel, onSelect) {
   const base = page.dataset.panelUrl;
   let currentName = new URLSearchParams(location.search).get("agent") || null;
+  let currentTab = new URLSearchParams(location.search).get("tab") === "technical" ? "technical" : "overview";
+  const urlFor = (name, tab) =>
+    "/?agent=" + encodeURIComponent(name) + (tab === "technical" ? "&tab=technical" : "");
   let refresh = null;
   let seq = 0;
 
-  async function load(name) {
+  async function load(name, tab = currentTab) {
     const mine = ++seq;
     panel.classList.add("is-loading");
     try {
-      const res = await fetch(base + encodeURIComponent(name), { credentials: "same-origin", headers: { Accept: "text/html" } });
+      const url = base + encodeURIComponent(name) + (tab === "technical" ? "?tab=technical" : "");
+      const res = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
       if (res.redirected) {
-        location.href = "/?agent=" + encodeURIComponent(name); // signed out: let the server handle it
+        location.href = urlFor(name, tab); // signed out: let the server handle it
         return false;
       }
       if (!res.ok || mine !== seq) return false;
@@ -158,13 +162,14 @@ function makePanel(panel, onSelect) {
     }, PANEL_REFRESH_MS);
   }
 
-  async function open(name, push) {
-    const changed = name !== currentName || panel.hidden;
+  async function open(name, push, tab = "overview") {
+    const changed = name !== currentName || panel.hidden || tab !== currentTab;
     currentName = name;
+    currentTab = tab;
     panel.hidden = false;
     page.classList.add("has-panel");
     onSelect(name);
-    if (push && changed) history.pushState({ agent: name }, "", "/?agent=" + encodeURIComponent(name));
+    if (push && changed) history.pushState({ agent: name, tab }, "", urlFor(name, tab));
     if (await load(name)) {
       const h = panel.querySelector("#op-title");
       if (h) {
@@ -194,6 +199,12 @@ function makePanel(panel, onSelect) {
       close(true);
       return;
     }
+    const tabLink = e.target.closest("[data-panel-tab]");
+    if (tabLink && panel.contains(tabLink) && currentName) {
+      e.preventDefault();
+      open(currentName, true, tabLink.dataset.panelTab);
+      return;
+    }
     const link = e.target.closest("[data-agent-link]");
     if (link) {
       e.preventDefault();
@@ -204,8 +215,9 @@ function makePanel(panel, onSelect) {
     if (e.key === "Escape" && currentName && !e.target.closest("input, textarea, select")) close(true);
   });
   window.addEventListener("popstate", () => {
-    const name = new URLSearchParams(location.search).get("agent");
-    if (name) open(name, false);
+    const q = new URLSearchParams(location.search);
+    const name = q.get("agent");
+    if (name) open(name, false, q.get("tab") === "technical" ? "technical" : "overview");
     else if (currentName) close(false);
   });
   if (currentName) scheduleRefresh();

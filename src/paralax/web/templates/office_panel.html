@@ -11,6 +11,13 @@
     <a class="op-close" href="/" data-close-panel aria-label="Close {{ p.first_name }}'s dashboard">✕</a>
   </header>
 
+  <nav class="op-tabs" aria-label="{{ p.first_name }}'s dashboard">
+    <a href="/?agent={{ p.name }}" data-panel-tab="overview" class="{% if p.tab != 'technical' %}active{% endif %}">Overview</a>
+    <a href="/?agent={{ p.name }}&amp;tab=technical" data-panel-tab="technical" class="{% if p.tab == 'technical' %}active{% endif %}">Technical</a>
+  </nav>
+
+  {% if p.tab == 'technical' %}{% include "office_panel_tech.html" %}{% else %}
+
   <section class="op-now status-{{ p.status }}" aria-labelledby="op-now-h">
     <h3 id="op-now-h"><span class="dot dot-{{ p.status }}" aria-hidden="true"></span> {{ p.status_words }}</h3>
     <p class="op-now-line">{{ p.now }}</p>
@@ -80,6 +87,24 @@
     {% else %}<p class="muted">Never tested with the real model.</p>{% endif %}
   </section>
 
+  {% set c = p.costs %}
+  <section class="op-sec" aria-labelledby="op-cost-h">
+    <h3 id="op-cost-h">Usage and cost</h3>
+    <ul class="op-stats op-cost-stats" aria-label="This month">
+      <li><strong>{{ c.cost_month | usd }}</strong><span>this month</span></li>
+      <li><strong>{{ c.calls_month }}</strong><span>paid calls</span></li>
+      <li><strong>{{ c.tokens_month | tokens }}</strong><span>AI tokens</span></li>
+      <li><strong>{% if c.per_job is not none %}{{ c.per_job | usd }}{% else %}–{% endif %}</strong><span>per finished job</span></li>
+    </ul>
+    {% if c.services %}
+    <table class="compact op-cost-table">
+      <thead><tr><th>Model or service ({{ c.services_scope }})</th><th class="num">Calls</th><th class="num">Tokens</th><th class="num">Cost</th></tr></thead>
+      <tbody>{% for s in c.services %}<tr><td>{{ s.label }}</td><td class="num">{{ s.calls }}{% if s.failed %} <span class="bad small">({{ s.failed }} failed)</span>{% endif %}</td><td class="num">{{ s.tokens | tokens if s.tokens else '–' }}</td><td class="num">{{ s.cost | usd }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="muted">No paid calls yet.</p>{% endif %}
+    <p class="small muted">All time: {{ c.cost_all | usd }} over {{ c.calls_all }} calls. <a href="/costs">All costs</a></p>
+  </section>
+
   <section class="op-sec" aria-labelledby="op-act-h">
     <h3 id="op-act-h">Recent activity</h3>
     {% if p.activity %}
@@ -99,4 +124,5 @@
     {% endif %}
     <p class="small">{% for f in k.playbook_files %}<a href="/agents/{{ p.name }}/playbook?file={{ f }}">{{ f[:-3] | lower | humanize }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
   </section>
+  {% endif %}
 </div>

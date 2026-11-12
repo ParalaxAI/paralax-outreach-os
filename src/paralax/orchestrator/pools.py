@@ -73,7 +73,7 @@ def _domain_sent_today(session: Session, domain_id: str, now: datetime, tz: str)
 def headroom(session: Session, account: SendingAccount, now: datetime, *, new_chat: bool = False) -> int:
     """Sends this account may still make today. ``new_chat=True`` (a WhatsApp first touch) also applies the
     new-number warm-up cap (``orchestrator.warmup``, owner decision 10 Nov 2026)."""
-    if account.status not in USABLE or account.subscription_status not in ("active", ""):
+    if account.status not in USABLE or (account.subscription_status or "") != "active":  # as the health gate
         return 0
     if account.rested_until is not None and account.rested_until > now:
         return 0
@@ -138,8 +138,9 @@ def choose_account(
             room = headroom(session, acc, now, new_chat=new_chat)
             if room > 0:
                 return Choice(acc, room)
-            if acc.status == "banned":
-                return None  # never continue a banned account's thread elsewhere
+            # CO-014: a resting, paused or busy account's thread WAITS for it (no hop: it looks like rotation
+            # spam and splits the conversation); a banned account's thread is never continued elsewhere.
+            return None
     best: Choice | None = None
     from paralax.orchestrator.waha_events import timelock_active
 

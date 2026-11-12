@@ -73,6 +73,8 @@ def raise_alert(
             existing.message = message
         if _rank(severity) > _rank(existing.severity):
             existing.severity = severity
+            if severity == "critical" and existing.emailed_at is None:
+                _email_critical(existing, notifier, now)  # a warning that became critical is emailed once
         session.flush()
         return existing
 
@@ -90,18 +92,26 @@ def raise_alert(
     log.warning("alert raised [%s] %s: %s", severity, kind, subject)
 
     if severity == "critical":
-        try:
-            if notifier is None:
-                from paralax.adapters.notifier_factory import get_notifier
-
-                notifier = get_notifier()
-            notifier.send(alert.subject, _email_body(alert, now))
-            alert.emailed_at = now
-        except Exception as exc:  # a notifier failure must never break the caller
-            alert.email_error = redact(f"{type(exc).__name__}: {exc}")[:2000]
-            log.error("alert email failed for %s: %s", alert.dedupe_key, alert.email_error)
+        _email_critical(alert, notifier, now)
         session.flush()
     return alert
+
+
+def _email_critical(alert: Alert, notifier: Notifier | None, now: datetime) -> None:
+    """Email a critical alert. Never raises. With no alert email configured (log-only notifier) the alert
+    keeps ``emailed_at`` as before but says so in ``email_error``: never mistaken for a sent email."""
+    try:
+        if notifier is None:
+            from paralax.adapters.notifier_factory import get_notifier
+
+            notifier = get_notifier()
+        notifier.send(alert.subject, _email_body(alert, now))
+        alert.emailed_at = now
+        if type(notifier).__name__ == "LogOnlyNotifier":
+            alert.email_error = "alert email not configured: shown on the dashboard only"
+    except Exception as exc:  # a notifier failure must never break the caller
+        alert.email_error = redact(f"{type(exc).__name__}: {exc}")[:2000]
+        log.error("alert email failed for %s: %s", alert.dedupe_key, alert.email_error)
 
 
 def _load(session: Session, alert: Alert | str) -> Alert:

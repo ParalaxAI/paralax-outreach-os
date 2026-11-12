@@ -134,6 +134,31 @@ def _attach_chat_thread(s: Session, msg: Message) -> bool:
     return msg.thread_id != before
 
 
+def _unusable_reason(account: SendingAccount | None, now: datetime | None = None) -> str:
+    """Why an account can't send right now ("" = it can). Same conditions as the pool and the health gate."""
+    from paralax.orchestrator.pools import USABLE
+
+    if account is None:
+        return "missing"
+    if account.status not in USABLE:
+        return f"status_{account.status}"
+    if now is not None and account.rested_until is not None and account.rested_until > now:
+        return "resting"
+    if (account.subscription_status or "") != "active":
+        return f"subscription_{account.subscription_status or 'unknown'}"
+    return ""
+
+
+def _first_touch_on_unusable_account(msg: Message, account: SendingAccount | None, now: datetime) -> bool:
+    """A first message that has not started a chat yet, pinned to an account that can't send."""
+    return (
+        bool(msg.is_first_touch)
+        and not msg.thread_id
+        and msg.status not in ("sent", "delivered", "sending")
+        and bool(_unusable_reason(account, now))
+    )
+
+
 def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Clock) -> bool:
     """Give the message a sending account from the pool (if it has none). False = no capacity right now."""
     from paralax.orchestrator.pools import choose_account
@@ -158,9 +183,29 @@ def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Cloc
                 msg.contact_point_id = cp.id
                 s.commit()
         if msg.sending_account_id:
-            if _attach_chat_thread(s, msg):
-                s.commit()
-            return True
+            pinned = s.get(SendingAccount, msg.sending_account_id)
+            if _first_touch_on_unusable_account(msg, pinned, clock.now()):
+                # CO-017: a rested/paused/banned account's unsent FIRST touches move to healthy accounts
+                # (the send planner pins an account early). Messages in an existing chat never hop (CO-014).
+                record_event(
+                    s,
+                    entity_type="message",
+                    entity_id=msg.id,
+                    type="message.account_released",
+                    actor_type="agent",
+                    actor_id="channel_operator",
+                    payload={
+                        "from_account_id": msg.sending_account_id,
+                        "reason": _unusable_reason(pinned, clock.now()),
+                    },
+                    clock=clock,
+                )
+                msg.sending_account_id = None
+                s.flush()
+            else:
+                if _attach_chat_thread(s, msg):
+                    s.commit()
+                return True
         choice = choose_account(
             s,
             channel=msg.channel,

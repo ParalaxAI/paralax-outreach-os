@@ -192,3 +192,53 @@ def test_log_only_notifier_warns(caplog) -> None:
     caplog.set_level(logging.WARNING)
     LogOnlyNotifier().send("Worker down", "body")
     assert "NOT emailed" in caplog.text and "Worker down" in caplog.text
+
+
+def test_a_warning_that_becomes_critical_is_emailed_once(session, clock) -> None:
+    """12 Nov alignment audit: an alert raised as a warning and later escalated to critical used to stay
+    un-emailed."""
+    n = FakeNotifier()
+    raise_alert(
+        session,
+        severity="warning",
+        kind="k",
+        dedupe_key="esc",
+        subject="Pool slowing",
+        clock=clock,
+        notifier=n,
+    )
+    assert n.sent == []
+    a = raise_alert(
+        session,
+        severity="critical",
+        kind="k",
+        dedupe_key="esc",
+        subject="Pool slowing",
+        clock=clock,
+        notifier=n,
+    )
+    assert a.severity == "critical" and a.emailed_at == clock.now() and len(n.sent) == 1
+    raise_alert(
+        session,
+        severity="critical",
+        kind="k",
+        dedupe_key="esc",
+        subject="Pool slowing",
+        clock=clock,
+        notifier=n,
+    )
+    assert len(n.sent) == 1  # grouped: not emailed again
+
+
+def test_log_only_alerts_say_they_were_not_emailed(session, clock) -> None:
+
+    a = raise_alert(
+        session,
+        severity="critical",
+        kind="k",
+        dedupe_key="lo",
+        subject="x",
+        clock=clock,
+        notifier=LogOnlyNotifier(),
+    )
+    assert "not configured" in a.email_error
