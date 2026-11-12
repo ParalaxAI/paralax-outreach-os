@@ -122,5 +122,6 @@ Rules for working in this repo:
 - **Never change test cases or test data to make a case pass.** Only the owner may do that. Fix the agent, or raise the mismatch with the owner as a decision.
 - Never delete files; archive them instead. Secrets go only in `.env` (see `.env.example`), never in code, logs or chat. `SUPPRESSION_SALT` must never change once suppressions exist.
 - Declare new dependencies in `pyproject.toml`.
+- Production runs on a Hostinger VPS (https://srv2155148.hstgr.cloud, Docker Compose in `deploy/server/`). Deploy with `sh deploy/server/push-update.sh` after committing to `main`; the runbook is `deploy/server/README.md`. A fresh database has no go-live hold: engage it (`paralax go-live hold`) before anything else.
 - After a build day, update `docs/status/status.html` and republish it to the same artifact URL (listed in the context file).
 - Shell heredocs corrupt `\b` and `\n` inside strings. Write source that has regexes or escapes with the Write/Edit tools. `tests/unit/test_no_control_characters.py` guards this.

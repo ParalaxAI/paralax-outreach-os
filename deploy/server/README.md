@@ -1,5 +1,12 @@
 # Running Paralax on a server (24/7)
 
+**Live deployment (12 Nov 2026):** Hostinger VPS **KVM 2** (2 vCPU, 8 GB, 100 GB), India, **Ubuntu 26.04 LTS**,
+IP `189.72.151.145`, dashboard **https://srv2155148.hstgr.cloud** (Hostinger's hostname; Let's Encrypt via Caddy).
+App user `paralax`, code in `/home/paralax/app` (sent with `git archive`, no GitHub access on the server), settings
+in `/home/paralax/app/.env` (built from the laptop's .env with `make-env.sh`). SSH: keys only (`paralax-deploy`,
+private key on the deploying laptop at `~/.ssh/paralax_server`). Started in testing mode (go-live hold engaged).
+**Update it:** commit to `main`, then `sh deploy/server/push-update.sh` from the laptop.
+
 One small server runs everything with Docker Compose (PROJECT_CONTEXT decision #3): the dashboard, the worker,
 the scheduler, WhatsApp (WAHA), Postgres, HTTPS (Caddy) and nightly backups. Same code as the laptop.
 
@@ -98,9 +105,14 @@ does not move. WhatsApp sees a data-centre connection; pacing and warm-up rules 
 
 ## 7. Updates
 
+From the laptop (deploys the committed `main`, stamps the version, rebuilds, restarts; `.env` untouched):
+
 ```bash
-git pull && pc up -d --build      # migrations run automatically; the outbox never resends after a restart
+sh deploy/server/push-update.sh
 ```
+
+Migrations run automatically; the outbox never resends after a restart. Services keep fixed hostnames, so the
+worker and scheduler keep their heartbeat identity across deploys (no false worker-down alerts).
 
 ## 8. Watching it
 
