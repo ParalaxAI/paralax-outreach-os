@@ -39,8 +39,8 @@ if ! swapon --show | grep -q /swapfile; then
   swapon /swapfile
   grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-paralax.conf  # Ubuntu 26.04 has no /etc/sysctl.conf
 sysctl -w vm.swappiness=10 >/dev/null
-grep -q '^vm.swappiness' /etc/sysctl.conf || echo 'vm.swappiness=10' >> /etc/sysctl.conf
 
 echo "== app user"
 if ! id paralax >/dev/null 2>&1; then
@@ -56,7 +56,12 @@ chmod 700 /home/paralax/.ssh
 chmod 600 /home/paralax/.ssh/authorized_keys 2>/dev/null || true
 
 echo "== SSH: keys only"
-sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/' /etc/ssh/sshd_config
+# A drop-in named 00-... wins: sshd keeps the FIRST value it reads, and cloud images ship
+# sshd_config.d/50-cloud-init.conf with "PasswordAuthentication yes" (seen on Hostinger, Ubuntu 26.04).
+printf '# Paralax: SSH keys only\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' \
+  > /etc/ssh/sshd_config.d/00-paralax.conf
+sshd -t
 systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+sshd -T | grep -q '^passwordauthentication no' || { echo "password logins are still on" >&2; exit 1; }
 
 echo "done: docker $(docker --version | cut -d' ' -f3 | tr -d ,), swap $(swapon --show --noheadings | awk '{print $3}'), firewall on"
