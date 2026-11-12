@@ -294,6 +294,19 @@ class OfficeView {
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(stage);
     this.resize();
+
+    // The browser may drop the WebGL context (Safari: background tab, sleep, memory pressure). three.js gets it
+    // back on its own but draws nothing until asked, which left only the HTML name tags on an empty floor
+    // (13 Nov 2026). While it is lost, show the flat office; once restored, go back to 3D and draw again.
+    this.canvas.addEventListener("webglcontextlost", () => stage.classList.remove("is-3d"));
+    this.canvas.addEventListener("webglcontextrestored", () => {
+      stage.classList.add("is-3d");
+      this.resize();
+    });
+    // a page restored from the back/forward cache shows a stale (often blank) canvas: draw it again
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) this.resize();
+    });
   }
 
   // ---- layout
