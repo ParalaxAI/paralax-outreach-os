@@ -259,9 +259,16 @@ class OfficeView {
     this.hoverName = null;
     this.frameQueued = false;
 
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: "low-power" });
+    // Transparent canvas: the stage's CSS background shows behind the room. (An opaque clear colour rendered
+    // black in Safari, 13 Nov 2026.)
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      alpha: true,
+      powerPreference: "low-power",
+    });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
-    this.renderer.setClearColor(0xecebf4, 1);
+    this.renderer.setClearColor(0x000000, 0);
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 200);
     this.target = new THREE.Vector3(0, 0, 0);
