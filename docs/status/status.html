@@ -144,8 +144,8 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
     <div><span class="k">Build day</span><span class="v">6 of 7</span><span class="n">Days 1–6 done on test data, plus a testing mode, a free company source and a WhatsApp showcase (10 Nov). Your own number is linked for testing only; no real company has been contacted.</span></div>
     <div><span class="k">Overall complete</span><span class="v">≈ 82%</span><div class="bar" aria-hidden="true"><i style="width:82%"></i></div><span class="n">Estimate, explained below</span></div>
     <div><span class="k">Agents built</span><span class="v">12 of 12</span><span class="n">All built. The OpenAI key is set and each agent's real-model test ran on 10 Nov: none passes yet (section 2). Under the new pass rule (90% of cases, median-of-3 judge) 2 of 11 pass in a clean run: Contact Finder and Buyer Mapper; not yet recorded on the real database. Testing mode lets agents run anyway; going live needs every pass</span></div>
-    <div><span class="k">Tests passing</span><span class="v">2,000</span><span class="n">All pass on this laptop (12 Nov, with the new office Home). Not yet run on CI: the office work is not pushed</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">12 Nov 2026</span><span class="n">Home office added</span></div>
+    <div><span class="k">Tests passing</span><span class="v">2,030</span><span class="n">All pass on SQLite and on Postgres (12 Nov), including a new end-to-end test from brief to signed client. On CI the tests pass; the secret scan needs a gitleaks licence for the organisation</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">12 Nov 2026</span><span class="n">Live on the server, in testing mode</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
@@ -260,7 +260,8 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>Alerts</td><td><span class="chip warn">Dashboard only</span></td><td>Alerts show on the dashboard. Alert emails are built but wait on the Gmail app password.</td></tr>
       <tr><td>Automatic checks on every change (CI)</td><td><span class="chip ok">Done</span></td><td>Secret scan, code checks, guardrail tests, all tests and database migrations. Last run passed on 9 Nov.</td></tr>
       <tr><td>Pre-send safety check</td><td><span class="chip warn">Built, not passed</span></td><td>Currently 8 items fail (missing keys, no real inboxes, agents not yet tested with the real model). Real sends cannot start until all pass.</td></tr>
-      <tr><td>Server (runs 24/7)</td><td><span class="chip none">Not started</span></td><td>Day 7. Needs a server and a domain.</td></tr>
+      <tr><td>Server (runs 24/7)</td><td><span class="chip ok">Live (12 Nov), testing mode</span></td><td>Hostinger VPS KVM 2 in India (2 vCPU, 8 GB), Ubuntu 26.04 LTS, at https://srv2155148.hstgr.cloud with HTTPS. Dashboard, worker, scheduler, WhatsApp (WAHA), Postgres and nightly backups (newest 14 kept) all run in Docker; only HTTPS is reachable from outside; SSH keys only. Started in testing mode: nothing reaches a company until an admin types GO LIVE. Updates: one command from the laptop (deploy/server/push-update.sh).</td></tr>
+      <tr><td>Redesign, Costs, Technical tab, alignment audit (12 Nov)</td><td><span class="chip ok">Done</span></td><td>Lavender theme with a left sidebar on every page; Workflow and Analytics pages; a Costs page (AI and data-service spend per employee, model and day, against the AI budget); each employee's panel has a Technical tab (model, AI tasks, the playbook part of the system prompt, tools, settings). Checked against the system design: 5 bugs fixed (review scrapers fail closed, escalated alerts emailed, rested-number first messages move to a healthy number, follow-ups wait for their own account, pool and gate agree on subscriptions); open owner decisions listed in chat (agent order before Gate 2, message sequences, campaign budget cap, do-not-target people, languages).</td></tr>
     </tbody>
   </table>
   </div>
