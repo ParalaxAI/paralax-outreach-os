@@ -1,0 +1,10 @@
+# HTTPS in front of the Paralax dashboard. The certificate is issued and renewed automatically.
+# No `encode` here on purpose: pages carry CSRF tokens next to reflected input (BREACH); the app already
+# compresses its static files itself.
+{$PARALAX_DOMAIN} {
+	reverse_proxy web:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

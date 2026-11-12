@@ -23,6 +23,8 @@
     </div>
     <div class="office-actions">
       <a class="button{% if pending_total %} primary{% endif %}" href="/approvals">Approvals{% if pending_total %} <span class="count" data-sum="approvals">{{ pending_total }}</span>{% endif %}</a>
+      <a class="button" href="/workflow">Workflow</a>
+      <a class="button" href="/analytics">Analytics</a>
       <a class="button" href="/inbox">Replies{% if takeovers %} <span class="count">{{ takeovers | length }}</span>{% endif %}</a>
       <a class="button" href="#control-desk" data-open-control>Control desk{% if alerts %} <span class="count count-warn">{{ alerts | length }}</span>{% endif %}</a>
     </div>
@@ -35,11 +37,6 @@
     <div class="office-stage" id="office-stage">
       <canvas id="office-canvas" aria-hidden="true"></canvas>
       <div class="office-overlay" id="office-overlay"></div>
-      <div class="office-zoom" id="office-zoom" hidden>
-        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-        <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
-        <button type="button" data-zoom="reset" aria-label="Reset view">⟲</button>
-      </div>
 
       {# The flat office: shown when 3D is not available (and while it loads). Same data, same links. #}
       <div class="office-flat" id="office-flat">

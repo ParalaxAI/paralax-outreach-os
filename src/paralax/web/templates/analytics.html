@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header %}
+{% block title %}Analytics{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/insights.css">{% endblock %}
+{% macro rate(x) %}{% if x is none %}–{% else %}{{ '%.0f' % (x * 100) }}%{% endif %}{% endmacro %}
+{% macro funnel(stages, unit) %}
+<table class="an-funnel">
+  <thead><tr><th>Stage</th><th class="an-bar-col"><span class="sr-only">Share of the first stage</span></th><th class="num">{{ unit }}</th><th class="num">Of previous</th></tr></thead>
+  <tbody>
+  {% for s in stages %}
+  <tr>
+    <td>{{ s.label }}</td>
+    <td class="an-bar-col">
+      <svg class="an-bar" width="100%" height="14" role="img" aria-label="{{ s.label }}: {{ s.n }}">
+        <rect class="an-track" width="100%" height="14" rx="4"></rect>
+        {% if s.n %}<rect class="an-fill" width="{{ '%.2f' % [s.share * 100, 1.5] | max }}%" height="14" rx="4"><title>{{ s.label }}: {{ s.n }}{% if s.of_prev is not none %} ({{ rate(s.of_prev) }} of the previous stage){% endif %}</title></rect>{% endif %}
+      </svg>
+    </td>
+    <td class="num"><strong>{{ s.n }}</strong></td>
+    <td class="num muted">{% if loop.first %}–{% else %}{{ rate(s.of_prev) }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% block content %}
+{{ page_header("Analytics", "From leads discovered to conversion: how many we found, reached, heard back from and met.") }}
+
+<form method="get" action="/analytics" class="an-filter">
+  <label for="an-campaign">Campaign</label>
+  <select id="an-campaign" name="campaign">
+    <option value="">All campaigns</option>
+    {% for c in campaigns %}<option value="{{ c.id }}" {% if campaign and campaign.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">Show</button>
+</form>
+
+{% set h = headline %}
+<section class="an-tiles" aria-label="Headline numbers">
+  <div class="an-tile"><span class="k">Companies discovered</span><span class="v">{{ h.discovered }}</span></div>
+  <div class="an-tile"><span class="k">People reached out to</span><span class="v">{{ h.reached }}</span><span class="n">of {{ h.people }} found</span></div>
+  <div class="an-tile"><span class="k">Reply rate</span><span class="v">{{ rate(h.reply_rate) }}</span><span class="n">{{ h.replied }} replied</span></div>
+  <div class="an-tile"><span class="k">Meetings booked</span><span class="v">{{ h.meetings }}</span><span class="n">{{ h.won }} client{{ '' if h.won == 1 else 's' }} won</span></div>
+  <div class="an-tile"><span class="k">Conversion</span><span class="v">{{ rate(h.meeting_rate) }}</span><span class="n">reached out → meeting</span></div>
+</section>
+
+<div class="an-grid">
+  <section class="card" aria-labelledby="an-people-h">
+    <h2 id="an-people-h">People</h2>
+    {{ funnel(people, "People") }}
+  </section>
+  <section class="card" aria-labelledby="an-co-h">
+    <h2 id="an-co-h">Companies</h2>
+    {{ funnel(companies, "Companies") }}
+    <p class="muted small">A company counts as reached, replied or met when at least one person there did.</p>
+  </section>
+</div>
+
+<div class="an-grid">
+  <section class="card" aria-labelledby="an-weeks-h">
+    <h2 id="an-weeks-h">People reached out to, by week</h2>
+    {% if weeks_total_reached %}
+    {% set W = 560 %}{% set H = 160 %}{% set gap = 10 %}{% set bw = (W - gap * 7) / 8 %}
+    <svg class="an-weeks" viewBox="0 0 {{ W }} {{ H + 22 }}" width="100%" role="img" aria-label="People reached out to in each of the last 8 weeks">
+      <line class="an-axis" x1="0" y1="{{ H }}" x2="{{ W }}" y2="{{ H }}"></line>
+      {% for w in weeks %}
+      {% set x = loop.index0 * (bw + gap) %}{% set bh = (w.share * (H - 18)) if w.reached else 0 %}
+      <g>
+        <rect class="an-hit" x="{{ x }}" y="0" width="{{ bw }}" height="{{ H }}"><title>Week of {{ w.label }}: {{ w.reached }} reached out, {{ w.replied }} replied</title></rect>
+        {% if w.reached %}<rect class="an-col{% if w.current %} current{% endif %}" x="{{ x }}" y="{{ H - bh }}" width="{{ bw }}" height="{{ bh }}" rx="4"><title>Week of {{ w.label }}: {{ w.reached }} reached out, {{ w.replied }} replied</title></rect>
+        <text class="an-val" x="{{ x + bw / 2 }}" y="{{ H - bh - 5 }}" text-anchor="middle">{{ w.reached }}</text>{% endif %}
+        <text class="an-tick" x="{{ x + bw / 2 }}" y="{{ H + 16 }}" text-anchor="middle">{{ w.label }}</text>
+      </g>
+      {% endfor %}
+    </svg>
+    <p class="muted small">Weeks start on Monday ({{ tz_label(default_tz) }} time). Hover a week for its replies.</p>
+    {% else %}<p class="muted">Nobody has been reached out to in the last 8 weeks.</p>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="an-ch-h">
+    <h2 id="an-ch-h">By channel of the first message</h2>
+    {% if channels %}
+    <table class="compact an-table">
+      <thead><tr><th>Channel</th><th class="num">Reached out</th><th class="num">Replied</th><th class="num">Reply rate</th></tr></thead>
+      <tbody>{% for c in channels %}<tr><td>{{ c.channel }}</td><td class="num">{{ c.reached }}</td><td class="num">{{ c.replied }}</td><td class="num">{{ rate(c.rate) }}</td></tr>{% endfor %}</tbody>
+    </table>
+    {% else %}<p class="muted">No first messages sent yet.</p>{% endif %}
+  </section>
+</div>
+
+{% if per_campaign %}
+<section class="card" aria-labelledby="an-camp-h">
+  <h2 id="an-camp-h">Each campaign</h2>
+  <div class="table-wrap">
+  <table class="compact an-table">
+    <thead><tr><th>Campaign</th><th class="num">Companies</th><th class="num">People</th><th class="num">Reached out</th><th class="num">Replied</th><th class="num">Reply rate</th><th class="num">Meetings</th><th class="num">Conversion</th></tr></thead>
+    <tbody>
+    {% for r in per_campaign %}
+    <tr><td><a href="/analytics?campaign={{ r.campaign.id }}" dir="auto">{{ r.campaign.name }}</a></td>
+      <td class="num">{{ r.discovered }}</td><td class="num">{{ r.people }}</td><td class="num">{{ r.reached }}</td>
+      <td class="num">{{ r.replied }}</td><td class="num">{{ rate(r.reply_rate) }}</td><td class="num">{{ r.meetings }}</td><td class="num">{{ rate(r.meeting_rate) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+<details class="card an-defs">
+  <summary><h2>How these are counted</h2></summary>
+  <ul>
+    <li><b>Reached out:</b> the person's first message was sent or delivered (any channel).</li>
+    <li><b>Replied:</b> a person we reached out to wrote back at least once.</li>
+    <li><b>Interested:</b> the conversation is warm, or a meeting, proposal or win followed.</li>
+    <li><b>Conversion:</b> meetings booked divided by people reached out to.</li>
+    <li>Plain counts of everything recorded so far. The <a href="/results">Results page</a> has the Analyst's view: only mature cohorts, with ranges that show how sure we can be.</li>
+  </ul>
+</details>
+{% endblock %}

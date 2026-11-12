@@ -20,20 +20,18 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import (
     Approval,
     Campaign,
-    CampaignCompany,
     Company,
     Decision,
     Event,
     HumanTask,
     Job,
     Lead,
-    Message,
     Person,
 )
 from paralax.services import agent_catalog
@@ -293,18 +291,17 @@ def _job_counts(
 ) -> tuple[dict[str, dict[str, int]], dict[str, int], dict[str, Job]]:
     """Per desk: open job counts by status; failures in the last 24 h; the oldest running job."""
     open_counts: dict[str, dict[str, int]] = {a: {s: 0 for s in OPEN_JOB} for a in ALL_AGENTS}
-    for kind, status, run_after, n in db.execute(
-        select(Job.kind, Job.status, Job.run_after <= now, func.count())
+    due = func.sum(case((Job.run_after <= now, 1), else_=0))  # portable: no GROUP BY on an expression
+    for kind, status, n, n_due in db.execute(
+        select(Job.kind, Job.status, func.count(), due)
         .where(Job.status.in_(OPEN_JOB))
-        .group_by(Job.kind, Job.status, Job.run_after <= now)
+        .group_by(Job.kind, Job.status)
     ):
         desk = desk_for_job(kind)
         if desk is None:
             continue
         # a queued job that is not due yet is "lined up later", not work in hand
-        key = status if not (status == "queued" and not run_after) else None
-        if key:
-            open_counts[desk][key] += int(n)
+        open_counts[desk][status] += int(n_due or 0) if status == "queued" else int(n)
     problems: dict[str, int] = {a: 0 for a in ALL_AGENTS}
     for kind, n in db.execute(
         select(Job.kind, func.count())
@@ -372,39 +369,24 @@ def office_counters(db: Session) -> dict[str, Any]:
     def count(stmt: Any) -> int:
         return int(db.scalar(stmt) or 0)
 
-    contacted = count(
-        select(func.count(func.distinct(Message.lead_id))).where(
-            Message.direction == "out", Message.status.in_(("sent", "delivered"))
-        )
-    )
-    replied = count(select(func.count(func.distinct(Message.lead_id))).where(Message.direction == "in"))
+    # the same numbers as the Analytics page (one source of truth)
+    from paralax.services.analytics import summary
+
+    s = summary(db)
+    c = {st["key"]: st["n"] for st in s["companies"]}
+    p = {st["key"]: st["n"] for st in s["people"]}
     funnel = [
-        ("Companies found", count(select(func.count(CampaignCompany.id)))),
-        (
-            "Qualified (P1/P2)",
-            count(select(func.count(CampaignCompany.id)).where(CampaignCompany.priority.in_((1, 2)))),
-        ),
-        (
-            "Approved targets",
-            count(
-                select(func.count(CampaignCompany.id)).where(
-                    CampaignCompany.in_approved_target_list.is_(True)
-                )
-            ),
-        ),
-        ("People to contact", count(select(func.count(Lead.id)))),
-        ("Contacted", contacted),
-        ("Replied", replied),
-        (
-            "Meetings",
-            count(
-                select(func.count(Lead.id)).where(Lead.state.in_(("meeting_booked", "proposal_sent", "won")))
-            ),
-        ),
+        ("discovered", "Companies found", c["discovered"]),
+        ("qualified", "Qualified (P1/P2)", c["qualified"]),
+        ("approved", "Approved targets", c["approved"]),
+        ("people", "People to contact", p["found"]),
+        ("reached", "Reached out", p["reached"]),
+        ("replied", "Replied", p["replied"]),
+        ("meeting", "Meetings", p["meeting"]),
     ]
-    top = max((n for _l, n in funnel), default=0) or 1
+    top = max((n for _k, _l, n in funnel), default=0) or 1
     return {
-        "funnel": [{"label": label, "n": n, "share": round(n / top, 4)} for label, n in funnel],
+        "funnel": [{"key": k, "label": label, "n": n, "share": round(n / top, 4)} for k, label, n in funnel],
         "vault": {
             "companies": count(select(func.count(Company.id))),
             "people": count(select(func.count(Person.id))),

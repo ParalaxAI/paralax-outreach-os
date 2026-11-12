@@ -1,0 +1,132 @@
+# Paralax on one server (PROJECT_CONTEXT decision #3): dashboard, worker, scheduler, WhatsApp (WAHA), Postgres,
+# HTTPS (Caddy) and nightly database backups. Runbook: deploy/server/README.md.
+#
+# From the repository root on the server:
+#   docker compose --env-file .env -f deploy/server/docker-compose.yml up -d --build
+#
+# Every secret comes from .env (never written here). Only Caddy is reachable from outside (ports 80/443);
+# Postgres, WAHA and the app listen on the private compose network only.
+name: paralax
+
+x-app: &app
+  build:
+    context: ../..
+  image: paralax:latest
+  restart: unless-stopped
+  env_file: ../../.env
+  environment:
+    PARALAX_ENV: prod
+    DATABASE_URL: "postgresql+psycopg://paralax:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/paralax"
+    WAHA_BASE_URL: "http://waha:3000"
+    FORWARDED_ALLOW_IPS: "*" # only Caddy can reach the app; lets uvicorn trust its X-Forwarded-* headers
+  depends_on:
+    db:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: paralax
+      POSTGRES_DB: paralax
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paralax -d paralax"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate: # runs once on every start: alembic upgrade head, then exits
+    <<: *app
+    restart: "no"
+    command: ["paralax", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: ["paralax", "web", "--host", "0.0.0.0", "--port", "8000"]
+
+  worker: # one worker is enough at this volume; Postgres allows more later
+    <<: *app
+    command: ["paralax", "worker"]
+
+  scheduler: # exactly one instance
+    <<: *app
+    command: ["paralax", "scheduler"]
+
+  waha:
+    image: "devlikeapro/waha:${WAHA_IMAGE_TAG:-gows-2026.10.1}"
+    restart: unless-stopped
+    environment:
+      WHATSAPP_DEFAULT_ENGINE: "${WAHA_ENGINE:-GOWS}"
+      WHATSAPP_API_PORT: "3000"
+      WAHA_API_KEY: "${WAHA_API_KEY:?set WAHA_API_KEY in .env}"
+      WAHA_DASHBOARD_ENABLED: "true"
+      WAHA_DASHBOARD_USERNAME: "${WAHA_DASHBOARD_USERNAME:-paralax}"
+      WAHA_DASHBOARD_PASSWORD: "${WAHA_DASHBOARD_PASSWORD:?set WAHA_DASHBOARD_PASSWORD in .env}"
+      WHATSAPP_SWAGGER_ENABLED: "true"
+      WHATSAPP_SWAGGER_USERNAME: "${WAHA_DASHBOARD_USERNAME:-paralax}"
+      WHATSAPP_SWAGGER_PASSWORD: "${WAHA_DASHBOARD_PASSWORD:?set WAHA_DASHBOARD_PASSWORD in .env}"
+      # webhooks to the app over the private network, HMAC-SHA512 signed (unsigned ones are rejected)
+      WHATSAPP_HOOK_URL: "http://web:8000/webhooks/waha"
+      WHATSAPP_HOOK_EVENTS: "message,message.ack,session.status"
+      WHATSAPP_HOOK_HMAC_KEY: "${WAHA_WEBHOOK_SECRET:?set WAHA_WEBHOOK_SECRET in .env}"
+      WAHA_PRINT_QR: "False" # the login QR is shown only on the Paralax Accounts page
+      WAHA_LOG_FORMAT: "JSON"
+      WAHA_LOG_LEVEL: "info"
+      WAHA_LOCAL_STORE_BASE_DIR: "/app/.sessions"
+    volumes:
+      - waha_sessions:/app/.sessions
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ping').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  caddy: # HTTPS with automatic Let's Encrypt certificates for PARALAX_DOMAIN
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PARALAX_DOMAIN: "${PARALAX_DOMAIN:?set PARALAX_DOMAIN in .env}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+  backup: # nightly pg_dump into the "backups" volume, newest 14 kept; see README for the off-site copy
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: paralax
+      PGDATABASE: paralax
+      PGPASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      BACKUP_KEEP: "14"
+      BACKUP_AT_UTC: "21:30" # 03:00 India time
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - backups:/backups
+    entrypoint: ["sh", "/backup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  waha_sessions:
+  caddy_data:
+  caddy_config:
+  backups:

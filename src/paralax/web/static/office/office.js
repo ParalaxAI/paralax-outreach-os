@@ -2,16 +2,16 @@
 //
 // Lightweight by design (owner, 12 Nov): three.js core only, loaded after WebGL is confirmed; every repeated
 // object (desks, chairs, people, monitors) is one InstancedMesh, so the scene is ~30 draw calls; no shadow maps
-// or post-processing; frames are drawn on demand (state change, hover, pan/zoom) and the only animation (people
-// typing) runs at ~24 fps and only while somebody is working; everything stops while the tab is hidden.
+// or post-processing. The office does not move (no pan, zoom or camera glide) and nothing animates: one frame
+// is drawn when the state changes or a desk is selected, never in a loop. Hover only toggles CSS on the name
+// tag. Live state is fetched every 20 s, and nothing runs while the tab is hidden.
 // Without WebGL the server-rendered flat office stays (same data, same links). CSP is 'self' only: no inline
 // script or style; positions are set through the CSSOM.
 
 const page = document.getElementById("office-page");
 
-const POLL_MS = 10000;
-const PANEL_REFRESH_MS = 30000;
-const FRAME_MS = 1000 / 24;
+const POLL_MS = 20000;
+const PANEL_REFRESH_MS = 60000;
 
 async function init() {
   const stage = document.getElementById("office-stage");
@@ -246,12 +246,9 @@ class OfficeView {
     this.selected = null;
     this.hoverName = null;
     this.frameQueued = false;
-    this.animTimer = null;
-    this.lastFrame = 0;
-    this.zoom = 1;
 
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: "low-power" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
     this.renderer.setClearColor(0xecebf4, 1);
     this.scene = new THREE.Scene();
     this.camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 200);
@@ -278,8 +275,6 @@ class OfficeView {
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(stage);
     this.resize();
-    const zoomBox = stage.querySelector("#office-zoom");
-    if (zoomBox) zoomBox.hidden = false;
   }
 
   // ---- layout
@@ -331,7 +326,7 @@ class OfficeView {
     }
     // plants (pots + leaves, instanced)
     const spots = [[-14, -10], [-0.2, -10], [14, -10], [-14, 10.4], [0.2, -2.6], [14, 10.4], [0.2, 10.4]];
-    const pots = new this.T.InstancedMesh(new this.T.CylinderGeometry(0.35, 0.28, 0.6, 10), this.mat(0xf2f2f6), spots.length);
+    const pots = new this.T.InstancedMesh(new this.T.CylinderGeometry(0.35, 0.28, 0.6, 8), this.mat(0xf2f2f6), spots.length);
     const leaves = new this.T.InstancedMesh(new this.T.ConeGeometry(0.12, 1.3, 5), this.mat(0x4f9a5c), spots.length * 4);
     spots.forEach(([x, z], i) => {
       this.place(pots, i, x, 0.3, z);
@@ -372,7 +367,7 @@ class OfficeView {
       return m;
     };
     this.parts = {
-      shadow: inst(new T.CircleGeometry(1.7, 24), 0x000000),
+      shadow: inst(new T.CircleGeometry(1.7, 16), 0x000000),
       top: inst(new T.BoxGeometry(2.6, 0.12, 1.3), 0xe6c697),
       legs: inst(new T.BoxGeometry(0.09, 0.74, 0.09), 0xc9ccd8, n * 4),
       monitor: inst(new T.BoxGeometry(0.95, 0.58, 0.07), 0x262a36, n * 2),
@@ -382,11 +377,11 @@ class OfficeView {
       seat: inst(new T.BoxGeometry(0.66, 0.1, 0.62), 0xffffff),
       back: inst(new T.BoxGeometry(0.66, 0.72, 0.1), 0xffffff),
       post: inst(new T.CylinderGeometry(0.05, 0.05, 0.42, 6), 0x3a3d48),
-      body: inst(new T.CapsuleGeometry(0.3, 0.42, 4, 10), 0xffffff),
-      head: inst(new T.SphereGeometry(0.23, 14, 10), 0xffffff),
-      hair: inst(new T.SphereGeometry(0.245, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), 0xffffff),
+      body: inst(new T.CapsuleGeometry(0.3, 0.42, 3, 8), 0xffffff),
+      head: inst(new T.SphereGeometry(0.23, 10, 8), 0xffffff),
+      hair: inst(new T.SphereGeometry(0.245, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), 0xffffff),
       arms: inst(new T.BoxGeometry(0.13, 0.13, 0.52), 0xffffff, n * 2),
-      ring: new T.Mesh(new T.RingGeometry(1.75, 1.95, 40), new T.MeshBasicMaterial({ color: 0x1d232b, transparent: true, opacity: 0.55 })),
+      ring: new T.Mesh(new T.RingGeometry(1.75, 1.95, 32), new T.MeshBasicMaterial({ color: 0x1d232b, transparent: true, opacity: 0.55 })),
     };
     const sh = this.parts.shadow.material;
     sh.transparent = true;
@@ -424,19 +419,15 @@ class OfficeView {
       p.arms.setColorAt(i * 2, team);
       p.arms.setColorAt(i * 2 + 1, team);
     }
-    this.setArms(0);
+    this.placeArms();
     for (const m of Object.values(this.parts)) if (m.isInstancedMesh) m.instanceMatrix.needsUpdate = true;
     this.pickables = [this.parts.top, this.parts.body, this.parts.head, this.parts.back, this.parts.seat, this.parts.monitor];
   }
 
-  setArms(t) {
+  placeArms() {
     const p = this.parts;
     for (const d of this.desks) {
-      const typing = d.status === "working" && !this.opts.reducedMotion;
-      [-1, 1].forEach((side, k) => {
-        const bob = typing ? Math.sin(t / 95 + d.i * 1.7 + k * Math.PI) * 0.035 : 0;
-        this.place(p.arms, d.i * 2 + k, d.x + side * 0.3, 1.06 + bob, d.z + 0.68, -0.25, 0, 0);
-      });
+      [-1, 1].forEach((side, k) => this.place(p.arms, d.i * 2 + k, d.x + side * 0.3, 1.06, d.z + 0.68, -0.25, 0, 0));
     }
     p.arms.instanceMatrix.needsUpdate = true;
   }
@@ -466,8 +457,8 @@ class OfficeView {
 
     // Lead Vault: a stack of storage drums
     const [vx, vz] = this.vaultPos;
-    const drum = new T.InstancedMesh(new T.CylinderGeometry(0.85, 0.85, 0.55, 28), this.mat(0x2f45a8), 3);
-    const band = new T.InstancedMesh(new T.CylinderGeometry(0.87, 0.87, 0.06, 28), this.mat(0x8fb0ff), 3);
+    const drum = new T.InstancedMesh(new T.CylinderGeometry(0.85, 0.85, 0.55, 20), this.mat(0x2f45a8), 3);
+    const band = new T.InstancedMesh(new T.CylinderGeometry(0.87, 0.87, 0.06, 20), this.mat(0x8fb0ff), 3);
     for (let k = 0; k < 3; k++) {
       this.place(drum, k, vx, 0.3 + k * 0.6, vz);
       this.place(band, k, vx, 0.55 + k * 0.6, vz);
@@ -610,13 +601,11 @@ class OfficeView {
 
   update(state, first = false) {
     const T = this.T;
-    let animating = false;
     for (const s of state.desks) {
       const d = this.byName[s.name];
       if (!d) continue;
       const changed = first || d.status !== s.status;
       d.status = s.status;
-      if (s.status === "working") animating = true;
       if (changed) {
         const c = new T.Color(SCREEN[s.status] || SCREEN.idle);
         this.parts.screen.setColorAt(d.i * 2, c);
@@ -645,17 +634,15 @@ class OfficeView {
     const title = document.createElement("b");
     title.textContent = "Lead Vault";
     this.vaultCard.append(title, document.createTextNode(`${v.leads} leads stored`));
-    const f = Object.fromEntries(state.office.funnel.map((r) => [r.label, r.n]));
+    const f = Object.fromEntries(state.office.funnel.map((r) => [r.key, r.n]));
     this.funnelCard.textContent = "";
     const ft = document.createElement("b");
     ft.textContent = "Funnel ▸";
     this.funnelCard.append(
       ft,
-      document.createTextNode(`${f["Companies found"] ?? 0} companies · ${f["Contacted"] ?? 0} contacted · ${f["Meetings"] ?? 0} meetings`),
+      document.createTextNode(`${f.discovered ?? 0} companies · ${f.reached ?? 0} reached · ${f.meeting ?? 0} meetings`),
     );
     this.drawWall(state);
-    this.setArms(performance.now());
-    this.animating = animating && !this.opts.reducedMotion;
     this.invalidate();
   }
 
@@ -667,37 +654,10 @@ class OfficeView {
       const d = this.byName[this.selected];
       ring.position.set(d.x, 0.06, d.z + 0.35);
       ring.visible = true;
-      this.flyTo(d.x, d.z + 0.5, 1.7);
     } else {
       ring.visible = false;
-      this.flyTo(0, 0, 1);
     }
     this.invalidate();
-  }
-
-  flyTo(x, z, zoom) {
-    const to = new this.T.Vector3(
-      Math.min(Math.max(x, FLOOR.x0 + 3), FLOOR.x1 - 3),
-      0,
-      Math.min(Math.max(z, FLOOR.z0 + 3), FLOOR.z1 - 3),
-    );
-    if (this.opts.reducedMotion || !this.width) {
-      this.target.copy(to);
-      this.setZoom(zoom);
-      return;
-    }
-    this.tween = { from: this.target.clone(), to, z0: this.zoom, z1: zoom, start: performance.now() };
-    this.invalidate();
-  }
-
-  stepTween(t) {
-    const tw = this.tween;
-    const k = Math.min(1, Math.max(0, (t - tw.start) / 350));
-    const e = 1 - Math.pow(1 - k, 3);
-    this.target.lerpVectors(tw.from, tw.to, e);
-    this.zoom = tw.z0 + (tw.z1 - tw.z0) * e;
-    this.placeCamera();
-    if (k >= 1) this.tween = null;
   }
 
   setHover(name) {
@@ -713,69 +673,29 @@ class OfficeView {
     if (v) this.invalidate();
   }
 
-  // ---- input: click a person, drag to pan, ctrl/pinch or buttons to zoom
+  // ---- input: the office stays put; hover highlights a person's tag, a click opens their dashboard
 
   bindInput() {
     const c = this.canvas;
-    let down = null;
-    c.addEventListener("pointerdown", (e) => {
-      this.tween = null;
-      down = { x: e.clientX, y: e.clientY, tx: this.target.clone(), moved: false, id: e.pointerId };
-      c.setPointerCapture(e.pointerId);
-    });
+    let last = null;
+    let queued = false;
     c.addEventListener("pointermove", (e) => {
-      if (down) {
-        const dx = e.clientX - down.x;
-        const dy = e.clientY - down.y;
-        if (!down.moved && Math.hypot(dx, dy) > 5) {
-          down.moved = true;
-          this.stage.classList.add("dragging");
-        }
-        if (down.moved) this.pan(down.tx, dx, dy);
-        return;
-      }
-      this.setHover(this.pick(e));
-    });
-    const end = (e) => {
-      if (!down) return;
-      const wasClick = !down.moved;
-      this.stage.classList.remove("dragging");
-      try {
-        c.releasePointerCapture(down.id);
-      } catch (_err) {
-        /* already released */
-      }
-      down = null;
-      if (wasClick && e.type === "pointerup") {
-        const name = this.pick(e);
-        if (name) this.opts.onPick(name);
-      }
-    };
-    c.addEventListener("pointerup", end);
-    c.addEventListener("pointercancel", end);
-    c.addEventListener("pointerleave", () => !down && this.setHover(null));
-    c.addEventListener(
-      "wheel",
-      (e) => {
-        if (!(e.ctrlKey || e.metaKey)) return; // plain scrolling scrolls the page
-        e.preventDefault();
-        this.setZoom(this.zoom * Math.exp(-e.deltaY * 0.01));
-      },
-      { passive: false },
-    );
-    const zoomBox = this.stage.querySelector("#office-zoom");
-    if (zoomBox) {
-      zoomBox.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-zoom]");
-        if (!b) return;
-        if (b.dataset.zoom === "in") this.setZoom(this.zoom * 1.25);
-        else if (b.dataset.zoom === "out") this.setZoom(this.zoom / 1.25);
-        else {
-          this.target.set(0, 0, 0);
-          this.setZoom(1);
-        }
+      last = e;
+      if (queued) return;
+      queued = true; // at most one hit test per screen refresh, and it never redraws the 3D scene
+      requestAnimationFrame(() => {
+        queued = false;
+        if (last) this.setHover(this.pick(last));
       });
-    }
+    });
+    c.addEventListener("pointerleave", () => {
+      last = null;
+      this.setHover(null);
+    });
+    c.addEventListener("click", (e) => {
+      const name = this.pick(e);
+      if (name) this.opts.onPick(name);
+    });
   }
 
   pick(e) {
@@ -788,35 +708,11 @@ class OfficeView {
     return this.desks[idx] ? this.desks[idx].name : null;
   }
 
-  pan(from, dx, dy) {
-    const cam = this.camera;
-    const perPx = (cam.right - cam.left) / cam.zoom / this.width;
-    const right = this.tmp.setFromMatrixColumn(cam.matrixWorld, 0).clone();
-    const up = new this.T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
-    // move in the floor plane
-    right.y = 0;
-    up.y = 0;
-    up.normalize().multiplyScalar(right.length() || 1);
-    const t = from.clone().addScaledVector(right, -dx * perPx).addScaledVector(up, dy * perPx * 1.4);
-    t.x = Math.min(Math.max(t.x, FLOOR.x0 + 3), FLOOR.x1 - 3);
-    t.z = Math.min(Math.max(t.z, FLOOR.z0 + 3), FLOOR.z1 - 3);
-    this.target.copy(t);
-    this.placeCamera();
-    this.invalidate();
-  }
-
-  setZoom(z) {
-    this.tween = null;
-    this.zoom = Math.min(Math.max(z, 0.8), 2.8);
-    this.placeCamera();
-    this.invalidate();
-  }
-
   placeCamera() {
     const cam = this.camera;
     cam.position.copy(this.target).addScaledVector(this.viewDir, 60);
     cam.lookAt(this.target);
-    cam.zoom = this.zoom;
+    cam.zoom = 1;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }
@@ -859,29 +755,19 @@ class OfficeView {
     this.invalidate();
   }
 
-  // ---- drawing: on demand, plus a capped loop only while somebody is working
+  // ---- drawing: one frame when something changes, never a loop
 
   invalidate() {
     if (this.frameQueued || !this.visible) return;
     this.frameQueued = true;
-    requestAnimationFrame((t) => this.frame(t));
+    requestAnimationFrame(() => this.frame());
   }
 
-  frame(t) {
+  frame() {
     this.frameQueued = false;
     if (!this.visible) return;
-    if (this.animating) this.setArms(t);
-    if (this.tween) this.stepTween(t);
     this.renderer.render(this.scene, this.camera);
     this.placeOverlay();
-    this.lastFrame = t;
-    if (this.tween) this.invalidate(); // a short camera glide, then back to drawing on demand
-    if (this.animating && !this.animTimer) {
-      this.animTimer = setTimeout(() => {
-        this.animTimer = null;
-        if (this.animating) this.invalidate();
-      }, FRAME_MS);
-    }
   }
 
   placeOverlay() {

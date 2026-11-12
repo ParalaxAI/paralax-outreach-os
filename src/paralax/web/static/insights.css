@@ -1,0 +1,90 @@
+/* Workflow and Analytics pages (12 Nov 2026). Plain HTML/CSS and inline SVG, no JavaScript. */
+:root {
+  --team-leadgen: #3a5bd9;
+  --team-outreach: #ee7d33;
+  --team-manager: #7b52e0;
+  --team-you: #c99a06;
+  --st-working: #22a35a;
+  --st-waiting: #e0a100;
+  --st-problem: #d93a2f;
+  --st-idle: #a3a9b4;
+  --an-fill: #3a5bd9;
+  --an-track: #e8eaf3;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--st-idle); vertical-align: middle; }
+.dot-working { background: var(--st-working); }
+.dot-waiting { background: var(--st-waiting); }
+.dot-problem { background: var(--st-problem); }
+.team-leadgen { background: var(--team-leadgen); }
+.team-outreach { background: var(--team-outreach); }
+.team-manager { background: var(--team-manager); }
+.team-you { background: var(--team-you); }
+
+/* ---------- Analytics */
+.an-filter { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
+.an-filter label { font-weight: 600; font-size: 0.92rem; }
+.an-filter select { width: auto; min-width: 16rem; max-width: 100%; }
+.an-filter button { margin: 0; }
+.an-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.8rem; margin-bottom: 1.1rem; }
+.an-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.1rem; }
+.an-tile .k { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+.an-tile .v { font-size: 1.9rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.an-tile .n { font-size: 0.82rem; color: var(--muted); }
+.an-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
+.an-grid > .card { margin-bottom: 1.1rem; }
+.an-funnel { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.an-funnel th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); text-align: left; font-weight: 600; padding: 0 0.4rem 0.35rem; }
+.an-funnel td { padding: 0.32rem 0.4rem; border-top: 1px solid #eef0f4; vertical-align: middle; white-space: nowrap; }
+.an-funnel .num, .an-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+.an-bar-col { width: 45%; }
+svg.an-bar { display: block; }
+.an-track { fill: var(--an-track); }
+.an-fill { fill: var(--an-fill); }
+svg.an-weeks { display: block; max-height: 15rem; }
+.an-axis { stroke: #d5d9e2; stroke-width: 1; }
+.an-col { fill: var(--an-fill); }
+.an-col.current { fill: #7d93e8; }
+.an-hit { fill: transparent; }
+.an-hit:hover + .an-col, .an-col:hover { fill: #2c47b8; }
+.an-val { font-size: 12px; fill: var(--ink); font-weight: 600; }
+.an-tick { font-size: 11px; fill: var(--muted); }
+.an-defs ul { margin: 0.4rem 0 0; padding-inline-start: 1.2rem; }
+
+/* ---------- Workflow */
+.wf-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; align-items: center; font-size: 0.88rem; margin-bottom: 1rem; }
+.wf-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.wf-sw { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 3px; }
+.wf-legend a { margin-inline-start: auto; }
+.wf-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.2rem; align-items: start; }
+.wf-steps { list-style: none; margin: 0; padding: 0; position: relative; }
+.wf-steps::before { content: ""; position: absolute; left: 1.15rem; top: 1rem; bottom: 1rem; width: 2px; background: #dfe2ea; }
+.wf-step { position: relative; display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 1rem; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--edge, #ccc); border-radius: var(--radius); padding: 0.75rem 1rem 0.75rem 0.85rem; margin: 0 0 0.6rem 0; }
+.team-leadgen-edge { --edge: var(--team-leadgen); }
+.team-outreach-edge { --edge: var(--team-outreach); }
+.team-manager-edge { --edge: var(--team-manager); }
+.team-you-edge { --edge: var(--team-you); }
+.wf-step.wf-you { background: #fffbea; }
+.wf-step.wf-end { grid-template-columns: minmax(0, 1fr); --edge: var(--st-working); }
+.wf-who { display: flex; gap: 0.6rem; align-items: flex-start; min-width: 0; }
+.wf-who > div { display: flex; flex-direction: column; min-width: 0; }
+.wf-avatar { flex: none; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; color: #fff; font-weight: 700; position: relative; z-index: 1; }
+.wf-name { font-weight: 700; color: var(--ink); }
+a.wf-name:hover { color: var(--accent); }
+.wf-role { font-size: 0.82rem; color: var(--muted); }
+.wf-status { font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.3rem; margin-top: 0.1rem; }
+.wf-body h2 { font-size: 1rem; margin: 0 0 0.25rem; display: flex; gap: 0.45rem; align-items: baseline; }
+.wf-n { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.85rem; }
+.wf-body p { margin: 0 0 0.3rem; font-size: 0.92rem; }
+.wf-meta { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+.wf-count { font-size: 0.85rem; background: #f1f3f8; border-radius: 999px; padding: 0.1rem 0.6rem; }
+.wf-side { position: sticky; top: 1rem; display: flex; flex-direction: column; gap: 0; }
+.wf-side h2 { font-size: 0.95rem; }
+.wf-rules { margin: 0; padding-inline-start: 1.1rem; font-size: 0.88rem; display: grid; gap: 0.3rem; }
+
+@media (max-width: 900px) {
+  .an-grid, .wf-layout { grid-template-columns: minmax(0, 1fr); }
+  .wf-step { grid-template-columns: minmax(0, 1fr); }
+  .wf-side { position: static; }
+  .an-bar-col { width: 35%; }
+}

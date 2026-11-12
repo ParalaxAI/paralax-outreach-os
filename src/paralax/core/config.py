@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     # real = the research agents run on research.start; stub = the Day-1 demo pipeline (demo DB, tests)
     pipeline_mode: str = "real"
     default_timezone: str = Field(default="Asia/Dubai")
+    # Local preview only (owner, 12 Nov 2026): sign in automatically as this existing user, so the dashboard
+    # opens without the login screen. Works only when PARALAX_ENV=dev AND the request comes from this machine
+    # (localhost); ignored everywhere else, so a server (PARALAX_ENV=prod) always asks for a login.
+    paralax_dev_autologin: str = ""
     # Demo mode (env DEMO_MODE=1, or serving a database file named demo.db): the dashboard shows missing
     # worker/scheduler heartbeats as "not running (demo)" instead of a red STALE alert.
     demo_mode: bool = False

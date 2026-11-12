@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header %}
+{% block title %}Workflow{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/insights.css">{% endblock %}
+{% block content %}
+{{ page_header("Workflow", "How Paralax works: one brief becomes researched companies, the right people, one message each, and meetings. Live numbers at every step.") }}
+
+<div class="wf-legend" aria-label="Teams">
+  <span><i class="wf-sw team-leadgen"></i> Lead generation</span>
+  <span><i class="wf-sw team-outreach"></i> Outreach</span>
+  <span><i class="wf-sw team-manager"></i> Manager</span>
+  <span><i class="wf-sw team-you"></i> You decide</span>
+  <a href="/" class="small">Back to the office</a>
+</div>
+
+<div class="wf-layout">
+  <ol class="wf-steps">
+    {% for s in steps %}
+    <li class="wf-step team-{{ s.team }}-edge{% if s.you %} wf-you{% endif %}">
+      <div class="wf-who">
+        <span class="wf-avatar team-{{ s.team }}" aria-hidden="true">{{ s.first_name[0] }}</span>
+        <div>
+          {% if s.agent %}<a href="/?agent={{ s.agent }}" class="wf-name">{{ s.first_name }}</a>{% else %}<span class="wf-name">You</span>{% endif %}
+          <span class="wf-role">{{ s.role }}</span>
+          {% if s.status %}<span class="wf-status"><span class="dot dot-{{ s.status }}" aria-hidden="true"></span> {{ s.status_words }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="wf-body">
+        <h2><span class="wf-n">{{ s.n }}</span> {{ s.title }}</h2>
+        <p>{{ s.what }}</p>
+        <p class="wf-meta">
+          {% if s.count is not none %}<span class="wf-count"><b>{{ s.count }}</b> {{ s.count_label }}</span>{% endif %}
+          {% if s.waiting %}<a class="pill pill-warn" href="{{ s.approval_href }}">{{ s.waiting }} waiting for you ▸</a>{% elif s.approval_href %}<span class="muted small">Nothing waiting</span>{% endif %}
+        </p>
+      </div>
+    </li>
+    {% endfor %}
+    <li class="wf-step wf-end">
+      <div class="wf-body">
+        <h2>Result</h2>
+        <p><b>{{ outcome.meetings }}</b> meeting{{ '' if outcome.meetings == 1 else 's' }} booked and <b>{{ outcome.won }}</b> client{{ '' if outcome.won == 1 else 's' }} won from {{ outcome.reached }} people reached. <a href="/analytics">Open Analytics</a></p>
+        <p class="muted small">{{ waves }}</p>
+      </div>
+    </li>
+  </ol>
+
+  <aside class="wf-side">
+    <div class="card">
+      <div class="wf-who">
+        <span class="wf-avatar team-manager" aria-hidden="true">{{ analyst.first_name[0] }}</span>
+        <div><a href="/?agent=analyst" class="wf-name">{{ analyst.first_name }}</a> <span class="wf-role">{{ analyst.role }} · Manager</span></div>
+      </div>
+      <p>Watches every step above, finds the weakest link and proposes <b>one</b> change at a time. Nothing changes until you approve it.</p>
+      <p>{% if decisions_waiting %}<a class="pill pill-warn" href="/approvals?kind=decision">{{ decisions_waiting }} proposal{{ '' if decisions_waiting == 1 else 's' }} waiting ▸</a>{% else %}<span class="muted small">No proposals waiting.</span>{% endif %}</p>
+    </div>
+    <div class="card">
+      <h2>Always on, whatever the step</h2>
+      <ul class="wf-rules">
+        <li>Every claim cites stored evidence.</li>
+        <li>STOP and do-not-contact apply on every channel at once.</li>
+        <li>No messages on Saturday or Sunday; first messages Mon–Fri 09:00–18:00 UAE time (Friday before 11:30).</li>
+        <li>At most 1 WhatsApp a day and 2 a week per person.</li>
+        <li>Agents never negotiate, pay or book, and say they are automated if asked.</li>
+        <li>Testing mode: nothing reaches a company until an admin types GO LIVE on Home.</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -19,7 +19,7 @@
     {% elif '/research' in path or path.startswith('/reports/') or path.startswith('/evidence/') %}{% set section = '/research' %}
     {% else %}{% set section = path %}{% endif %}
     {% set main = [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/inbox", "Replies"), ("/accounts", "Accounts"), ("/results", "Results")] %}
-    {% set more = [("/leads", "Leads"), ("/pipeline", "Pipeline"), ("/research", "Research"), ("/agents", "Agents"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")] %}
+    {% set more = [("/workflow", "Workflow"), ("/analytics", "Analytics"), ("/leads", "Leads"), ("/pipeline", "Pipeline"), ("/research", "Research"), ("/agents", "Agents"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")] %}
     {% for href, label in main %}
       <a href="{{ href }}" class="{% if (href == '/' and section == '/') or (href != '/' and section.startswith(href)) %}active{% endif %}">{{ label }}</a>
     {% endfor %}

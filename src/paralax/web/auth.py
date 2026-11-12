@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import secrets
 from collections import deque
 from dataclasses import dataclass
@@ -26,6 +27,8 @@ from paralax.core.clock import Clock, SystemClock
 from paralax.core.config import Settings
 from paralax.db.models import User
 from paralax.web.deps import get_db
+
+log = logging.getLogger(__name__)
 
 ROLES = ("admin", "member")
 CSRF_FIELD = "csrf_token"
@@ -205,9 +208,31 @@ class LoginRequired(Exception):
         self.next_path = next_path
 
 
+LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def dev_autologin_user(request: Request, db: Session) -> User | None:
+    """The PARALAX_DEV_AUTOLOGIN user, for a local preview without the login screen. Only when
+    PARALAX_ENV=dev and the request comes from this machine; never on a server (prod) or from the network."""
+    settings = getattr(request.app.state, "settings", None)
+    email = getattr(settings, "paralax_dev_autologin", "") if settings else ""
+    if not email or getattr(settings, "paralax_env", "") != "dev":
+        return None
+    if client_ip(request) not in LOOPBACK:
+        return None
+    user = get_user_by_email(db, email)
+    if user is None or not user.active:
+        return None
+    log.info("dev autologin: signed in %s on localhost", user.id)
+    login_session(request, user)
+    return user
+
+
 def require_user(request: Request, db: Session = Depends(get_db)) -> User:  # noqa: B008
     uid = request.session.get(SESSION_USER_KEY)
     user = db.get(User, uid) if uid else None
+    if user is None or not user.active:
+        user = dev_autologin_user(request, db)
     if user is None or not user.active:
         if uid:
             request.session.clear()
