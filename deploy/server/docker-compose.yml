@@ -49,16 +49,21 @@ services:
       db:
         condition: service_healthy
 
+  # Fixed hostnames: a process is identified as role:hostname:pid in heartbeats; a recreated container
+  # would otherwise come back as a "new" process and leave the old one to trip the worker-down watchdog.
   web:
     <<: *app
+    hostname: paralax-web
     command: ["paralax", "web", "--host", "0.0.0.0", "--port", "8000"]
 
   worker: # one worker is enough at this volume; Postgres allows more later
     <<: *app
+    hostname: paralax-worker
     command: ["paralax", "worker"]
 
   scheduler: # exactly one instance
     <<: *app
+    hostname: paralax-scheduler
     command: ["paralax", "scheduler"]
 
   waha:
