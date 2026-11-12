@@ -17,7 +17,7 @@
 {% elif '/research' in path or path.startswith('/reports/') or path.startswith('/evidence/') %}{% set section = '/research' %}
 {% else %}{% set section = path %}{% endif %}
 {% set groups = [
-  ("Workspace", [("/", "Home"), ("/campaigns", "Campaigns"), ("/approvals", "Approvals"), ("/inbox", "Replies")]),
+  ("Workspace", [("/", "Home"), ("/campaigns", "Campaigns"), ("/outreach", "Outreach plan"), ("/approvals", "Approvals"), ("/inbox", "Replies")]),
   ("Insights", [("/analytics", "Analytics"), ("/costs", "Costs"), ("/workflow", "Workflow"), ("/results", "Results"), ("/pipeline", "Pipeline")]),
   ("Data", [("/leads", "Leads"), ("/research", "Research"), ("/agents", "Agents")]),
   ("Setup and safety", [("/accounts", "Accounts"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")]),

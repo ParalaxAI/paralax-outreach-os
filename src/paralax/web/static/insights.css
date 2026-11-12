@@ -94,3 +94,12 @@ a.wf-name:hover { color: var(--accent); }
 .an-fill.co-warn { fill: var(--st-waiting); }
 svg.co-budget { margin: 0.2rem 0 0.6rem; }
 .card table + h3 { margin-top: 1.2rem; }
+
+/* ---------- Outreach plan (13 Nov 2026) */
+.op-table td { vertical-align: top; }
+.op-table .op-draft { min-width: 16rem; max-width: 26rem; }
+.op-draft details summary { cursor: pointer; color: var(--accent); margin-top: 0.2rem; }
+.op-draft .op-full { margin: 0.4rem 0 0; padding: 0.5rem 0.6rem; background: var(--surface-2, #f6f7fa); border-radius: 6px; }
+.op-contacts li { white-space: nowrap; margin: 0.05rem 0; }
+.op-blocks { margin-top: 0.25rem; color: var(--crit); }
+.op-blocks li::before { content: "– "; }
