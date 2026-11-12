@@ -34,7 +34,7 @@ the server stays on around the clock.
 ```bash
 su - paralax
 git clone git@github.com:ParalaxAI/paralax-outreach-os.git app && cd app   # private repo: add a read-only deploy key
-sh deploy/server/make-env.sh <dashboard-domain> <your-admin-email>
+sh deploy/server/make-env.sh <dashboard-domain> <your-admin-email> [laptop.env]   # optional: start from the laptop's .env
 nano .env   # add OPENAI_API_KEY; optional: OWNER_TEST_WHATSAPP, PARALAX_NEVER_SEND_FROM, alert Gmail, other keys
 ```
 
