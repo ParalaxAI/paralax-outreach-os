@@ -98,6 +98,46 @@ def _cmd_seed_admin(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_set_password(args: argparse.Namespace, read_secret=None) -> int:  # type: ignore[no-untyped-def]
+    """Set a user's dashboard password, typed twice at a hidden prompt (it never appears on screen, in a
+    command line, the shell history or a log). For the owner on the server: no email needed."""
+    import getpass
+
+    from paralax.core.clock import SystemClock
+    from paralax.db.events import record_event
+    from paralax.db.session import session_scope
+    from paralax.web.auth import get_user_by_email, hash_password, normalize_email
+
+    ask = read_secret or getpass.getpass
+    email = normalize_email(args.email)
+    with session_scope() as session:
+        user = get_user_by_email(session, email)
+        if user is None:
+            print(f"no user {email}", file=sys.stderr)
+            return 2
+        first = ask("New password (at least 8 characters, not shown): ")
+        if len(first) < 8:
+            print("too short: at least 8 characters", file=sys.stderr)
+            return 2
+        if ask("Type it again: ") != first:
+            print("the two entries differ: nothing changed", file=sys.stderr)
+            return 2
+        user.password_hash = hash_password(first)
+        user.active = True
+        record_event(
+            session,
+            entity_type="user",
+            entity_id=user.id,
+            type="user.password_set",
+            actor_type="user",
+            actor_id="cli",
+            payload={"email": email},
+            clock=SystemClock(),
+        )
+    print(f"password set for {email}")
+    return 0
+
+
 def _cmd_version(args: argparse.Namespace) -> int:
     from paralax.core.version import code_version
 
@@ -121,6 +161,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("seed-admin", help="create/update the admin from ADMIN_EMAIL/ADMIN_PASSWORD").set_defaults(
         func=_cmd_seed_admin
     )
+    sp = sub.add_parser("set-password", help="set a dashboard password at a hidden prompt (typed twice)")
+    sp.add_argument("email")
+    sp.set_defaults(func=_cmd_set_password)
     sub.add_parser("version", help="print the running code version").set_defaults(func=_cmd_version)
     sub.add_parser(
         "enquiry-scripts", help="ask the owner to approve every mystery-shop script (shown on Approvals)"
