@@ -85,7 +85,8 @@ def test_first_touch_without_a_batch_blocks(w):
     assert_blocked(w.run(), "approvals", "approvals:first_touch_without_batch")
 
 
-def test_agent_draft_without_a_passing_eval_blocks(w):
+def test_agent_draft_without_a_passing_eval_blocks(w, monkeypatch):
+    monkeypatch.setenv("PARALAX_ENV", "dev")
     pv = PlaybookVersion(agent="copywriter", version="v-test", content_hash="a" * 64, status="active")
     w.session.add(pv)
     w.session.flush()
@@ -94,7 +95,8 @@ def test_agent_draft_without_a_passing_eval_blocks(w):
     assert_blocked(w.run(), "approvals", "approvals:drafting_agent_not_qualified")
 
 
-def test_agent_draft_with_a_passing_current_model_eval_passes(w):
+def test_agent_draft_with_a_passing_current_model_eval_passes(w, monkeypatch):
+    monkeypatch.setenv("PARALAX_ENV", "dev")
     pv = PlaybookVersion(agent="copywriter", version="v-test", content_hash="a" * 64, status="active")
     w.session.add(pv)
     w.session.flush()
