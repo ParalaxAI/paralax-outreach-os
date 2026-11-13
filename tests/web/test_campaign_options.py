@@ -95,14 +95,14 @@ def test_admin_sets_and_clears_the_company_cap(admin_client, factory, users) -> 
 
     cid = _campaign(factory, users)
     page = admin_client.get(f"/campaigns/{cid}").text
-    assert "Company cap" in page and "Now: no cap." in page
+    assert "Lead finding in waves" in page and "Now: no cap" in page
     r = post(admin_client, f"/campaigns/{cid}/map-cap", {"cap": "12"}, page=f"/campaigns/{cid}")
     assert r.status_code == 303
     with factory() as s:
         assert map_cap(s.get(Campaign, cid)) == 12
         ev = s.scalars(select(Event).where(Event.type == "campaign.map_cap_changed")).one()
         assert ev.payload == {"from": None, "to": 12}
-    assert "Now: at most 12 companies." in admin_client.get(f"/campaigns/{cid}").text
+    assert "Now: one wave of at most 12 companies." in admin_client.get(f"/campaigns/{cid}").text
 
     bad = post(admin_client, f"/campaigns/{cid}/map-cap", {"cap": "abc"}, page=f"/campaigns/{cid}")
     assert bad.status_code == 422 and "whole number" in bad.text
@@ -114,6 +114,29 @@ def test_admin_sets_and_clears_the_company_cap(admin_client, factory, users) -> 
 
 def test_member_cannot_change_the_company_cap(member_client, factory, users) -> None:
     cid = _campaign(factory, users)
-    assert "Only an admin can change the company cap" in member_client.get(f"/campaigns/{cid}").text
+    assert "Only an admin can change the waves" in member_client.get(f"/campaigns/{cid}").text
     r = post(member_client, f"/campaigns/{cid}/map-cap", {"cap": "5"}, page=f"/campaigns/{cid}")
     assert r.status_code == 403
+
+
+def test_admin_sets_waves_and_the_testing_mode_auto_approval(admin_client, factory, users) -> None:
+    from paralax.services.campaign_options import auto_target_list, map_cap, map_total
+
+    cid = _campaign(factory, users)
+    data = {"cap": "12", "total": "120", "auto_targets": "on"}
+    r = post(admin_client, f"/campaigns/{cid}/map-cap", data, page=f"/campaigns/{cid}")
+    assert r.status_code == 303
+    with factory() as s:
+        camp = s.get(Campaign, cid)
+        assert (map_cap(camp), map_total(camp), auto_target_list(camp)) == (12, 120, True)
+        types = {e.type for e in s.scalars(select(Event).where(Event.campaign_id == cid))}
+        assert {"campaign.map_total_changed", "campaign.auto_target_list_changed"} <= types
+    page = admin_client.get(f"/campaigns/{cid}").text
+    assert "Now: waves of 12 companies, up to 120 in all." in page
+    assert "Target lists approve themselves while testing mode is on." in page
+    # unticking turns it off again
+    off = {"cap": "12", "total": "120"}
+    r = post(admin_client, f"/campaigns/{cid}/map-cap", off, page=f"/campaigns/{cid}")
+    assert r.status_code == 303
+    with factory() as s:
+        assert auto_target_list(s.get(Campaign, cid)) is False

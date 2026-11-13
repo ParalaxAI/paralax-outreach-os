@@ -14,10 +14,14 @@ from paralax.services.campaign_options import (
     LABELS,
     MAP_CAP_MAX,
     PILOT_CAP_MAX,
+    auto_target_list,
     campaign_options,
     map_cap,
+    map_total,
     pilot_cap,
+    set_auto_target_list,
     set_map_cap,
+    set_map_total,
     set_options,
     set_pilot_cap,
 )
@@ -191,6 +195,8 @@ def _detail_ctx(
         "import_error": import_error,
         "pilot_cap_error": pilot_cap_error,
         "map_cap": map_cap(campaign),
+        "map_total": map_total(campaign),
+        "auto_targets": auto_target_list(campaign),
         "map_cap_max": MAP_CAP_MAX,
         "map_cap_error": map_cap_error,
     }
@@ -256,24 +262,35 @@ async def campaign_map_cap_update(
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_admin),  # noqa: B008
 ):
-    """How many companies the Market Mapper takes into this campaign (empty: no cap)."""
+    """Lead finding in waves: companies per wave (empty: no cap), the total (empty: one wave only) and whether
+    target lists approve themselves while testing mode is on."""
     campaign = _get_campaign(db, campaign_id)
     form = await request.form()
     raw = str(form.get("cap") or "").strip()
+    raw_total = str(form.get("total") or "").strip()
+    clock = request.app.state.clock
     try:
         cap = int(raw) if raw else None
-        set_map_cap(db, campaign, cap, user_id=user.id, clock=request.app.state.clock)
+        total = int(raw_total) if raw_total else None
+        set_map_cap(db, campaign, cap, user_id=user.id, clock=clock)
+        set_map_total(db, campaign, total, user_id=user.id, clock=clock)
+        set_auto_target_list(db, campaign, form.get("auto_targets") == "on", user_id=user.id, clock=clock)
     except ValueError as exc:
-        msg = str(exc) if "company cap" in str(exc) else "Enter a whole number, or leave it empty for no cap."
+        text = str(exc)
+        msg = (
+            text
+            if ("company cap" in text or "total" in text)
+            else ("Enter whole numbers, or leave a box empty.")
+        )
         return render(
             request,
             db,
             "campaign_detail.html",
-            _detail_ctx(db, campaign, request.app.state.clock, map_cap_error=msg),
+            _detail_ctx(db, campaign, clock, map_cap_error=msg),
             status_code=422,
         )
     db.commit()
-    flash(request, f"Company cap set to {cap}." if cap else "Company cap removed.", "info")
+    flash(request, "Lead-finding waves saved.", "info")
     return redirect(f"/campaigns/{campaign.id}")
 
 

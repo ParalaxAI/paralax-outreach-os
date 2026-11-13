@@ -241,21 +241,29 @@
 </section>
 
 <section class="card">
-  <h2>Company cap</h2>
-  <p class="muted">The most companies the Market Mapper takes into this campaign, companies with their own website first. Use a small number (for example 12) for a pilot or a demo. Set it before you approve the brief: mapping starts as soon as the brief is approved.</p>
+  <h2>Lead finding in waves</h2>
+  <p class="muted">The Market Mapper maps this many companies at a time, companies with their own website first. With a total set, the next wave starts on its own as soon as the last wave's research is done, while earlier waves go on to contacts and drafts, until the campaign has the total. Set this before you approve the brief: mapping starts as soon as the brief is approved.</p>
+  <p class="muted">{% if map_cap and map_total %}Now: waves of {{ map_cap }} companies, up to {{ map_total }} in all.{% elif map_cap %}Now: one wave of at most {{ map_cap }} companies.{% else %}Now: no cap (one run maps every company found).{% endif %}{% if auto_targets %} Target lists approve themselves while testing mode is on.{% endif %}</p>
   {% if user.role == 'admin' %}
   <form method="post" action="/campaigns/{{ campaign.id }}/map-cap" class="form">
     {{ csrf_field }}
     <div class="row">
-      <label for="map-cap">Maximum companies
+      <label for="map-cap">Companies per wave
         <input id="map-cap" name="cap" type="number" min="1" max="{{ map_cap_max }}" value="{{ map_cap or '' }}" placeholder="No cap" aria-describedby="map-cap-help{% if map_cap_error %} map-cap-error{% endif %}">
       </label>
-      <p id="map-cap-help" class="hint">{% if map_cap %}Now: at most {{ map_cap }} companies.{% else %}Now: no cap.{% endif %} Leave empty to remove the cap; every change is recorded.</p>
-      <div class="actions"><button type="submit">Save company cap</button></div>
+      <label for="map-total">Total companies
+        <input id="map-total" name="total" type="number" min="1" max="{{ map_cap_max }}" value="{{ map_total or '' }}" placeholder="One wave only" aria-describedby="map-cap-help">
+      </label>
+      <label for="auto-targets" class="check">
+        <input id="auto-targets" name="auto_targets" type="checkbox"{% if auto_targets %} checked{% endif %}>
+        Target lists approve themselves while testing mode is on (message samples still need you; once live, every target list waits for you)
+      </label>
+      <p id="map-cap-help" class="hint">For example 12 per wave and 120 in all. Leave the total empty for a single wave; leave both empty for no cap. Every change is recorded.</p>
+      <div class="actions"><button type="submit">Save waves</button></div>
     </div>
     {% if map_cap_error %}<p id="map-cap-error" class="error-text" role="alert">{{ map_cap_error }}</p>{% endif %}
   </form>
-  {% else %}<p class="muted">Only an admin can change the company cap.</p>{% endif %}
+  {% else %}<p class="muted">Only an admin can change the waves.</p>{% endif %}
 </section>
 
 <section class="card">

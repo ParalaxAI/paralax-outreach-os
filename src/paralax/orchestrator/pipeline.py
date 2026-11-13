@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session
 
 from paralax.core.clock import Clock
 from paralax.db.events import record_event
-from paralax.db.models import CampaignCompany, Job, Lead, Message, MessageBatch, Report
+from paralax.db.models import Approval, CampaignCompany, Job, Lead, Message, MessageBatch, Report
 from paralax.orchestrator.handlers import JobContext, handler
 from paralax.orchestrator.queue import enqueue, set_waiting
 
@@ -348,11 +348,25 @@ def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, A
     out = _persist("report_builder")(s, result, campaign_id=campaign_id, clock=clock) or {}
     out["peer_count_findings"] = _store_peer_count_findings(s, campaign_id, clock)
     reported = {r.campaign_company_id for r in s.scalars(select(Report))}
+    ccs = list(s.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == campaign_id)))
+    # waves: a company already approved, or already on a pending target list, is not asked for again
+    pending: set[str] = set()
+    for ap in s.scalars(
+        select(Approval).where(
+            Approval.campaign_id == campaign_id, Approval.kind == "target_list", Approval.status == "pending"
+        )
+    ):
+        pending |= {str(c.get("campaign_company_id")) for c in (ap.snapshot or {}).get("companies", [])}
     targets = [
         cc.id
-        for cc in s.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == campaign_id))
-        if cc.priority in (1, 2) and cc.id in reported
+        for cc in ccs
+        if cc.priority in (1, 2)
+        and cc.id in reported
+        and not cc.in_approved_target_list
+        and cc.id not in pending
     ]
+    if not targets and any(cc.in_approved_target_list or cc.id in pending for cc in ccs):
+        return {"persisted": out, "targets": 0, "new_targets": "none in this wave"}
     if not targets:
         record_event(
             s,
@@ -377,7 +391,54 @@ def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, A
         clock=clock,
     )
     set_waiting(s, find, f"approval:{approval.id}")
-    return {"persisted": out, "targets": len(targets), "target_list_approval_id": approval.id}
+    auto = _auto_approve_target_list(s, approval, campaign_id, clock)
+    return {
+        "persisted": out,
+        "targets": len(targets),
+        "target_list_approval_id": approval.id,
+        "auto_approved": auto,
+    }
+
+
+def _auto_approve_target_list(s: Session, approval: Approval, campaign_id: str, clock: Clock) -> bool:
+    """Owner decision 13 Nov 2026: while testing mode (the go-live hold) is on, nothing can reach a company,
+    so a wave's target list approves itself and the waves keep flowing (campaign switch, on by default).
+    Once live, every target list waits for a person again. Signed as the campaign owner, with a note and a
+    separate system event saying it was automatic."""
+    from paralax.db.models import Campaign, User
+    from paralax.services import ops
+    from paralax.services.campaign_options import auto_target_list
+    from paralax.services.campaigns import decide_approval
+
+    camp = s.get(Campaign, campaign_id)
+    if camp is None or not auto_target_list(camp) or ops.go_live_hold(s) is None:
+        return False
+    owner = s.get(User, camp.owner_user_id) if camp.owner_user_id else None
+    if owner is None:
+        owner = s.scalars(select(User).where(User.role == "admin")).first()
+    if owner is None:
+        return False
+    decide_approval(
+        s,
+        approval.id,
+        user=owner,
+        decision="approved",
+        notes="Approved automatically: testing mode is on, so nothing can reach a company (owner decision "
+        "13 Nov 2026). Once live, target lists wait for a person.",
+        clock=clock,
+    )
+    record_event(
+        s,
+        entity_type="approval",
+        entity_id=approval.id,
+        type="target_list.auto_approved",
+        actor_type="system",
+        actor_id="pipeline",
+        campaign_id=campaign_id,
+        payload={"companies": len((approval.snapshot or {}).get("companies", []))},
+        clock=clock,
+    )
+    return True
 
 
 def _store_peer_count_findings(session: Session, campaign_id: str, clock: Clock) -> int:
@@ -614,15 +675,67 @@ def research_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     gate = research_gate(ctx.session, campaign_id)
     if gate.hold:  # research waits for the research plan's approval (M1)
         return {"waiting": True, "research_plan": gate.why}
+    s = ctx.session
+    # One Report Builder run per wave: keyed by how many P1/P2 companies the campaign has, so repeated checks
+    # in the same wave never queue it twice and a new wave's companies get their reports (owner, 13 Nov 2026).
+    p12 = int(
+        s.scalar(
+            select(func.count(CampaignCompany.id)).where(
+                CampaignCompany.campaign_id == campaign_id, CampaignCompany.priority.in_((1, 2))
+            )
+        )
+        or 0
+    )
     _agent_job(
-        ctx.session,
+        s,
         "report_builder",
         {"campaign_id": campaign_id},
-        key=campaign_id,
+        key=campaign_id if p12 == 0 else f"{campaign_id}:p12={p12}",
         clock=ctx.clock,
         campaign_id=campaign_id,
     )
-    return {"report_builder": "queued"}
+    nxt = _next_map_wave(s, campaign_id, ctx.clock)
+    return {"report_builder": "queued", "next_map_wave": nxt}
+
+
+def _next_map_wave(session: Session, campaign_id: str, clock: Clock) -> str:
+    """Waves (owner, 13 Nov 2026): when a wave's research is done, the Market Mapper maps the NEXT companies
+    while the earlier waves go on to contacts and drafts. Only with a wave size AND a total on the campaign;
+    stops at the total, when the last wave found nothing new, or when the campaign is not active."""
+    from paralax.db.models import Campaign
+    from paralax.services.campaign_options import map_cap, map_total
+
+    camp = session.get(Campaign, campaign_id)
+    cap, total = (map_cap(camp), map_total(camp)) if camp is not None else (None, None)
+    if camp is None or cap is None or total is None:
+        return "off"
+    if camp.status != "active":  # paused, returned or closed campaigns map nothing more
+        return f"campaign {camp.status}"
+    have = int(
+        session.scalar(
+            select(func.count(CampaignCompany.id)).where(CampaignCompany.campaign_id == campaign_id)
+        )
+        or 0
+    )
+    if have >= total:
+        return "total reached"
+    last = session.scalars(
+        select(Job)
+        .where(Job.campaign_id == campaign_id, Job.kind == "agent.market_mapper", Job.status == "succeeded")
+        .order_by(Job.finished_at.desc())
+    ).first()
+    wave = ((last.result or {}).get("output") or {}).get("wave") if last is not None else None
+    if isinstance(wave, dict) and wave.get("exhausted"):
+        return "no new companies found"
+    _agent_job(
+        session,
+        "market_mapper",
+        {"campaign_id": campaign_id},
+        key=f"{campaign_id}:have={have}",
+        clock=clock,
+        campaign_id=campaign_id,
+    )
+    return f"queued (campaign has {have} of {total})"
 
 
 def _contact_finder_installed() -> bool:
@@ -682,6 +795,11 @@ def find_contacts(ctx: JobContext, job: Job) -> dict[str, Any]:
         _enqueue_drafts(s, campaign_id, approval_id, clock)
         return {"contact_finder": "not installed", "next": "pipeline.draft_first_touches"}
     ccs = _approved_ccs(s, campaign_id)
+    approval = s.get(Approval, approval_id) if job.payload.get("approval_id") else None
+    if approval is not None and approval.kind == "target_list":
+        # waves: only the companies on THIS target list (earlier waves already have their contacts)
+        mine = {str(c.get("campaign_company_id")) for c in (approval.snapshot or {}).get("companies", [])}
+        ccs = [cc for cc in ccs if cc.id in mine]
     mapper, why = _qualified(ctx, "buyer_mapper", job) if ccs else (False, "no approved company")
     if mapper:
         for cc in ccs:

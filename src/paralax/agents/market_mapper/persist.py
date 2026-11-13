@@ -66,11 +66,11 @@ class _CompanyIndex:
     """Global company lookup (normalized domain, Google place id, phone + name), loaded once per persist
     call."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, companies: Any = None) -> None:
         self.by_domain: dict[str, Company] = {}
         self.by_place: dict[str, Company] = {}
         self.by_phone_name: dict[tuple[str, str], Company] = {}
-        for c in session.scalars(select(Company)):
+        for c in companies if companies is not None else session.scalars(select(Company)):
             self.add(c)
 
     def add(self, c: Company) -> None:

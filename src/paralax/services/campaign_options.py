@@ -127,6 +127,76 @@ def set_map_cap(
     return map_cap(campaign)
 
 
+MAP_TOTAL_KEY = "map_company_total"  # owner, 13 Nov 2026: waves stop at this many companies in the campaign
+
+
+def map_total(campaign: Any) -> int | None:
+    """The total number of companies the campaign's waves may map (None: one wave only, no repeat)."""
+    raw = (getattr(campaign, "options", None) or {}).get(MAP_TOTAL_KEY)
+    return int(raw) if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0 else None
+
+
+def set_map_total(
+    session: Session, campaign: Any, total: int | None, *, user_id: str, clock: Clock | None = None
+) -> int | None:
+    """Set (1..MAP_CAP_MAX) or clear (None) the waves' total. The change is logged."""
+    if total is not None and not 1 <= int(total) <= MAP_CAP_MAX:
+        raise ValueError(f"the total is a whole number from 1 to {MAP_CAP_MAX}")
+    before = map_total(campaign)
+    stored = dict(getattr(campaign, "options", None) or {})
+    if total is None:
+        stored.pop(MAP_TOTAL_KEY, None)
+    else:
+        stored[MAP_TOTAL_KEY] = int(total)
+    campaign.options = stored
+    record_event(
+        session,
+        entity_type="campaign",
+        entity_id=campaign.id,
+        type="campaign.map_total_changed",
+        actor_type="user",
+        actor_id=user_id,
+        campaign_id=campaign.id,
+        payload={"from": before, "to": None if total is None else int(total)},
+        clock=clock or SystemClock(),
+    )
+    session.flush()
+    return map_total(campaign)
+
+
+# Owner decision 13 Nov 2026: while testing mode is on (nothing can reach a company), each wave's target list
+# approves itself so waves keep flowing; message samples still need a person; once live, always a person.
+# Stored beside the wave settings (not a send-gate policy); off unless switched on for the campaign.
+AUTO_TARGETS_KEY = "auto_target_list_in_testing"
+
+
+def auto_target_list(campaign: Any) -> bool:
+    return (getattr(campaign, "options", None) or {}).get(AUTO_TARGETS_KEY) is True
+
+
+def set_auto_target_list(
+    session: Session, campaign: Any, on: bool, *, user_id: str, clock: Clock | None = None
+) -> bool:
+    before = auto_target_list(campaign)
+    stored = dict(getattr(campaign, "options", None) or {})
+    stored[AUTO_TARGETS_KEY] = bool(on)
+    campaign.options = stored
+    if before != bool(on):
+        record_event(
+            session,
+            entity_type="campaign",
+            entity_id=campaign.id,
+            type="campaign.auto_target_list_changed",
+            actor_type="user",
+            actor_id=user_id,
+            campaign_id=campaign.id,
+            payload={"from": before, "to": bool(on)},
+            clock=clock or SystemClock(),
+        )
+    session.flush()
+    return bool(on)
+
+
 def as_policies(campaign: Any) -> dict[str, bool]:
     """The options as gate-readable keys, e.g. {"campaign.linkedin_automation": True}."""
     return {f"{POLICY_PREFIX}{k}": v for k, v in campaign_options(campaign).items()}

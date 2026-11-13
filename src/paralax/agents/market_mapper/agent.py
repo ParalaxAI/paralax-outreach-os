@@ -1087,22 +1087,47 @@ class MarketMapper:
             segments=None,
         )
         out.update(res)
-        # Owner's company cap (a pilot or demo campaign): keep the first N, companies with a website
-        # first, and drop the rest from THIS run before any site is read. Nothing is rejected: the others
-        # were not mapped.
-        from paralax.services.campaign_options import map_cap
+        # Waves (owner, 13 Nov 2026): companies already in this campaign are never mapped again, so a later
+        # wave takes the NEXT companies. The owner's cap is the wave size (website first, before any site is
+        # read); the total stops the waves. Nothing over the cap is rejected: it waits for a later wave.
+        from sqlalchemy import select
 
-        cap = map_cap(campaign)
-        if cap is not None and len(out["companies"]) > cap:
+        from paralax.agents.market_mapper.persist import _CompanyIndex
+        from paralax.db.models import CampaignCompany, Company
+        from paralax.services.campaign_options import map_cap, map_total
+
+        in_campaign = list(
+            ctx.session.scalars(
+                select(Company)
+                .join(CampaignCompany, CampaignCompany.company_id == Company.id)
+                .where(CampaignCompany.campaign_id == campaign_id)
+            )
+        )
+        if in_campaign:
+            index = _CompanyIndex(ctx.session, in_campaign)
+            before = len(out["companies"])
+            out["companies"] = [row for row in out["companies"] if index.find(row) is None]
+            out["already_in_campaign"] = before - len(out["companies"])
+        cap, total = map_cap(campaign), map_total(campaign)
+        limit = cap
+        if total is not None:
+            room = max(0, total - len(in_campaign))
+            limit = room if limit is None else min(limit, room)
+        if limit is not None and len(out["companies"]) > limit:
             found = len(out["companies"])
             ordered = sorted(out["companies"], key=lambda row: not row.get("website"))  # stable
-            out["companies"] = ordered[:cap]
-            out["not_mapped_over_cap"] = found - cap
+            out["companies"] = ordered[:limit]
+            out["not_mapped_over_cap"] = found - limit
             r.log(
-                f"company cap: mapped {cap} of {found} companies found (owner's cap for this campaign)",
+                f"company cap: mapped {limit} of {found} new companies found (owner's wave size / total)",
                 rules=["MM-012"],
                 reasoning="companies with their own website first, so contacts can be read from it",
             )
+        out["wave"] = {
+            "already_in_campaign": len(in_campaign),
+            "new": len(out["companies"]),
+            "exhausted": not out["companies"],
+        }
         out["enrichment"] = r.enrich(out["companies"])
         if inp.get("coverage_sample"):
             out["coverage"] = r.coverage_sample(inp["coverage_sample"], out["companies"])
