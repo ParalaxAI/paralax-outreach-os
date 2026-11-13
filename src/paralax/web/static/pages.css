@@ -74,3 +74,10 @@ pre.playbook { white-space: pre-wrap; overflow-wrap: anywhere; }
   .lead-review-grid { grid-template-columns: 1fr; gap: 0.8rem; }
   .lead-review-heading { flex-direction: column; gap: 0.5rem; }
 }
+
+/* lead review: the drafted message and how the agent wrote it */
+.lead-draft { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line, #d8dee6); }
+.draft-box { background: #f6f8fb; border: 1px solid #dfe5ec; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.75rem; }
+.draft-body { white-space: pre-wrap; font-family: inherit; font-size: 0.95rem; margin: 0.4rem 0; background: #fff; border: 1px solid #e3e8ee; border-radius: 6px; padding: 0.6rem 0.8rem; }
+.draft-how summary { cursor: pointer; font-weight: 600; margin-top: 0.4rem; }
+.draft-how h4 { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; }

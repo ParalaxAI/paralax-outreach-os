@@ -62,6 +62,53 @@
         {% if not item.person_reason and not item.their_angle %}<p class="muted">The role was mapped, but no personal rationale is available yet.</p>{% endif %}
       </section>
     </div>
+    <section class="lead-draft">
+      <h3>The message we would send</h3>
+      {% if item.drafts %}
+        {% for d in item.drafts %}
+        {% set m = d.message %}
+        <div class="draft-box">
+          <p class="small"><strong>{{ m.channel | humanize | capitalize }}</strong>{% if d.meta.step %} · {{ d.meta.step | humanize }}{% endif %}{% if d.meta.wave %} · wave {{ d.meta.wave }}{% endif %} · {{ status_tag(m.status) }}{% if m.language %} · {{ m.language }}{% endif %}</p>
+          {% if m.subject %}<p class="small muted">Subject</p><p dir="auto"><strong>{{ m.subject }}</strong></p>{% endif %}
+          <pre class="draft-body" dir="auto">{{ m.body }}</pre>
+          <p class="small">
+            {% if d.blocks %}<span class="status status-critical">Held by a send check</span> {{ d.blocks | join(', ') }}
+            {% elif m.status in ('draft', 'in_sample') %}<span class="muted">Not sent. Waiting for your sample approval.</span>
+            {% endif %}
+          </p>
+          <details class="draft-how">
+            <summary>How the agent wrote this</summary>
+            <dl class="kv">
+              {% if d.meta.angle_key %}<dt>Angle</dt><dd>{{ d.meta.angle_key | humanize }}</dd>{% endif %}
+              <dt>Personal or company level</dt><dd>{{ (d.personalisation.level or 'not recorded') | humanize }}{% if d.personalisation.reason %}: <span dir="auto">{{ d.personalisation.reason }}</span>{% endif %}</dd>
+              {% if d.meta.hook_used %}<dt>Personal line from</dt><dd><a href="{{ d.meta.hook_used | http_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ d.meta.hook_used }}</a></dd>{% endif %}
+              {% if d.rules %}<dt>Playbook rules applied</dt><dd>{{ d.rules | join(', ') }}</dd>{% endif %}
+              {% if d.meta.self_check %}<dt>Its own check</dt><dd>{{ 'passed' if d.meta.self_check.passed else 'did not pass' }}{% if d.meta.self_check.attempts %} after {{ d.meta.self_check.attempts }} attempt(s){% endif %}{% if d.meta.self_check.first_failures %}; first draft failed: {{ d.meta.self_check.first_failures | join(', ') }}{% endif %}</dd>{% endif %}
+              {% if d.reasoning %}<dt>Agent's reasoning</dt><dd dir="auto">{{ d.reasoning.choice }}{% if d.reasoning.reasoning %}: {{ d.reasoning.reasoning }}{% endif %}</dd>{% endif %}
+            </dl>
+            <h4>Every claim in the message and its evidence</h4>
+            {% if d.claims %}
+            <ul class="plain">
+              {% for c in d.claims %}
+              <li><span dir="auto">“{{ c.text }}”</span><br>
+                {% if c.finding %}<span class="muted small">Evidence: {{ c.finding.text or c.finding.metric_key }}{% if c.finding.source_url | http_url %} · <a href="{{ c.finding.source_url | http_url }}" target="_blank" rel="noopener noreferrer nofollow">source</a>{% endif %}</span>
+                {% elif c.about == 'offer' %}<span class="muted small">About what we offer (an approved number from your brief)</span>
+                {% else %}<span class="muted small">No evidence recorded</span>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+            {% else %}<p class="muted small">No claims were recorded for this message.</p>{% endif %}
+            {% if item.talking_points %}
+            <h4>Personal details the agent had about this person</h4>
+            <ul class="plain">{% for h in item.talking_points %}<li dir="auto">{{ h.text or h.line or h.summary or h.title or h }}{% if (h.source_url or h.url) | http_url %} · <a href="{{ (h.source_url or h.url) | http_url }}" target="_blank" rel="noopener noreferrer nofollow">source</a>{% endif %}</li>{% endfor %}</ul>
+            {% endif %}
+          </details>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="muted">No message has been drafted for this person yet. Drafts appear after the target list is approved and the Copywriter has written for them.</p>
+      {% endif %}
+    </section>
     <footer class="lead-review-footer"><span>{{ status_tag(item.lead.state) }}</span><a href="/leads/{{ item.lead.id }}">Open full lead record</a></footer>
   </article>
   {% endfor %}

@@ -8,7 +8,18 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Finding, Lead, Person
+from paralax.db.models import (
+    Campaign,
+    CampaignCompany,
+    Company,
+    ContactPoint,
+    DecisionLog,
+    Finding,
+    Lead,
+    Message,
+    MessageClaim,
+    Person,
+)
 
 PRIORITY_LABELS = {1: "P1 · highest priority", 2: "P2 · good fit", 3: "P3 · watch list"}
 SCORE_LABELS = {
@@ -41,6 +52,66 @@ def _company_reasons(scores: dict[str, Any], findings: dict[str, Finding]) -> li
     if flags:
         reasons.append({"label": "Review notes", "detail": ", ".join(flags), "score": "", "evidence": []})
     return reasons
+
+
+def _drafts(session: Session, lead_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+    """The latest outbound messages per lead, with what the Copywriter recorded about how it wrote each one:
+    the angle, why it is (not) personal, the hook, the rules it applied, every claim and its finding,
+    the send-gate result and the agent's own reasoning. Read-only: nothing here can send anything."""
+    if not lead_ids:
+        return {}
+    msgs = list(
+        session.scalars(
+            select(Message)
+            .where(Message.lead_id.in_(lead_ids), Message.direction == "out")
+            .order_by(Message.created_at.desc())
+        )
+    )
+    per_lead: dict[str, list[Message]] = {}
+    for m in msgs:
+        if len(per_lead.setdefault(m.lead_id, [])) < 2:
+            per_lead[m.lead_id].append(m)
+    chosen = [m for ms in per_lead.values() for m in ms]
+    claims = list(
+        session.scalars(select(MessageClaim).where(MessageClaim.message_id.in_([m.id for m in chosen])))
+    )
+    fids = {c.finding_id for c in claims if c.finding_id}
+    found = {f.id: f for f in session.scalars(select(Finding).where(Finding.id.in_(fids)))} if fids else {}
+    decisions: dict[str, DecisionLog] = {}
+    for d in session.scalars(
+        select(DecisionLog)
+        .where(DecisionLog.agent == "copywriter", DecisionLog.lead_id.in_(lead_ids))
+        .order_by(DecisionLog.created_at.desc())
+    ):
+        decisions.setdefault(d.lead_id or "", d)
+    out: dict[str, list[dict[str, Any]]] = {}
+    for lead_id, ms in per_lead.items():
+        for m in ms:
+            meta = (m.gate_results or {}).get("copywriter") or {}
+            blocks = [
+                str(b.get("reason") if isinstance(b, dict) else b)
+                for b in (m.gate_results or {}).get("blocks") or []
+            ]
+            their = [c for c in claims if c.message_id == m.id]
+            out.setdefault(lead_id, []).append(
+                {
+                    "message": m,
+                    "meta": meta,
+                    "personalisation": meta.get("personalisation") or {},
+                    "rules": [str(r) for r in meta.get("rule_ids") or []],
+                    "blocks": blocks,
+                    "claims": [
+                        {
+                            "text": c.claim_text,
+                            "about": c.about,
+                            "finding": found.get(c.finding_id) if c.finding_id else None,
+                        }
+                        for c in their
+                    ],
+                    "reasoning": decisions.get(lead_id),
+                }
+            )
+    return out
 
 
 def potential_leads(
@@ -83,10 +154,10 @@ def potential_leads(
         for key in SCORE_LABELS:
             finding_ids.update(_as_strings(((cc.scores or {}).get(key) or {}).get("finding_ids") or []))
     findings = {
-        finding.id: finding
-        for finding in session.scalars(select(Finding).where(Finding.id.in_(finding_ids)))
+        finding.id: finding for finding in session.scalars(select(Finding).where(Finding.id.in_(finding_ids)))
     }
 
+    drafts = _drafts(session, [lead.id for lead, *_ in rows])
     items: list[dict[str, Any]] = []
     for lead, person, cc, company, campaign in rows:
         card = person.card or {}
@@ -104,6 +175,10 @@ def potential_leads(
                 "company_reasons": _company_reasons(cc.scores or {}, findings),
                 "person_reason": str(buyer_map.get("relevance") or ""),
                 "their_angle": str(card.get("their_angle") or ""),
+                "talking_points": [
+                    h for h in (card.get("talking_points") or card.get("hooks") or []) if isinstance(h, dict)
+                ][:4],
+                "drafts": drafts.get(lead.id, []),
                 "profile_url": profile_url,
                 "linkedin_verification": contact.verification if contact else "not found",
             }
