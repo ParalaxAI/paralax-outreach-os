@@ -103,3 +103,13 @@ svg.co-budget { margin: 0.2rem 0 0.6rem; }
 .op-contacts li { white-space: nowrap; margin: 0.05rem 0; }
 .op-blocks { margin-top: 0.25rem; color: var(--crit); }
 .op-blocks li::before { content: "– "; }
+.op-today-line { margin: 0 0 0.5rem; }
+.op-sectors { border: 0; margin: 0 0 0.6rem; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; }
+.op-sectors legend { padding: 0; margin-bottom: 0.4rem; }
+.op-sector { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 400; }
+.op-sector input { width: auto; margin: 0; }
+.op-today-form button { margin: 0; }
+.op-bucket { border-top: 1px solid var(--line); padding-top: 0.8rem; margin-top: 0.9rem; }
+.op-bucket-today { border-top: 3px solid var(--ok); }
+.op-bucket-head { font-size: 1.02rem; margin: 0 0 0.15rem; display: flex; gap: 0.5rem; align-items: center; }
+.op-bucket-counts { margin: 0 0 0.5rem; }

@@ -9,9 +9,9 @@ from sqlalchemy.orm import Session
 from paralax.db.models import User
 from paralax.services import analytics, costs, outreach_plan, workflow
 from paralax.web.approval_views import gate_reason_text
-from paralax.web.auth import require_user
+from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
-from paralax.web.render import render
+from paralax.web.render import flash, redirect, render
 
 router = APIRouter()
 
@@ -49,5 +49,28 @@ async def outreach_page(
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
-    data = outreach_plan.page(db, campaign_id=campaign or None)
+    tz = request.app.state.settings.default_timezone
+    data = outreach_plan.page(db, campaign_id=campaign or None, now=request.app.state.clock.now(), tz=tz)
     return render(request, db, "outreach.html", {**data, "gate_text": gate_reason_text})
+
+
+@router.post("/outreach/today-sectors")
+async def outreach_today_sectors(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Today's sectors: a view and focus only (nothing in drafting or sending reads it)."""
+    form = await request.form()
+    sectors = [str(x) for x in form.getlist("sector")]
+    tz = request.app.state.settings.default_timezone
+    chosen = outreach_plan.set_today_sectors(
+        db, sectors, user_id=user.id, clock=request.app.state.clock, tz=tz
+    )
+    db.commit()
+    flash(
+        request,
+        f"Today's sectors: {', '.join(chosen)}." if chosen else "No sectors picked for today.",
+        "info",
+    )
+    return redirect(outreach_plan.back_link(db, str(form.get("campaign") or "")))

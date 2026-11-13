@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+
 from paralax.db.models import (
     Brief,
     Campaign,
     CampaignCompany,
     Company,
     ContactPoint,
+    Event,
+    Industry,
     Lead,
     Message,
     MessageBatch,
@@ -15,6 +21,7 @@ from paralax.db.models import (
     Sequence,
 )
 from paralax.services import outreach_plan
+from tests.web.helpers import post
 
 DRAFT = (
     "Hello Sara, your Dubai showroom lists 42 used cars on its site but answers enquiries only by phone. "
@@ -246,3 +253,155 @@ def test_sidebar_links_the_outreach_plan(member_client) -> None:
     nav = page.split('aria-label="Main"', 1)[1].split("</nav>", 1)[0]
     assert nav.index('href="/campaigns"') < nav.index('href="/outreach"') < nav.index('href="/approvals"')
     assert member_client.get("/static/icons/outreach.svg").status_code == 200
+
+
+# ------------------------------------------------------------------ sectors and today's focus (13 Nov 2026)
+
+
+def _sector_world(factory) -> dict[str, str]:  # type: ignore[no-untyped-def]
+    """Two campaigns. Cars A: two used-car dealers (one with a drafted lead) and one company without an
+    industry. Clinics B: one clinic with a lead, and one more used-car dealer (same sector name, another
+    campaign's industry row)."""
+    with factory() as s:
+        a = Campaign(name="Cars A")
+        s.add(a)
+        s.flush()
+        b = Campaign(name="Clinics B")
+        s.add(b)
+        s.flush()
+        cars_a = Industry(campaign_id=a.id, name="Used car dealers")
+        clinics_b = Industry(campaign_id=b.id, name="Clinics")
+        cars_b = Industry(campaign_id=b.id, name="Used car dealers")
+        s.add_all([cars_a, clinics_b, cars_b])
+        s.flush()
+        names = ("Car One", "Car Two", "No Sector Co", "Clinic One", "Car B")
+        cos = [Company(name=n, country="AE") for n in names]
+        s.add_all(cos)
+        s.flush()
+        ccs = [
+            CampaignCompany(
+                campaign_id=a.id,
+                company_id=cos[0].id,
+                industry_id=cars_a.id,
+                priority=1,
+                status="qualified",
+                in_approved_target_list=True,
+            ),
+            CampaignCompany(campaign_id=a.id, company_id=cos[1].id, industry_id=cars_a.id, priority=3),
+            CampaignCompany(campaign_id=a.id, company_id=cos[2].id),
+            CampaignCompany(
+                campaign_id=b.id,
+                company_id=cos[3].id,
+                industry_id=clinics_b.id,
+                priority=2,
+                status="qualified",
+                in_approved_target_list=True,
+            ),
+            CampaignCompany(campaign_id=b.id, company_id=cos[4].id, industry_id=cars_b.id, priority=2),
+        ]
+        s.add_all(ccs)
+        s.flush()
+        p_car = Person(company_id=cos[0].id, full_name="Rami Car")
+        p_clinic = Person(company_id=cos[3].id, full_name="Dana Clinic")
+        s.add_all([p_car, p_clinic])
+        s.flush()
+        l_car = Lead(campaign_id=a.id, person_id=p_car.id, campaign_company_id=ccs[0].id)
+        l_clinic = Lead(campaign_id=b.id, person_id=p_clinic.id, campaign_company_id=ccs[3].id)
+        s.add_all([l_car, l_clinic])
+        s.flush()
+        s.add(
+            Message(lead_id=l_car.id, channel="email", direction="out", status="draft", is_first_touch=True)
+        )
+        s.commit()
+        return {"a": a.id, "b": b.id}
+
+
+def _today_events(s):  # type: ignore[no-untyped-def]
+    return list(
+        s.scalars(
+            select(Event).where(Event.type == "outreach.today_sectors_set").order_by(Event.occurred_at.desc())
+        )
+    )
+
+
+def test_buckets_group_rows_by_sector(factory) -> None:
+    ids = _sector_world(factory)
+    with factory() as s:
+        everything = outreach_plan.page(s, campaign_id="all")
+        only_a = outreach_plan.page(s, campaign_id=ids["a"])
+        sectors = outreach_plan.all_sectors(s)
+    assert sectors == ["Clinics", "Used car dealers", "Unassigned"]
+    assert everything["all_campaigns"] and everything["campaign"]["name"] == "All campaigns"
+    assert [b["name"] for b in everything["buckets"]] == ["Clinics", "Used car dealers", "Unassigned"]
+    buckets = {b["name"]: b for b in everything["buckets"]}
+    cars = buckets["Used car dealers"]  # one bucket across both campaigns
+    assert cars["counts"] == {
+        "companies": 3,
+        "relevant": 2,
+        "people": 1,
+        "drafts": 1,
+        "waiting": 0,
+        "sent": 0,
+    }
+    assert [r["person"]["name"] for r in cars["rows"]] == ["Rami Car"]
+    assert [c["name"] for c in cars["no_people"]] == ["Car B"]
+    assert [r["person"]["name"] for r in buckets["Clinics"]["rows"]] == ["Dana Clinic"]
+    assert buckets["Unassigned"]["counts"]["companies"] == 1 and buckets["Unassigned"]["rows"] == []
+    assert {c["name"]: c["sector"] for c in everything["not_relevant"]} == {"Car Two": "Used car dealers"}
+    assert everything["summary"]["companies"] == 5 and everything["summary"]["people"] == 2
+    assert [b["name"] for b in only_a["buckets"]] == ["Used car dealers", "Unassigned"]
+    assert only_a["buckets"][0]["counts"]["companies"] == 2
+
+
+def test_todays_sectors_come_first_with_a_badge(admin_client, factory) -> None:
+    _sector_world(factory)
+    page = admin_client.get("/outreach?campaign=all").text
+    assert "No sectors picked for today" in page and "Save today's sectors" in page
+    r = post(
+        admin_client,
+        "/outreach/today-sectors",
+        {"sector": ["Used car dealers", "Not a sector"], "campaign": "all"},
+        page="/outreach?campaign=all",
+    )
+    assert r.status_code == 303 and r.headers["location"] == "/outreach?campaign=all"
+    with factory() as s:
+        events = _today_events(s)
+        assert len(events) == 1
+        # Monday 9 Nov 2026 in Dubai; a name that is not a sector is dropped
+        assert events[0].payload == {"date": "2026-11-09", "sectors": ["Used car dealers"]}
+        assert events[0].entity_type == "system" and events[0].actor_type == "user"
+    main = admin_client.get("/outreach?campaign=all").text.split("<main", 1)[1]
+    assert "Today:" in main and "No sectors picked for today" not in main
+    badge = 'Used car dealers</span> <span class="pill pill-ok">Today</span>'
+    assert main.index(badge) < main.index('aria-label="Sector Clinics"')
+    assert 'value="Used car dealers" checked' in main and 'value="Clinics" >' in main
+    assert "style=" not in main and "<script" not in main
+
+
+def test_a_choice_saved_yesterday_does_not_count_today(admin_client, factory, clock) -> None:
+    _sector_world(factory)
+    with factory() as s:
+        outreach_plan.set_today_sectors(s, ["Clinics"], user_id="u1", clock=clock)
+        s.commit()
+        assert outreach_plan.today_sectors(s, clock.now()) == ["Clinics"]
+    clock.advance(days=1)
+    with factory() as s:
+        assert outreach_plan.today_sectors(s, clock.now()) == []
+    page = admin_client.get("/outreach?campaign=all").text
+    assert "No sectors picked for today" in page and 'pill-ok">Today<' not in page
+    # the date is Dubai's: 21:00 UTC on Tuesday is already Wednesday there
+    clock.set(datetime(2026, 11, 10, 21, 0, tzinfo=UTC))
+    with factory() as s:
+        outreach_plan.set_today_sectors(s, ["Used car dealers"], user_id="u1", clock=clock)
+        s.commit()
+        assert _today_events(s)[0].payload["date"] == "2026-11-11"
+
+
+def test_members_see_todays_sectors_but_cannot_set_them(member_client, factory) -> None:
+    _sector_world(factory)
+    page = member_client.get("/outreach?campaign=all").text
+    assert "No sectors picked for today" in page and "Save today's sectors" not in page
+    r = post(member_client, "/outreach/today-sectors", {"sector": ["Clinics"]}, page="/outreach")
+    assert r.status_code == 403
+    with factory() as s:
+        assert _today_events(s) == []
