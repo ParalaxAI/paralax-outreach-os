@@ -7,12 +7,37 @@ from sqlalchemy.orm import Session
 from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person, User
 from paralax.domain.lead_states import LeadState
 from paralax.services.campaigns import lead_timeline
+from paralax.services.lead_review import potential_leads
 from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
 from paralax.web.render import flash, redirect, render
 from paralax.web.timeline import humanize_timeline
 
 router = APIRouter()
+
+
+@router.get("/lead-review")
+async def lead_review_page(
+    request: Request,
+    campaign_id: str = "",
+    priority: str = "",
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_user),  # noqa: B008
+):
+    selected_priority = int(priority) if priority in {"1", "2", "3"} else (0 if priority == "all" else None)
+    return render(
+        request,
+        db,
+        "lead_review.html",
+        {
+            "items": potential_leads(
+                db, campaign_id=campaign_id, priority=selected_priority
+            ),
+            "campaigns": db.scalars(select(Campaign).order_by(Campaign.name)).all(),
+            "campaign_id": campaign_id,
+            "priority": selected_priority,
+        },
+    )
 
 
 @router.get("/leads")

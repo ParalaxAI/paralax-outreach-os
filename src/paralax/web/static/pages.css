@@ -56,3 +56,21 @@ pre.playbook { white-space: pre-wrap; overflow-wrap: anywhere; }
 .results-small { color: var(--muted); }
 .results-review + .results-review { border-top: 1px solid var(--line); margin-top: 0.8rem; padding-top: 0.8rem; }
 .results-pick label { margin-right: 0.4rem; font-weight: 600; }
+
+/* Lead review: the evidence stays scannable beside the person and profile. */
+.lead-review-list { display: grid; gap: 1rem; }
+.lead-review-card { margin-bottom: 0; }
+.lead-review-heading, .lead-review-footer { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; }
+.lead-review-heading h2 { margin: 0 0 0.2rem; font-size: 1.08rem; }
+.lead-review-heading p { margin: 0; }
+.lead-review-grid { display: grid; grid-template-columns: minmax(140px, 0.7fr) repeat(2, minmax(0, 1.3fr)); gap: 1.25rem; margin: 1rem 0; }
+.lead-review-grid h3 { margin: 0 0 0.45rem; font-size: 0.86rem; letter-spacing: 0.02em; }
+.lead-review-grid p { margin: 0.35rem 0; }
+.review-reasons { display: grid; gap: 0.65rem; }
+.review-reasons li + li { border-top: 1px solid var(--line); padding-top: 0.65rem; }
+.lead-review-footer { align-items: center; border-top: 1px solid var(--line); padding-top: 0.8rem; font-size: 0.9rem; }
+
+@media (max-width: 800px) {
+  .lead-review-grid { grid-template-columns: 1fr; gap: 0.8rem; }
+  .lead-review-heading { flex-direction: column; gap: 0.5rem; }
+}

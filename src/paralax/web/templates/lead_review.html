@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, status_tag %}
+{% block title %}Lead review{% endblock %}
+{% block content %}
+{{ page_header("Lead review", "Potential people to inspect before outreach. This page only explains the evidence; it never sends a message.") }}
+<form method="get" action="/lead-review" class="row filters">
+  <label>Campaign
+    <select name="campaign_id">
+      <option value="">All campaigns</option>
+      {% for c in campaigns %}<option value="{{ c.id }}" {% if c.id == campaign_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Priority
+    <select name="priority">
+      <option value="">P1 and P2 · recommended</option>
+      <option value="1" {% if priority == 1 %}selected{% endif %}>P1 · highest priority</option>
+      <option value="2" {% if priority == 2 %}selected{% endif %}>P2 · good fit</option>
+      <option value="3" {% if priority == 3 %}selected{% endif %}>P3 · watch list</option>
+      <option value="all" {% if priority == 0 %}selected{% endif %}>All qualified companies</option>
+    </select>
+  </label>
+  <button type="submit" class="primary">Show leads</button>
+</form>
+
+{% if items %}
+<p class="muted small">{{ items | length }} potential {{ 'lead' if items | length == 1 else 'leads' }}. P1 and P2 are shown by default; inspect P3 only when you want a broader list.</p>
+<div class="lead-review-list">
+  {% for item in items %}
+  <article class="card lead-review-card">
+    <header class="lead-review-heading">
+      <div>
+        <h2><a href="/leads/{{ item.lead.id }}" dir="auto">{{ item.person.full_name or '(company contact)' }}</a></h2>
+        <p class="muted" dir="auto">{{ item.person.title or 'Company contact' }} · {{ item.company.name }} · {{ item.campaign.name }}</p>
+      </div>
+      <span class="status status-pending">{{ item.priority_label }}</span>
+    </header>
+    <div class="lead-review-grid">
+      <section>
+        <h3>LinkedIn</h3>
+        {% if item.profile_url | http_url %}
+          <p><a href="{{ item.profile_url | http_url }}" target="_blank" rel="noopener noreferrer nofollow">Open profile</a></p>
+          <p class="muted small">Profile verification: {{ item.linkedin_verification | humanize }}.</p>
+        {% else %}<p class="muted">No LinkedIn profile recorded yet.</p>{% endif %}
+      </section>
+      <section>
+        <h3>Why this company is a potential lead</h3>
+        {% if item.company_reasons %}
+          <ul class="plain review-reasons">
+          {% for reason in item.company_reasons %}
+            <li><strong>{{ reason.label }}{% if reason.score %} · score {{ reason.score }}{% endif %}</strong><br><span dir="auto">{{ reason.detail }}</span>
+              {% for finding in reason.evidence %}<br>{% if finding.source_url | http_url %}<a href="{{ finding.source_url | http_url }}" target="_blank" rel="noopener noreferrer nofollow">Evidence source</a>{% endif %}{% if finding.text %}<span class="muted"> · {{ finding.text }}</span>{% endif %}{% endfor %}
+            </li>
+          {% endfor %}
+          </ul>
+        {% else %}<p class="muted">Qualification evidence has not been written yet.</p>{% endif %}
+      </section>
+      <section>
+        <h3>Why this person matters</h3>
+        <p><strong>{{ item.lead.buying_role | humanize | capitalize or 'Role to review' }}</strong> · relevance {{ "%.0f" | format(item.lead.relevance * 100) }}%</p>
+        {% if item.person_reason %}<p dir="auto">{{ item.person_reason }}</p>{% endif %}
+        {% if item.their_angle %}<p class="muted" dir="auto">{{ item.their_angle }}</p>{% endif %}
+        {% if not item.person_reason and not item.their_angle %}<p class="muted">The role was mapped, but no personal rationale is available yet.</p>{% endif %}
+      </section>
+    </div>
+    <footer class="lead-review-footer"><span>{{ status_tag(item.lead.state) }}</span><a href="/leads/{{ item.lead.id }}">Open full lead record</a></footer>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card empty-state"><h2>No potential leads yet</h2><p class="muted">Potential leads appear after the Qualifier scores a company and the Buyer Mapper creates a person record.</p></section>
+{% endif %}
+{% endblock %}
