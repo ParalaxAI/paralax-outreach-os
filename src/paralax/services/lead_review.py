@@ -63,7 +63,9 @@ def potential_leads(
         else:
             stmt = stmt.where(CampaignCompany.priority.in_((1, 2)))
     rows = list(
-        stmt.order_by(CampaignCompany.priority, Lead.relevance.desc(), Lead.updated_at.desc()).limit(250)
+        session.execute(
+            stmt.order_by(CampaignCompany.priority, Lead.relevance.desc(), Lead.updated_at.desc()).limit(250)
+        )
     )
 
     person_ids = [person.id for _, person, _, _, _ in rows]
