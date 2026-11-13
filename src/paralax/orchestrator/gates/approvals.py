@@ -2,9 +2,39 @@
 
 from __future__ import annotations
 
+from paralax.llm.config import LLMSettings
 from paralax.orchestrator.gates.base import GateBlock, SendContext, blocks
 
 NAME = "approvals"
+
+
+def _draft_is_qualified(ctx: SendContext) -> str | None:
+    """Return a fail-closed reason when an agent-produced draft lacks a real-model eval.
+
+    Human-created replies do not carry a playbook version and remain governed by the other send gates.  An
+    agent-produced draft does carry one; it must be traceable to an active, qualified playbook before a
+    released batch can put it in front of a real prospect.  Testing mode deliberately mirrors the agent-job
+    qualification gate: the go-live hold keeps all real prospects safe while the owner tests the system.
+    """
+    if ctx.session is None or not getattr(ctx.message, "playbook_version_id", None):
+        return None
+
+    from paralax.db.models import PlaybookVersion
+    from paralax.services.ops import is_held
+    from paralax.training.harness import is_qualified
+
+    if is_held(ctx.session):
+        return None
+    pv = ctx.session.get(PlaybookVersion, ctx.message.playbook_version_id)
+    if pv is None:
+        return "approvals:draft_playbook_missing"
+    try:
+        model_config_hash = LLMSettings().config_hash("generation")
+    except ValueError:
+        return "approvals:llm_config_invalid"
+    if not is_qualified(ctx.session, pv.agent, model_config_hash):
+        return "approvals:drafting_agent_not_qualified"
+    return None
 
 
 def check(ctx: SendContext) -> list[GateBlock]:
@@ -44,5 +74,7 @@ def check(ctx: SendContext) -> list[GateBlock]:
     elif ctx.is_first_touch:
         # a first message always goes through a batch whose sample a human approved (decision #2)
         r.append("approvals:first_touch_without_batch")
-    # TODO(day 6): block when the drafting agent has not passed its test set (agent qualification).
+    qualification = _draft_is_qualified(ctx)
+    if qualification:
+        r.append(qualification)
     return blocks(NAME, r)

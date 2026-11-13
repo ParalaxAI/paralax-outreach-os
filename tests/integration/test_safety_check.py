@@ -22,6 +22,22 @@ def test_defaults_and_missing_keys_fail() -> None:
         assert _status(checks, name) == "FAIL", name
 
 
+def test_gemini_only_key_passes_llm_preflight(monkeypatch) -> None:
+    monkeypatch.setenv("LLM_CHAIN", "gemini")
+    monkeypatch.setenv("LLM_JUDGE_CHAIN", "gemini")
+    checks = config_checks(
+        Settings(
+            secret_key="a-long-production-secret-key-value",
+            suppression_salt="a-stable-suppression-salt",
+            gemini_api_key="test-gemini-key",  # noqa: S105 - fixture, never a live credential
+            alert_gmail_user="alerts@example.test",
+            alert_gmail_app_password="test-app-password",  # noqa: S105 - fixture
+            alert_recipients="owner@example.test",
+        )
+    )
+    assert _status(checks, "llm_key") == "PASS"
+
+
 def test_seed_accounts_dont_count_and_dns_and_qualification_fail(session) -> None:
     pool = AccountPool(channel="email", name="p")
     session.add(pool)

@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.core.config import Settings
+from paralax.llm.config import LLMSettings
 
 
 @dataclass
@@ -58,11 +59,33 @@ def config_checks(settings: Settings) -> list[Check]:
             "critical alerts must reach a human by email (Gmail app password)",
         )
     )
+    # The configured provider chain, rather than a specific vendor, is the contract.  Requiring an
+    # OpenAI key here made a Gemini-only deployment fail the pre-flight check even though the LLM
+    # client and qualification harness can both use Gemini (or Anthropic) as a fallback.
+    keys = {
+        "openai": _secret(settings.openai_api_key),
+        "gemini": _secret(settings.gemini_api_key),
+        "anthropic": _secret(settings.anthropic_api_key),
+    }
+    try:
+        llm = LLMSettings()
+        generation = [provider for provider in llm.chain("generation") if keys.get(provider)]
+        judging = [provider for provider in llm.chain("judge") if keys.get(provider)]
+        ready = bool(generation and judging)
+        detail = (
+            "LLM credentials available for generation "
+            f"({', '.join(generation) or 'none'}) and evaluation judging "
+            f"({', '.join(judging) or 'none'})"
+        )
+    except ValueError as exc:
+        generation = judging = []
+        ready = False
+        detail = f"invalid LLM provider chain: {exc}"
     out.append(
         Check(
             "llm_key",
-            "PASS" if _secret(settings.openai_api_key) else "FAIL",
-            "OPENAI_API_KEY needed for the agents and the qualification evals",
+            "PASS" if ready else "FAIL",
+            detail,
         )
     )
     return out

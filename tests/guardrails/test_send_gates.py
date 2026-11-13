@@ -7,7 +7,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from paralax.db.models import Decision, KillSwitch, Policy, SendingDomain, Thread
+from paralax.db.models import Decision, EvalRun, KillSwitch, PlaybookVersion, Policy, SendingDomain, Thread
+from paralax.llm.config import LLMSettings
 from paralax.domain.suppression import suppress, suppress_person_everywhere
 from paralax.orchestrator.gates import runner
 from tests.guardrails.builders import (
@@ -82,6 +83,34 @@ def test_batch_not_released_blocks(w):
 def test_first_touch_without_a_batch_blocks(w):
     w.message.batch_id = None
     assert_blocked(w.run(), "approvals", "approvals:first_touch_without_batch")
+
+
+def test_agent_draft_without_a_passing_eval_blocks(w):
+    pv = PlaybookVersion(agent="copywriter", version="v-test", content_hash="a" * 64, status="active")
+    w.session.add(pv)
+    w.session.flush()
+    w.message.playbook_version_id = pv.id
+
+    assert_blocked(w.run(), "approvals", "approvals:drafting_agent_not_qualified")
+
+
+def test_agent_draft_with_a_passing_current_model_eval_passes(w):
+    pv = PlaybookVersion(agent="copywriter", version="v-test", content_hash="a" * 64, status="active")
+    w.session.add(pv)
+    w.session.flush()
+    w.session.add(
+        EvalRun(
+            agent="copywriter",
+            playbook_version_id=pv.id,
+            model_config_hash=LLMSettings().config_hash("generation"),
+            passed=True,
+            results={"partial": False},
+            run_at=w.now,
+        )
+    )
+    w.message.playbook_version_id = pv.id
+
+    assert_passes(w.run())
 
 
 # ---- Gate 2: do-not-contact -----------------------------------------------------------------------
