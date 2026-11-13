@@ -56,9 +56,28 @@ services:
     hostname: paralax-web
     command: ["paralax", "web", "--host", "0.0.0.0", "--port", "8000"]
 
-  worker: # one worker is enough at this volume; Postgres allows more later
+  # Four workers (owner, 13 Nov 2026: "each one of them should keep working"): one worker runs one job at a
+  # time, so with four, several employees work at once (e.g. four companies researched side by side). Job
+  # claiming is atomic on Postgres; every job has an idempotency key; the outbox never sends twice.
+  # Each has its own fixed hostname (heartbeats are role:hostname:pid).
+  worker:
     <<: *app
     hostname: paralax-worker
+    command: ["paralax", "worker"]
+
+  worker-2:
+    <<: *app
+    hostname: paralax-worker-2
+    command: ["paralax", "worker"]
+
+  worker-3:
+    <<: *app
+    hostname: paralax-worker-3
+    command: ["paralax", "worker"]
+
+  worker-4:
+    <<: *app
+    hostname: paralax-worker-4
     command: ["paralax", "worker"]
 
   scheduler: # exactly one instance

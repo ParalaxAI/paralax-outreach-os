@@ -644,7 +644,9 @@ class OfficeView {
         this.parts.screen.setColorAt(d.i * 2 + 1, c);
       }
       d.tagDot.className = `dot dot-${s.status}`;
-      d.tagName.textContent = s.first_name;
+      // several workers can run this role's jobs at once: "Karim +2" = Karim and two helpers on it now
+      const hands = (s.counts && s.counts.running) || 0;
+      d.tagName.textContent = hands > 1 ? `${s.first_name} +${hands - 1}` : s.first_name;
       d.tagRole.textContent = s.role;
       d.tag.setAttribute("aria-label", `${s.first_name}, ${s.role}: ${s.status_words}. ${s.now}`);
       d.tag.title = s.now;
