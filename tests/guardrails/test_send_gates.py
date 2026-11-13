@@ -8,8 +8,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from paralax.db.models import Decision, EvalRun, KillSwitch, PlaybookVersion, Policy, SendingDomain, Thread
-from paralax.llm.config import LLMSettings
 from paralax.domain.suppression import suppress, suppress_person_everywhere
+from paralax.llm.config import LLMSettings
 from paralax.orchestrator.gates import runner
 from tests.guardrails.builders import (
     BODY,
