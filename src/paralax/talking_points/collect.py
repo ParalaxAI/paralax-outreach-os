@@ -2,7 +2,7 @@
 
 Three sources, cheapest first:
 
-1. **News search** (capability ``web_search``; Brave in production): one query for the company and one per
+1. **News search** (capability ``web_search``; Exa, or Brave): one query for the company and one per
    named person (``"<full name>" "<company>"``), inside the per-company and per-day query caps.
 2. **The company's own news / blog / press page** (capability ``web_fetch``): the homepage's news links (or
    ``/news``, ``/blog``, ``/press`` when it links to none), parsed for dated posts (``website_news``).

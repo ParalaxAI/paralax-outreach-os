@@ -52,6 +52,8 @@ class AdapterSettings(Settings):
     calendly_webhook_signing_key: SecretStr = SecretStr("")
     # Talking points (10 Nov): news search for dated, cited company / person news (web_search_brave.py)
     brave_search_api_key: SecretStr = SecretStr("")
+    # Exa search (owner, 13 Nov 2026: the default web_search; web_search_exa.py)
+    exa_api_key: SecretStr = SecretStr("")
 
 
 def adapter_settings() -> AdapterSettings:

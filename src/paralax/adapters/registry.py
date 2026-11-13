@@ -61,9 +61,10 @@ DEFAULTS: dict[str, str] = {
     # The real check calls the WAHA adapter's check_number for a checker account (owner decision 10 Nov);
     # AdapterNotConfigured when WAHA isn't set up (adapters/impl/whatsapp_check_waha.py).
     "whatsapp_check": "waha",
-    # Talking points (owner, 10 Nov 2026): news search through Brave Search (BRAVE_SEARCH_API_KEY); a
-    # missing key is AdapterNotConfigured and the collector records "web_search not configured".
-    "web_search": "brave",
+    # Talking points: news search through Exa (EXA_API_KEY; owner, 13 Nov 2026; Brave stays registered as
+    # an alternative binding). A missing key is AdapterNotConfigured and the collector records
+    # "web_search not configured".
+    "web_search": "exa",
     # Paid contact-data vendors (Contact Finder CF-031..CF-037) have NO production default: the paid step
     # is skipped until a binding exists. Explee drops in later as an implementation of this capability.
 }
@@ -100,6 +101,7 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.booking_calendly",
     "paralax.adapters.impl.web_search_fake",
     "paralax.adapters.impl.web_search_brave",
+    "paralax.adapters.impl.web_search_exa",
 )
 
 

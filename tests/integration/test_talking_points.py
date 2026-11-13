@@ -546,3 +546,69 @@ def test_brave_missing_key_is_not_configured() -> None:
 def test_page_model_unused_guard() -> None:
     p = Page(url=SITE, status=200, final_url=SITE, html="", fetched_at=datetime.now(UTC))
     assert parse_listing(p) == [] and post_date(p) is None
+
+
+def test_exa_news_request_shape_and_parse(clock) -> None:
+    """Exa is the default web search (owner, 13 Nov 2026): POST /search, x-api-key, news category."""
+    import json as _json
+
+    from paralax.adapters.impl.web_search_exa import ExaNewsSearch
+
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(
+            200,
+            json={
+                "requestId": "r1",
+                "results": [
+                    {
+                        "url": "https://www.gulfnews.example/a",
+                        "title": "Dune Line  Motors expands",
+                        "publishedDate": "2026-11-02T00:00:00.000Z",
+                        "highlights": ["Opens a second", "showroom in Al Quoz."],
+                    },
+                    {"url": "https://x.example/b", "title": "Undated"},
+                    {"title": "no url"},
+                ],
+            },
+        )
+
+    s = ExaNewsSearch("key-1", transport=httpx.MockTransport(handler), clock=clock)
+    res = s.search_news('"Dune Line Motors"', country="ae", language="en", count=5, max_age_days=30)
+    (req,) = seen
+    assert req.method == "POST" and str(req.url) == "https://api.exa.ai/search"
+    assert req.headers["x-api-key"] == "key-1"
+    body = _json.loads(req.content)
+    assert body["query"] == '"Dune Line Motors"' and body["numResults"] == 5
+    assert body["category"] == "news" and body["type"] == "auto" and body["userLocation"] == "AE"
+    assert body["startPublishedDate"].startswith(_d(clock, 30)) and body["startPublishedDate"].endswith("Z")
+    assert body["contents"]["highlights"]
+    assert [r.url for r in res] == ["https://www.gulfnews.example/a", "https://x.example/b"]
+    assert res[0].title == "Dune Line Motors expands"
+    assert res[0].description == "Opens a second showroom in Al Quoz."
+    assert res[0].published_at == datetime(2026, 11, 2, 0, 0, tzinfo=UTC)
+    assert res[0].publisher == "gulfnews.example" and res[1].published_at is None
+
+
+def test_exa_missing_key_is_not_configured_and_is_the_default() -> None:
+    from paralax.adapters import registry
+    from paralax.adapters.impl.web_search_exa import ExaNewsSearch
+
+    with pytest.raises(AdapterNotConfigured):
+        ExaNewsSearch("")
+    assert registry.DEFAULTS["web_search"] == "exa"
+    assert {"exa", "brave"} <= set(registry.implementations("web_search"))
+
+
+def test_exa_out_of_credits_is_permanent_and_rate_limit_retryable(clock) -> None:
+    from paralax.adapters.impl.web_search_exa import ExaNewsSearch
+    from paralax.orchestrator.errors import Permanent, Retryable
+
+    for status, err in ((402, Permanent), (401, Permanent), (429, Retryable), (503, Retryable)):
+        s = ExaNewsSearch(
+            "k", transport=httpx.MockTransport(lambda r, st=status: httpx.Response(st, json={})), clock=clock
+        )
+        with pytest.raises(err):
+            s.search_news("x")
