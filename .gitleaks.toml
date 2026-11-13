@@ -4,5 +4,11 @@
 useDefault = true
 
 [allowlist]
-description = "vendored third-party libraries"
-paths = ['''src/paralax/web/static/vendor/''']
+description = "vendored libraries and non-secret metric names in test fixtures"
+paths = [
+  '''src/paralax/web/static/vendor/''',
+  # These are deterministic agent-evaluation fixtures. The generic API-key detector mistakes their
+  # snake_case KPI identifiers for keys; production code and configuration remain fully scanned.
+  '''src/paralax/agents/analyst/testset/cases/an-tc-036\.yaml''',
+  '''src/paralax/agents/copywriter/(examples|testset)/.*\.yaml''',
+]
