@@ -36,6 +36,7 @@ METRIC_PLAIN = {
     "first_human_reply_working_minutes": "First human reply to our enquiry",
     "booking_next_available_days": "Earliest slot shown by online booking",
     "owner_response_rate": "Share of Google reviews answered by the owner",
+    "website_check": "How buyers can reach the company on its website (website check only)",
     "owner_response_days_median": "Median days to an owner reply on Google reviews",
     "social_enquiry_reply_share": "Share of public enquiry comments answered",
 }
@@ -452,6 +453,92 @@ def headline_for(
     return text
 
 
+# Owner decision 13 Nov 2026 (demo; until review data or the mystery-shop is available): when a company has
+# no comparable measured result, a "website only" page is built from our measured checks of its own website.
+# It is labelled as such, carries no rank and no peer comparison, and still passes the RB-028 self-check.
+WEBSITE_ONLY_METRICS = (
+    "whatsapp_click_to_chat",
+    "live_chat_widget",
+    "online_booking",
+    "contact_form",
+    "phone_shown",
+)
+
+
+def website_only_page(inp: BuildInput, target: str) -> dict[str, Any] | None:
+    mine = [
+        f
+        for f in inp.findings
+        if str(f.get("company_id")) == target
+        and f.get("kind") == "measured"
+        and f.get("metric") in WEBSITE_ONLY_METRICS
+        and f.get("text")
+    ]
+    if not mine:
+        return None
+    order = {m: i for i, m in enumerate(WEBSITE_ONLY_METRICS)}
+    mine.sort(key=lambda f: order[str(f["metric"])])
+    head = mine[0]
+    name = inp.names.get(target) or target
+    nums = Numbers()
+    for f in mine:
+        nums.reg(str(f["text"]), "finding_id", f.get("finding_id"))
+    dates = [d for d in (_dt(f.get("observed_at")) for f in mine) if d is not None]
+    data_as_of = max(dates) if dates else None
+    day = fmt_day(data_as_of, inp.tz) if data_as_of else "not recorded"
+    evidence: list[dict[str, Any]] = []
+    for f in mine:
+        for e in f.get("evidence") or []:
+            if isinstance(e, Mapping):
+                evidence.append(
+                    {
+                        "type": e.get("type") or "page_snapshot",
+                        "ref": e.get("ref") or e.get("blob_key") or "",
+                        "sha256": e.get("sha256", ""),
+                        "redacted": list(e.get("redacted") or ["staff_names"]),
+                    }
+                )
+        if f.get("source_url"):
+            evidence.append({"type": "source_url", "ref": f["source_url"], "redacted": ["staff_names"]})
+    rank_text = "No rank yet: website check only, no comparable measured result."
+    page = {
+        "company_id": target,
+        "company_name": name,
+        "version": inp.version,
+        "data_as_of": data_as_of.date().isoformat() if data_as_of else None,
+        "data_date": data_as_of.date().isoformat() if data_as_of else None,
+        "metric": "website_check",
+        "website_only": True,
+        "headline": {"text": str(head["text"]), "finding_id": head.get("finding_id")},
+        "your_result": {
+            "text": " ".join(str(f["text"]) for f in mine),
+            "finding_ids": [f.get("finding_id") for f in mine],
+        },
+        "where_you_rank": {"mode": "none", "text": rank_text, "label": "website only"},
+        "evidence": evidence,
+        "cost_estimate": {"text": "We haven't estimated a cost: a website check alone does not show one."},
+        "best_peers": {"group_rule": "", "behaviours": [], "text": ""},
+        "how_we_measured": "We read the company's own public website pages and recorded what a buyer can "
+        "use to reach it: WhatsApp click-to-chat, live chat, online booking, a contact form, a phone number.",
+        "chart": None,
+        "footer": f"Data as of {day} · website check only · v{inp.version}",
+        "numbers": nums.items,
+        "industry_view": None,
+    }
+    return {
+        "company_id": target,
+        "metric": "website_check",
+        "status": "website_only",
+        "report_status": "website_only",
+        "returned_to": None,
+        "reason": "website check only: no comparable measured result yet",
+        "page": page,
+        "rank_display": {"mode": "none", "text": rank_text},
+        "headline": page["headline"],
+        "n": 0,
+    }
+
+
 def build_page(inp: BuildInput, target: str) -> dict[str, Any]:
     """One company: ``status`` ready | insufficient_peers | blocked, plus the page (None when blocked)."""
     cfg = inp.cfg
@@ -459,6 +546,8 @@ def build_page(inp: BuildInput, target: str) -> dict[str, Any]:
     name = inp.names.get(target) or target
     metric = choose_metric(inp, target)
     base = {"company_id": target, "metric": metric}
+    if metric is None and (fallback := website_only_page(inp, target)) is not None:
+        return fallback
     if metric is None:
         return {
             **base,

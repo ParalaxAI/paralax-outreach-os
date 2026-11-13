@@ -86,7 +86,9 @@ TAG_GROUPS: list[tuple[re.Pattern[str], list[str]]] = [
 # not a dealer / broker / clinic even though OSM tags it close by: rental brands, parts, repair, tyres, wash
 NOT_DEALERS = re.compile(
     r"\b(rent|rental|rent a car|leasing|spare|spares|parts|garage|workshop|repair|service cent(?:er|re)|"
-    r"tyre|tyres|tire|tires|car wash|accessories|insurance|towing|recovery|driving school|scrap)\b",
+    r"tyre|tyres|tire|tires|car wash|accessories|insurance|towing|recovery|driving school|scrap|"
+    # rental brands whose names carry no "rent" (dry run 13 Nov 2026: Europcar was mapped as a dealer)
+    r"europcar|hertz|avis|sixt|thrifty|enterprise rent|dollar rent|national car|ekar|udrive)\b",
     re.I,
 )
 STOP = {

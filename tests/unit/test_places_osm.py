@@ -159,3 +159,20 @@ def test_car_dealer_searches_drop_rental_parts_and_repair_businesses() -> None:
     }
     o = osm.OsmPlaces(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=els)), cache_dir=None)
     assert [p.name for p in o.search("used car dealers").places] == ["Prime Motors"]
+
+
+@pytest.mark.parametrize(
+    "name,dealer",
+    [
+        ("Europcar", False),
+        ("Hertz Dubai Mall", False),
+        ("Sixt", False),
+        ("Al Saqer Used Cars", True),
+        ("ARMotors", True),
+        ("Exotic Cars", True),
+    ],
+)
+def test_rental_brands_are_not_dealers(name: str, dealer: bool) -> None:
+    from paralax.adapters.impl.places_osm import NOT_DEALERS
+
+    assert (NOT_DEALERS.search(name) is None) is dealer

@@ -218,3 +218,58 @@ def test_html_escapes_names_and_is_rtl_safe() -> None:
 def test_rank_mode_boundaries(n: int, mode: str) -> None:
     res = page_for(lat(list(range(1, n)), target_value=n))
     assert res["rank_display"]["mode"] == mode
+
+
+def _site(metric: str, text: str, fid: str) -> dict:
+    return {
+        "company_id": "t",
+        "finding_id": fid,
+        "metric": metric,
+        "value": 0,
+        "kind": "measured",
+        "method": "website_check",
+        "observed_at": DATE,
+        "source_url": "https://falcons.example/",
+        "text": text,
+        "rankable": False,
+        "comparable": False,
+        "evidence": [{"type": "page_snapshot", "ref": "blob-1", "sha256": "x"}],
+    }
+
+
+def test_website_only_page_when_no_comparable_measured_result() -> None:
+    """Owner, 13 Nov 2026: no review data and no mystery-shop yet -> a labelled website-only page, no rank."""
+    from paralax.agents.report_builder.acceptance import entry_reason
+    from paralax.agents.report_builder.pages import validate_page
+
+    findings = [
+        _site("phone_shown", "Our check of falcons.example on 9 Nov 2026 found a phone number on /.", "f2"),
+        _site(
+            "whatsapp_click_to_chat",
+            "Our check of falcons.example on 9 Nov 2026 did not find a WhatsApp click-to-chat link on the "
+            "pages checked (/, /contact).",
+            "f1",
+        ),
+    ]
+    res = page_for(findings)
+    assert res["status"] == "website_only" and res["page"]["website_only"] is True
+    page = res["page"]
+    assert page["headline"]["finding_id"] == "f1"  # WhatsApp first: it is what the offer is about
+    assert page["where_you_rank"]["mode"] == "none" and "No rank yet" in page["where_you_rank"]["text"]
+    assert validate_page(page, target_name="Falcons GT Motors")["verdict"] == "accept"
+    assert (
+        entry_reason(
+            rank=None,
+            rank_mode="none",
+            rank_text=res["rank_display"]["text"],
+            headline=page["headline"]["text"],
+        )
+        is None
+    )
+    html = render_page(page)
+    assert "website check only" in html and "WhatsApp click-to-chat" in html
+
+
+def test_no_website_check_still_blocks() -> None:
+    res = page_for([])
+    assert res["status"] == "blocked" and res["page"] is None
