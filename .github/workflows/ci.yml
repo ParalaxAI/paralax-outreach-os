@@ -14,9 +14,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # gitleaks-action now requires an organization licence. Run the pinned open-source scanner directly so
+      # every push is still scanned (including history) without turning CI red for account configuration.
+      - name: Scan for committed secrets
+        run: |
+          curl --fail --silent --show-error --location \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz \
+            | tar --extract --gzip --file - gitleaks
+          ./gitleaks detect --source . --redact --verbose
 
   test:
     runs-on: ubuntu-latest
