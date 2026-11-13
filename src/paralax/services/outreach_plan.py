@@ -11,17 +11,30 @@
 - ``not_relevant``: companies the Qualifier excluded (``scores.excluded.reason``) or put in priority 3 (its
   ``how_judged`` notes per score).
 
-Reads only. Nothing here changes what the agents or the send gates decide.
+- ``buckets``: the rows grouped by sector (the company's industry, ``campaign_companies.industry_id`` ->
+  ``industries.name``; none = "Unassigned"), each with its own counts. ``campaign_id="all"`` spans every
+  campaign (same-named sectors merge).
+
+Today's sectors (owner, 13 Nov 2026: "view + today's focus"): ``set_today_sectors`` appends an
+``outreach.today_sectors_set`` event (no migration) with ``{"date": local YYYY-MM-DD, "sectors": [...]}``;
+``today_sectors`` reads the latest one dated today. Ticked buckets are listed first. It is a view and focus
+only: nothing in drafting or sending reads it.
+
+Reads only (apart from that event). Nothing here changes what the agents or the send gates decide.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from paralax.core.clock import Clock
+from paralax.db.events import record_event
 from paralax.db.models import (
     Brief,
     Campaign,
@@ -29,11 +42,19 @@ from paralax.db.models import (
     Company,
     ContactPoint,
     DecisionLog,
+    Event,
+    Industry,
     Lead,
     Message,
     Person,
     Sequence,
 )
+
+ALL = "all"  # the campaign selector's "All campaigns" value
+DEFAULT_TZ = "Asia/Dubai"
+UNASSIGNED = "Unassigned"
+TODAY_EVENT = "outreach.today_sectors_set"
+TODAY_ENTITY = "outreach_today_sectors"
 
 CHANNEL_WORDS = {
     "whatsapp": "WhatsApp",
@@ -277,36 +298,169 @@ def _priority_label(p: int | None) -> str:
     return f"P{p}" if p else "—"
 
 
-def page(db: Session, *, campaign_id: str | None = None) -> dict[str, Any]:
-    """Everything the Outreach plan page shows, for one campaign (default: the most recent)."""
+# ------------------------------------------------------------------------------------------ sectors
+
+
+def _sector_name(name: str | None) -> str:
+    """The industry in plain words, as the research pages show it ("used_car_dealers" -> "Used car
+    dealers"); same-named sectors of different campaigns merge."""
+    text = " ".join(str(name or "").replace("_", " ").split())
+    return (text[0].upper() + text[1:]) if text else UNASSIGNED
+
+
+def _sector_key(name: str) -> str:
+    return name.casefold()
+
+
+def _sector_order(name: str) -> tuple[bool, str]:
+    return (name == UNASSIGNED, name.casefold())
+
+
+def _sector_names(db: Session, ccs: list[CampaignCompany]) -> dict[str, str]:
+    """campaign company id -> its sector: the industry's plain name (as on the research pages), else
+    "Unassigned"."""
+    ids = {cc.industry_id for cc in ccs if cc.industry_id}
+    names = (
+        {i.id: i.name for i in db.scalars(select(Industry).where(Industry.id.in_(list(ids))))} if ids else {}
+    )
+    return {cc.id: _sector_name(names.get(cc.industry_id or "")) for cc in ccs}
+
+
+def all_sectors(db: Session) -> list[str]:
+    """Every sector that exists in the data (all campaigns), one per plain name."""
+    sectors = _sector_names(db, list(db.scalars(select(CampaignCompany))))
+    by_key: dict[str, str] = {}
+    for name in sectors.values():
+        by_key.setdefault(_sector_key(name), name)
+    return sorted(by_key.values(), key=_sector_order)
+
+
+def _local_date(now: datetime, tz: str) -> str:
+    try:
+        zone = ZoneInfo(tz)
+    except (KeyError, ValueError):
+        zone = ZoneInfo(DEFAULT_TZ)
+    return now.astimezone(zone).date().isoformat()
+
+
+def today_sectors(db: Session, now: datetime, tz: str = DEFAULT_TZ) -> list[str]:
+    """Today's focus: the sectors of the latest ``outreach.today_sectors_set`` event dated today (local date
+    in ``tz``). A choice saved on another day does not count; none = no sector ticked."""
+    today = _local_date(now, tz)
+    for ev in db.scalars(
+        select(Event)
+        .where(Event.type == TODAY_EVENT)
+        .order_by(Event.occurred_at.desc(), Event.id.desc())
+        .limit(200)
+    ):
+        payload = ev.payload or {}
+        if payload.get("date") == today:
+            return [str(x) for x in payload.get("sectors") or []]
+    return []
+
+
+def set_today_sectors(
+    db: Session, sectors: list[str], *, user_id: str, clock: Clock, tz: str = DEFAULT_TZ
+) -> list[str]:
+    """Store today's sectors as an append-only event (no migration). Only sectors that exist in the data are
+    kept, once each. A view and focus only: nothing in drafting or sending reads it. Adds; the caller
+    commits."""
+    known = {_sector_key(s): s for s in all_sectors(db)}
+    chosen: list[str] = []
+    for s in sectors:
+        name = known.get(_sector_key(_sector_name(s)))
+        if name is not None and name not in chosen:
+            chosen.append(name)
+    chosen.sort(key=_sector_order)
+    record_event(
+        db,
+        entity_type="system",
+        entity_id=TODAY_ENTITY,
+        type=TODAY_EVENT,
+        actor_type="user",
+        actor_id=user_id,
+        payload={"date": _local_date(clock.now(), tz), "sectors": chosen},
+        clock=clock,
+    )
+    return chosen
+
+
+def back_link(db: Session, campaign: str) -> str:
+    """The page to return to after saving: the same campaign view when it is "all" or a known campaign."""
+    if campaign == ALL or (campaign and db.get(Campaign, campaign) is not None):
+        return f"/outreach?campaign={campaign}"
+    return "/outreach"
+
+
+def _counts(rows: list[dict[str, Any]], ccs: list[CampaignCompany]) -> dict[str, int]:
+    return {
+        "companies": len(ccs),
+        "relevant": sum(1 for cc in ccs if _relevant(cc)),
+        "people": len(rows),
+        "drafts": sum(1 for r in rows if r["draft"] is not None),
+        "waiting": sum(1 for r in rows if r["status"]["key"] == "waiting"),
+        "sent": sum(1 for r in rows if r["status"]["key"] == "sent"),
+    }
+
+
+def _relevant(cc: CampaignCompany) -> bool:
+    return cc.status != "excluded" and cc.priority in (1, 2)
+
+
+# ------------------------------------------------------------------------------------------ the page
+
+
+def page(
+    db: Session,
+    *,
+    campaign_id: str | None = None,
+    now: datetime | None = None,
+    tz: str = DEFAULT_TZ,
+) -> dict[str, Any]:
+    """Everything the Outreach plan page shows, for one campaign (default: the most recent) or, with
+    ``campaign_id="all"``, every campaign; the rows grouped into one bucket per sector, today's sectors
+    first."""
     campaigns = list(db.scalars(select(Campaign).order_by(Campaign.created_at.desc(), Campaign.id)))
+    everything = campaign_id == ALL
     chosen = next((c for c in campaigns if c.id == campaign_id), None) or (
         campaigns[0] if campaigns else None
     )
+    today = today_sectors(db, now, tz) if now is not None else []
+    today_keys = {_sector_key(s) for s in today}
     out: dict[str, Any] = {
         "campaigns": [{"id": c.id, "name": c.name} for c in campaigns],
         "campaign": None,
-        "summary": {"companies": 0, "relevant": 0, "people": 0, "drafts": 0, "waiting": 0, "sent": 0},
+        "all_campaigns": everything,
+        "summary": _counts([], []),
         "rows": [],
+        "buckets": [],
         "not_relevant": [],
         "not_judged": 0,
         "no_people": [],
         "brief_channels": [],
+        "sectors": all_sectors(db) if campaigns else [],
+        "today_sectors": today,
     }
     if chosen is None:
         return out
-    cid = chosen.id
-    brief_channels = _brief_channels(db, chosen)
-    out["campaign"] = {"id": cid, "name": chosen.name, "timezone": chosen.timezone}
-    out["brief_channels"] = [channel_word(c) for c in brief_channels]
+    scope = campaigns if everything else [chosen]
+    cids = [c.id for c in scope]
+    by_campaign = {c.id: c for c in scope}
+    briefs = {c.id: _brief_channels(db, c) for c in scope}
+    if everything:
+        out["campaign"] = {"id": ALL, "name": "All campaigns", "timezone": tz}
+    else:
+        out["campaign"] = {"id": chosen.id, "name": chosen.name, "timezone": chosen.timezone}
+        out["brief_channels"] = [channel_word(c) for c in briefs[chosen.id]]
 
-    ccs = list(db.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == cid)))
+    ccs = list(db.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id.in_(cids))))
+    sector_of = _sector_names(db, ccs)
     companies = (
         {c.id: c for c in db.scalars(select(Company).where(Company.id.in_([cc.company_id for cc in ccs])))}
         if ccs
         else {}
     )
-    leads = list(db.scalars(select(Lead).where(Lead.campaign_id == cid)))
+    leads = list(db.scalars(select(Lead).where(Lead.campaign_id.in_(cids))))
     lead_ids = [x.id for x in leads]
     person_ids = [x.person_id for x in leads]
     people = (
@@ -347,12 +501,14 @@ def page(db: Session, *, campaign_id: str | None = None) -> dict[str, Any]:
         channel = (
             _plan_channel(plan.plan or {})
             if plan is not None
-            else _brief_channel(msg, contacts, brief_channels, person.is_company_contact)
+            else _brief_channel(msg, contacts, briefs.get(cc.campaign_id, []), person.is_company_contact)
         )
         erased = person.erased_at is not None
         rows.append(
             {
                 "lead_id": lead.id,
+                "sector": sector_of[cc.id],
+                "campaign_name": by_campaign[cc.campaign_id].name if cc.campaign_id in by_campaign else "",
                 "company": {
                     "name": company.name if company is not None else "",
                     "href": _research_href(cc),
@@ -381,27 +537,52 @@ def page(db: Session, *, campaign_id: str | None = None) -> dict[str, Any]:
     )
     out["rows"] = rows
 
-    relevant = [cc for cc in ccs if cc.status != "excluded" and cc.priority in (1, 2)]
+    relevant = [cc for cc in ccs if _relevant(cc)]
     with_leads = {x.campaign_company_id for x in leads}
-    out["no_people"] = sorted(
+    no_people = sorted(
         (
             {
                 "name": companies[cc.company_id].name if cc.company_id in companies else "",
                 "href": _research_href(cc),
                 "priority_label": _priority_label(cc.priority),
                 "approved": cc.in_approved_target_list,
+                "sector": sector_of[cc.id],
             }
             for cc in relevant
             if cc.id not in with_leads
         ),
         key=lambda c: (c["priority_label"], c["name"].casefold()),
     )
+    out["no_people"] = no_people
+
+    # one bucket per sector in scope; today's sectors first, then by name ("Unassigned" last)
+    names: dict[str, str] = {}
+    for cc in ccs:
+        names.setdefault(_sector_key(sector_of[cc.id]), sector_of[cc.id])
+    buckets = []
+    for key, name in names.items():
+        b_ccs = [cc for cc in ccs if _sector_key(sector_of[cc.id]) == key]
+        b_rows = [r for r in rows if _sector_key(r["sector"]) == key]
+        buckets.append(
+            {
+                "name": name,
+                "today": key in today_keys,
+                "counts": _counts(b_rows, b_ccs),
+                "rows": b_rows,
+                "no_people": [c for c in no_people if _sector_key(c["sector"]) == key],
+            }
+        )
+    buckets.sort(key=lambda b: (not b["today"], *_sector_order(b["name"])))
+    out["buckets"] = buckets
+
     low = [cc for cc in ccs if cc.status == "excluded" or cc.priority == 3]
     out["not_relevant"] = sorted(
         (
             {
                 "name": companies[cc.company_id].name if cc.company_id in companies else "",
                 "href": _research_href(cc),
+                "sector": sector_of[cc.id],
+                "campaign_name": by_campaign[cc.campaign_id].name if cc.campaign_id in by_campaign else "",
                 "priority": None if cc.status == "excluded" else cc.priority,
                 "verdict": "Excluded" if cc.status == "excluded" else "Low priority (P3)",
                 "scores": {
@@ -416,14 +597,5 @@ def page(db: Session, *, campaign_id: str | None = None) -> dict[str, Any]:
         key=lambda c: (c["priority"] is None, c["name"].casefold()),
     )
     out["not_judged"] = sum(1 for cc in ccs if cc.status != "excluded" and cc.priority is None)
-
-    first_msgs = [r for r in rows if r["draft"] is not None]
-    out["summary"] = {
-        "companies": len(ccs),
-        "relevant": len(relevant),
-        "people": len(rows),
-        "drafts": len(first_msgs),
-        "waiting": sum(1 for r in rows if r["status"]["key"] == "waiting"),
-        "sent": sum(1 for r in rows if r["status"]["key"] == "sent"),
-    }
+    out["summary"] = _counts(rows, ccs)
     return out
