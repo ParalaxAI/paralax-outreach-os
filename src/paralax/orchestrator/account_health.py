@@ -988,6 +988,11 @@ def default_sender_for(session: Any, clock: Clock) -> SenderFor:
             if key not in cache:
                 cache[key] = get_adapter(cap, "waha", session=session, clock=clock)
             return cache[key]
+        if account.provider == "cloud":  # a Meta Cloud API number is checked through the Cloud API
+            key = f"{cap}:cloud"
+            if key not in cache:
+                cache[key] = get_adapter(cap, "cloud", session=session, clock=clock)
+            return cache[key]
         if cap not in cache:
             cache[cap] = get_adapter(cap, session=session, clock=clock)
         return cache[cap]

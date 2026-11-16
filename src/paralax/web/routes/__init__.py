@@ -17,6 +17,7 @@ from paralax.web.routes import (
     suppression,
     waha_connect,
     webhooks,
+    whatsapp_cloud,
 )
 
 ROUTERS = [
@@ -36,6 +37,7 @@ ROUTERS = [
     suppression.router,
     alerts.router,
     webhooks.router,
+    whatsapp_cloud.router,
     booking_webhooks.router,
     public_reports.router,
 ]

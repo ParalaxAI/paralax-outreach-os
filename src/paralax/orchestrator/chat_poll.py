@@ -51,6 +51,11 @@ def default_inbox_for(session: Any, clock: Any) -> InboxFor:
             if "waha" not in cache:
                 cache["waha"] = get_adapter("chat_inbox", "waha", session=session, clock=clock)
             return cache["waha"].bound(account.provider_account_ref)
+        if account.provider == "cloud":
+            # Meta Cloud API numbers have no chat list: inbound arrives by webhook only (an empty inbox here)
+            if "cloud" not in cache:
+                cache["cloud"] = get_adapter("chat_inbox", "cloud", session=session, clock=clock)
+            return cache["cloud"].bound(account.provider_account_ref)
         if "inbox" not in cache:
             cache["inbox"] = get_adapter("chat_inbox", session=session, clock=clock)
         return cache["inbox"]

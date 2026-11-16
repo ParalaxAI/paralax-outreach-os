@@ -92,6 +92,7 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.chat_fake",
     "paralax.adapters.impl.unipile",
     "paralax.adapters.impl.waha",
+    "paralax.adapters.impl.whatsapp_cloud",
     "paralax.adapters.impl.linkedin_profile_fake",
     "paralax.adapters.impl.whatsapp_check_fake",
     "paralax.adapters.impl.whatsapp_check_waha",

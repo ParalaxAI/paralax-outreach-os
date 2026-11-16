@@ -45,6 +45,12 @@ class AdapterSettings(Settings):
     # used only by the WAHA container (dashboard + Swagger login); read here so `paralax waha up` can check it
     waha_dashboard_username: str = ""
     waha_dashboard_password: SecretStr = SecretStr("")
+    # WhatsApp via Meta's official Cloud API (owner, 16 Nov 2026; adapters/impl/whatsapp_cloud.py)
+    whatsapp_cloud_access_token: SecretStr = SecretStr("")
+    whatsapp_cloud_account_tokens: SecretStr = SecretStr("")  # JSON {phone_number_id: token} for client WABAs
+    whatsapp_cloud_graph_version: str = "v23.0"
+    whatsapp_cloud_app_secret: SecretStr = SecretStr("")  # signs webhook deliveries (X-Hub-Signature-256)
+    whatsapp_cloud_verify_token: SecretStr = SecretStr("")  # the one-time webhook subscription handshake
     # Booking links (Day 5; adapters/impl/booking_calcom.py, booking_calendly.py)
     calcom_api_key: SecretStr = SecretStr("")
     calcom_webhook_secret: SecretStr = SecretStr("")
