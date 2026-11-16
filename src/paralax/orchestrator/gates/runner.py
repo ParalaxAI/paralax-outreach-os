@@ -261,6 +261,12 @@ def build_context(
         inv_today = t if inv_today is None else inv_today
         inv_week = w if inv_week is None else inv_week
 
+    # A ticked personalised video is the one attachment a first message may carry (domain/attachments.py).
+    if "attachments" not in ex and message.video_enabled:
+        ex["attachments"] = [
+            {"kind": "video", "owner_approved": True, "rendered": bool(message.video_file)}
+        ]
+
     # LinkedIn facts come from stored data (extras may override, e.g. in tests or previews):
     # the kind the Copywriter drafted for, whether the person accepted our connection request, and whether
     # a connection request is suitable for them (InMail needs an explicit "not suitable").

@@ -15,6 +15,7 @@ from paralax.web.routes import (
     research,
     results,
     suppression,
+    video_tool,
     waha_connect,
     webhooks,
     whatsapp_cloud,
@@ -38,6 +39,7 @@ ROUTERS = [
     alerts.router,
     webhooks.router,
     whatsapp_cloud.router,
+    video_tool.router,
     booking_webhooks.router,
     public_reports.router,
 ]

@@ -30,7 +30,7 @@
   {% elif a.kind == 'target_list' %}
     {{ parts.target_list(v.groups) }}
   {% elif a.kind == 'message_sample' %}
-    {{ parts.message_sample(v.messages, v.batch_size) }}
+    {{ parts.message_sample(v.messages, v.batch_size, csrf_field) }}
   {% elif a.kind == 'decision' %}
     {{ parts.decision(v.decision) }}
   {% elif a.kind == 'research_plan' %}

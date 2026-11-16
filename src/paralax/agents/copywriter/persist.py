@@ -147,6 +147,11 @@ def persist(
             "copywriter": meta,
         }
         session.flush()
+        # the system chooses which personalised video fits the company's category (the owner ticks whether it
+        # is sent, in the approval); nothing is attached by default
+        from paralax.services.message_video import suggest as suggest_video
+
+        suggest_video(session, message)
         for row in _claim_rows(session, message.id, list(msg.get("claims") or [])):
             session.add(row)
         session.flush()

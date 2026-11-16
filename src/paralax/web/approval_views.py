@@ -37,6 +37,7 @@ from paralax.db.models import (
     Person,
     User,
 )
+from paralax.services.message_video import video_status
 from paralax.web.timeline import UUID_RE, scrub, title_words, words
 
 PRIORITY_LABELS = {1: "P1", 2: "P2", 3: "P3"}
@@ -431,6 +432,7 @@ def sample_view(session: Session, approval: Approval, *, clock: Clock) -> list[d
                 "edited": m is not None
                 and ((m.subject or "") != (r.get("subject") or "") or m.body != r.get("body")),
                 "missing": m is None,
+                "video": video_status(m) if m is not None else None,
                 "claims": claim_views,
                 "gates": gates,
                 "wave_info": copy_view,  # not "copy": Jinja would find dict.copy

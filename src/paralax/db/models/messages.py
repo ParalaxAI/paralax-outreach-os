@@ -48,6 +48,13 @@ class Message(IdMixin, TimestampMixin, Base):
     # LinkedIn only: connection_note | message | inmail. Stored so the send gates see the same kind the
     # Copywriter drafted for (empty = not LinkedIn / unknown; the gates then treat it as "message").
     linkedin_kind: Mapped[str] = mapped_column(String(24), default="")
+    # Personalised video (owner, 16 Nov 2026), WhatsApp only: an MP4 sent as a video, never a link.
+    # ``video_template`` is the kind the system chose for the company's category (car, re, or a 3D world key);
+    # ``video_enabled`` is the owner's tick in the approval; ``video_file`` is the blob key of the MP4.
+    video_template: Mapped[str] = mapped_column(String(32), default="")
+    video_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    video_file: Mapped[str] = mapped_column(String(160), default="")
+    video_sha256: Mapped[str] = mapped_column(String(64), default="")
     # draft | checked | in_sample | approved | scheduled | sending | sent | delivered
     # | failed | bounced | blocked
     status: Mapped[str] = mapped_column(String(16), default="draft")

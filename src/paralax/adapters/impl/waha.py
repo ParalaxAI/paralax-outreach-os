@@ -71,6 +71,7 @@ SESSION_TIMELOCK_PATH = "/api/sessions/{session}/timelock"
 AUTH_QR_PATH = "/api/{session}/auth/qr"
 AUTH_REQUEST_CODE_PATH = "/api/{session}/auth/request-code"
 SEND_TEXT_PATH = "/api/sendText"
+SEND_VIDEO_PATH = "/api/sendVideo"
 CHATS_PATH = "/api/{session}/chats"
 CHAT_MESSAGES_PATH = "/api/{session}/chats/{chat_id}/messages"
 CHECK_EXISTS_PATH = "/api/contacts/check-exists"
@@ -247,6 +248,23 @@ class WahaClient:
         data = self._json("POST", SEND_TEXT_PATH, send=True, session=session, json=body)
         return data if isinstance(data, dict) else {}
 
+    def send_video(self, session: str, chat_id: str, video: bytes, caption: str) -> dict[str, Any]:
+        """An MP4 as a video message (base64 in the request; WhatsApp's limit is 16 MB)."""
+        import base64
+
+        body = {
+            "session": session,
+            "chatId": chat_id,
+            "caption": caption,
+            "file": {
+                "mimetype": "video/mp4",
+                "filename": "video.mp4",
+                "data": base64.b64encode(video).decode("ascii"),
+            },
+        }
+        data = self._json("POST", SEND_VIDEO_PATH, send=True, session=session, json=body)
+        return data if isinstance(data, dict) else {}
+
     def list_chats(self, session: str, *, limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
         data = self._json(
             "GET",
@@ -396,6 +414,23 @@ class WahaWhatsApp:
         if not chat_id or chat_id.endswith(G_US):
             raise Permanent("waha: not a 1:1 chat")
         res = self.client.send_text(self._session(account_id), chat_id, text)
+        return ChatSent(chat_id=chat_id, message_id=message_id_of(res))
+
+    def start_chat_video(self, account_id: str, phone: str, video: bytes, caption: str) -> ChatSent:
+        if not video:
+            raise Permanent("empty video")
+        cid = chat_id_for(phone)
+        res = self.client.send_video(self._session(account_id), cid, video, caption)
+        return ChatSent(chat_id=cid, message_id=message_id_of(res))
+
+    def send_video_in_chat(
+        self, chat_id: str, video: bytes, caption: str, *, account_id: str | None = None
+    ) -> ChatSent:
+        if not video:
+            raise Permanent("empty video")
+        if not chat_id or chat_id.endswith(G_US):
+            raise Permanent("waha: not a 1:1 chat")
+        res = self.client.send_video(self._session(account_id), chat_id, video, caption)
         return ChatSent(chat_id=chat_id, message_id=message_id_of(res))
 
     def account_status(self, account_id: str) -> AccountHealth:

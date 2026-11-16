@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from paralax.domain.attachments import video_of
 from paralax.domain.checklist import ContentContext, default_content_blocks, locked_content_blocks
 from paralax.domain.evidence import finding_problems
 from paralax.orchestrator.gates.base import GateBlock, SendContext, blocks
@@ -48,4 +49,11 @@ def check(ctx: SendContext) -> list[GateBlock]:
     if ctx.company is None:
         return blocks(NAME, ["content:company_missing"])
     cc = build_content_context(ctx)
-    return blocks(NAME, locked_content_blocks(cc) + default_content_blocks(cc, ctx.policies))
+    found = locked_content_blocks(cc) + default_content_blocks(cc, ctx.policies)
+    video = video_of(ctx.attachments)
+    if video is not None:
+        if ctx.message.channel != "whatsapp":
+            found.append("content:video_channel_unsupported")
+        if not video.get("rendered"):
+            found.append("content:video_not_rendered")
+    return blocks(NAME, found)

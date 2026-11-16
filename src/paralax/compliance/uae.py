@@ -37,6 +37,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from paralax.compliance.base import CompliancePack, OutboundContext
+from paralax.domain.attachments import owner_videos_only
 from paralax.domain.checklist import LINK_RE, PRICE_RE
 from paralax.domain.optout import (
     OPT_OUT_LINE_AR,
@@ -221,7 +222,7 @@ class UAEPack(CompliancePack):
             )
             if require_public and not (cp is not None and cp.publicly_listed):
                 out.append("compliance:whatsapp_not_public_number")
-            if r["first_touch_text_only"] and ctx.attachments:
+            if r["first_touch_text_only"] and ctx.attachments and not owner_videos_only(ctx.attachments):
                 out.append("compliance:whatsapp_first_touch_not_text_only")
         if r["no_broadcast"] and (len(ctx.recipients) > 1 or getattr(ctx, "is_group", False)):
             out.append("compliance:whatsapp_broadcast")

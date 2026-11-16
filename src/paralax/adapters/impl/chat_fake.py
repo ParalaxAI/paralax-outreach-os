@@ -36,6 +36,7 @@ class FakeChatProvider:
         self.chats: dict[str, ChatSummary] = {}
         self.messages: dict[str, list[ChatMessage]] = {}
         self.invitations: list[tuple[str, str, str]] = []
+        self.videos: list[tuple[str, str, int, str]] = []  # (account, target, bytes, caption)
         self.inmails: list[tuple[str, str, str, str]] = []  # (account, attendee, subject, text)
         # account id -> what account_limits reports (tests set it); default: Sales Navigator, 10 credits
         self.limits: dict[str, dict[str, Any]] = {}
@@ -124,6 +125,16 @@ class FakeChatProvider:
             raise Permanent("empty message")
         m = self._add_msg(chat_id, text, from_us=True, sender=None)
         return ChatSent(chat_id=chat_id, message_id=m.message_id)
+
+    def start_chat_video(self, account_id: str, attendee: str, video: bytes, caption: str) -> ChatSent:
+        self.videos.append((account_id, attendee, len(video), caption))
+        return self.start_chat(account_id, attendee, caption or "(video)")
+
+    def send_video_in_chat(
+        self, chat_id: str, video: bytes, caption: str, *, account_id: str | None = None
+    ) -> ChatSent:
+        self.videos.append((account_id or "", chat_id, len(video), caption))
+        return self.send_in_chat(chat_id, caption or "(video)", account_id=account_id)
 
     def send_invitation(self, account_id: str, provider_id: str, note: str = "") -> InvitationSent:
         self.calls.append(("send_invitation", account_id))

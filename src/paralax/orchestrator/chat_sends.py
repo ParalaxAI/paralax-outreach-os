@@ -116,6 +116,7 @@ class ChatCall:
     target: str  # phone / provider id / chat id
     text: str
     subject: str = ""
+    video: bytes | None = None  # a personalised MP4, sent as a video (the text becomes its caption)
 
 
 def prepare(session: Session, msg: Message) -> ChatCall:
@@ -139,6 +140,7 @@ def prepare(session: Session, msg: Message) -> ChatCall:
     thread = session.get(Thread, msg.thread_id) if msg.thread_id else None
     chat_id = thread.provider_thread_id if thread is not None else ""
 
+    video = _video_for(msg)
     if msg.channel == "whatsapp":
         from paralax.orchestrator import sandbox
 
@@ -153,10 +155,13 @@ def prepare(session: Session, msg: Message) -> ChatCall:
                 ref,
                 test_to,
                 sandbox.prefix_for(session, msg) + msg.body,
+                video=video,
             )
         if chat_id:
-            return ChatCall("send_in_chat", "whatsapp", "whatsapp", ref, chat_id, msg.body)
-        return ChatCall("start_chat", "whatsapp", "whatsapp", ref, cp.value_normalized, msg.body)
+            return ChatCall("send_in_chat", "whatsapp", "whatsapp", ref, chat_id, msg.body, video=video)
+        return ChatCall(
+            "start_chat", "whatsapp", "whatsapp", ref, cp.value_normalized, msg.body, video=video
+        )
 
     if msg.channel != "linkedin":
         raise Permanent(f"not a chat channel: {msg.channel!r}")
@@ -177,9 +182,40 @@ def prepare(session: Session, msg: Message) -> ChatCall:
     return ChatCall("start_chat", "linkedin", kind, ref, provider_id, msg.body)
 
 
+def _video_for(msg: Message) -> bytes | None:
+    """The ticked, rendered MP4 for this message, or None. A ticked video that cannot be read stops the send
+    (Permanent): a message the owner approved WITH a video is never sent without it."""
+    if not msg.video_enabled:
+        return None
+    from paralax.core.config import get_settings
+    from paralax.services.message_video import VideoError, video_bytes
+    from paralax.storage.blobs import BlobStore
+
+    try:
+        return video_bytes(msg, BlobStore(get_settings().blob_dir))
+    except VideoError as exc:
+        raise Permanent(f"video not sent: {exc}") from exc
+
+
 def execute(sender: Any, call: ChatCall) -> dict[str, Any]:
     """Make the provider call. Adapter errors (ChannelProblem / Permanent / Retryable / OutcomeUnknown)
     propagate to the outbox unchanged."""
+    if call.video is not None:
+        if call.action == "send_in_chat" and hasattr(sender, "send_video_in_chat"):
+            sent = sender.send_video_in_chat(
+                call.target, call.video, call.text, account_id=call.account_ref or None
+            )
+        elif call.action == "start_chat" and hasattr(sender, "start_chat_video"):
+            sent = sender.start_chat_video(call.account_ref, call.target, call.video, call.text)
+        else:
+            raise Permanent("this provider cannot send a video")
+        return {
+            "provider_message_id": sent.message_id or "",
+            "chat_id": sent.chat_id,
+            "kind": call.kind,
+            "action": call.action,
+            "video_bytes": len(call.video),
+        }
     if call.action == "send_invitation":
         inv = sender.send_invitation(call.account_ref, call.target, call.text)
         return {

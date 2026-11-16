@@ -211,6 +211,20 @@ class CloudClient:
         data = self._request("POST", f"/{phone_number_id}/messages", phone_number_id, send=True, json=body)
         return data if isinstance(data, dict) else {}
 
+    def upload_video(self, phone_number_id: str, video: bytes) -> str:
+        """Upload an MP4 to Meta and return its media id (a send then refers to it by id)."""
+        data = self._request(
+            "POST",
+            f"/{phone_number_id}/media",
+            phone_number_id,
+            data={"messaging_product": "whatsapp", "type": "video/mp4"},
+            files={"file": ("video.mp4", video, "video/mp4")},
+        )
+        media_id = str(data.get("id") or "") if isinstance(data, dict) else ""
+        if not media_id:
+            raise Permanent("whatsapp_cloud: Meta returned no media id for the upload")
+        return media_id
+
     def phone_info(self, phone_number_id: str) -> dict[str, Any]:
         fields = "display_phone_number,verified_name,quality_rating,status,messaging_limit_tier,name_status"
         data = self._request("GET", f"/{phone_number_id}", phone_number_id, params={"fields": fields})
@@ -284,6 +298,29 @@ class WhatsAppCloud:
             self._number(account_id),
             {"to": wa_id_of(chat_id), "type": "text", "text": {"body": text, "preview_url": False}},
         )
+        return ChatSent(chat_id=chat_id, message_id=message_id_of(res))
+
+    def _send_video(self, account_id: str | None, to: str, video: bytes, caption: str) -> dict[str, Any]:
+        if not video:
+            raise Permanent("empty video")
+        number = self._number(account_id)
+        media_id = self.client.upload_video(number, video)
+        body: dict[str, Any] = {"id": media_id}
+        if caption.strip():
+            body["caption"] = caption[:1024]
+        return self.client.send(number, {"to": to, "type": "video", "video": body})
+
+    def start_chat_video(self, account_id: str, phone: str, video: bytes, caption: str) -> ChatSent:
+        cid = chat_id_for(phone)
+        res = self._send_video(account_id, wa_id_of(cid), video, caption)
+        return ChatSent(chat_id=cid, message_id=message_id_of(res))
+
+    def send_video_in_chat(
+        self, chat_id: str, video: bytes, caption: str, *, account_id: str | None = None
+    ) -> ChatSent:
+        if not chat_id:
+            raise Permanent("whatsapp_cloud: no chat")
+        res = self._send_video(account_id, wa_id_of(chat_id), video, caption)
         return ChatSent(chat_id=chat_id, message_id=message_id_of(res))
 
     def send_template(

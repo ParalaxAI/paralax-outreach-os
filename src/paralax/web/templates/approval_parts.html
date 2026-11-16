@@ -69,7 +69,7 @@
 </div>
 {%- endmacro %}
 
-{% macro message_sample(messages, batch_size) -%}
+{% macro message_sample(messages, batch_size, csrf_field='') -%}
 <p class="muted">{{ messages | length }} sample message{{ '' if messages | length == 1 else 's' }}{% if batch_size %} from a batch of {{ batch_size }}{% endif %}. Approving releases the whole batch.</p>
 {% for m in messages %}
 <article class="sample">
@@ -80,6 +80,22 @@
     {% if m.subject %}<div class="mail-subject" dir="auto"><span class="muted">Subject:</span> {{ m.subject }}</div>{% endif %}
     <div class="mail-body pre" dir="auto">{{ m.body }}</div>
   </div>
+  {% if m.video and m.video.supported and m.ids.message %}
+  <form method="post" action="/messages/{{ m.ids.message }}/video" class="video-opt">
+    {{ csrf_field }}
+    <input type="hidden" name="next" value="/approvals">
+    <label class="inline-check">
+      <input type="checkbox" name="enabled" value="1" {% if m.video.enabled %}checked{% endif %} {% if m.video.locked %}disabled{% endif %}>
+      <strong>Send the video</strong> with this message (an MP4, not a link)
+    </label>
+    <span class="muted small">
+      {% if m.video.template %}Chosen for this company's category: {{ m.video.label }}.{% else %}No video kind matched this company's category; pick one in the maker.{% endif %}
+      {% if m.video.rendered %}<span class="ok-text">Made.</span>{% elif m.video.enabled %}<span class="warn-text">Not made yet: the message will not send until it is.</span>{% endif %}
+    </span>
+    <button class="button small" type="submit">Save tick</button>
+    <a class="button small" href="/video?message={{ m.ids.message }}">{% if m.video.rendered %}Remake the video{% else %}Make the video{% endif %}</a>
+  </form>
+  {% endif %}
   <h4>Evidence behind each claim</h4>
   {% if m.claims %}
   <ul class="claims">

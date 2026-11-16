@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from typing import Any
 
+from paralax.domain.attachments import owner_videos_only
 from paralax.domain.optout import strip_opt_out
 
 CHAT_CHANNELS = frozenset({"whatsapp", "linkedin", "sms"})
@@ -214,7 +215,11 @@ def default_content_blocks(ctx: ContentContext, overrides: Mapping[str, Any] | N
             out.append("content:question_not_at_end")
 
     if ctx.is_first_touch:
-        if ctx.attachments and not _off(ov, "content.no_attachments_first_touch"):
+        if (
+            ctx.attachments
+            and not owner_videos_only(ctx.attachments)
+            and not _off(ov, "content.no_attachments_first_touch")
+        ):
             out.append("content:attachment_in_first_message")
         if IMAGE_RE.search(ctx.body or "") and not _off(ov, "content.no_images_first_touch"):
             out.append("content:image_in_first_message")

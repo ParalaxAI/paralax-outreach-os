@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     heartbeat_stale_seconds: int = 120
 
     blob_dir: str = "var/blobs"
+    # the video maker's big base videos and 3D scenes (not in git; see docs/VIDEO_MAKER.md)
+    video_assets_dir: str = "var/video_assets"
     # real = the research agents run on research.start; stub = the Day-1 demo pipeline (demo DB, tests)
     pipeline_mode: str = "real"
     default_timezone: str = Field(default="Asia/Dubai")
