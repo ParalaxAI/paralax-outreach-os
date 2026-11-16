@@ -23,7 +23,7 @@ from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 TIERS = ("fast", "strong")
-PROVIDERS = ("openai", "gemini", "anthropic")
+PROVIDERS = ("openai", "gemini", "anthropic", "compat")
 
 # USD per 1M tokens (input, output). Estimates for metering and the budget cap, not invoices.
 DEFAULT_PRICES: dict[str, tuple[float, float]] = {
@@ -51,10 +51,16 @@ class LLMSettings(BaseSettings):
     llm_model_strong_anthropic: str = "claude-opus-5-5"
     llm_model_fast_anthropic: str = "claude-haiku-5-5"
 
+    # the OpenAI-compatible provider ("compat"): set the model names for your endpoint
+    llm_model_strong_compat: str = "openai/gpt-oss-120b"
+    llm_model_fast_compat: str = "openai/gpt-oss-120b"
+
     llm_prices: str = ""  # JSON {"model": [input_per_mtok, output_per_mtok]}
     llm_monthly_budget_usd: float = 50.0
     llm_budget_warn_ratio: float = 0.8
     llm_default_max_tokens: int = 4000
+    # Floor for one provider call. Slow models (Gemini flash on a long JSON answer) need more than 60 s.
+    llm_min_timeout_s: float = 60
     llm_openai_strict: bool = True  # strict json_schema when the schema allows it
     llm_anthropic_server_fallback: bool = True  # server-side refusal fallback on models that support it
 

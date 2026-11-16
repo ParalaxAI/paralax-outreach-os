@@ -66,6 +66,7 @@ def config_checks(settings: Settings) -> list[Check]:
         "openai": _secret(settings.openai_api_key),
         "gemini": _secret(settings.gemini_api_key),
         "anthropic": _secret(settings.anthropic_api_key),
+        "compat": _secret(settings.compat_api_key) if settings.compat_base_url.strip() else "",
     }
     try:
         llm = LLMSettings()

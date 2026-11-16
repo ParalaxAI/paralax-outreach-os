@@ -201,13 +201,15 @@ class LLMClient:
         user: str,
         schema: type[M],
         model_tier: str = "strong",
-        timeout_s: float = 60,
+        timeout_s: float | None = None,
         max_tokens: int | None = None,
         chain: str = "generation",
     ) -> M:
         json_schema = schema.model_json_schema()
         schema_name = re.sub(r"[^A-Za-z0-9_-]", "_", schema.__name__)
         tokens = int(max_tokens or self.llm_settings.llm_default_max_tokens)
+        if timeout_s is None:
+            timeout_s = float(self.llm_settings.llm_min_timeout_s)
         self.last_attempts = []
 
         for name in self.llm_settings.chain(chain):

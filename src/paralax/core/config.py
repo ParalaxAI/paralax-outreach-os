@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr = SecretStr("")
     gemini_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")
+    # any OpenAI-compatible endpoint (Groq, OpenRouter, DeepSeek, Qwen ...): add "compat" to LLM_CHAIN
+    compat_api_key: SecretStr = SecretStr("")
+    compat_base_url: str = ""  # e.g. https://api.groq.com/openai/v1
+    compat_json_mode: str = "object"  # object | schema
 
     alert_gmail_user: str = ""
     alert_gmail_app_password: SecretStr = SecretStr("")
