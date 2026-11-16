@@ -1641,4 +1641,8 @@ def finalize(session: Session, e: Any, *, clock: Any, cfg: Config) -> list[str]:
     }
     session.flush()
     _event(session, e, "research.enquiry_findings", {"findings": len(e.finding_ids)}, clock)
+    # the company now has its measured result: the pipeline scores it and runs the report check again
+    from paralax.orchestrator.pipeline import enquiry_finished
+
+    enquiry_finished(session, e, clock)
     return list(e.finding_ids)

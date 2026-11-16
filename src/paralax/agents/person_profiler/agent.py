@@ -408,6 +408,7 @@ class PersonProfiler:
                     via="finding",
                 )
             )
+        out += self._site_feature_sources(s, co)
         note: dict[str, Any] = {}
         cached = _cached_read(person.card, env, ctx.defaults)
         if person.profile_url and campaign.linkedin_reading and cached:
@@ -424,6 +425,48 @@ class PersonProfiler:
         elif person.profile_url:
             env.log("not_read", person=person.id, reason="linkedin_profile_reading_off", rules=["PP-002"])
         return out, note
+
+    @staticmethod
+    def _site_feature_sources(s: Any, co: Any) -> list[Src]:
+        """A thin card still gets one honest, company-level line: something our own website check FOUND on
+        the company's site (a WhatsApp link, a live chat, online booking, a contact form). Only what is
+        present: an absent feature would read as a criticism, and the research RESULT (a reply time) is
+        never used here, because message 1 must not state it (CW-012). Sourced to our check, dated by it,
+        labelled so it is not mistaken for company news."""
+        from sqlalchemy import select
+
+        from paralax.db.models import Finding
+
+        newest: dict[str, Any] = {}
+        for f in s.scalars(
+            select(Finding)
+            .where(
+                Finding.company_id == co.id,
+                Finding.method == "website_check",
+                Finding.kind == "measured",
+                Finding.metric_key.in_(tuple(SITE_FEATURES)),
+                Finding.source_url != "",
+            )
+            .order_by(Finding.observed_at)
+        ):
+            newest[f.metric_key] = f  # oldest first: the newest check wins
+        out: list[Src] = []
+        for metric, f in newest.items():
+            if f.value_num != 1.0:
+                continue  # not found on the pages checked: never turned into a hook
+            out.append(
+                Src(
+                    id=f"S:{f.id}",
+                    url=f.source_url,
+                    type="company_website",
+                    about="company",
+                    date=as_date(f.observed_at),
+                    excerpt=clip15(f"its website offers {SITE_FEATURES[metric]}"),
+                    via="finding",
+                    extra={"site_feature": True},
+                )
+            )
+        return out
 
     def _read_linkedin(
         self, ctx: AgentContext, person: Any, lead: Any, env: Env, base: dict[str, Any]
@@ -492,6 +535,14 @@ class PersonProfiler:
             if got:
                 return dict(got), name
         return None, ""
+
+
+SITE_FEATURES = {
+    "whatsapp_click_to_chat": "a WhatsApp click-to-chat link",
+    "live_chat_widget": "a live-chat widget",
+    "online_booking": "online booking",
+    "contact_form": "a contact form",
+}
 
 
 def _cached_read(card: Mapping[str, Any] | None, env: Env, d: Any) -> dict[str, Any] | None:

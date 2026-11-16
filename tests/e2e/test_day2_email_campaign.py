@@ -127,14 +127,16 @@ def test_day2_email_campaign(factory, seed_root, fakes) -> None:
         researched = s.scalars(
             select(Finding).where(Finding.campaign_id == camp_id, Finding.captured_by == "proxy_researcher")
         ).all()
-        assert {f.company_id for f in researched} == {cc.company_id for cc in targets}
+        # the Qualifier runs after the research (owner, 14 Nov 2026): every mapped company is researched,
+        # then scored; only the P1/P2 ones get a report
+        assert {f.company_id for f in researched} == {cc.company_id for cc in ccs}
         for f in researched:
             assert f.source_url and f.observed_at is not None
             assert s.scalars(select(Evidence).where(Evidence.finding_id == f.id)).first() is not None
         assert {f.metric_key for f in researched} >= {"owner_response_rate", "whatsapp_click_to_chat"}
         # the merged dealer is researched on its main listing (240 ratings), not its Arabic duplicate
         rated = {f.company_id for f in researched if f.metric_key == "google_rating"}
-        assert rated == {cc.company_id for cc in targets}
+        assert rated == {cc.company_id for cc in ccs}
         reports = s.scalars(
             select(Report).where(Report.campaign_company_id.in_([cc.id for cc in targets]))
         ).all()
@@ -216,13 +218,13 @@ def test_day2_email_campaign(factory, seed_root, fakes) -> None:
         for m in out:
             assert m.gate_results["allowed"] is True and m.gate_results["blocks"] == []
             assert m.sending_account_id and m.contact_point_id and m.sent_at >= approved_at
-            assert "Reply STOP to opt out." in m.body
+            assert "STOP" not in m.body  # no opt-out line on outgoing messages (owner, 16 Nov 2026)
             assert "http" not in m.body and "www." not in m.body  # no links in a first touch
             eml = by_id[m.provider_message_id]  # Message-ID header == provider_message_id
             cp = s.get_one(ContactPoint, m.contact_point_id)
             assert parseaddr(eml["To"])[1] == cp.value_normalized and eml["List-Unsubscribe"]
             body = eml.get_content()
-            assert "Reply STOP to opt out." in body and "http" not in body
+            assert "STOP" not in body and "http" not in body  # no opt-out line (owner, 16 Nov 2026)
         # No duplicate sends: one outbox attempt per message.
         attempts = s.scalars(select(SendAttempt)).all()
         assert len(attempts) == len({a.message_id for a in attempts}) == 6

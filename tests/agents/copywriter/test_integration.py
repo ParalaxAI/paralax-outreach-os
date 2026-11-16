@@ -66,7 +66,7 @@ def test_dry_run_job_writes_nothing_and_live_needs_qualification(
     assert job.status == "succeeded", job.last_error
     assert job.result["mode"] == "dry_run"
     out = job.result["output"]
-    assert out["decision"] == "write" and out["message"]["body"].endswith("Reply STOP to opt out.")
+    assert out["decision"] == "write" and "STOP" not in out["message"]["body"]
     assert job.result["would_apply"]["logged_decisions"] == 1
     with factory() as s:
         assert s.scalars(select(DecisionLog)).all() == []  # a dry run applies nothing

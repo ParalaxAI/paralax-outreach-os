@@ -50,6 +50,10 @@ class CompliancePack(ABC):
     @abstractmethod
     def opt_out_line(self, language: str) -> str: ...
 
+    def opt_out_required(self) -> bool:
+        """Does every outgoing message carry the opt-out line? Packs may switch it off (owner decision)."""
+        return True
+
     @abstractmethod
     def detect_opt_out(self, text: str) -> bool:
         """Is this inbound text an opt-out request?"""

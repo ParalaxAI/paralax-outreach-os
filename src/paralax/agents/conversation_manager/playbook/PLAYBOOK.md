@@ -341,13 +341,13 @@
 - Example: A replier went quiet after jab 2 on WhatsApp; nudge 1 (day 2) and nudge 2 (day 5) unanswered → nudge 3 (day 10) goes by email if a verified email exists, else none.
 - Default or locked: **locked**
 
-### CM-037 · Reply form: short, one question, the opt-out line
-- Rule: Chat replies under 60 words and email replies under 80 (excluding the opt-out line and signature), at most one question and it comes last, no link except the report (jab 2) or the booking link (CM-027), and the opt-out line in the reply's language in every message. Mirror their register: a two-word reply gets a short answer.
-- Why: These are the Copywriter's limits and the compliance pack's opt-out rule, which apply to every message; long answers to short questions read as a script.
-- Source: [S6 CW-023, CW-024, CW-027, CW-032], [S5 `compliance/uae.py` opt-out], [S3 C]
+### CM-037 · Reply form: short, one question, no opt-out line
+- Rule: Chat replies under 60 words and email replies under 80 (excluding the signature), at most one question and it comes last, no link except the report (jab 2) or the booking link (CM-027), and no opt-out or STOP line. Mirror their register: a two-word reply gets a short answer.
+- Why: These are the Copywriter's limits. Owner decision 16 Nov 2026: outgoing messages carry no "Reply STOP" line, so a reply reads as a person writing. A refusal from the other side is still honoured at once (CM-004, CM-011). Long answers to short questions read as a script.
+- Source: [S6 CW-023, CW-027, CW-032], owner decision 16 Nov 2026
 - Check: deterministic (`R21_reply_form`, `R22_length`, `R23_one_question`)
-- Example: "ok" → "Great, here it is: <report>. Anything in it you'd like me to explain?" + opt-out line.
-- Default or locked: **locked** (opt-out line); default (word limits)
+- Example: "ok" -> "Great, here it is: <report>. Anything in it you'd like me to explain?"
+- Default or locked: default (owner switch in the compliance pack); word limits default
 
 ## D. Follow-ups, states and the stop rule
 

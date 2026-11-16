@@ -11,6 +11,7 @@ from paralax.web.routes import (
     insights,
     leads,
     pipeline,
+    public_reports,
     research,
     results,
     suppression,
@@ -36,6 +37,7 @@ ROUTERS = [
     alerts.router,
     webhooks.router,
     booking_webhooks.router,
+    public_reports.router,
 ]
 
 __all__ = ["ROUTERS"]

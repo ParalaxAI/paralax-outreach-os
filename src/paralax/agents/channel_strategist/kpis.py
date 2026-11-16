@@ -53,7 +53,7 @@ def kpi_by_channel(
 
 def plan_coverage(session: Session, campaign_id: str) -> dict[str, Any]:
     leads = session.scalars(select(Lead).where(Lead.campaign_id == campaign_id, Lead.wave == 1)).all()
-    planned = single = 0
+    planned = single = by_brief = 0
     mix: dict[str, int] = {}
     for lead in leads:
         rows = session.scalars(
@@ -64,6 +64,7 @@ def plan_coverage(session: Session, campaign_id: str) -> dict[str, Any]:
             continue
         planned += 1
         single += bool(plan.get("single_channel_flag"))
+        by_brief += bool(plan.get("single_channel_by_brief"))
         ch = (plan.get("first_touch") or {}).get("channel") or "none"
         mix[ch] = mix.get(ch, 0) + 1
     return {
@@ -73,4 +74,7 @@ def plan_coverage(session: Session, campaign_id: str) -> dict[str, Any]:
         "planned": planned,
         "first_touch_mix": mix,
         "single_channel_share": (single / planned) if planned else None,
+        # of the single-channel plans: those the brief chose, and those that are a real coverage gap
+        "single_channel_by_brief_share": (by_brief / planned) if planned else None,
+        "single_channel_gap_share": ((single - by_brief) / planned) if planned else None,
     }

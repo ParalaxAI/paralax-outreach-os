@@ -157,7 +157,10 @@ def _plan_channel(plan: Mapping[str, Any]) -> dict[str, Any]:
     first = (plan.get("first_touch") or {}).get("channel")
     if plan.get("decision") == "plan" and first:
         then = [channel_word(c) for c in plan.get("channels") or [] if c != first]
-        lead_in = f"First message on {channel_word(first)}" + (f"; then {', '.join(then)}" if then else "")
+        # only the first message is sent from this plan; later touches are not triggered automatically yet
+        lead_in = f"First message on {channel_word(first)}" + (
+            f". Later touches ({', '.join(then)}) are planned but not sent automatically yet" if then else ""
+        )
         reason = f"{lead_in}. {'; '.join(reasons)}" if reasons else f"{lead_in}."
         return {"channel": first, "label": channel_word(first), "by": "strategist", "reason": reason}
     blocked = str(plan.get("blocked_reason") or "")

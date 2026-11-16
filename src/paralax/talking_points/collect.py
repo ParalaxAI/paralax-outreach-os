@@ -399,7 +399,15 @@ def _linkedin(
     if not option(camp, "linkedin_profile_reading"):
         run.reasons["linkedin"] = "linkedin_profile_reading_off"
         return
-    with_url = [(p, lead) for p, lead in people if p.profile_url][: int(c.get("max_people_per_company", 3))]
+    # Each read takes one of the account's 50 daily lookups and only so many people are read per company,
+    # so the people with the fewest dated points so far (web search, website) are read first; wave order
+    # breaks ties.
+    dated = Counter(pt.person_id for pt in run.points if pt.person_id and pt.published is not None)
+    ranked = sorted(
+        enumerate([(p, lead) for p, lead in people if p.profile_url]),
+        key=lambda item: (dated.get(item[1][0].id, 0), item[0]),
+    )
+    with_url = [pair for _, pair in ranked][: int(c.get("max_people_per_company", 3))]
     if not with_url:
         run.reasons["linkedin"] = "no_profile_urls"
         return

@@ -89,3 +89,15 @@ def session(factory: sessionmaker[Session]) -> Iterator[Session]:
 def clock() -> FrozenClock:
     # Monday 9 Nov 2026, 08:00 UTC = 12:00 Dubai
     return FrozenClock(datetime(2026, 11, 9, 8, 0, tzinfo=UTC))
+
+
+@pytest.fixture
+def opt_out_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Switch the outbound opt-out line back ON for a test. The owner turned it off on 16 Nov 2026
+    (compliance pack ``opt_out.required``); these tests prove the line is still enforced when it is on."""
+    from paralax.compliance.base import get_pack
+
+    pack = get_pack("AE")
+    assert pack is not None
+    monkeypatch.setitem(pack.rules["opt_out"], "required", True)
+

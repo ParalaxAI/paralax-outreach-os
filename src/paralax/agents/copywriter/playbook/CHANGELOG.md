@@ -1,5 +1,11 @@
 # Copywriter playbook changelog
 
+## v1.6 · 14 Nov 2026 · company contacts get a real first message (owner, 14 Nov)
+
+- **CW-008 rewritten (default).** A company-level contact (info@, a general WhatsApp line, a form) now gets the same kind of first message as anyone: what we measured, among how many peers, the company included, the result teased, one easy question. It no longer asks the reader to pass the message on or to name the right person or give another number. Finding contacts is the outreach system's job; the right person is asked for only in a later message, when there is no reply or the reply says this is the wrong department, and people in the wrong department usually name the right one themselves.
+- Code (no rule change): the prompt now carries two good examples for the step and channel and a short quality bar, and a draft that fails a check gets two rewrites instead of one, the last with the exact facts it may cite. Examples that ask the reader to pass the message on are not shown.
+- **CW-024 rewritten (owner decision 16 Nov 2026).** No opt-out or "Reply STOP" line on outgoing messages, so each message reads as a person writing. The owner accepted the compliance risk; it is one switch in the compliance pack (`opt_out.required`), which the Copywriter, the Conversation Manager's replies and send gate 8 all follow. A refusal in a reply is still honoured at once on every channel.
+
 ## v1.5 · 10 Nov 2026 · say the mystery-shop enquiry was ours (owner, 10 Nov)
 
 - **CW-065 (new, locked).** If a mystery-shop enquiry to a company ended with the truthful "I'm an AI assistant" answer, the first message to each person there says, in one fixed sentence right after the greeting, that the enquiry was ours. No date, number or result; not in a LinkedIn connection note (the first message after acceptance carries it). Enforced in code (the sentence is inserted if the writer leaves it out), checked by `self_check` and the hard check `mystery_shop_disclosed`; test case cw-046.

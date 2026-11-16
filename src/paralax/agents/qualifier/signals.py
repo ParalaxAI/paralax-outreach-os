@@ -57,6 +57,8 @@ class SourceEnv:
     adapters: Mapping[str, Any]
     run_log: list[dict[str, Any]]
     languages: tuple[str, ...]
+    session: Any = None  # the job's DB session, for sources that read what other agents stored
+    campaign_id: str | None = None
 
 
 @dataclass
@@ -200,6 +202,113 @@ class CompanyWebsite:
         return out
 
 
+# The Proxy Researcher's measured results that bear on "does this company have the problem we fix?".
+# Everything else it stores (ratings, counts) is context, not evidence of the problem.
+PROBLEM_METRICS = (
+    "first_human_reply_working_minutes",
+    "first_human_reply_wall_minutes",
+    "first_response_wall_minutes",
+    "reply_handler",
+    "owner_response_rate",
+    "owner_response",
+    "theme_mentions",
+    "booking_next_available_days",
+    "social_enquiry_reply_share",
+    "arabic_language_handled",
+    "questions_answered",
+    "company_follow_up_question",
+)
+
+
+class ProxyFindings:
+    """What the Proxy Researcher measured for this company (owner, 14 Nov 2026: the Qualifier runs after it,
+    so fit is judged on measured evidence and not on the website alone). Each problem-related measured
+    finding becomes an observation that the Qualifier's judge labels (problem visible, model dependence or
+    not visible) like any other; its text already names the company and its source."""
+
+    name = "proxy_findings"
+
+    def collect(self, env: SourceEnv) -> SourceResult:
+        from sqlalchemy import select
+
+        from paralax.db.models import Finding
+
+        out = SourceResult()
+        if env.session is None:
+            out.notes.append("no database session")
+            return out
+        company_id = str(env.company.get("id") or "")
+        stmt = select(Finding).where(Finding.company_id == company_id, Finding.kind == "measured")
+        if env.campaign_id:
+            stmt = stmt.where((Finding.campaign_id == env.campaign_id) | (Finding.campaign_id.is_(None)))
+        n = 0
+        for f in env.session.scalars(stmt.order_by(Finding.observed_at, Finding.id)):
+            if f.metric_key in ("google_review_count", "site_review_count") and f.value_num is not None:
+                out.signals.append(
+                    {
+                        "id": f"P{f.id[:8]}",
+                        "signal_type": "review_count",
+                        "value": f.value_num,
+                        "source_url": f.source_url or None,
+                        "observed_at": f.observed_at.isoformat(),
+                        "match_key": f"measured finding {f.id}",
+                        "excerpt": f.text,
+                        "finding_id": f.id,
+                    }
+                )
+                continue
+            if f.metric_key not in PROBLEM_METRICS or not f.text:
+                continue
+            out.signals.append(
+                {
+                    "id": f"P{f.id[:8]}",
+                    "signal_type": "website_observation",
+                    "source_url": f.source_url or None,
+                    "observed_at": f.observed_at.isoformat(),
+                    "excerpt": f.text,
+                    "match_key": f"own measured finding: {f.id}",
+                    "finding_id": f.id,
+                    "via": "proxy_researcher",
+                }
+            )
+            n += 1
+        out.notes.append(f"{n} measured finding(s) read")
+        return out
+
+
+class ListingPages:
+    """For a company with no website of its own: read its listing pages (a portal or social page the Market
+    Mapper recorded) so the Qualifier has something real to read instead of scoring zero on empty input.
+    Whatever is read is labelled as a listing page, never as the company's own site."""
+
+    name = "listing_pages"
+    MAX_PAGES = 2
+    SKIP_HOSTS = ("google.com", "goo.gl")
+
+    def collect(self, env: SourceEnv) -> SourceResult:
+        out = SourceResult()
+        if env.company.get("website"):
+            return out  # the company has its own site: nothing to fall back on
+        urls = [
+            str(u)
+            for u in env.company.get("listing_urls") or []
+            if u and not any(h in normalize_domain(str(u)) for h in self.SKIP_HOSTS)
+        ][: self.MAX_PAGES]
+        if not urls:
+            out.notes.append("no own website and no listing page recorded")
+            return out
+        fetcher = _fetcher(env)
+        if fetcher is None:
+            out.notes.append("web_fetch unavailable")
+            return out
+        for u in urls:
+            p = _fetch(env, fetcher, u)
+            if p is not None:
+                out.pages.append({"kind": "listing", "url": p.final_url or u, "text": p.text})
+        out.notes.append(f"no own website: {len(out.pages)} of {len(urls)} listing pages read")
+        return out
+
+
 class JobPostUrls:
     name = "job_post_urls"
 
@@ -242,6 +351,8 @@ _SOURCES: list[SignalSource] = [
     SuppliedSignals(),
     CompanyRecord(),
     CompanyWebsite(),
+    ListingPages(),
+    ProxyFindings(),
     JobPostUrls(),
     JobBoards(),
 ]

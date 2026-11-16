@@ -213,6 +213,12 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
     links = dict(inp.get("links") or {})
     if report is not None and str(report.blob_key or "").startswith(("http://", "https://")):
         links.setdefault("report", report.blob_key)
+    elif report is not None:
+        from paralax.core.config import get_settings
+        from paralax.services.report_links import report_url
+
+        if url := report_url(get_settings(), report.id):  # the signed public address, when one is configured
+            links.setdefault("report", url)
     if brief is not None and isinstance(brief.limits, dict) and brief.limits.get("booking_link"):
         links.setdefault("booking", str(brief.limits["booking_link"]))
 
@@ -428,6 +434,9 @@ def plan_deviations(ctx: AgentContext, brief: CopyBrief, candidates: list[dict[s
 # --------------------------------------------------------------------------------------------- the agent
 
 
+MAX_ATTEMPTS = 3  # the first draft plus two rewrites
+
+
 @register_agent(AGENT_NAME)
 class Copywriter:
     name = AGENT_NAME
@@ -449,8 +458,15 @@ class Copywriter:
         msg = self._finalize(ctx, brief, draft)
         first_failures = self_check.check(msg, brief, defaults=ctx.defaults, now=now)
         attempts = 1
-        if first_failures:
-            feedback = [self_check.explain(r) for r in first_failures]
+        failures = first_failures
+        # Up to two rewrites (14 Nov 2026; was one). The last one also gets the exact facts it may cite,
+        # because most refusals were a number or a claim the checker could not trace. Then a person decides.
+        while failures and attempts < MAX_ATTEMPTS:
+            feedback = [self_check.explain(r) for r in failures]
+            if any(r.startswith("copy:note_too_long") for r in failures):
+                feedback.append(writer.note_length_hint(brief, str(msg.get("body") or "")))
+            if attempts == MAX_ATTEMPTS - 1:
+                feedback.append(writer.claims_table(brief))
             draft = writer.write(
                 ctx.llm,
                 kb=ctx.knowledge,
@@ -460,12 +476,17 @@ class Copywriter:
                 previous=draft,
             )
             msg = self._finalize(ctx, brief, draft)
-            attempts = 2
+            attempts += 1
             failures = self_check.check(msg, brief, defaults=ctx.defaults, now=now)
-            if failures:
-                return self._escalate(
-                    brief, "self_check_failed", failures, first_failures=first_failures, plan=plan
-                )
+        if failures:
+            return self._escalate(
+                brief,
+                "self_check_failed",
+                failures,
+                first_failures=first_failures,
+                plan=plan,
+                attempts=attempts,
+            )
 
         # deviations the writer suggests (still written as the default meanwhile)
         if draft.deviation is not None:
@@ -485,6 +506,7 @@ class Copywriter:
         decision = "propose_deviation" if plan.proposals else "write"
         personal = self._personalisation(brief, msg)
         msg["personalisation"] = personal
+        msg["quality"] = self._quality(ctx, brief, msg)
         rule_ids = list(
             dict.fromkeys(brief.rule_ids + msg["rule_ids"] + (["CW-059"] if plan.proposals else []))
         )
@@ -593,6 +615,26 @@ class Copywriter:
         return msg
 
     @staticmethod
+    def _quality(ctx: AgentContext, brief: CopyBrief, msg: dict[str, Any]) -> dict[str, Any]:
+        """How close this message is to the campaign's others (a signal for the owner, never a gate)."""
+        if ctx.session is None or not brief.lead_id:
+            return {}
+        try:
+            from paralax.agents.copywriter.information import STEPS
+            from paralax.agents.copywriter.quality import template_signal
+
+            return template_signal(
+                ctx.session,
+                lead_id=brief.lead_id,
+                step_index=STEPS.index(brief.step),
+                gate_channel=brief.gate_channel,
+                body=str(msg.get("body") or ""),
+                own_names=[brief.company_name, brief.first_name, brief.sender_name],
+            )
+        except Exception:  # noqa: BLE001 - a signal must never stop a message
+            return {}
+
+    @staticmethod
     def _personalisation(brief: CopyBrief, msg: dict[str, Any]) -> dict[str, Any]:
         """CW-063 after writing: a usable hook the message did not use is recorded too."""
         personal = dict(brief.personalisation)
@@ -632,6 +674,7 @@ class Copywriter:
         *,
         first_failures: list[str] | None = None,
         plan: DeviationPlan | None = None,
+        attempts: int = 2,
     ) -> AgentResult:
         detail = "; ".join(d for d in details if d)
         output = {
@@ -645,7 +688,7 @@ class Copywriter:
             "information": self._info(brief),
         }
         if first_failures is not None:
-            output["self_check"] = {"passed": False, "attempts": 2, "first_failures": first_failures}
+            output["self_check"] = {"passed": False, "attempts": attempts, "first_failures": first_failures}
         rule_ids = list(dict.fromkeys(brief.rule_ids + ["CW-060"]))
         return AgentResult(
             output=output,

@@ -102,6 +102,7 @@ def persist(
         "wave": msg.get("wave"),
         "angle_key": msg.get("angle_key"),
         "personalisation": msg.get("personalisation") or {},
+        "quality": msg.get("quality") or {},
     }
     fields = {
         "sequence_step": STEPS.index(step),

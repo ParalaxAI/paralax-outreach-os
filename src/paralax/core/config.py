@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     secret_key: SecretStr = SecretStr("dev-only-change-me")
     suppression_salt: SecretStr = SecretStr("dev-only-salt")
     admin_email: str = ""
+    # where this app is reachable from outside (https://...): used to build the report link a prospect opens;
+    # empty until there is a server, and then no report link is made
+    public_base_url: str = ""
     admin_password: SecretStr = SecretStr("")
 
     openai_api_key: SecretStr = SecretStr("")

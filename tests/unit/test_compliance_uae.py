@@ -9,6 +9,9 @@ from paralax.compliance.uae import UAE_RULES, UAEPack
 from paralax.domain.optout import has_arabic_opt_out, has_english_opt_out, strip_opt_out
 
 PACK = UAEPack()
+# the same pack with the outbound opt-out line switched on: the owner turned it off on 16 Nov 2026, and
+# these tests prove the rule is still enforced when it is on
+OPT_OUT_ON = UAEPack({**UAE_RULES, "opt_out": {**UAE_RULES["opt_out"], "required": True}})
 MON_NOON = datetime(2026, 11, 9, 8, 0, tzinfo=UTC)  # Monday 12:00 Dubai
 BODY = "Hi Feras, Acme Motors took 126 minutes. Want to see more?\nRonit, Paralax\nReply STOP to opt out."
 
@@ -185,6 +188,7 @@ def test_unknown_channel_blocks():
 
 
 def test_missing_opt_out_and_sender():
+    PACK = OPT_OUT_ON  # the pack with the opt-out line required (the owner has it off by default)
     assert "compliance:missing_opt_out" in PACK.check_outbound(
         octx(message=NS(body="Hi Feras from Paralax?", subject="", channel="email", language="en"))
     )
@@ -203,6 +207,7 @@ def test_missing_opt_out_and_sender():
 
 
 def test_opt_out_must_be_text_only_in_first_message():
+    PACK = OPT_OUT_ON  # the pack with the opt-out line required (the owner has it off by default)
     body = BODY.replace("Reply STOP to opt out.", "Reply STOP to opt out or visit https://paralax.ai/u")
     assert "compliance:opt_out_not_text_only" in PACK.check_outbound(
         octx(message=NS(body=body, subject="", channel="email", language="en"))
@@ -210,6 +215,7 @@ def test_opt_out_must_be_text_only_in_first_message():
 
 
 def test_arabic_body_requires_arabic_line():
+    PACK = OPT_OUT_ON  # the pack with the opt-out line required (the owner has it off by default)
     body = BODY.replace("Hi Feras,", "مرحبا فراس،")
     r = PACK.check_outbound(octx(message=NS(body=body, subject="", channel="email", language="en")))
     assert r == ["compliance:missing_arabic_opt_out"]

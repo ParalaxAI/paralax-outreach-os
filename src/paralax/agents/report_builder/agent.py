@@ -34,6 +34,7 @@ from paralax.agents.report_builder.pages import (
     choose_metric,
     comparable_set,
     industry_view,
+    peer_progress,
     validate_page,
 )
 from paralax.agents.report_builder.stats import direction_of, points, rank_of
@@ -186,6 +187,11 @@ class _CampaignBuild:
             )
             chosen: dict[str, int] = {}
             for cc in sorted(members, key=lambda c: (c.priority or 9, c.id)):
+                # The Qualifier now runs after the research (owner, 14 Nov 2026), so P3 and excluded
+                # companies have findings too. They stay in the peer set (their numbers rank the others),
+                # but only P1/P2 companies get a report page.
+                if cc.priority == 3 or cc.status == "excluded":
+                    continue
                 res = build_page(binp, cc.id)
                 if res.get("metric"):
                     chosen[res["metric"]] = chosen.get(res["metric"], 0) + 1
@@ -207,6 +213,7 @@ class _CampaignBuild:
                         "rank_mode": rd.get("mode"),
                         "rank_text": rd.get("text"),
                         "peers": rd.get("n"),
+                        "peer_progress": peer_progress(rd.get("n") or 0, self.cfg),
                         "headline": (page or {}).get("headline", {}).get("text", ""),
                         "headline_finding_id": (page or {}).get("headline", {}).get("finding_id"),
                         "data_as_of": (page or {}).get("data_as_of"),

@@ -384,6 +384,7 @@ class ContactFinder:
                     "verification": cp.verification,
                     "verified_at": cp.verified_at,
                     "verifier": cp.verifier,
+                    "provider_ref": cp.provider_ref,
                     "confidence": (cp.details or {}).get("confidence"),
                     "verifier_status_fields": (cp.details or {}).get("verifier_status_fields"),
                 },

@@ -40,7 +40,7 @@ def test_email_ends_with_the_brief_signature_once(world, clock) -> None:
     out = _write(world, clock)
     assert out["decision"] == "write", out.get("reasons")
     body = out["message"]["body"]
-    assert body.endswith(SIGNATURE + "\n" + OPT_OUT_LINE_EN)
+    assert body.endswith(SIGNATURE) and OPT_OUT_LINE_EN not in body
     assert "Ronit, Paralax" not in body  # the writer's short sign-off is replaced, not doubled
     assert body.count("Partner, Paralax") == 1
 
@@ -56,7 +56,7 @@ def test_without_a_signature_the_short_sign_off_stays(world, clock, session) -> 
     session.get(Brief, world.campaign.approved_brief_id).sender_signature = ""
     session.flush()
     out = _write(world, clock)
-    assert out["message"]["body"].endswith("Ronit, Paralax\n" + OPT_OUT_LINE_EN)
+    assert out["message"]["body"].endswith("Ronit, Paralax")
 
 
 @pytest.fixture

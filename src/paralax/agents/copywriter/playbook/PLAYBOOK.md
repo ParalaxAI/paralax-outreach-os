@@ -1,4 +1,4 @@
-# Copywriter playbook · v1.5
+# Copywriter playbook · v1.6
 
 Agent 9 of the Paralax Outreach OS. Job (SOP §9): write a different message for every person, at any volume, that earns a reply before it asks for anything. KPI: first-message reply rate per person, starting target 15%.
 
@@ -86,12 +86,12 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 - Example: Owner gets the rank angle; the sales manager, three days later, gets "how fast 115 dealers answer buyers… since you run sales".
 - Default or locked: locked (Gate 6 · Content: unique within the company)
 
-### CW-008 · Company-level contacts: ask for a hand-off, not a decision
-- Rule: When the only contact is a company channel (info@, a general WhatsApp line, a form), write to the team, not a fake person: state the research, then ask them to pass it to the named decision maker if known ("could you pass this to Mr. Khalid?") or to whoever runs the area. No personal hook. Still one question, still no links.
-- Why: Forms and shared inboxes reach the front line, not deciders (SOP §6, §10); asking for a forward is a small, easy yes (S2 commitment).
-- Source: [S34] SOP §10 "Forms, live chat and tenders"; [S2]; [S36].
+### CW-008 · Company-level contacts: give something first, tease the rest; ask for contacts only later
+- Rule: When the only contact is a company channel (info@, a general WhatsApp line, a form), write to the team, not a fake person, and write the same kind of first message as for anyone: say what we measured, among how many peers, that the company is included, and tease the result with one easy question ("Would you like to see where <company> ranks?"). Do NOT ask them to pass the message on, to name the right person, or for another number or address in message 1. If there is no reply, or the reply says this is the wrong department, a later message asks for the right person; people in the wrong department usually name the right one themselves. No personal hook. No links.
+- Why: Owner decision 14 Nov 2026. A first message that only asks for another contact gives nothing and reads like a form letter; a message that gives a real piece of research and holds back the result earns a reply, and the reply usually names the right person unprompted. Finding numbers is the outreach system's job, not the recipient's (SOP §6, §10; S2 reciprocity).
+- Source: [S34] SOP §10 "Forms, live chat and tenders"; [S2]; owner decision 14 Nov 2026.
 - Check: deterministic: `names_correct` (no invented first name; greeting is neutral when `is_company_contact: true`); judge.
-- Example: "Hello Marina Smile team, Ronit from Paralax here. We booked as new patients at 64 Dubai dental clinics, yours included, and timed the replies. Could you pass this to Dr. Leila, in case she'd like to see where the clinic ranks?"
+- Example: "Hello Marina Smile team, Ronit from Paralax here. We booked as new patients at 64 Dubai dental clinics, yours included, and timed the replies. Would you like to see where the clinic ranks?"
 - Default or locked: default (agent may propose a change via Gate 4)
 
 ### CW-009 · Referrals: name who sent you, first
@@ -222,13 +222,13 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 - Example: "Would you like to see where you rank?"
 - Default or locked: default (agent may propose a change via Gate 4)
 
-### CW-024 · The opt-out line, exactly, every time
-- Rule: End every message with the exact opt-out line: English "Reply STOP to opt out." Arabic "للإلغاء، أرسل STOP." It goes on its own line after the question and is not counted in the word limit.
-- Why: UAE marketing rules and platform policies require an easy opt-out, and a text-only line keeps message 1 link-free (spec §5). Respecting the right to say no also signals a legitimate sender (S30).
-- Source: [S34] spec §5 "Opt-out in every message"; [S30].
-- Check: deterministic: `opt_out_line` (exact string match for the message language, final line).
-- Example: "…Would you like to see where you rank?\nReply STOP to opt out."
-- Default or locked: locked (Gate 8 · Compliance: opt-out line in every message)
+### CW-024 · No opt-out line: a message reads as a person writing
+- Rule: Do not end a message with "Reply STOP to opt out." or any opt-out or STOP line, in any language. The system adds none, and the agent must not write one. Respect a refusal the moment it comes: a reply that says stop, not interested or remove me (in English or Arabic) is honoured at once on every channel (CW-018, Gate 2).
+- Why: Owner decision 16 Nov 2026. A "Reply STOP" line makes a message read as an automated broadcast; the owner wants each message to read as one person writing to one person. The owner has accepted the compliance risk (UAE marketing rules and platform policies describe an easy opt-out as expected) and can switch the line back on in the compliance pack (`opt_out.required`) without changing the agent.
+- Source: owner decision 16 Nov 2026; [S34] spec §5; [S30].
+- Check: deterministic: `copy:opt_out_line_present` (the draft must not carry one); `opt_out_line` passes when the pack does not require one.
+- Example: "…Would you like to see where you rank?"
+- Default or locked: default (owner switch in the compliance pack; Gate 8 follows it)
 
 ### CW-025 · Say who is writing
 - Rule: Identify the sender by first name and company in the first line of chat messages and in the sign-off of emails ("Ali from Paralax"). Never pretend to be someone else, a customer, or a referral that did not happen.
@@ -491,7 +491,7 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 - Default or locked: default (agent may propose a change via Gate 4); text-only first touch, business number only, and the 2-unanswered cap are locked (Gate 8)
 
 ### CW-054 · LinkedIn connection note: no pitch, no link, under the limit
-- Rule: The note is optional; if used it is one or two short sentences about the research or real shared ground, no question required, no pitch, no link, within `content.max_chars.linkedin_note` (default 200) including the opt-out line. A real comment on a recent post can come first as a jab.
+- Rule: The note is optional; if used it is one or two short sentences about the research or real shared ground, no question required, no pitch, no link, within `content.max_chars.linkedin_note` (default 200). A real comment on a recent post can come first as a jab.
 - Why: The compliance pack forbids links and pitches in the note; most accounts are limited to about 200 characters (S33, unverified secondary, adapter reports the live limit).
 - Source: [S34] spec §5 LinkedIn, SOP §10 LinkedIn playbook; [S33].
 - Check: deterministic: `max_chars`, `no_links_first_touch`, `no_booking_ask_first_touch`, `opt_out_line`.

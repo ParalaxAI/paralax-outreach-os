@@ -5,9 +5,11 @@
         (a re-plan using only methods already approved for the campaign is auto-approved); skipped, with
         the reason recorded, when the planner is not qualified (the industry table then picks the methods)
       → agent.market_mapper {campaign_id}                      (companies, company contacts)
-      → agent.qualifier {campaign_company_id}  per company     (scores, priority)
-      → agent.proxy_researcher {campaign_company_id[, research_plan_id]}  P1/P2  (findings + evidence);
-        held while the campaign's latest research plan is not approved, released when it is
+      → agent.proxy_researcher {campaign_company_id[, research_plan_id]}  every mapped company
+        (findings + evidence); held while the campaign's latest research plan is not approved, released
+        when it is. A do-not-target / existing-client company is excluded up front and never researched.
+      → agent.qualifier {campaign_company_id}  per company, AFTER its research (scores, priority; owner,
+        14 Nov 2026: it scores on what we measured, not on the website alone)
       → pipeline.research_check  (all research done?)  → agent.report_builder {campaign_id}
       → Gate 2: target-list approval (P1/P2 with a report)    [human]
       → pipeline.find_contacts, per APPROVED company:
@@ -36,6 +38,7 @@ queued: the pipeline falls back to the Day-4 behaviour for that step and records
 from __future__ import annotations
 
 import importlib
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -269,39 +272,39 @@ def _start_research_plan(ctx: JobContext, job: Job, campaign_id: str) -> str | N
 
 
 def _after_market_mapper(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
+    """Owner decision 14 Nov 2026: the Qualifier runs AFTER the Proxy Researcher, so it scores a company on
+    everything we measured, not on its website alone. Every mapped company is researched first (the research
+    plan gate applies); a company that is excluded up front goes straight to the Qualifier to be marked."""
+    from paralax.services.research_plans import early_exclusion, proxy_input, research_gate, research_order
+
     s, clock, campaign_id = jctx.session, jctx.clock, job.campaign_id
     out = _persist("market_mapper")(s, result, campaign_id=campaign_id, clock=clock) or {}
     ccs = out.get("campaign_company_ids") or [
         cc.id for cc in s.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == campaign_id))
     ]
+    gate = research_gate(s, campaign_id)
+    researched = excluded = 0
+    to_research: list[CampaignCompany] = []
     for cc_id in ccs:
         cc = s.get(CampaignCompany, cc_id)
-        _agent_job(
-            s,
-            "qualifier",
-            {"campaign_company_id": cc_id},
-            key=cc_id,
-            clock=clock,
-            campaign_id=campaign_id,
-            company_id=cc.company_id if cc else None,
-        )
-    _schedule_research_check(s, campaign_id, clock)
-    return {"persisted": out, "qualifier_jobs": len(ccs)}
-
-
-def _after_qualifier(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
-    s, clock = jctx.session, jctx.clock
-    out = _persist("qualifier")(s, result, campaign_id=job.campaign_id, clock=clock) or {}
-    cc_id = (job.payload.get("input") or {}).get("campaign_company_id")
-    cc = s.get(CampaignCompany, cc_id) if cc_id else None
-    research: bool | str = False
-    if cc is not None and cc.priority in (1, 2):
-        from paralax.services.research_plans import proxy_input, research_gate
-
-        gate = research_gate(s, job.campaign_id)
-        if gate.hold:  # released for every P1/P2 company when the plan is approved (services.research_plans)
-            research = f"held: {gate.why}"
-        else:
+        if cc is None:
+            continue
+        if early_exclusion(s, cc) is not None:
+            _agent_job(
+                s,
+                "qualifier",
+                {"campaign_company_id": cc_id},
+                key=cc_id,
+                clock=clock,
+                campaign_id=campaign_id,
+                company_id=cc.company_id,
+            )
+            excluded += 1
+            continue
+        to_research.append(cc)
+    if not gate.hold:  # released for every researchable company when the plan is approved
+        # most valuable first: real mystery-shop enquiries are capped, so the order decides who gets one
+        for cc, priority in research_order(s, to_research):
             inp, key = proxy_input(gate.plan, cc.id)
             _agent_job(
                 s,
@@ -309,12 +312,27 @@ def _after_qualifier(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) 
                 inp,
                 key=key,
                 clock=clock,
-                campaign_id=job.campaign_id,
+                priority=priority,
+                campaign_id=campaign_id,
                 company_id=cc.company_id,
             )
-            research = True
+            researched += 1
+    _schedule_research_check(s, campaign_id, clock)
+    return {
+        "persisted": out,
+        "proxy_jobs": researched,
+        "excluded_up_front": excluded,
+        "research_held": gate.why if gate.hold else "",
+    }
+
+
+def _after_qualifier(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
+    """The Qualifier now runs after the Proxy Researcher (14 Nov 2026), so it only persists its scores here;
+    the Report Builder follows once the research check sees every research and qualifier job finished."""
+    s, clock = jctx.session, jctx.clock
+    out = _persist("qualifier")(s, result, campaign_id=job.campaign_id, clock=clock) or {}
     _schedule_research_check(s, job.campaign_id, clock)
-    return {"persisted": out, "proxy_research": research}
+    return {"persisted": out}
 
 
 def _after_proxy(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
@@ -337,8 +355,118 @@ def _after_proxy(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> d
         _persist("proxy_researcher")(jctx.session, result, campaign_id=job.campaign_id, clock=jctx.clock)
         or {}
     )
+    # The Qualifier scores the company once its findings exist (owner, 14 Nov 2026). A WhatsApp enquiry
+    # returns "started" and its findings arrive days later, so a company with an enquiry still open is
+    # scored when the enquiry finishes (``enquiry_finished``); a start deferred to later is retried then.
+    inp = job.payload.get("input") or {}
+    cc_id = inp.get("campaign_company_id")
+    cc = jctx.session.get(CampaignCompany, cc_id) if cc_id else None
+    status, qualifier_queued = "no_company", False
+    if cc is not None:
+        status = _enquiry_state(jctx.session, cc, output)
+        if status == "retry_later":
+            status = _retry_enquiry(jctx, job, cc, output)
+        if status == "ready":
+            qualifier_queued = _queue_qualifier(jctx.session, cc, f"{cc.id}:after:{job.id}", jctx.clock)
     _schedule_research_check(jctx.session, job.campaign_id, jctx.clock)
-    return {"persisted": out}
+    return {"persisted": out, "enquiry": status, "qualifier_queued": qualifier_queued}
+
+
+MAX_ENQUIRY_RETRIES = 8  # a start deferred (weekend, time band, daily cap) is retried this many times at most
+ENQUIRY_GRACE = timedelta(days=2)  # an enquiry open this long past its window no longer holds the report
+
+
+def _queue_qualifier(session: Session, cc: CampaignCompany, key: str, clock: Clock) -> bool:
+    """Queue the Qualifier for a researched company. A company the owner imported was chosen by the owner and
+    carries no score, so it is not queued for one."""
+    if cc.status == "imported":
+        return False
+    _agent_job(
+        session,
+        "qualifier",
+        {"campaign_company_id": cc.id},
+        key=key,
+        clock=clock,
+        campaign_id=cc.campaign_id,
+        company_id=cc.company_id,
+    )
+    return True
+
+
+def _enquiry_state(session: Session, cc: CampaignCompany, output: Mapping[str, Any]) -> str:
+    """ready | waiting_for_enquiry | retry_later, for a company whose Proxy Researcher run just finished."""
+    from paralax.db.models import ResearchEnquiry
+
+    row = session.scalars(
+        select(ResearchEnquiry).where(
+            ResearchEnquiry.campaign_company_id == cc.id, ResearchEnquiry.method == "whatsapp_enquiry"
+        )
+    ).first()
+    if row is not None:
+        return "ready" if (row.extra or {}).get("finalized_at") else "waiting_for_enquiry"
+    detail = ((output.get("internal") or {}).get("methods") or {}).get("whatsapp_enquiry") or {}
+    if detail.get("status") == "deferred" and detail.get("next_at"):
+        return "retry_later"
+    return "ready"
+
+
+def _retry_enquiry(jctx: Any, job: Job, cc: CampaignCompany, output: Mapping[str, Any]) -> str:
+    """The enquiry could not start yet (weekend, outside the time band, daily cap): run the Proxy Researcher
+    again for this company when sending is next allowed. After MAX_ENQUIRY_RETRIES the company is scored on
+    what it has, and says so."""
+    from paralax.services.research_plans import proxy_input, research_gate
+
+    inp = job.payload.get("input") or {}
+    n = int(inp.get("enquiry_retry") or 0)
+    if n >= MAX_ENQUIRY_RETRIES:
+        return "ready"
+    gate = research_gate(jctx.session, job.campaign_id)
+    if gate.hold:
+        return "ready"
+    when = datetime.fromisoformat(str(output["internal"]["methods"]["whatsapp_enquiry"]["next_at"]))
+    base, key = proxy_input(gate.plan, cc.id)
+    _agent_job(
+        jctx.session,
+        "proxy_researcher",
+        {**base, "enquiry_retry": n + 1},
+        key=f"{key}:retry{n + 1}",
+        clock=jctx.clock,
+        run_after=max(when, jctx.clock.now()),
+        campaign_id=job.campaign_id,
+        company_id=cc.company_id,
+    )
+    return "retry_later"
+
+
+def open_enquiries(session: Session, campaign_id: str, now: datetime) -> int:
+    """Enquiries of the campaign still waiting on a company's reply (not finalized, inside their grace)."""
+    from paralax.db.models import ResearchEnquiry
+
+    rows = session.scalars(
+        select(ResearchEnquiry).where(
+            ResearchEnquiry.campaign_id == campaign_id, ResearchEnquiry.status == "open"
+        )
+    )
+    n = 0
+    for e in rows:
+        if (e.extra or {}).get("finalized_at"):
+            continue
+        end = e.window_ends_at
+        if end is not None:
+            end = end if end.tzinfo else end.replace(tzinfo=now.tzinfo)
+            if end + ENQUIRY_GRACE < now:
+                continue
+        n += 1
+    return n
+
+
+def enquiry_finished(session: Session, e: Any, clock: Clock) -> None:
+    """Called when an enquiry's findings are written (``whatsapp_enquiry.finalize``): the company now has its
+    measured result, so it is scored, and the campaign's report check runs again."""
+    cc = session.get(CampaignCompany, e.campaign_company_id)
+    if cc is not None:
+        _queue_qualifier(session, cc, f"{cc.id}:after:enquiry:{e.id}", clock)
+    _schedule_research_check(session, e.campaign_id, clock)
 
 
 def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> dict[str, Any]:
@@ -670,6 +798,9 @@ def research_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     campaign_id = job.payload["campaign_id"]
     if _open_jobs(ctx.session, campaign_id, RESEARCH_KINDS):
         return {"waiting": True}
+    pending = open_enquiries(ctx.session, campaign_id, ctx.clock.now())
+    if pending:  # a company has not answered our enquiry yet: the report waits for its measured result
+        return {"waiting": True, "open_enquiries": pending}
     from paralax.services.research_plans import research_gate
 
     gate = research_gate(ctx.session, campaign_id)

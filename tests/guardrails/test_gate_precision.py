@@ -64,6 +64,7 @@ def test_company_name_followed_by_arabic_comma() -> None:
     )
 
 
+@pytest.mark.usefixtures("opt_out_required")
 def test_arabic_message_needs_arabic_opt_out_but_not_english(session, clock) -> None:
     from tests.guardrails.builders import build_world
 

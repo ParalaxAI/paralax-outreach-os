@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from paralax.core.clock import Clock, SystemClock
@@ -310,21 +310,98 @@ def research_gate(session: Session, campaign_id: str) -> Gate:
     )
 
 
+def early_exclusion(s: Session, cc: CampaignCompany) -> str | None:
+    """QL-003 (locked): a do-not-target or existing-client company is excluded BEFORE any research is spent
+    on it (and before any enquiry is sent). The Qualifier marks it excluded; the Proxy Researcher never
+    sees it."""
+    from paralax.agents.qualifier.scoring import Campaign as QCampaign
+    from paralax.agents.qualifier.scoring import exclusion
+    from paralax.db.models import Brief, Company
+
+    company = s.get(Company, cc.company_id)
+    camp = s.get(Campaign, cc.campaign_id)
+    brief = s.get(Brief, camp.approved_brief_id) if camp is not None and camp.approved_brief_id else None
+    if company is None:
+        return None
+    limits = dict(brief.limits or {}) if brief is not None else {}
+    return exclusion(
+        {
+            "name": company.name,
+            "name_ar": (company.external_ids or {}).get("name_ar"),
+            "country": company.country or "AE",
+        },
+        QCampaign(
+            industry="",
+            offer_type="",
+            problem="",
+            do_not_target=tuple(str(x) for x in limits.get("do_not_target") or []),
+            existing_clients=tuple(str(x) for x in limits.get("existing_clients") or []),
+        ),
+    )
+
+
+RESEARCH_PRIORITY_BASE = 90  # below the default job priority (100): research jobs run before other work
+RESEARCH_PRIORITY_STEPS = 10  # the ten most valuable companies get distinct slots; the rest share the last
+
+
+def research_value(company: Any) -> float:
+    """How worth researching first: bigger, reachable, visible companies. Mystery-shop enquiries are
+    capped, so the order decides which companies get a real measurement. Only facts the Market Mapper
+    recorded."""
+    import math
+
+    sig = dict(getattr(company, "size_signals", None) or {})
+    sizes = [
+        float(s["value"])
+        for s in sig.get("signals") or []
+        if isinstance(s, dict)
+        and isinstance(s.get("value"), int | float)
+        and not isinstance(s["value"], bool)
+    ]
+    rating_count = sig.get("user_rating_count") or sig.get("google_rating_count") or 0
+    score = 10 * math.log1p(max(sizes, default=0.0)) + 2 * math.log1p(float(rating_count or 0))
+    score += 20 if getattr(company, "website", None) else 0
+    score += 10 if getattr(company, "phones", None) else 0
+    return score
+
+
+def research_order(session: Session, ccs: list[CampaignCompany]) -> list[tuple[CampaignCompany, int]]:
+    """(company, job priority) best first. Ties keep a stable order (by id)."""
+    from paralax.db.models import Company
+
+    wanted = [c.company_id for c in ccs]
+    companies = {c.id: c for c in session.scalars(select(Company).where(Company.id.in_(wanted)))}
+    ranked = sorted(ccs, key=lambda cc: (-research_value(companies.get(cc.company_id)), cc.id))
+    return [
+        (cc, RESEARCH_PRIORITY_BASE + min(i, RESEARCH_PRIORITY_STEPS - 1)) for i, cc in enumerate(ranked)
+    ]
+
+
 def release_research(session: Session, row: ResearchPlan, *, clock: Clock) -> int:
-    """Queue the Proxy Researcher, with this plan, for every P1/P2 company of the campaign (idempotent)."""
+    """Queue the Proxy Researcher, with this plan, for every company still to be researched (idempotent).
+
+    The Qualifier runs after the research (owner, 14 Nov 2026), so a company is researchable until the
+    Qualifier has excluded it or scored it P3; before that it has no priority yet. Imported companies (P2,
+    chosen by the owner) are researched as before."""
     from paralax.orchestrator.queue import enqueue
 
     ccs = session.scalars(
         select(CampaignCompany)
-        .where(CampaignCompany.campaign_id == row.campaign_id, CampaignCompany.priority.in_((1, 2)))
+        .where(
+            CampaignCompany.campaign_id == row.campaign_id,
+            CampaignCompany.status != "excluded",
+            or_(CampaignCompany.priority.is_(None), CampaignCompany.priority.in_((1, 2))),
+        )
         .order_by(CampaignCompany.id)
     ).all()
-    for cc in ccs:
+    ccs = [cc for cc in ccs if early_exclusion(session, cc) is None]
+    for cc, priority in research_order(session, list(ccs)):
         enqueue(
             session,
             kind=f"agent.{AGENT}",
             payload={"input": {"campaign_company_id": cc.id, "research_plan_id": row.id}},
             idempotency_key=f"agent.{AGENT}:{cc.id}:plan:{row.id}",
+            priority=priority,
             campaign_id=row.campaign_id,
             company_id=cc.company_id,
             clock=clock,

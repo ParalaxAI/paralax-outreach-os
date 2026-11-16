@@ -92,6 +92,7 @@ def persist_plan(
             "first_touch": first,
             "channels": plan.get("channels"),
             "single_channel_flag": plan.get("single_channel_flag"),
+            "single_channel_by_brief": plan.get("single_channel_by_brief"),
         },
         clock=clock,
     )

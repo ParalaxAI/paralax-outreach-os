@@ -129,6 +129,12 @@ QUESTION_MARK = re.compile(r"[?؟]")
 
 
 def opt_out_line(language: str) -> str:
+    """The line a reply carries, or "" when the compliance pack does not require one (owner, 16 Nov 2026)."""
+    from paralax.compliance.base import get_pack
+
+    pack = get_pack("AE")
+    if pack is not None and not pack.opt_out_required():
+        return ""
     return OPT_OUT_LINE_AR if (language or "").startswith("ar") else OPT_OUT_LINE_EN
 
 
@@ -163,7 +169,10 @@ def finish(body: str, sender: Mapping[str, Any], language: str, *, first_name: s
         sig = signature(sender, language)
         if sig:
             parts.append(sig)
-    parts.append(opt_out_line(language))
+    line = opt_out_line(language)
+    if not line:
+        return "\n\n".join(parts)
+    parts.append(line)
     return "\n\n".join(parts[:-1]) + "\n" + parts[-1]
 
 

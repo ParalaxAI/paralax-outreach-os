@@ -122,12 +122,10 @@ def test_research_waits_for_the_plan_then_runs_it_and_a_replan_is_auto_approved(
         primary = next(m for m in body["methods"] if m["role"] == "primary")
         assert primary["method"] == "whatsapp_enquiry" and primary["available"] is False
         assert {"google_reviews", "website_audit"} <= set(plan.methods)
-        targets = s.scalars(
-            select(CampaignCompany).where(
-                CampaignCompany.campaign_id == camp_id, CampaignCompany.priority.in_((1, 2))
-            )
-        ).all()
-        assert len(targets) == 6
+        # the Qualifier runs AFTER the research (owner, 14 Nov 2026): mapped, not yet scored
+        mapped = s.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == camp_id)).all()
+        assert len(mapped) == 8 and all(cc.priority is None for cc in mapped)
+        assert not s.scalars(select(Job).where(Job.kind == "agent.qualifier")).first()
         assert _proxy_findings(s, camp_id) == []
         assert s.scalar(select(func.count(Report.id))) == 0
         assert not s.scalars(select(Job).where(Job.kind == "agent.report_builder")).first()
@@ -142,13 +140,21 @@ def test_research_waits_for_the_plan_then_runs_it_and_a_replan_is_auto_approved(
         plan = latest_plan(s, camp_id)
         assert plan.status == "approved" and plan.basis == f"approval:{plan.approval_id}"
         found = _proxy_findings(s, camp_id)
-        assert {f.company_id for f in found} == {cc.company_id for cc in targets}
+        targets = s.scalars(
+            select(CampaignCompany).where(
+                CampaignCompany.campaign_id == camp_id, CampaignCompany.priority.in_((1, 2))
+            )
+        ).all()
+        assert len(targets) == 6  # scored after their research; the other 2 land in P3
+        everyone = s.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == camp_id)).all()
+        assert all(cc.priority is not None for cc in everyone)
+        assert {f.company_id for f in found} == {cc.company_id for cc in everyone}  # all 8 were researched
         assert {"google_rating", "owner_response_rate"} <= {f.metric_key for f in found}
         runs = s.scalars(
             select(Job).where(Job.kind == "agent.proxy_researcher", Job.status == "succeeded")
         ).all()
         company_runs = [j for j in runs if (j.payload.get("input") or {}).get("campaign_company_id")]
-        assert len(company_runs) == 6
+        assert len(company_runs) == 8
         for j in company_runs:
             assert j.payload["input"]["research_plan_id"] == plan.id
             out = j.result["output"]

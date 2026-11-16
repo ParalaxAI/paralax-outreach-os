@@ -618,12 +618,14 @@ def test_approved_decision_for_another_lead_blocks(w):
 
 
 @pytest.mark.parametrize("channel", CHANNELS)
+@pytest.mark.usefixtures("opt_out_required")
 def test_missing_opt_out_line_blocks(session, clock, channel):
     world = build_world(session, clock, channel=channel)
     world.set_body(BODY.replace("\nReply STOP to opt out.", ""))
     assert_blocked(world.run(), "compliance", "compliance:missing_opt_out")
 
 
+@pytest.mark.usefixtures("opt_out_required")
 def test_arabic_message_without_arabic_opt_out_blocks(w):
     w.message.language = "ar"
     assert_blocked(w.run(), "compliance", "compliance:missing_arabic_opt_out")
@@ -689,6 +691,7 @@ def test_whatsapp_cold_first_touch_on_by_owner_decision_allows_verified_number(w
     assert_passes(wa.run())
 
 
+@pytest.mark.usefixtures("opt_out_required")
 def test_whatsapp_cold_first_touch_never_skips_opt_out_line(wa):
     wa.cp.publicly_listed = False
     wa.set_body(wa.message.body.replace("Reply STOP to opt out.", ""))

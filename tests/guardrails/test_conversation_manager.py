@@ -218,7 +218,7 @@ def test_bot_question_reply_says_it_is_automated(session, clock) -> None:
     _run(w, msg, llm_with())
     (reply,) = reply_messages(session, w.lead.id)
     assert "automated assistant" in reply.body and "Paralax" in reply.body
-    assert "?" not in reply.body and reply.body.rstrip().endswith("Reply STOP to opt out.")
+    assert "?" not in reply.body and "STOP" not in reply.body
     assert reply.status == "approved" and reply.gate_results["is_reply"] is True
     assert reply.sending_account_id == w.account.id  # the thread's own account (CM-045)
     assert any("bot_question" in t.reason for t in _tasks(w))

@@ -2,6 +2,11 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (a human relabelling a reply, a missed opt-out, a KPI miss, a complaint).
 
+## v1.3 · 16 Nov 2026 · no opt-out line in a reply; numbers in a reply are kept
+
+- **CM-037 rewritten (owner decision 16 Nov 2026).** A reply carries no opt-out or STOP line, like every outgoing message; one switch in the compliance pack turns it back on. Refusals from the other side are still detected and honoured at once (CM-004, CM-011).
+- **Numbers in a reply (code, no rule change).** A referral or wrong-department reply that gives a phone number, with or without a name, now keeps it as an unverified detail on the company's contact and sends the Contact Finder to check it (CM-019, CM-020). Nothing is sent to it until it is verified. Before, only an email address or a named person was kept, so "try our sales line on 050..." was lost.
+
 ## v1.2 · 10 Nov 2026 · owner decisions: no time promises; reply hours
 
 **Trigger.** Owner review of the WhatsApp dry run (10 Nov 2026): drafts said "will come back to you today".

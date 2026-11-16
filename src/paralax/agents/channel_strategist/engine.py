@@ -474,6 +474,11 @@ def plan_person(person: PersonFacts, inputs: PlanInputs, d: Any) -> dict[str, An
     total = len(ready) + (1 if "call" in chosen else 0)
     min_per = int(d.get("channels.min_per_person") or 2)
     single = 0 < total < min_per
+    # A brief that ticks fewer channels than the standard minimum made this choice itself: one channel is the
+    # owner's decision, not a coverage gap. The flag and the Contact Finder request stay (CS-014, locked);
+    # this only says why, so the plan is not read as something missing.
+    brief_open = [c for c in (allowed or []) if c in SOP_ORDER or c == "call"] if allowed is not None else []
+    by_brief = bool(single and allowed is not None and len(brief_open) < min_per)
     handoffs: list[dict[str, Any]] = []
     if single or not total:
         handoffs.append(
@@ -494,6 +499,14 @@ def plan_person(person: PersonFacts, inputs: PlanInputs, d: Any) -> dict[str, An
                 "second detail"
                 if single
                 else "no verified detail on any allowed channel: nothing is sent; Contact Finder asked",
+            }
+        )
+    if by_brief:
+        reasons.append(
+            {
+                "rule_id": "CS-001",
+                "text": f"your brief allows only {', '.join(brief_open) or 'one channel'}: a single "
+                "channel is your choice, not a gap",
             }
         )
     if pending:
@@ -533,6 +546,7 @@ def plan_person(person: PersonFacts, inputs: PlanInputs, d: Any) -> dict[str, An
         "excluded": [{"channel": c, "reason": r} for c, r in excluded.items()],
         "sequence": sequence,
         "single_channel_flag": single,
+        "single_channel_by_brief": by_brief,
         "first_touch": (
             {
                 "channel": first["channel"],
@@ -1105,6 +1119,58 @@ def checkpoint(
         out["actions"].append("keep_plan")
     if health not in ("ok", "", None):
         out["actions"].append("health_replan")
+    return out
+
+
+def early_read(
+    channel: str, contacted: int, replied: int, rng: Mapping[str, float], *, d: Any
+) -> dict[str, Any]:
+    """What the results so far can and cannot say (CS-028, CS-030, CS-031).
+
+    Below the smallest test size (30) nothing can be read. From 30 up to the 200-send checkpoint it is an
+    EARLY READ: the Wilson 95% interval against the forecast range, labelled as early, and it never proposes
+    a re-plan (that needs the checkpoint). From 200 it is the checkpoint itself. ``contacted`` is people
+    contacted on the channel, the unit the forecast's reply-rate prior is stated in."""
+    min_n = int(d.get("test_split.min_sends_per_arm") or 30)
+    every = int(d.get("replan.checkpoint_sends_per_channel") or 200)
+    if contacted >= every:
+        return {**checkpoint(channel, contacted, replied, rng, d=d), "stage": "checkpoint"}
+    lo, hi = wilson(replied, contacted)
+    f_lo, f_hi = float(rng["low"]), float(rng["high"])
+    out: dict[str, Any] = {
+        "channel": channel,
+        "contacted": contacted,
+        "replied": replied,
+        "observed_rate": round(replied / contacted, 4) if contacted else None,
+        "observed_wilson95": [round(lo, 4), round(hi, 4)] if contacted else None,
+        "forecast_range": [f_lo, f_hi],
+        "next_step_at": every if contacted >= min_n else min_n,
+        "plan_changed": False,
+        "actions": [],
+    }
+    if contacted < min_n:
+        out.update(
+            stage="too_few",
+            status="not_enough_to_read",
+            label=f"Too few to read (n = {contacted})",
+            text=f"{contacted} people contacted on {channel}: {min_n - contacted} more are needed before an "
+            "early read is meaningful.",
+        )
+        return out
+    if hi < f_lo:
+        status, words = "below_forecast", "lies wholly below the forecast range"
+    elif lo > f_hi:
+        status, words = "above_forecast", "lies wholly above the forecast range"
+    else:
+        status, words = "consistent_with_forecast", "overlaps the forecast range"
+    out.update(
+        stage="early_read",
+        status=status,
+        label=f"Early read (n = {contacted})",
+        text=f"{replied} of {contacted} replied ({lo:.0%} to {hi:.0%} at 95%), which {words}. This is an "
+        f"early read: no re-plan is proposed before {every} people contacted.",
+    )
+    out["actions"].append("watch")
     return out
 
 

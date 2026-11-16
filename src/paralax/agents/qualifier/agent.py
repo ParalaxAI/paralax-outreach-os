@@ -313,7 +313,7 @@ class _Run:
                     "source_url": s.source_url,
                     "observed_at": self.now.isoformat(),
                     "excerpt": s.excerpt,
-                    "match_key": f"own website: {own}" if kinds.get(s.source_url) != "job_post" else "",
+                    "match_key": _page_match_key(kinds.get(s.source_url), own, company),
                 }
             )
         for i, j in enumerate(ext.job_posts, 1):
@@ -346,7 +346,7 @@ class _Run:
                     "excerpt": o.excerpt,
                     "source_url": o.source_url,
                     "observed_at": self.now.isoformat(),
-                    "match_key": f"own website: {own}",
+                    "match_key": _page_match_key(kinds.get(o.source_url), own, company),
                 }
             )
         self.log(
@@ -554,6 +554,12 @@ class Qualifier:
             "branches": sig.get("branches"),
             "is_group": bool(sig.get("is_group")),
             "size_signals": sig,
+            # pages recorded for the company that are not its own site (portal or social listings)
+            "listing_urls": [
+                str(x.get("url"))
+                for x in (company_row.sources or [])
+                if isinstance(x, Mapping) and x.get("url") and x.get("kind") != "website"
+            ],
         }
         base_out: dict[str, Any] = {
             "mode": "campaign",
@@ -635,6 +641,8 @@ class Qualifier:
             adapters=ctx.adapters,
             run_log=r.run_log,
             languages=r.cfg.languages,
+            session=s,
+            campaign_id=cc.campaign_id,
         )
         signals: list[dict[str, Any]] = []
         pages: list[dict[str, Any]] = []
@@ -672,6 +680,16 @@ class Qualifier:
             "languages_searched": list(r.cfg.languages),
         }
         return r.result(out)
+
+
+def _page_match_key(kind: str | None, own: str, company: Mapping[str, Any]) -> str:
+    """How a signal read off a page is tied to the company (QL-006): its own site by domain; a listing page by
+    the company's name, labelled as a listing; a third-party job post by its employer."""
+    if kind == "job_post":
+        return ""
+    if kind == "listing":
+        return f"employer: {company.get('name') or ''} (listing page, not the company's own site)"
+    return f"own website: {own}"
 
 
 def _excluded_early(company: Mapping[str, Any], campaign: Campaign) -> str | None:

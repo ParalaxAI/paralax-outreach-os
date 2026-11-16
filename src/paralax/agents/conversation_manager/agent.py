@@ -440,6 +440,7 @@ class ConversationManager:
                 "other_people_jobs_cancelled": d.suppress == "company",
                 "route_to": list(d.route_to),
                 "new_person": d.new_person,
+                "new_contact": d.new_contact,
                 "messages_to_new_person_before_verified": 0,  # CM-019: the Contact Finder verifies first
                 "other_person": d.other_person,
                 "person_flag": d.person_flag,

@@ -245,6 +245,39 @@ def build_parser() -> argparse.ArgumentParser:
     mp.add_argument("--campaign", required=True)
     mp.add_argument("--cap", type=int, default=None)
     mp.set_defaults(func=_cmd_mystery_pilot)
+    sr = sub.add_parser("size-report", help="spread of real company sizes in a campaign vs the thresholds")
+    sr.add_argument("--campaign", required=True)
+    sr.add_argument("--industry", default="used_car_dealers", help="key in the Qualifier's size_thresholds")
+    sr.set_defaults(func=_cmd_size_report)
+    cs = sub.add_parser("conversation-status", help="replies, answer time, handovers, silent leads")
+    cs.add_argument("--campaign", required=True)
+    cs.add_argument("--silent-days", type=int, default=5, help="working days without a reply to list a lead")
+    cs.set_defaults(func=_cmd_conversation_status)
+    an = sub.add_parser("analyst-status", help="which KPIs are measurable yet, test traffic left out")
+    an.add_argument("--campaign", required=True)
+    an.set_defaults(func=_cmd_analyst_status)
+    op = sub.add_parser("operator-status", help="when the queue clears, how each number is doing, email gaps")
+    op.add_argument("--campaign", required=True)
+    op.set_defaults(func=_cmd_operator_status)
+    cf = sub.add_parser("copywriter-failures", help="self-checks that make the Copywriter rewrite or stop")
+    cf.add_argument("--campaign", required=True)
+    cf.set_defaults(func=_cmd_copywriter_failures)
+    pc = sub.add_parser("card-coverage", help="named people with 0, 1 or 2+ usable hooks, and why not")
+    pc.add_argument("--campaign", required=True)
+    pc.add_argument("--wave", type=int, default=1)
+    pc.set_defaults(func=_cmd_card_coverage)
+    cc = sub.add_parser("contact-coverage", help="per approved company: what is verified, pending and why")
+    cc.add_argument("--campaign", required=True)
+    cc.set_defaults(func=_cmd_contact_coverage)
+    cr = sub.add_parser("channel-results", help="real sends, replies, meetings per channel vs forecast")
+    cr.add_argument("--campaign", required=True)
+    cr.set_defaults(func=_cmd_channel_results)
+    rs = sub.add_parser("research-status", help="per company: what the research measured, skipped, awaits")
+    rs.add_argument("--campaign", required=True)
+    rs.set_defaults(func=_cmd_research_status)
+    bc = sub.add_parser("buyer-coverage", help="how many approved target companies got a named person")
+    bc.add_argument("--campaign", required=True)
+    bc.set_defaults(func=_cmd_buyer_coverage)
     bk = sub.add_parser("backup", help="verified backup of the SQLite database into var/backups")
     bk.add_argument("--dir", default="var/backups")
     bk.add_argument("--keep", type=int, default=14)
@@ -633,6 +666,265 @@ def _cmd_mystery_pilot(args: argparse.Namespace) -> int:
             f"Campaign {camp.name}: pilot switch {'ON' if on else 'off'}, "
             f"cap {cap or 'default (5)'}, sent {sent}."
         )
+    return 0
+
+
+def _cmd_size_report(args: argparse.Namespace) -> int:
+    """How big the campaign's companies really are, set against the Qualifier's current 'big' thresholds."""
+    from paralax.agents.knowledge import KnowledgeBase
+    from paralax.db.session import session_scope
+    from paralax.services.size_report import size_distribution
+
+    cfg = KnowledgeBase.load("qualifier").defaults.get("size_thresholds") or {}
+    thresholds = {
+        k: {"big": float(v["big"])}
+        for k, v in (cfg.get(args.industry) or {}).items()
+        if isinstance(v, dict) and "big" in v
+    }
+    with session_scope() as s:
+        rep = size_distribution(s, args.campaign, thresholds=thresholds)
+    print(f"{rep['companies']} companies in the campaign.")
+    if not rep["kinds"]:
+        print("No size numbers recorded yet (the Market Mapper records branches, listings and so on).")
+        return 0
+    for kind, e in rep["kinds"].items():
+        line = (
+            f"{kind}: n={e['n']} min={e['min']:g} p25={e['p25']:g} median={e['median']:g} "
+            f"p75={e['p75']:g} p90={e['p90']:g} max={e['max']:g}"
+        )
+        if "big_at" in e:
+            line += f" | 'big' now at {e['big_at']:g}: {e['counted_big']} of {e['n']} count as big"
+        print(line)
+    return 0
+
+
+def _cmd_conversation_status(args: argparse.Namespace) -> int:
+    """Replies by label, how fast they were answered, open handovers, and who has gone quiet."""
+    from paralax.db.session import session_scope
+    from paralax.services.conversation_status import conversation_status
+    from paralax.services.silent_leads import silent_leads
+
+    with session_scope() as s:
+        st = conversation_status(s, args.campaign)
+        quiet = silent_leads(s, args.campaign, working_days=args.silent_days)
+    print(
+        f"{st['replies']} repl(ies) handled ({st['auto_replies_excluded']} auto-replies not counted); "
+        f"{st['handovers_open']} handover(s) still open; "
+        f"{st['asked_not_to_be_contacted']} asked not to be contacted."
+    )
+    if st["labels"]:
+        print("By label: " + ", ".join(f"{k} {v}" for k, v in sorted(st["labels"].items())))
+    if st["median_response_working_minutes"] is not None:
+        mark = "meets" if st["response_target_met"] else "misses"
+        minutes = st["median_response_working_minutes"]
+        print(f"Median answer time {minutes:.0f} working minutes, which {mark} the 15 target.")
+    if st["reply_numbers_kept"]:
+        print(f"{st['reply_numbers_kept']} reply(ies) gave us a number, kept for the Contact Finder.")
+    print()
+    if not quiet:
+        print(f"Nobody has been silent for {args.silent_days}+ working days.")
+    else:
+        print(f"{len(quiet)} compan(ies) silent for {args.silent_days}+ working days:")
+        for r in quiet:
+            print(
+                f"  {r['company']} ({r['person']}, {r['channel']}): {r['working_days_silent']} days. "
+                f"{r['suggested_next_step']}"
+            )
+    return 0
+
+
+def _cmd_analyst_status(args: argparse.Namespace) -> int:
+    """Which KPI cards are measurable yet, what the others wait for, and the test traffic left out."""
+    from paralax.agents.analyst import kpis as live
+    from paralax.agents.analyst.review import analyst_defaults
+    from paralax.core.clock import SystemClock
+    from paralax.db.session import session_scope
+
+    with session_scope() as s:
+        m = live.campaign_kpis(s, args.campaign, now=SystemClock().now(), d=analyst_defaults())
+    r, t = m["readiness"], m["testing_traffic_excluded"]
+    print(
+        f"{r['measurable']} KPI(s) measurable, {r['insufficient_data']} waiting for more data, "
+        f"{r['not_measurable']} cannot be measured yet."
+    )
+    if t["sends"] or t["owner_replies"]:
+        print(f"Left out as testing traffic: {t['sends']} test send(s), {t['owner_replies']} owner reply(s).")
+    for w in r["waiting_for"]:
+        print(f"  {w['key']}: has {w['have']}; {w['needs']}")
+    return 0
+
+
+def _cmd_operator_status(args: argparse.Namespace) -> int:
+    """The Channel Operator at a glance: the send queue against the caps, each number's health, email gaps."""
+    from paralax.db.session import session_scope
+    from paralax.services.email_readiness import email_readiness
+    from paralax.services.number_health import number_health
+    from paralax.services.send_schedule import send_schedule
+
+    with session_scope() as s:
+        plan = send_schedule(s, args.campaign)
+        health = number_health(s)
+    print(plan["text"])
+    if plan["waiting_for_approval"]:
+        print(f"{plan['waiting_for_approval']} more first message(s) are still waiting for approval.")
+    for n in plan["numbers"]:
+        print(
+            f"  {n['number']}: {n['stage']}; {n['left_today']} new chats left today "
+            f"(cap {n['new_chats_today_cap']})."
+        )
+    for d in plan["days"][:10]:
+        print(f"    {d['date']}: {d['new_chats']} new chats")
+    print()
+    for h in health:
+        flag = f"  NEEDS ATTENTION: {', '.join(h['needs_attention'])}" if h["needs_attention"] else ""
+        print(f"{h['number']} ({h['status']}){flag}")
+        for name, sig in h["signals"].items():
+            extra = f" [{sig['measured']}]" if sig.get("measured") else ""
+            print(f"    {name.replace('_', ' ')}: {sig['value']} -> {sig['state']}{extra}")
+        if h["note"]:
+            print(f"    {h['note']}")
+    print()
+    em = email_readiness()
+    print(em["text"])
+    for row in em["rules"]:
+        if row["status"] != "built":
+            print(f"    {row['rule']} {row['status'].replace('_', ' ')}: {row['needs']}")
+    return 0
+
+
+def _cmd_copywriter_failures(args: argparse.Namespace) -> int:
+    """How often the Copywriter had to rewrite or escalate, and which checks caused it."""
+    from paralax.db.session import session_scope
+    from paralax.services.copywriter_failures import copywriter_failures
+
+    with session_scope() as s:
+        rep = copywriter_failures(s, args.campaign)
+    if not rep["drafted"]:
+        print("No messages drafted yet.")
+        return 0
+    print(
+        f"{rep['drafted']} drafted: {rep['written']} written ({rep['needed_a_rewrite']} needed a rewrite), "
+        f"{rep['escalated']} handed to a person ({rep['escalated_share']:.0%})."
+    )
+    for title, key in (("Made it rewrite", "rewrite_reasons"), ("Made it give up", "escalation_reasons")):
+        if rep[key]:
+            print(title + ":")
+            for code, n in rep[key].items():
+                print(f"    {n} x {code}")
+    return 0
+
+
+def _cmd_card_coverage(args: argparse.Namespace) -> int:
+    """After the Person Profiler: named people with two or more usable hooks, and why the rest have fewer."""
+    from paralax.db.session import session_scope
+    from paralax.services.card_coverage import card_coverage
+
+    with session_scope() as s:
+        rep = card_coverage(s, args.campaign, wave=args.wave)
+    if not rep["named_people"]:
+        print(f"No named wave-{rep['wave']} people on approved companies yet.")
+        return 0
+    h = rep["hooks"]
+    print(
+        f"{rep['named_people']} named wave-{rep['wave']} people: {h['two_or_more']} with 2+ hooks, "
+        f"{h['one']} with 1, {h['none']} with none. "
+        f"{rep['with_a_hook_about_the_person']} have a hook about the person."
+    )
+    verdict = "meets" if rep["meets_target"] else "is below"
+    share, target = rep["share_with_two_or_more"], rep["target_share"]
+    print(f"{share:.0%} have 2+ hooks, which {verdict} the {target:.0%} target.")
+    for why, n in rep["reasons"].items():
+        print(f"    {n}: {why}")
+    return 0
+
+
+def _cmd_contact_coverage(args: argparse.Namespace) -> int:
+    """After the Contact Finder: per channel, how many approved companies are verified, pending (and why)."""
+    from paralax.db.session import session_scope
+    from paralax.services.contact_coverage import CHANNELS, contact_coverage
+
+    with session_scope() as s:
+        rep = contact_coverage(s, args.campaign)
+    print(f"{rep['approved_companies']} approved target companies.")
+    for ch in CHANNELS:
+        c = rep["channels"][ch]
+        print(
+            f"{ch}: {c['verified']} verified, {c['risky']} risky, {c['pending']} pending, "
+            f"{c['failed']} failed, {c['none']} none."
+        )
+        for why, n in c["pending_reasons"].items():
+            print(f"    {n} pending: {why}")
+    print(rep["whatsapp_queue"]["text"])
+    return 0
+
+
+def _cmd_channel_results(args: argparse.Namespace) -> int:
+    """People contacted, replies and meetings per channel, read against the forecast with an honest label."""
+    from paralax.db.session import session_scope
+    from paralax.services.channel_results import channel_results
+
+    with session_scope() as s:
+        rep = channel_results(s, args.campaign)
+    if not rep["channels"]:
+        print("No sends yet on any channel.")
+        return 0
+    for ch, c in rep["channels"].items():
+        print(f"{ch}: {c['people_contacted']} contacted, {c['replied']} replied, {c['meetings']} meetings.")
+        if c["test_sends_not_counted"]:
+            print(f"    {c['test_sends_not_counted']} test send(s) to your own phone are not counted.")
+        if c["read"]:
+            print(f"    {c['read']['label']}: {c['read']['text']}")
+    return 0
+
+
+def _cmd_research_status(args: argparse.Namespace) -> int:
+    """Per company: methods run and skipped (with why), findings, the enquiry state, and a flag when thin."""
+    from paralax.db.session import session_scope
+    from paralax.services.research_status import research_status
+
+    with session_scope() as s:
+        rows = research_status(s, args.campaign)
+    if not rows:
+        print("No companies in that campaign.")
+        return 0
+    thin = 0
+    for r in rows:
+        mark = f"  [{r['flag']}]" if r["flag"] else ""
+        thin += bool(r["flag"])
+        print(
+            f"{r['company']}: {r['measured']} measured of {r['findings']} findings, enquiry {r['enquiry']}, "
+            f"methods run {', '.join(r['methods_run']) or 'none'}{mark}"
+        )
+        for why in r["methods_skipped"]:
+            print(f"    skipped {why}")
+        if r["rank_progress"]:
+            print(f"    report v{r['report_version']}: {r['rank_progress']}")
+    print(f"{len(rows)} companies, {thin} flagged.")
+    return 0
+
+
+def _cmd_buyer_coverage(args: argparse.Namespace) -> int:
+    """After the Buyer Mapper: named people vs company contacts vs not mapped, for the approved targets."""
+    from paralax.db.session import session_scope
+    from paralax.services.buyer_coverage import buyer_coverage
+
+    with session_scope() as s:
+        rep = buyer_coverage(s, args.campaign)
+    print(
+        f"{rep['target_companies']} approved target companies: "
+        f"{rep['with_named_person']} with a named person "
+        f"({rep['named_share']:.0%}), {rep['company_contact_only']} company contact only, "
+        f"{rep['not_mapped_yet']} not mapped yet."
+    )
+    if rep["named_people"]:
+        print(
+            f"{rep['named_people']} named people, {rep['people_per_company']} per company; "
+            f"by wave {rep['by_wave']}."
+        )
+    lists = (("Company contact only", "company_contact_only_names"), ("Not mapped", "not_mapped_names"))
+    for label, key in lists:
+        if rep[key]:
+            print(f"{label}: {', '.join(rep[key])}")
     return 0
 
 

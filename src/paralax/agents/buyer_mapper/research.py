@@ -182,7 +182,7 @@ def _website(ctx: Any, company: Any, campaign: Mapping[str, Any], env: E.Env, ou
 
     site = company.website or (f"https://{company.normalized_domain}" if company.normalized_domain else "")
     if not site:
-        out.notes.append("no own website")
+        _listings(ctx, company, campaign, env, out)
         return
     try:
         fetcher = ctx.adapters["web_fetch"]
@@ -223,6 +223,24 @@ def _website(ctx: Any, company: Any, campaign: Mapping[str, Any], env: E.Env, ou
         p = get(url)
         if p is not None:
             pages.append(p)
+    _extract(
+        ctx, company, campaign, env, out, pages, src_type="company_website", prefix="web", label="website"
+    )
+
+
+def _extract(
+    ctx: Any,
+    company: Any,
+    campaign: Mapping[str, Any],
+    env: E.Env,
+    out: Collected,
+    pages: list[Any],
+    *,
+    src_type: str,
+    prefix: str,
+    label: str,
+) -> None:
+    """The LLM lifts names and titles off already-fetched pages; code keeps only what is verbatim on them."""
     body = "\n\n".join(f"=== page: {p.final_url or p.url}\n{(p.text or '')[:MAX_PAGE_CHARS]}" for p in pages)
     fn = campaign.get("function") or "sales"
     try:
@@ -258,14 +276,14 @@ def _website(ctx: Any, company: Any, campaign: Mapping[str, Any], env: E.Env, ou
         )
         out.observations.append(
             E.Obs(
-                id=f"web{i}",
+                id=f"{prefix}{i}",
                 name=x.name if _grounded(x.name, page) else "",
                 name_ar=x.name_ar if x.name_ar and _grounded(x.name_ar, page) else "",
                 title=title,
                 sources=[
                     E.Src(
-                        sid=f"web{i}-s1",
-                        type="company_website",
+                        sid=f"{prefix}{i}-s1",
+                        type=src_type,
                         url=x.source_url,
                         observed_at=when.get(x.source_url),
                         excerpt=excerpt,
@@ -274,7 +292,133 @@ def _website(ctx: Any, company: Any, campaign: Mapping[str, Any], env: E.Env, ou
             )
         )
         kept += 1
-    out.notes.append(f"website: {len(pages)} page(s), {kept} people kept, {dropped} not on the page dropped")
+    out.notes.append(f"{label}: {len(pages)} page(s), {kept} people kept, {dropped} not on the page dropped")
+
+
+MARKETPLACE_HOSTS = (
+    "dubicars.com",
+    "dubizzle.com",
+    "bayut.com",
+    "propertyfinder.ae",
+    "yellowpages.ae",
+    "connect.ae",
+    "practo.com",
+    "okadoc.com",
+)
+MAX_LISTING_PAGES = 2
+
+
+def _listings(ctx: Any, company: Any, campaign: Mapping[str, Any], env: E.Env, out: Collected) -> None:
+    """A company with no website of its own: read its dealer / broker / clinic page on a known marketplace
+    (BM-017 strength 4, source type ``marketplace_profile``). A social page is not read: it is not on the
+    allowed list and rarely loads without a login."""
+    from paralax.adapters.capabilities.web_fetch import RobotsDisallowed
+    from paralax.domain.normalize import normalize_domain
+
+    urls = [
+        str(s.get("url"))
+        for s in company.sources or []
+        if isinstance(s, Mapping)
+        and s.get("url")
+        and any(h in normalize_domain(str(s.get("url"))) for h in MARKETPLACE_HOSTS)
+    ][:MAX_LISTING_PAGES]
+    if not urls:
+        out.notes.append("no own website and no marketplace page recorded")
+        return
+    try:
+        fetcher = ctx.adapters["web_fetch"]
+    except Exception as exc:  # noqa: BLE001 - optional tool
+        env.log("web_fetch_unavailable", error=str(exc)[:200])
+        out.notes.append("web_fetch unavailable")
+        return
+    per_min = max(1, int(env.d.get("pacing.max_requests_per_domain_per_minute") or 2))
+    pages: list[Any] = []
+    for n, url in enumerate(urls):
+        if n:
+            SLEEP(60.0 / per_min)  # human pace (BM-015)
+        try:
+            page = fetcher.fetch(url)
+        except RobotsDisallowed:
+            env.log("fetch", url=url, result="robots_disallowed")
+            continue
+        except Exception as exc:  # noqa: BLE001 - one bad page never fails the run
+            env.log("fetch", url=url, result=f"error {type(exc).__name__}")
+            continue
+        env.log("fetch", url=url, status=page.status, method="GET")
+        if page.status < 400:
+            pages.append(page)
+    if not pages:
+        out.notes.append("no own website; the marketplace page was not readable")
+        return
+    _extract(
+        ctx,
+        company,
+        campaign,
+        env,
+        out,
+        pages,
+        src_type="marketplace_profile",
+        prefix="mkt",
+        label="marketplace",
+    )
+
+
+def name_from_profile_url(url: str) -> str:
+    """A person's name from a LinkedIn /in/ link, or "" when the link does not carry two plain name words.
+    ``linkedin.com/in/feras-al-khan-1a2b3c`` -> "Feras Al Khan". Only a label for a human to confirm."""
+    import re
+    from urllib.parse import unquote, urlsplit
+
+    parts = urlsplit(url if "//" in url else f"https://{url}")
+    if "linkedin.com" not in parts.netloc.casefold():
+        return ""
+    m = re.match(r"^/in/([^/?#]+)", unquote(parts.path))
+    if not m:
+        return ""
+    words = [w for w in re.split(r"[-_.]+", m.group(1)) if w]
+    while words and re.search(r"\d", words[-1]):  # the trailing id token ("1a2b3c", "123")
+        words.pop()
+    if len(words) < 2 or any(not re.fullmatch(r"[^\W\d_]+", w) for w in words):
+        return ""
+    return " ".join(w.capitalize() for w in words)
+
+
+def _seeded(company: Any, out: Collected, env: E.Env) -> None:
+    """The owner's own list (services.company_import) can carry a LinkedIn profile and a designation per row.
+    That is the owner's knowledge of who matters at the company, so it seeds a person: the title is the
+    owner's designation, the profile link is read like any other (budgeted, current position needed). The
+    name comes from the link only, so the person is held for a human to confirm it (flag
+    ``name_from_profile_link``)."""
+    from paralax.domain.normalize import normalize_linkedin
+
+    seeded = skipped = 0
+    for i, s in enumerate(company.sources or [], 1):
+        if not isinstance(s, Mapping) or s.get("type") != "owner_import":
+            continue
+        link, title = str(s.get("linkedin") or "").strip(), str(s.get("designation") or "").strip()
+        if not link and not title:
+            continue
+        name = name_from_profile_url(link) if link else ""
+        if not name:
+            skipped += 1  # a title or a link we cannot turn into a person: nothing is invented
+            continue
+        out.observations.append(
+            E.Obs(
+                id=f"seed{i}",
+                name=name,
+                title=title or None,
+                sources=[
+                    E.Src(sid=f"seed{i}-s1", type="linkedin_profile", url=normalize_linkedin(link) or link)
+                ],
+                seeded=True,
+            )
+        )
+        seeded += 1
+    if seeded or skipped:
+        env.log("owner_list_seed", seeded=seeded, skipped=skipped, rules=["BM-016", "BM-012"])
+        out.notes.append(
+            f"owner list: {seeded} person(s) seeded, {skipped} row(s) without a usable profile link"
+        )
 
 
 def collect(
@@ -285,6 +429,8 @@ def collect(
     out = Collected()
     session = ctx.session
     _existing(session, company.id, cc.campaign_id, out)
+    if str(inp.get("pass") or "map") != "linkedin":
+        _seeded(company, out, env)
     for raw in inp.get("observations") or []:
         if isinstance(raw, Mapping):
             o = E.Obs.from_dict({**raw, "id": f"in:{raw.get('id') or len(out.observations) + 1}"})

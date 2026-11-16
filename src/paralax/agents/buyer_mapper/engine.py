@@ -234,6 +234,9 @@ class Obs:
     lead_id: str | None = None
     mobilizer_signals: list[dict[str, Any]] = field(default_factory=list)
     escalation_cleared: bool = False
+    # seeded from the owner's own list: the name was read off a profile link, not written by anyone, so a
+    # human confirms it before the person is handed over
+    seeded: bool = False
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> Obs:
@@ -562,6 +565,9 @@ def _merge(obs: list[Obs], company: CompanyIn, env: Env) -> tuple[list[Person], 
             lead_id=next((obs[m].lead_id for m in members if obs[m].lead_id), None),
             mobilizer_signals=[x for m in members for x in obs[m].mobilizer_signals],
             escalation_cleared=any(obs[m].escalation_cleared for m in members),
+            # held for a human only while the name rests on the profile link alone: a second sighting
+            # that writes the name (the company's own site, say) confirms it
+            seeded=all(obs[m].seeded for m in members),
         )
         people.append(
             Person(
@@ -902,6 +908,9 @@ def map_company(
             if not _is_linkedin_url(profile_url):
                 flags.append("no_linkedin")
         decision = "map"
+        if o.seeded and not o.escalation_cleared:
+            flags.append("name_from_profile_link")
+            decision = "escalate"
         if p.info.escalate and not o.escalation_cleared:
             flags.append("honorific_sheikh")
             decision = "escalate"
@@ -1001,6 +1010,14 @@ def map_company(
         out["flags"].append("no_named_person")
     if any(r["decision"] == "escalate" for r in out["people"]):
         out["decision"] = "escalate"
+    # Titles that cost a person their place, listed so a wrong miss (a real dealer title the maps don't know)
+    # is visible and the maps can be widened, instead of the person vanishing silently.
+    titles = {o.id: o.title or "" for o in usable}
+    out["dropped_titles"] = [
+        {"person": e["observation_id"], "title": titles[e["observation_id"]], "reason": e["reason"]}
+        for e in out["excluded"]
+        if e["reason"] in ("irrelevant_role", "individual_contributor") and titles.get(e["observation_id"])
+    ]
     out["handed_over"] = [r["person_id"] for r in out["people"] if handover_ready(r, d)]
     out["held"] = [
         {"person_id": r["person_id"], "reason": "escalated" if r["decision"] == "escalate" else "incomplete"}

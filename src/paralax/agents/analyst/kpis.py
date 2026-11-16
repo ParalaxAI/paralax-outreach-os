@@ -90,6 +90,8 @@ class Facts:
     events: list[Event]
     by_type: dict[str, list[Event]]
     company_names: dict[str, str]
+    test_sends_excluded: int = 0
+    test_replies_excluded: int = 0
 
 
 def _msg_id(ev: Event) -> str | None:
@@ -127,6 +129,25 @@ def load_facts(session: Session, campaign_id: str, now: datetime) -> Facts:
     by_type: dict[str, list[Event]] = defaultdict(list)
     for ev in events:
         by_type[ev.type].append(ev)
+
+    # Testing mode sends every WhatsApp message to the owner's own phone and the owner answers it. Those are
+    # not outreach and not replies, so they never reach a KPI (AN-004).
+    test_sends = {ev.entity_id for ev in by_type.get("sandbox.redirected", []) if ev.entity_type == "message"}
+    test_replies = {
+        (ev.payload or {}).get("message_id")
+        for ev in by_type.get("message.received", [])
+        if (ev.payload or {}).get("matched_by") == "sandbox_owner_reply"
+    }
+    if test_sends:
+        by_type["message.sent"] = [e for e in by_type.get("message.sent", []) if _msg_id(e) not in test_sends]
+    if test_replies:
+        for kind in ("conversation.classified", "message.received"):
+            by_type[kind] = [
+                e
+                for e in by_type.get(kind, [])
+                if (e.payload or {}).get("message_id") not in test_replies
+                and (e.payload or {}).get("reply_message_id") not in test_replies
+            ]
 
     sent_ids = {mid: ev for ev in by_type.get("message.sent", []) if (mid := _msg_id(ev))}
     msgs = (
@@ -177,7 +198,16 @@ def load_facts(session: Session, campaign_id: str, now: datetime) -> Facts:
             p = people.get(ev.entity_id)
             if p is not None and getattr(p, attr) is None:
                 setattr(p, attr, ev.id)
-    return Facts(campaign_id, aware(now) or now, people, events, by_type, names)
+    return Facts(
+        campaign_id,
+        aware(now) or now,
+        people,
+        events,
+        by_type,
+        names,
+        test_sends_excluded=len(test_sends),
+        test_replies_excluded=len(test_replies),
+    )
 
 
 def _ids(items: Iterable[str | None]) -> list[str]:
@@ -760,6 +790,27 @@ def counters(f: Facts) -> dict[str, Any]:
 # =============================================================================================== all of it
 
 
+def readiness(cards: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Which cards can be trusted yet, and how much more data the others need. Nothing is estimated."""
+    out: dict[str, Any] = {"measurable": 0, "insufficient_data": 0, "not_measurable": 0, "waiting_for": []}
+    for c in cards:
+        status = c.get("status")
+        if status == "not_measurable":
+            out["not_measurable"] += 1
+        elif status == "insufficient_data":
+            out["insufficient_data"] += 1
+            out["waiting_for"].append(
+                {
+                    "key": c.get("key"),
+                    "have": c.get("denominator", c.get("numerator")),
+                    "needs": c.get("n_needed") or "more data",
+                }
+            )
+        else:
+            out["measurable"] += 1
+    return out
+
+
 def campaign_kpis(session: Session, campaign_id: str, *, now: datetime, d: Any) -> dict[str, Any]:
     f = load_facts(session, campaign_id, now)
     market = en.not_measurable_card("market_mapper__coverage", en.MISSING_EVENTS["market_mapper__coverage"])
@@ -804,6 +855,11 @@ def campaign_kpis(session: Session, campaign_id: str, *, now: datetime, d: Any) 
         "counters": counters(f),
         "decision_quality": decision_quality(session, campaign_id),
         "handover_shares": handover_shares,
+        "readiness": readiness(cards),
+        "testing_traffic_excluded": {
+            "sends": f.test_sends_excluded,
+            "owner_replies": f.test_replies_excluded,
+        },
         "not_measurable": sorted({m for c in cards for m in c.get("missing_events") or []}),
     }
 

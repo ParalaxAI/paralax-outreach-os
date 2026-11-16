@@ -80,6 +80,7 @@
             <summary>How the agent wrote this</summary>
             <dl class="kv">
               {% if d.meta.angle_key %}<dt>Angle</dt><dd>{{ d.meta.angle_key | humanize }}</dd>{% endif %}
+              {% if d.meta.quality and d.meta.quality.compared %}<dt>How templated</dt><dd>{{ (d.meta.quality.max_similarity * 100) | round | int }}% like the closest of {{ d.meta.quality.compared }} other messages in this campaign{% if d.meta.quality.template_like %}: {{ d.meta.quality.near_copies }} are near-copies, so this reads as a template{% endif %}</dd>{% endif %}
               <dt>Personal or company level</dt><dd>{{ (d.personalisation.level or 'not recorded') | humanize }}{% if d.personalisation.reason %}: <span dir="auto">{{ d.personalisation.reason }}</span>{% endif %}</dd>
               {% if d.meta.hook_used %}<dt>Personal line from</dt><dd><a href="{{ d.meta.hook_used | http_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ d.meta.hook_used }}</a></dd>{% endif %}
               {% if d.rules %}<dt>Playbook rules applied</dt><dd>{{ d.rules | join(', ') }}</dd>{% endif %}

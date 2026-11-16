@@ -62,6 +62,43 @@ class Presence:
     found_on: str = ""
 
 
+_LD_JSON = re.compile(r"<script[^>]*application/ld\+json[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
+
+
+def _walk(node: Any) -> Any:
+    if isinstance(node, dict):
+        yield node
+        for v in node.values():
+            yield from _walk(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _walk(v)
+
+
+def site_rating(html: str) -> tuple[float, int] | None:
+    """A rating the company's own page publishes as structured data (schema.org ``aggregateRating``):
+    (stars, number of reviews), or None. Only what the page states; nothing is estimated."""
+    import json
+
+    for block in _LD_JSON.findall(html or ""):
+        try:
+            data = json.loads(block.strip())
+        except ValueError:
+            continue
+        for node in _walk(data):
+            agg = node.get("aggregateRating")
+            if not isinstance(agg, dict):
+                continue
+            try:
+                stars = float(agg.get("ratingValue"))
+                count = int(float(agg.get("reviewCount") or agg.get("ratingCount") or 0))
+            except (TypeError, ValueError):
+                continue
+            if 0 < stars <= 5 and count > 0:
+                return stars, count
+    return None
+
+
 def page_urls(website: str, paths: Sequence[str]) -> list[tuple[str, str]]:
     base = website.strip()
     if not base:

@@ -245,6 +245,25 @@ def emails_in(*texts: str) -> list[str]:
     return out
 
 
+_PHONE = re.compile(r"(?<![\w.])(?:\+|00)?\d(?:[\d\s().-]{6,}\d)")
+_ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+
+
+def phones_in(*texts: str, region: str = "AE", exclude: tuple[str, ...] = ()) -> list[str]:
+    """Phone numbers a reply gives us, as E.164 ("try the sales line on 050 123 4567"). Only numbers that
+    parse as valid numbers are kept; ``exclude`` removes numbers we already know (the replier's own, ours)."""
+    from paralax.domain.normalize import normalize_phone
+
+    skip = {normalize_phone(x, region) or x for x in exclude}
+    out: list[str] = []
+    for t in texts:
+        for m in _PHONE.findall((t or "").translate(_ARABIC_DIGITS)):
+            e164 = normalize_phone(m, region)
+            if e164 and e164 not in out and e164 not in skip:
+                out.append(e164)
+    return out
+
+
 def count_questions(text: str) -> int:
     # a "?" inside a link (the booking link's ?ref= tag, Day 5) is not a question
     return len(re.findall(r"[?؟]", re.sub(r"https?://\S+|www\.\S+", " ", text or "")))

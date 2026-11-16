@@ -74,8 +74,13 @@ UAE_RULES: dict[str, Any] = {
     # Owner decision 10 Nov 2026: per-recipient WhatsApp frequency cap (Gate 8). First messages and follow-ups
     # to the same number count; replies to someone who wrote to us don't count and aren't capped.
     "whatsapp_recipient_cap": {"per_day": 1, "per_rolling_week": 2},
+    # Owner decision 16 Nov 2026: NO "Reply STOP" line on outgoing messages, so a message reads as a person
+    # writing, not a system. This is the owner's call and a legal risk the owner has accepted; it is one
+    # switch: set required to True and every message carries the line again (the Copywriter, the
+    # Conversation Manager and send gate 8 all follow it). Inbound opt-outs are untouched: STOP, or any
+    # refusal in a reply, is still detected at any hour and puts the person on do-not-contact everywhere.
     "opt_out": {
-        "required": True,
+        "required": False,
         "lines": {"en": OPT_OUT_LINE_EN, "ar": OPT_OUT_LINE_AR},
         "arabic_required_for_arabic_messages": True,
         "first_message_text_only": True,
@@ -146,6 +151,9 @@ class UAEPack(CompliancePack):
     def opt_out_line(self, language: str) -> str:
         lines = self.rules["opt_out"]["lines"]
         return lines["ar"] if (language or "").lower().startswith("ar") else lines["en"]
+
+    def opt_out_required(self) -> bool:
+        return bool(self.rules["opt_out"]["required"])
 
     def detect_opt_out(self, text: str) -> bool:
         return detect_inbound_opt_out(text)

@@ -325,6 +325,7 @@ class Finder:
     def _verify_email(self, person: PersonInfo, c: Candidate, rec: dict[str, Any], e: str) -> None:
         if self.env.verify is None:
             rec.update(verification="unverified", reason="verifier_unavailable", rules=["CF-008"])
+            self.flags.append("email_verifier_unavailable")  # said once in the summary, not per address
             return
         try:
             v = self.env.verify(e)
@@ -525,6 +526,7 @@ class Finder:
             return self._add(rec)
         if self.env.wa_check is None:
             rec.update(verification="unverified", reason="wa_check_unavailable", rules=["CF-022"])
+            self.flags.append("whatsapp_check_unavailable")
             return self._add(rec)
         from paralax.orchestrator.whatsapp_checks import WhatsAppCheckDeferred
 
@@ -539,6 +541,7 @@ class Finder:
             return self._add(rec)
         except WAUnavailable:
             rec.update(verification="unverified", reason="wa_check_unavailable", rules=["CF-022"])
+            self.flags.append("whatsapp_check_unavailable")
             self.env.calls.pop()
             return self._add(rec)
         except Exception as exc:  # noqa: BLE001 - CF-022 fail closed
@@ -585,6 +588,22 @@ class Finder:
 
     # ------------------------------------------------------------------ LinkedIn
 
+    def _recent_read(self, c: Candidate) -> dict[str, Any] | None:
+        """This candidate's earlier verified LinkedIn read, if it is recent enough and has what sends need."""
+        prior = c.existing or {}
+        when, ref = prior.get("verified_at"), str(prior.get("provider_ref") or "")
+        if prior.get("verification") != "verified" or not ref or when is None:
+            return None
+        days = int(self.d.get("linkedin.reuse_read_days") or 14)
+        if (self.env.now - as_dt(when)).days >= days:
+            return None
+        return {
+            "verified_at": as_dt(when).isoformat(),
+            "provider_ref": ref,
+            "verifier": str(prior.get("verifier") or "reused_li"),
+            "fields": prior.get("verifier_status_fields"),
+        }
+
     def _linkedin(self, person: PersonInfo, c: Candidate) -> dict[str, Any] | None:
         if c.source_missing:  # the profile itself is the public source we read (CF-004)
             c.source = Source(type="linkedin", url=c.value)
@@ -597,6 +616,23 @@ class Finder:
         if not self._gate(c, rec, "linkedin", url):
             return rec
         rec["made_public_by_subject"] = True
+        reused = self._recent_read(c)
+        if reused is not None:
+            # A profile this agent already read and verified a few days ago is not read again: every re-run
+            # of the company (a WhatsApp check that had to wait, an "unknown" email) would otherwise spend
+            # part of the shared daily lookup budget on the same person (CF-030).
+            rec.update(
+                verification="verified",
+                verifier=reused["verifier"],
+                verified_at=reused["verified_at"],
+                provider_ref=reused["provider_ref"],
+                reason="reused_recent_read",
+                rules=["CF-029", "CF-030"],
+            )
+            if reused.get("fields"):
+                rec["verifier_status_fields"] = reused["fields"]
+            self.env.log("linkedin_read_reused", candidate=c.id, verified_at=reused["verified_at"])
+            return self._add(rec)
         if self.env.li_block:
             rec.update(verification="unverified", reason=self.env.li_block, rules=["CF-030"])
             self.env.log("linkedin_not_read", candidate=c.id, reason=self.env.li_block)

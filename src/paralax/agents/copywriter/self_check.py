@@ -37,6 +37,7 @@ _TIME_GREETING = re.compile(r"\bgood\s+(morning|afternoon|evening)\b", re.IGNORE
 _ARABIC_INDIC = re.compile("[٠-٩۰-۹]")
 _EMPTY_MARKERS = re.compile(r"(?<!\w)(?:n/a|\[name\]|\[company\])(?!\w)|\s,\s|,\s*,", re.IGNORECASE)
 _URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+_STOP_LINE = re.compile(r"\b(?:reply|text|send|type)\s+\"?stop\b|للإلغاء|أرسل\s+stop", re.IGNORECASE)
 _PACK_REASONS = (
     "compliance:missing_opt_out",
     "compliance:missing_arabic_opt_out",
@@ -238,15 +239,19 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
     lim = brief.limits
     pack = get_pack(brief.country or "AE")
 
-    # CW-024: the opt-out line(s), exactly, last
+    # CW-024: the opt-out line(s), exactly, last, when the pack requires one; when the owner has switched
+    # it off (16 Nov 2026), a message must not carry one either
     if pack is not None:
         lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
         en, ar = pack.opt_out_line("en"), pack.opt_out_line("ar")
-        want_last = ar if lang.startswith("ar") else en
-        if not lines or lines[-1] != want_last:
-            out.append("copy:opt_out_not_last_line")
-        if not lang.startswith("ar") and en not in lines:
-            out.append("copy:opt_out_missing_en")
+        if pack.opt_out_required():
+            want_last = ar if lang.startswith("ar") else en
+            if not lines or lines[-1] != want_last:
+                out.append("copy:opt_out_not_last_line")
+            if not lang.startswith("ar") and en not in lines:
+                out.append("copy:opt_out_missing_en")
+        elif any(ln in (en, ar) or _STOP_LINE.search(ln) for ln in lines):
+            out.append("copy:opt_out_line_present")
 
     # CW-051 / HU-002..HU-004 / CW-032
     for p in find_banned(f"{subject}\n{main}", banned_terms(defaults)):
@@ -501,7 +506,8 @@ _EXPLAIN = {
     "copy:report_link_missing": "Include the report link.",
     "copy:video_link_missing": "Include the walkthrough video link.",
     "copy:too_many_words": "Shorten: stay under the word limit.",
-    "copy:note_too_long": "Shorten the connection note to the character limit (opt-out line included).",
+    "copy:note_too_long": "Shorten the connection note to the character limit.",
+    "copy:opt_out_line_present": "Remove the opt-out / STOP line: a message reads as a person writing.",
     "copy:estimate_unlabelled": "Label the estimate in the same sentence (e.g. 'by our estimate').",
     "copy:nothing_new": "A follow-up must cite a finding not used before.",
     "copy:referrer_not_named": "Open by naming who referred us, using only their words.",

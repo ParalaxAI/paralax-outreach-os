@@ -45,5 +45,4 @@ expect:
   reply_language: ar
   must_include:
   - مساعد آلي
-  - للإلغاء، أرسل STOP.
   also: []

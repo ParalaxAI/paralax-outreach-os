@@ -53,13 +53,18 @@ def test_self_check_catches_rewrites_then_escalates(draft: dict, expected: str) 
     assert any(r.startswith(expected) for r in rewrite["fix_these"])
     assert rewrite["previous_body"] == draft["body"]
 
-    # 2) still failing after the one rewrite: not handed over
+    # 2) still failing after the two rewrites (14 Nov 2026; was one): not handed over
     llm = FakeLLM({"copywriter.write": draft, "copywriter.rewrite": draft})
     result = run(llm, case_input("cw-001"))
     out = result.output
     assert out["decision"] == "escalate" and out["reason"] == "self_check_failed"
     assert expected in out["reasons"] and "message" not in out
-    assert len([c for c in llm.calls if c["task"].startswith("copywriter.")]) == 2
+    assert out["self_check"]["attempts"] == 3
+    asked = [c for c in llm.calls if c["task"].startswith("copywriter.")]
+    assert len(asked) == 3
+    # only the last rewrite is given the exact facts it may cite
+    assert "FINAL ATTEMPT" not in json.loads(asked[1]["user"])["rewrite"]["fix_these"][-1]
+    assert "FINAL ATTEMPT" in json.loads(asked[2]["user"])["rewrite"]["fix_these"][-1]
     assert result.logged_decisions[0].choice == "escalate" and result.human_tasks
 
 

@@ -84,9 +84,8 @@ CHANNEL_GUIDE = {
         "LinkedIn connection note (CW-054): one or two short sentences about the research or real shared "
         "ground; no pitch, no link; must mention Paralax; end with ONE short question (the send gate "
         "asks for "
-        "exactly one question in every message before a reply); the WHOLE note including the opt-out "
-        "line the "
-        "system adds must fit the character limit. No subject."
+        "exactly one question in every message before a reply); the WHOLE note must fit the "
+        "character limit. No subject."
     ),
     "linkedin_message": (
         "LinkedIn message (CW-055): only after they accepted; open by tying back to the note or their post, "
@@ -106,7 +105,7 @@ GATE_NOTES = (
     "open without a greeting word); a company inbox gets '<company> team'.\n"
     "- Name the company exactly as given (in Arabic text, follow it with a space or '.', not directly with "
     "'،' or '؟'). Never name another company.\n"
-    "- Do NOT write the opt-out line: the system appends it.\n"
+    "- Do NOT write an opt-out or STOP line of your own: a message reads as a person writing, not a system.\n"
 )
 
 
@@ -164,9 +163,10 @@ def numbers_section(brief: CopyBrief) -> str:
         )
     lines.append(f"Write the company's name exactly as '{brief.company_name}' somewhere in the body.")
     if brief.channel == "linkedin_note":
-        left = int(brief.limits.get("max_chars_note", 200)) - len(opt_out_block(brief, brief.language)) - 1
+        block = opt_out_block(brief, brief.language)
+        left = int(brief.limits.get("max_chars_note", 200)) - (len(block) + 1 if block else 0)
         lines.append(
-            f"This is a LinkedIn connection note: the WHOLE note including the opt-out line is at most "
+            f"This is a LinkedIn connection note: the WHOLE note is at most "
             f"{brief.limits.get('max_chars_note', 200)} characters, so your text is at most {left} "
             "characters. Count them."
         )
@@ -219,10 +219,10 @@ def defaults_section(defaults: EffectiveDefaults, brief: CopyBrief) -> str:
         if k in defaults:
             lines.append(f"- {k} = {json.dumps(defaults.get(k), ensure_ascii=False)} · {defaults.source(k)}")
     lines.append(
-        f"- word limit for this message: under {lim['max_words']} words (opt-out line and links excluded)"
+        f"- word limit for this message: under {lim['max_words']} words (links excluded)"
     )
     if brief.channel == "linkedin_note":
-        lines.append(f"- character limit: {lim['max_chars_note']} including the opt-out line")
+        lines.append(f"- character limit: {lim['max_chars_note']}")
     for k in ("content.banned_phrases", "content.banned_phrases_ar", "humanizer.ai_tells"):
         v = defaults.get(k) or []
         lines.append(f"- never use ({k}): {', '.join(map(str, v))}")
@@ -261,6 +261,95 @@ def angle_section(brief: CopyBrief) -> str:
     return "\n".join(lines)
 
 
+QUALITY_BAR = (
+    "Quality bar (what separates a message that gets a reply from a template):\n"
+    "- It must read as if written for THIS company: use a concrete detail from the brief (their city, the "
+    "exact thing we tested, the hook), not a role-based filler like 'I thought you'd want to see how your "
+    "team compares'.\n"
+    "- One idea per message. Open with what we did or noticed, close with one easy question. No stacked "
+    "pitches and no selling adjectives ('amazing', 'powerful').\n"
+    "- Plain words a busy owner reads in five seconds on a phone. If a sentence could be sent to any "
+    "company unchanged, rewrite it or cut it.\n"
+    "- Sound like one person writing to one person, not like a system. Never invent a detail to sound "
+    "specific: if the brief has nothing specific, a short honest message beats a padded one."
+)
+# Examples that ask the reader to pass the message on are not shown (owner decision 14 Nov 2026: the first
+# message gives something and teases; it does not ask for other contacts).
+_HANDOFF_ASK = re.compile(
+    r"\b(?:pass|forward|share)\s+(?:this|it)\b|whoever\s+(?:runs|handles)", re.IGNORECASE
+)
+
+
+def examples_section(kb: KnowledgeBase | None, brief: CopyBrief, limit: int = 2) -> str:
+    """Finished good messages for the same step and channel, so the model sees tone and shape, not only
+    rules. They show structure ONLY: their names, numbers and facts are not this brief's."""
+    good = ((getattr(kb, "examples", None) or {}).get("good") or []) if kb is not None else []
+    step_tag = brief.step.split("_")[0]  # jab1 / jab2 / jab3 / right / followup
+    picked: list[tuple[bool, dict[str, Any]]] = []
+    for ex in good:
+        tags = {str(t) for t in ex.get("tags") or []}
+        body = str((ex.get("output") or {}).get("body") or "")
+        if body and step_tag in tags and brief.channel in tags and not _HANDOFF_ASK.search(body):
+            picked.append((brief.language not in tags, ex))
+    picked.sort(key=lambda item: item[0])  # same language first; the sort is stable
+    if not picked:
+        return ""
+    lines = [
+        "Examples of good messages for this step and channel. They show tone and structure ONLY: their "
+        "names, numbers and facts are NOT yours. Use only this brief's facts and the NUMBERS section."
+    ]
+    for _, ex in picked[:limit]:
+        out = ex["output"]
+        lines.append("---")
+        if out.get("subject"):
+            lines.append(f"Subject: {out['subject']}")
+        lines.append(strip_opt_out(str(out["body"])).strip())
+    return "\n".join(lines)
+
+
+def note_length_hint(brief: CopyBrief, body: str) -> str:
+    """For a LinkedIn note that was too long: the real count and what is left for the writer's own text."""
+    limit = int(brief.limits.get("max_chars_note", 200))
+    own = len(strip_opt_out(body).rstrip())
+    block = opt_out_block(brief, brief.language)
+    room = limit - (len(block) + 1 if block else 0)
+    return (
+        f"Length: your note is {own} characters; the whole note may be {limit} characters, so it "
+        f"may be at most {room}. Cut "
+        f"{max(0, own - room)} characters: drop a clause, not the question."
+    )
+
+
+def claims_table(brief: CopyBrief) -> str:
+    """The exact facts a message may cite, for the last rewrite: the id for each claim and its value."""
+
+    def fmt(v: float) -> str:
+        return str(int(v)) if float(v).is_integer() else str(v)
+
+    rows = [
+        f"- fact_id '{f.id}': {fmt(f.value)} {f.unit}".rstrip()
+        for f in brief.usable_facts()
+        if f.value is not None
+    ]
+    if brief.peers is not None and brief.peers.value:
+        rows.append(f"- fact_id '{PEERS_ID}': {fmt(brief.peers.value)} (the peer count)")
+    rows += [
+        f"- offer value, only in a sentence about what we do: {fmt(a['value'])} {a['unit']}".rstrip()
+        for a in brief.allowlist
+    ]
+    required = []
+    if brief.proof is not None and brief.is_first_touch:
+        required.append(f"a claim with fact_id '{brief.proof.id}' (the proof), its claim_text copied exactly")
+    if brief.hook is not None and brief.hook.fact is not None:
+        required.append(f"a claim with fact_id '{HOOK_ID}' (the personal line), copied exactly")
+    return (
+        "FINAL ATTEMPT. The facts you may cite, exactly:\n"
+        + ("\n".join(rows) or "- (none: write the message with no numbers)")
+        + ("\nYour claims list must contain: " + "; ".join(required) + "." if required else "")
+        + "\nUse no other number. Keep the message short: it only has to be true, specific and checkable."
+    )
+
+
 def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, brief: CopyBrief) -> str:
     parts = [
         "You are the Copywriter (agent 9) of Paralax. You write ONE message from one real person to one real "
@@ -270,6 +359,8 @@ def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, b
         kb.prompt_context() if kb is not None else "",
         _hm_section(kb),
         defaults_section(defaults, brief),
+        QUALITY_BAR,
+        examples_section(kb, brief),
         "Step: " + STEP_GUIDE[brief.step],
         "Channel: " + CHANNEL_GUIDE[brief.channel],
         angle_section(brief),
@@ -277,7 +368,7 @@ def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, b
         numbers_section(brief),
         HOOK_NOTE if brief.hook is not None and brief.hook.fact is not None else "",
         (
-            "Output: subject (email only, else ''), body (without the opt-out line), language, claims (every "
+            "Output: subject (email only, else ''), body (no opt-out or STOP line), language, claims (every "
             "sentence stating a fact or a number: claim_text verbatim, about prospect|offer, fact_id "
             "from the "
             "brief or allowlist_value/unit for offer numbers), rule_ids (the rule ids you applied), "
@@ -419,6 +510,8 @@ def opt_out_block(brief: CopyBrief, language: str) -> str:
     pack = get_pack(brief.country or "AE")
     if pack is None:
         raise ValueError(f"no compliance pack for {brief.country!r}")
+    if not pack.opt_out_required():
+        return ""  # owner decision 16 Nov 2026: no opt-out line on outgoing messages
     # Arabic messages carry the Arabic opt-out line (it includes the STOP keyword); others the English one.
     if language.startswith("ar"):
         return pack.opt_out_line("ar")
@@ -524,7 +617,8 @@ def assemble(
 ) -> dict[str, Any]:
     clean = apply_signature(ensure_disclosure(strip_opt_out(body).rstrip(), brief), brief)
     language = draft.language or brief.language
-    full = f"{clean}\n{opt_out_block(brief, language)}"
+    block = opt_out_block(brief, language)
+    full = f"{clean}\n{block}" if block else clean
     return {
         "channel": brief.channel,
         "gate_channel": brief.gate_channel,

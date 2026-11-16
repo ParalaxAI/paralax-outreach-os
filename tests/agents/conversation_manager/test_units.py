@@ -177,6 +177,7 @@ def test_followup_plan_respects_the_whatsapp_cap() -> None:
 # --------------------------------------------------------------------------------------------- reply form
 
 
+@pytest.mark.usefixtures("opt_out_required")
 def test_finish_adds_greeting_sender_and_opt_out_and_check_passes() -> None:
     body = rp.finish(rp.template("thanks_optional_why", "en"), SENDER, "en", first_name="Feras")
     assert body.startswith("Hi Feras,\n") and body.endswith("Ali, Paralax\nReply STOP to opt out.")

@@ -675,7 +675,7 @@ class Profiler:
             key = (-tier, 0 if level == "person" else 1, age // 30, -weight, -specificity, age, order)
             cands.append((key, hook))
             considered.append({"source": s.id, "outcome": "hook", "relevance": tier, "matched": matched[:4]})
-            if level == "company":
+            if level == "company" and not s.extra.get("site_feature"):  # a site feature is not a moment
                 moments.append(
                     {
                         "type": moment_type(s.excerpt),
@@ -715,6 +715,8 @@ class Profiler:
         )
         when = _dm(s.date) if s.date else ""
         lang = " (in Arabic)" if has_arabic(exc) else ""
+        if s.extra.get("site_feature"):
+            return f"Our website check on {when}: {exc}"
         if s.is_post:
             verb = {"reshare": "Reshared", "comment": "Commented"}.get(s.kind, "Posted")
             return f"{verb} on LinkedIn on {when}{lang}: {exc}"

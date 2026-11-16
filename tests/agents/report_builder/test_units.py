@@ -273,3 +273,48 @@ def test_website_only_page_when_no_comparable_measured_result() -> None:
 def test_no_website_check_still_blocks() -> None:
     res = page_for([])
     assert res["status"] == "blocked" and res["page"] is None
+
+
+def _presence(metric: str, present: bool, fid: str) -> dict:
+    return {**_site(metric, "raw finding text", fid), "value": "present" if present else "absent"}
+
+
+def test_website_only_headline_is_a_readable_sentence_about_what_was_found() -> None:
+    absent = page_for(
+        [
+            _presence("whatsapp_click_to_chat", False, "f1"),
+            _presence("live_chat_widget", False, "f2"),
+            _presence("online_booking", False, "f3"),
+            _presence("phone_shown", True, "f4"),
+        ]
+    )
+    text = absent["page"]["headline"]["text"]
+    assert text == (
+        "Our check of Falcons GT Motors' website on 6 Nov 2026 found no WhatsApp click-to-chat link, "
+        "live-chat widget or online booking option."
+    )
+    assert "raw finding text" not in text and one_sentence(text)
+    assert validate_page(absent["page"], target_name="Falcons GT Motors")["verdict"] == "accept"
+    assert absent["page"]["headline"]["finding_id"] == "f1"  # still traced to a stored finding
+
+    present = page_for([_presence("phone_shown", True, "f4"), _presence("contact_form", True, "f5")])
+    assert "found a contact form and a phone number" in present["page"]["headline"]["text"]
+
+
+def test_peer_progress_says_what_the_next_rank_step_needs() -> None:
+    from paralax.agents.report_builder.pages import peer_progress
+
+    assert peer_progress(3, CFG) == {
+        "n": 3,
+        "stage": "none",
+        "more_needed": 2,
+        "text": "3 comparable peers: no rank yet; 2 more are needed before any is shown.",
+    }
+    assert peer_progress(5, CFG)["stage"] == "count" and peer_progress(5, CFG)["more_needed"] == 5
+    assert peer_progress(9, CFG)["more_needed"] == 1
+    assert peer_progress(10, CFG) == {
+        "n": 10,
+        "stage": "ranked",
+        "more_needed": 0,
+        "text": "10 comparable peers: a full rank is shown.",
+    }

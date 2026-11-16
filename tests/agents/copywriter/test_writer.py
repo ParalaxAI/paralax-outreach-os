@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from paralax.agents.copywriter.information import build_brief
 from paralax.agents.copywriter.writer import build_system_prompt
 from paralax.domain.optout import OPT_OUT_LINE_AR, OPT_OUT_LINE_EN
@@ -36,6 +38,7 @@ def test_writer_gets_only_this_persons_usable_facts() -> None:
     assert llm.calls[0]["task"] == "copywriter.write" and llm.calls[0]["tier"] == "strong"
 
 
+@pytest.mark.usefixtures("opt_out_required")
 def test_opt_out_line_is_appended_exactly_once() -> None:
     draft = dict(CANNED["cw-001"])
     draft["body"] = draft["body"] + "\nReply STOP to opt out."  # the LLM added it anyway
@@ -47,6 +50,7 @@ def test_opt_out_line_is_appended_exactly_once() -> None:
     assert "http" not in body  # message 1 stays text only, opt-out included
 
 
+@pytest.mark.usefixtures("opt_out_required")
 def test_arabic_message_gets_the_arabic_opt_out_last() -> None:
     out = run(FakeLLM({"copywriter.write": CANNED["cw-019"]}), case_input("cw-019")).output
     msg = out["message"]

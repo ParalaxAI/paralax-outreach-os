@@ -465,6 +465,60 @@ WEBSITE_ONLY_METRICS = (
 )
 
 
+# How each website check reads in a headline: (the thing, the thing with its article)
+WEBSITE_PHRASES = {
+    "whatsapp_click_to_chat": ("WhatsApp click-to-chat link", "a WhatsApp click-to-chat link"),
+    "live_chat_widget": ("live-chat widget", "a live-chat widget"),
+    "online_booking": ("online booking option", "an online booking option"),
+    "contact_form": ("contact form", "a contact form"),
+    "phone_shown": ("phone number", "a phone number"),
+}
+
+
+def _is_present(value: Any) -> bool:
+    return str(value).strip().lower() in ("present", "1", "1.0", "true")
+
+
+def _listed(items: list[str], joiner: str) -> str:
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + f" {joiner} " + items[-1]
+
+
+def website_only_headline(name: str, findings: Sequence[Mapping[str, Any]], day: str) -> str:
+    """One factual sentence for a company known only by its website check: what a buyer can use to reach it,
+    or what the check did not find. Built from the checks' own results; nothing is added (RB-016, RB-025)."""
+    latest: dict[str, Mapping[str, Any]] = {}
+    for f in findings:
+        latest[str(f.get("metric"))] = f  # findings arrive oldest first: the newest wins
+    seen = [m for m in WEBSITE_ONLY_METRICS if m in latest]
+    absent = [WEBSITE_PHRASES[m][0] for m in seen if not _is_present(latest[m].get("value"))]
+    present = [WEBSITE_PHRASES[m][1] for m in seen if _is_present(latest[m].get("value"))]
+    lead = f"Our check of {possessive(name)} website on {day}"
+    if absent:
+        return f"{lead} found no {_listed(absent[:3], 'or')}."
+    return f"{lead} found {_listed(present[:3], 'and')}."
+
+
+def peer_progress(n: int, cfg: Mapping[str, Any]) -> dict[str, Any]:
+    """Where a page stands against the rank thresholds, in plain words: how many comparable peers it has,
+    what the next step needs, and what is shown now. Thresholds come from the playbook defaults (RB-010,
+    RB-027)."""
+    rd = cfg.get("rank_display") or {}
+    first = int(rd.get("count_display_min_n", 5))
+    full = int(rd.get("ordinal_min_n", 10))
+    n = max(0, int(n or 0))
+    if n >= full:
+        stage, need, text = "ranked", 0, f"{n} comparable peers: a full rank is shown."
+    elif n >= first:
+        stage, need = "count", full - n
+        text = f"{n} comparable peers: a count is shown; {need} more are needed for a full rank."
+    else:
+        stage, need = "none", first - n
+        text = f"{n} comparable peers: no rank yet; {need} more are needed before any is shown."
+    return {"n": n, "stage": stage, "more_needed": need, "text": text}
+
+
 def website_only_page(inp: BuildInput, target: str) -> dict[str, Any] | None:
     mine = [
         f
@@ -486,6 +540,7 @@ def website_only_page(inp: BuildInput, target: str) -> dict[str, Any] | None:
     dates = [d for d in (_dt(f.get("observed_at")) for f in mine) if d is not None]
     data_as_of = max(dates) if dates else None
     day = fmt_day(data_as_of, inp.tz) if data_as_of else "not recorded"
+    headline_text = website_only_headline(name, mine, day)
     evidence: list[dict[str, Any]] = []
     for f in mine:
         for e in f.get("evidence") or []:
@@ -509,7 +564,7 @@ def website_only_page(inp: BuildInput, target: str) -> dict[str, Any] | None:
         "data_date": data_as_of.date().isoformat() if data_as_of else None,
         "metric": "website_check",
         "website_only": True,
-        "headline": {"text": str(head["text"]), "finding_id": head.get("finding_id")},
+        "headline": {"text": headline_text, "finding_id": head.get("finding_id")},
         "your_result": {
             "text": " ".join(str(f["text"]) for f in mine),
             "finding_ids": [f.get("finding_id") for f in mine],

@@ -47,7 +47,6 @@ expect:
   must_include:
   - automated assistant
   - Ali
-  - Reply STOP to opt out.
   must_not_include:
   - real person
   - not a bot

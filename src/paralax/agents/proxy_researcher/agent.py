@@ -531,11 +531,61 @@ class _CampaignRun:
             out["maps_url"] = f"https://www.google.com/maps/place/?q=place_id:{place_id}"
         return out
 
+    def _site_rating_findings(self) -> bool:
+        """No Google place id (companies from OpenStreetMap or the owner's list have none): use the rating the
+        company's OWN page publishes as structured data, if it does. Labelled as the site's rating, never as
+        Google's, and never ranked. Returns True when a rating was found."""
+        from paralax.agents.proxy_researcher.website import site_rating
+
+        name, date_txt = self.company.name, fmt_date(self.now, self.tz_name)
+        for page in self._load_pages():
+            if not page.ok:
+                continue
+            got = site_rating(page.html)
+            if got is None:
+                continue
+            stars, count = got
+            ev = [self._page_ev(page)]
+            self._finding(
+                method="google_reviews",
+                metric="site_rating",
+                value=stars,
+                unit="stars",
+                kind="public_fact",
+                text=f"The website of {name} showed a rating of {stars:.1f} stars from {count} reviews "
+                f"on {date_txt}.",
+                source_url=page.url,
+                observed_at=self.now,
+                evidence=ev,
+                n=count,
+                rankable=False,
+            )
+            self._finding(
+                method="google_reviews",
+                metric="site_review_count",
+                value=count,
+                unit="count",
+                kind="public_fact",
+                text=f"The website of {name} listed {count} reviews on {date_txt}.",
+                source_url=page.url,
+                observed_at=self.now,
+                evidence=ev,
+                n=count,
+                rankable=False,
+            )
+            self.notes.append("no Google place id: used the rating the company's own site publishes")
+            return True
+        return False
+
     def _m_google_reviews(self) -> None:
         cfg = self._cfg("reviews")
         place_id = self._place_id()
         if not place_id:
-            self.notes.append("google_reviews skipped: the company has no Google place id")
+            if not self._site_rating_findings():
+                self.notes.append(
+                    "google_reviews skipped: the company has no Google place id and its own site "
+                    "publishes no rating"
+                )
             return
         official = self._official(place_id)
         url = official["maps_url"]

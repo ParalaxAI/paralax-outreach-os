@@ -78,6 +78,7 @@ class Decision:
     company_lock: str = "kept"  # kept | released_auto_reply
     route_to: list[str] = field(default_factory=list)
     new_person: dict[str, Any] | None = None
+    new_contact: dict[str, Any] | None = None  # numbers the reply gives us (a colleague, another department)
     other_person: dict[str, Any] | None = None
     person_flag: str | None = None
     handover_reasons: list[str] = field(default_factory=list)
@@ -307,6 +308,16 @@ def decide(record: Mapping[str, Any], c: Classification, defaults: Any) -> Decis
             if email:
                 d.new_person["candidate_email"] = email
         d.rule("CM-019")
+    # A reply that points us elsewhere usually gives the number itself ("try our sales line on 050..."),
+    # with or without a name. Keep it as an unverified detail for the Contact Finder; nothing is sent to it
+    # until it is verified.
+    if (d.label in ("referral", "wrong_person") or "referral" in d.also) and not d.opt_out:
+        phones = sig.phones_in(text, region=str(record.get("country") or "AE"))
+        if phones:
+            d.new_contact = {"phones": phones[:3], "source": "reply"}
+            if "contact_finder" not in d.route_to:
+                d.route_to.append("contact_finder")
+            d.rule("CM-019", "CM-020")
     if d.label == "wrong_person":
         d.rule("CM-020")
         if c.left_company:

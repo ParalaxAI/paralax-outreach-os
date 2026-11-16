@@ -215,6 +215,8 @@ def apply(jctx: Any, job: Any, result: Any, applied: dict[str, Any]) -> dict[str
     # 4. people: referral / alternate contact, left the company, a correction about someone else
     if actions.get("new_person") and "contact_finder" in (actions.get("route_to") or []) and cc is not None:
         done["referral"] = _referral(s, lead, cc, inbound, actions["new_person"], clock, job.id)
+    if actions.get("new_contact") and cc is not None:
+        done["new_contact"] = _reply_numbers(s, lead, cc, inbound, actions["new_contact"], clock, job.id)
     if actions.get("person_flag") == "left_company":
         from paralax.db.models import Person
 
@@ -594,6 +596,77 @@ def _referral(
         job_id=job_id,
     )
     return {"person_id": p.id, "lead_id": new_lead.id}
+
+
+def _reply_numbers(
+    s: Any, lead: Any, cc: Any, inbound: Any, contact: dict[str, Any], clock: Clock, job_id: str
+) -> dict[str, Any]:
+    """Numbers a reply gave us (CM-019, CM-020) become UNVERIFIED contact details on the company's contact,
+    and the Contact Finder checks them. Nothing is sent to one until it is verified. A number we already
+    hold is skipped."""
+    from paralax.db.models import ContactPoint, Person
+
+    target = s.scalars(
+        select(Person).where(Person.company_id == cc.company_id, Person.is_company_contact.is_(True))
+    ).first()
+    if target is None:
+        replier = s.get(Person, lead.person_id)
+        target = replier if replier is not None and replier.is_company_contact else None
+    if target is None:
+        _event(
+            s,
+            lead=lead,
+            type_="conversation.reply_number_not_attached",
+            payload={
+                "count": len(contact.get("phones") or []),
+                "why": "the company has no company-level contact",
+            },
+            clock=clock,
+            job_id=job_id,
+        )
+        return {"attached": 0}
+    added = []
+    for e164 in contact.get("phones") or []:
+        held = s.scalars(
+            select(ContactPoint).where(
+                ContactPoint.value_normalized == e164,
+                (ContactPoint.company_id == cc.company_id) | (ContactPoint.person_id == target.id),
+            )
+        ).first()
+        if held is not None:
+            continue
+        s.add(
+            ContactPoint(
+                person_id=target.id,
+                company_id=cc.company_id,
+                channel="whatsapp" if e164.startswith("+9715") else "phone",
+                value_normalized=e164,
+                source=f"person_published:reply:{inbound.id}",
+                collected_at=_utc(clock.now()),
+                verification="unverified",
+            )
+        )
+        added.append(e164)
+    if added:
+        enqueue(
+            s,
+            kind="agent.contact_finder",
+            payload={"input": {"campaign_company_id": cc.id}},
+            idempotency_key=f"agent.contact_finder:{cc.id}:reply_number:{inbound.id}",
+            campaign_id=lead.campaign_id,
+            company_id=cc.company_id,
+            clock=clock,
+        )
+    _event(
+        s,
+        lead=lead,
+        type_="conversation.reply_number_captured",
+        payload={"added": len(added), "skipped_known": len(contact.get("phones") or []) - len(added)},
+        clock=clock,
+        job_id=job_id,
+    )
+    s.flush()
+    return {"attached": len(added)}
 
 
 def _other_person(

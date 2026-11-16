@@ -2,6 +2,15 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a trigger (BM-014, BM-031).
 
+## v1.7 · 14 Nov 2026 · owner list seeds people; more dealer titles; marketplace fallback
+
+**Trigger.** Owner review of the Buyer Mapper (14 Nov 2026): the owner's dealer list carries a LinkedIn link and a designation per row that nothing read; small dealers often have no team page or website; real UAE dealer titles were falling out as "irrelevant".
+
+- Sales function title maps widened (English and Arabic): showroom / branch / sales in-charge, sales head, operations head, business head, branch head, team lead, sales lead, customer relations manager, online / digital sales manager, business development manager, and Arabic equivalents. "in-charge" / "incharge" are manager terms (BM-009). No rule changed; only the lists.
+- Code (no rule change): a row of the owner's list with a LinkedIn /in/ link seeds one person (title = the owner's designation). The name is read from the link only, so that person is held for a human to confirm (flag `name_from_profile_link`, decision escalate); nothing is invented from a title alone.
+- Code: a company with no website of its own is looked up on its known marketplace page (`marketplace_profile`, BM-017), read at the same human pace.
+- Output: `dropped_titles` lists the titles that cost a person their place (irrelevant_role / individual_contributor), so a missed real title can be added.
+
 ## v1.6 · 10 Nov 2026 · owner rule L3 + Copywriter CW-064: waves count working days
 
 **Trigger.** Owner rules of 10 Nov 2026 (L3: no messages of any kind on Saturday or Sunday, recipient's local date) and the Copywriter's wave timing (CW-064, `agents/copywriter/waves.py`), so the Buyer Mapper's `wave_schedule` and the pipeline agree.

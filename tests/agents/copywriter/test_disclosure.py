@@ -68,7 +68,7 @@ def test_message_carries_the_sentence_even_when_the_writer_forgot_it() -> None:
     body = out["message"]["body"]
     lines = body.splitlines()
     assert lines[0].startswith("Hi Feras") and lines[1] == EN  # right after the greeting
-    assert body.index(EN) < body.index("?") and body.endswith(OPT_OUT_LINE_EN)
+    assert body.index(EN) < body.index("?") and OPT_OUT_LINE_EN not in body  # no opt-out line (16 Nov)
     assert body.count(EN) == 1
 
 

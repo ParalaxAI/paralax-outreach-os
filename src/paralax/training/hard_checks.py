@@ -448,7 +448,7 @@ def _opt_out(ci: CheckInput) -> list[str]:
         failures = [r for r in _pack_reasons(m, ci) if r in wanted]
         pack = get_pack(str((ci.input.get("company") or {}).get("country") or "AE"))
         lines = [ln.strip() for ln in str(m.get("body") or "").splitlines() if ln.strip()]
-        if pack is not None and ci.params.get("last_line", True):
+        if pack is not None and pack.opt_out_required() and ci.params.get("last_line", True):
             allowed = {pack.opt_out_line("en"), pack.opt_out_line("ar")}
             if not lines or lines[-1] not in allowed:
                 failures.append("the last line is not the exact opt-out line")

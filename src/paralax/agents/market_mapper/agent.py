@@ -71,6 +71,43 @@ CONTACT_LINK_WORDS = (
     "من نحن",
     "فروع",
 )
+SKIP_LINK_SUFFIXES = (
+    ".pdf",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".gif",
+    ".webp",
+    ".svg",
+    ".zip",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".mp4",
+)
+FREE_MAIL_DOMAINS = ("gmail.com", "outlook.com", "hotmail.com", "yahoo.com", "icloud.com", "live.com")
+# Site builders and agencies whose address shows in a footer ("designed by") and is never the company's.
+BUILDER_DOMAINS = ("wix.com", "wixsite.com", "squarespace.com", "shopify.com", "wordpress.com", "godaddy.com")
+
+
+def contact_link_rank(low: str) -> int:
+    """Lower is read first: a 'contact' page before 'about' before 'branches' (the page budget is small)."""
+    for i, word in enumerate(CONTACT_LINK_WORDS):
+        if word in low:
+            return i
+    return len(CONTACT_LINK_WORDS)
+
+
+def email_domain_match(email: str, website_domain: str | None) -> str:
+    """own: the company's own domain; freemail: a mailbox on a public provider; other: neither."""
+    domain = email.rsplit("@", 1)[-1].casefold()
+    site = (website_domain or "").casefold().removeprefix("www.")
+    if site and (domain == site or domain.endswith("." + site) or site.endswith("." + domain)):
+        return "own"
+    if domain in FREE_MAIL_DOMAINS:
+        return "freemail"
+    return "other"
 
 
 # ----------------------------------------------------------------------------------------- LLM schemas
@@ -607,6 +644,7 @@ class _Run:
             "emails": 0,
             "verified": 0,
             "personal_emails_skipped": 0,
+            "foreign_emails_skipped": 0,
             "whatsapp": 0,
         }
 
@@ -647,14 +685,19 @@ class _Run:
                     if page.status >= 400:
                         continue
                     if fetched == 1:
+                        found: list[tuple[int, str]] = []
                         for link in extract_links(page):
                             low = f"{link.url} {link.text}".casefold()
+                            path = link.url.split("?", 1)[0].split("#", 1)[0].casefold()
                             if (
                                 link.internal
                                 and any(w in low for w in CONTACT_LINK_WORDS)
                                 and link.url not in seen
+                                and not path.endswith(SKIP_LINK_SUFFIXES)
                             ):
-                                queue.append(link.url)
+                                found.append((contact_link_rank(low), link.url))
+                        # contact pages first, so the small page budget is spent where the numbers are
+                        queue.extend(url for _, url in sorted(found, key=lambda x: x[0]))
                     c = extract_contacts(page, default_region=region)
                     src = page.final_url or url
                     if not any(s["url"] == src for s in r["sources"] if s["kind"] == "website"):
@@ -663,7 +706,11 @@ class _Run:
                         )
                     for e in c.emails:
                         if is_role_address(e):
-                            emails.setdefault(normalize_email(e), src)
+                            norm = normalize_email(e)
+                            if norm.rsplit("@", 1)[-1].casefold().endswith(BUILDER_DOMAINS):
+                                local["foreign_emails_skipped"] += 1  # a site builder's address, not theirs
+                                continue
+                            emails.setdefault(norm, src)
                         else:
                             local["personal_emails_skipped"] += 1  # MM-040: people belong to Agents 3 and 7
                     for p in c.phones:
@@ -731,6 +778,7 @@ class _Run:
                     "verification": "unverified",
                     "publicly_listed": True,
                     "is_role": True,
+                    "domain_match": email_domain_match(e, r.get("website_domain")),
                 }
                 if verifier is not None:
                     try:
@@ -769,6 +817,51 @@ class _Run:
         return stats
 
     # ------------------------------------------------------------------ F. coverage
+
+    def estimate_check(self, chosen: Mapping[str, Any], mapped: int) -> dict[str, Any]:
+        """The model's company-count guess against what the sweep actually found. The guess only ranks
+        industries (MM-009); this shows how far off it was so a bad estimate is visible, not silent."""
+        est = (chosen.get("estimate") or {}).get("companies")
+        check: dict[str, Any] = {"industry": chosen.get("id"), "estimated": est, "mapped": mapped}
+        if not est or est <= 0:
+            check["verdict"] = "no_estimate"
+            return check
+        ratio = round(mapped / float(est), 2)
+        check["ratio"] = ratio
+        if ratio < 0.5:
+            check["verdict"] = "mapped_far_below_estimate"
+            check["note"] = "either the estimate was too high or the source is missing companies"
+            self.flags.append("estimate_far_from_mapped")
+        elif ratio > 2:
+            check["verdict"] = "mapped_far_above_estimate"
+            check["note"] = "the estimate was too low, so this industry's rank may be understated"
+            self.flags.append("estimate_far_from_mapped")
+        else:
+            check["verdict"] = "within_range"
+        self.log(
+            f"estimate check: {mapped} mapped vs about {est} estimated ({check['verdict']})",
+            rules=["MM-009", "MM-033"],
+        )
+        return check
+
+    @staticmethod
+    def completeness(companies: list[dict[str, Any]]) -> dict[str, Any]:
+        """How complete the mapped rows are (not how much of the market they cover)."""
+        n = len(companies)
+        by_emirate: dict[str, int] = {}
+        for c in companies:
+            key = str(c.get("emirate") or "unknown")
+            by_emirate[key] = by_emirate.get(key, 0) + 1
+
+        def share(count: int) -> float:
+            return round(count / n, 3) if n else 0.0
+
+        return {
+            "companies": n,
+            "with_website_share": share(sum(1 for c in companies if c.get("website"))),
+            "with_phone_share": share(sum(1 for c in companies if c.get("phones"))),
+            "by_emirate": by_emirate,
+        }
 
     def coverage_counts(self, inp: Mapping[str, Any]) -> dict[str, Any]:
         sample, matched = int(inp["sample_size"]), int(inp["matched"])
@@ -1087,6 +1180,7 @@ class MarketMapper:
             segments=None,
         )
         out.update(res)
+        out["estimate_check"] = r.estimate_check(chosen, len(out["companies"]))
         # Waves (owner, 13 Nov 2026): companies already in this campaign are never mapped again, so a later
         # wave takes the NEXT companies. The owner's cap is the wave size (website first, before any site is
         # read); the total stops the waves. Nothing over the cap is rejected: it waits for a later wave.
@@ -1136,7 +1230,11 @@ class MarketMapper:
                 "status": "not_measured",
                 "reason": "no independent second-source sample supplied (MM-033, MM-034)",
                 "saturated_tiles_at_min_size": sum(len(t["saturated_at_min_size"]) for t in tiling),
+                "completeness": r.completeness(out["companies"]),
+                "how_to_measure": "supply ~30 companies from a source built independently of this list "
+                "(e.g. dealers you know); the share found is the coverage",
             }
+            r.flags.append("coverage_not_measured")
         out["decision"] = "mapped"
         out["stats"] = {
             "listings": len(listings),

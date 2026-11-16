@@ -175,7 +175,7 @@ def test_whatsapp_campaign_runs_from_the_brief_to_a_send(factory, fakes) -> None
         assert drafts and all(m.channel == "whatsapp" for m in drafts), [
             (m.channel, m.status) for m in drafts
         ]
-        assert all(m.body.rstrip().endswith("Reply STOP to opt out.") for m in drafts)
+        assert all("STOP" not in m.body for m in drafts)  # no opt-out line (owner, 16 Nov 2026)
     _approve(factory, clock, admin_id, "message_sample")
     _send_day(factory, clock, worker, SETTINGS)
     assert _failed(factory) == []
@@ -230,7 +230,7 @@ def test_testing_mode_sandbox_sends_every_message_to_the_owners_phone_only(
     assert chats and all("971507778888" in c.attendee_provider_id for c in chats)  # only the owner's number
     texts = [m.text for c in chats for m in fakes.messages[c.chat_id]]
     assert len(texts) == len(sent) and all(t.startswith("[TEST, not sent to ") for t in texts)
-    assert all(t.rstrip().endswith("Reply STOP to opt out.") for t in texts)
+    assert all("STOP" not in t for t in texts)  # no opt-out line (owner, 16 Nov 2026)
 
 
 def test_sandbox_daily_cap_blocks_the_rest(factory, fakes, monkeypatch) -> None:

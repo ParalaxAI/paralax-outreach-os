@@ -3,7 +3,7 @@
 # Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
 # Points, thresholds, windows and word lists are OUR STARTING VALUES unless a source is named: recalibrate from results (BM-031).
 
-playbook_version: "1.6"
+playbook_version: "1.7"
 
 scope:                                       # BM-001 [S1]
   priorities_mapped: [1, 2]
@@ -29,7 +29,7 @@ waves:                                       # BM-004 / BM-013 [S1]
 
 role_maps:                                   # BM-002 / BM-005 / BM-006 / BM-009 / BM-010; ours, built from [S1] role table and [S22]-[S27] title examples
   manager_terms:
-    en: [manager, head, supervisor, director, lead, "team leader", "in charge", chief]   # "chief" v1.4: BM-009 names the chief accountant as W2
+    en: [manager, head, supervisor, director, lead, "team leader", "in charge", "in-charge", incharge, chief]   # "chief" v1.4: BM-009 names the chief accountant as W2
     ar: [مدير, رئيس, مشرف, مسؤول, "قائد فريق"]
   signer:
     en: [owner, "co-owner", founder, "co-founder", partner, "managing partner", chairman, "vice chairman", "managing director", "md", ceo, "chief executive", president, proprietor, principal]
@@ -44,11 +44,11 @@ role_maps:                                   # BM-002 / BM-005 / BM-006 / BM-009
   functions:
     sales:                                   # speed-to-lead offers (dealers, brokers, rental)
       runs_function:
-        en: ["general manager", gm, "head of sales", "sales director", "director of sales", "head of operations", "operations director", "chief commercial officer", "commercial director", "head of leasing", "head of brokerage"]
-        ar: ["مدير المبيعات العام", "مدير إدارة المبيعات", "رئيس قسم المبيعات", "مدير العمليات", "المدير التجاري"]
+        en: ["general manager", gm, "head of sales", "sales director", "director of sales", "head of operations", "operations director", "chief commercial officer", "commercial director", "head of leasing", "head of brokerage", "sales head", "head - sales", "operations head", "business head", "branch head"]
+        ar: ["مدير المبيعات العام", "مدير إدارة المبيعات", "رئيس قسم المبيعات", "مدير العمليات", "المدير التجاري", "رئيس المبيعات", "مدير عام المبيعات"]
       feels_pain:
-        en: ["sales manager", "showroom manager", "branch manager", "call centre manager", "contact centre manager", "crm manager", "lead manager", "customer experience manager", "sales team leader", "leasing manager", "used car manager"]
-        ar: ["مدير المبيعات", "مدير المعرض", "مدير صالة العرض", "مدير الفرع", "مدير مركز الاتصال", "مدير علاقات العملاء", "مشرف المبيعات"]
+        en: ["sales manager", "showroom manager", "branch manager", "call centre manager", "contact centre manager", "crm manager", "lead manager", "customer experience manager", "sales team leader", "leasing manager", "used car manager", "showroom incharge", "showroom in-charge", "showroom in charge", "branch incharge", "branch in-charge", "sales incharge", "sales in-charge", "team lead", "sales lead", "customer relations manager", "online sales manager", "digital sales manager", "business development manager"]   # v1.7: common UAE dealer titles
+        ar: ["مدير المبيعات", "مدير المعرض", "مدير صالة العرض", "مدير الفرع", "مدير مركز الاتصال", "مدير علاقات العملاء", "مشرف المبيعات", "مسؤول المعرض", "مسؤول المبيعات", "مدير فرع", "مشرف المعرض"]
       influencer:
         en: ["marketing manager", "head of marketing", "digital marketing manager", "finance manager", cfo, "it manager", "head of it", "crm administrator"]
         ar: ["مدير التسويق", "المدير المالي", "مدير تقنية المعلومات"]

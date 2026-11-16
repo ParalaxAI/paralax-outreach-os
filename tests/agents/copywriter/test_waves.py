@@ -81,9 +81,9 @@ def test_wave_2_and_3_messages_per_role_with_cited_claims(cid: str) -> None:
     assert msg["angle_key"] == want["angle"] and msg["wave"] == case["input"]["person"]["wave"]
     cited = {c.get("fact_id") for c in msg["claims"]}
     assert "f1" in cited and "peers" in cited  # the proof finding and the peer count, both cited
-    # jab-1 rules hold for every wave: no number from the findings, no link, one question, the opt-out line
+    # jab-1 rules hold for every wave: no number from the findings, no link, one question, no opt-out line
     body = msg["body"]
-    assert body.endswith("Reply STOP to opt out.") and "http" not in body
+    assert "STOP" not in body and "http" not in body
     for f in case["input"]["findings"]:
         assert f"{f['value_num']:g} " not in body.replace("115 ", "").replace("64 ", "").replace("22 ", "")
     assert sum(body.count(q) for q in "?؟") == 1
