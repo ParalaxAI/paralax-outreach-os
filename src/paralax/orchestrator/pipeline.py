@@ -10,8 +10,11 @@
         when it is. A do-not-target / existing-client company is excluded up front and never researched.
       → agent.qualifier {campaign_company_id}  per company, AFTER its research (scores, priority; owner,
         14 Nov 2026: it scores on what we measured, not on the website alone)
-      → pipeline.research_check  (all research done?)  → agent.report_builder {campaign_id}
-      → Gate 2: target-list approval (P1/P2 with a report)    [human]
+      → pipeline.research_check  → agent.report_builder {campaign_id}. ROLLING (owner, 17 Nov 2026): it runs
+        as soon as an industry has RB-027's minimum of finished peers (10), again as more companies finish,
+        and a last time when all research is done: companies do not wait for the slowest one.
+      → Gate 2: target-list approval (P1/P2 with a report)    [human]; one approval per report run, so
+        approvals arrive over time. Everything below is scoped to ITS approval's companies.
       → pipeline.find_contacts, per APPROVED company:
           agent.buyer_mapper {campaign_company_id}  (named people + leads; Day 5)
             → its after-run hook queues agent.contact_finder for the company
@@ -438,8 +441,8 @@ def _retry_enquiry(jctx: Any, job: Job, cc: CampaignCompany, output: Mapping[str
     return "retry_later"
 
 
-def open_enquiries(session: Session, campaign_id: str, now: datetime) -> int:
-    """Enquiries of the campaign still waiting on a company's reply (not finalized, inside their grace)."""
+def _open_enquiry_ccs(session: Session, campaign_id: str, now: datetime) -> list[str]:
+    """campaign_company_id of every enquiry still waiting on a company's reply (not finalized, in grace)."""
     from paralax.db.models import ResearchEnquiry
 
     rows = session.scalars(
@@ -447,7 +450,7 @@ def open_enquiries(session: Session, campaign_id: str, now: datetime) -> int:
             ResearchEnquiry.campaign_id == campaign_id, ResearchEnquiry.status == "open"
         )
     )
-    n = 0
+    out: list[str] = []
     for e in rows:
         if (e.extra or {}).get("finalized_at"):
             continue
@@ -456,8 +459,13 @@ def open_enquiries(session: Session, campaign_id: str, now: datetime) -> int:
             end = end if end.tzinfo else end.replace(tzinfo=now.tzinfo)
             if end + ENQUIRY_GRACE < now:
                 continue
-        n += 1
-    return n
+        out.append(e.campaign_company_id)
+    return out
+
+
+def open_enquiries(session: Session, campaign_id: str, now: datetime) -> int:
+    """Enquiries of the campaign still waiting on a company's reply (not finalized, inside their grace)."""
+    return len(_open_enquiry_ccs(session, campaign_id, now))
 
 
 def enquiry_finished(session: Session, e: Any, clock: Clock) -> None:
@@ -474,6 +482,7 @@ def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, A
 
     s, clock, campaign_id = jctx.session, jctx.clock, job.campaign_id
     out = _persist("report_builder")(s, result, campaign_id=campaign_id, clock=clock) or {}
+    _schedule_research_check(s, campaign_id, clock)  # rolling: companies that finished meanwhile get theirs
     out["peer_count_findings"] = _store_peer_count_findings(s, campaign_id, clock)
     reported = {r.campaign_company_id for r in s.scalars(select(Report))}
     ccs = list(s.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == campaign_id)))
@@ -796,16 +805,17 @@ def _schedule_research_check(session: Session, campaign_id: str, clock: Clock) -
 def research_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     """When no research job is open any more, run the Report Builder once for the campaign."""
     campaign_id = job.payload["campaign_id"]
-    if _open_jobs(ctx.session, campaign_id, RESEARCH_KINDS):
-        return {"waiting": True}
-    pending = open_enquiries(ctx.session, campaign_id, ctx.clock.now())
-    if pending:  # a company has not answered our enquiry yet: the report waits for its measured result
-        return {"waiting": True, "open_enquiries": pending}
     from paralax.services.research_plans import research_gate
 
     gate = research_gate(ctx.session, campaign_id)
     if gate.hold:  # research waits for the research plan's approval (M1)
         return {"waiting": True, "research_plan": gate.why}
+    pending = open_enquiries(ctx.session, campaign_id, ctx.clock.now())
+    if _open_jobs(ctx.session, campaign_id, RESEARCH_KINDS) or pending:
+        # Rolling reports: research does not have to finish for every company. Once an industry has enough
+        # finished peers for a ranking (RB-027), the Report Builder runs for what is done, and again as more
+        # companies finish, so approvals, contacts and drafts start while the rest is still being researched.
+        return _rolling_report(ctx, campaign_id, pending)
     s = ctx.session
     # One Report Builder run per wave: keyed by how many P1/P2 companies the campaign has, so repeated checks
     # in the same wave never queue it twice and a new wave's companies get their reports (owner, 13 Nov 2026).
@@ -827,6 +837,80 @@ def research_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     )
     nxt = _next_map_wave(s, campaign_id, ctx.clock)
     return {"report_builder": "queued", "next_map_wave": nxt}
+
+
+def report_min_peers() -> int:
+    """Finished companies an industry needs before its reports are built early (RB-027 ``min_n_publish``)."""
+    from pathlib import Path
+
+    import yaml
+
+    import paralax.agents.report_builder as rb
+
+    def find(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "min_n_publish" in node:
+                return node["min_n_publish"]
+            for v in node.values():
+                if (hit := find(v)) is not None:
+                    return hit
+        return None
+
+    try:
+        data = yaml.safe_load((Path(rb.__file__).parent / "defaults.yaml").read_text(encoding="utf-8"))
+        return int(find(data) or 10)
+    except Exception:  # noqa: BLE001 - an unreadable default must not stall the campaign
+        return 10
+
+
+def _finished_company_ids(s: Session, campaign_id: str, now: datetime) -> list[CampaignCompany]:
+    """Companies whose own research, Qualifier and enquiry are done (no open job, no open enquiry)."""
+    busy_companies = set(
+        s.scalars(
+            select(Job.company_id).where(
+                Job.campaign_id == campaign_id, Job.kind.in_(RESEARCH_KINDS), Job.status.in_(OPEN)
+            )
+        )
+    )
+    busy_ccs = set(_open_enquiry_ccs(s, campaign_id, now))
+    return [
+        cc
+        for cc in s.scalars(select(CampaignCompany).where(CampaignCompany.campaign_id == campaign_id))
+        if cc.company_id not in busy_companies and cc.id not in busy_ccs and cc.priority is not None
+    ]
+
+
+def _rolling_report(ctx: JobContext, campaign_id: str, open_enquiry_count: int) -> dict[str, Any]:
+    s, clock = ctx.session, ctx.clock
+    if _open_jobs(s, campaign_id, ("agent.report_builder",)):
+        return {"waiting": True, "report_builder": "running"}  # its after-run hook checks again
+    finished = _finished_company_ids(s, campaign_id, clock.now())
+    per_industry: dict[Any, int] = {}
+    for cc in finished:
+        per_industry[cc.industry_id] = per_industry.get(cc.industry_id, 0) + 1
+    need = report_min_peers()
+    if not any(n >= need for n in per_industry.values()):
+        waiting = {"waiting": True, "finished": len(finished), "need": need}
+        return {**waiting, "open_enquiries": open_enquiry_count}
+    reported = set(
+        s.scalars(
+            select(Report.campaign_company_id).where(
+                Report.campaign_company_id.in_([cc.id for cc in finished])
+            )
+        )
+    )
+    fresh = [cc for cc in finished if cc.priority in (1, 2) and cc.id not in reported]
+    if not fresh:
+        return {"waiting": True, "finished": len(finished), "nothing_new": True}
+    _agent_job(
+        s,
+        "report_builder",
+        {"campaign_id": campaign_id},
+        key=f"{campaign_id}:rolling={len(finished)}",
+        clock=clock,
+        campaign_id=campaign_id,
+    )
+    return {"report_builder": "queued (rolling)", "finished": len(finished), "new_reports": len(fresh)}
 
 
 def _next_map_wave(session: Session, campaign_id: str, clock: Clock) -> str:
@@ -879,7 +963,7 @@ def _enqueue_drafts(session: Session, campaign_id: str, approval_id: str, clock:
     return enqueue(
         session,
         kind="pipeline.draft_first_touches",
-        payload={"campaign_id": campaign_id},
+        payload={"campaign_id": campaign_id, "approval_id": approval_id},
         idempotency_key=f"pipeline.draft_first_touches:{approval_id}",
         campaign_id=campaign_id,
         clock=clock,
@@ -925,12 +1009,8 @@ def find_contacts(ctx: JobContext, job: Job) -> dict[str, Any]:
     if not _contact_finder_installed():
         _enqueue_drafts(s, campaign_id, approval_id, clock)
         return {"contact_finder": "not installed", "next": "pipeline.draft_first_touches"}
-    ccs = _approved_ccs(s, campaign_id)
-    approval = s.get(Approval, approval_id) if job.payload.get("approval_id") else None
-    if approval is not None and approval.kind == "target_list":
-        # waves: only the companies on THIS target list (earlier waves already have their contacts)
-        mine = {str(c.get("campaign_company_id")) for c in (approval.snapshot or {}).get("companies", [])}
-        ccs = [cc for cc in ccs if cc.id in mine]
+    # rolling approvals: only the companies on THIS target list (the others have their own chain)
+    ccs = _list_ccs(s, campaign_id, job.payload.get("approval_id"))
     mapper, why = _qualified(ctx, "buyer_mapper", job) if ccs else (False, "no approved company")
     if mapper:
         for cc in ccs:
@@ -958,13 +1038,30 @@ def _aware(dt: Any) -> Any:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def _due_jobs(s: Session, campaign_id: str, kinds: tuple[str, ...], horizon: Any) -> list[Job]:
+def _list_ccs(s: Session, campaign_id: str, approval_id: str | None) -> list[CampaignCompany]:
+    """The approved companies of ONE target-list approval (all approved companies without an approval id)."""
+    ccs = _approved_ccs(s, campaign_id)
+    approval = s.get(Approval, approval_id) if approval_id else None
+    if approval is not None and approval.kind == "target_list":
+        mine = {str(c.get("campaign_company_id")) for c in (approval.snapshot or {}).get("companies", [])}
+        ccs = [cc for cc in ccs if cc.id in mine]
+    return ccs
+
+
+def _due_jobs(
+    s: Session,
+    campaign_id: str,
+    kinds: tuple[str, ...],
+    horizon: Any,
+    company_ids: set[str] | None = None,
+) -> list[Job]:
     return [
         j
         for j in s.scalars(
             select(Job).where(Job.campaign_id == campaign_id, Job.kind.in_(kinds), Job.status.in_(OPEN))
         )
-        if j.run_after is None or _aware(j.run_after) <= horizon
+        if (j.run_after is None or _aware(j.run_after) <= horizon)
+        and (company_ids is None or j.company_id in company_ids)
     ]
 
 
@@ -976,11 +1073,12 @@ def contacts_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     gets its company-level contacts checked first."""
     s, clock = ctx.session, ctx.clock
     campaign_id, approval_id = job.payload["campaign_id"], job.payload["approval_id"]
-    due = _due_jobs(s, campaign_id, CONTACT_KINDS, clock.now() + CONTACTS_WAIT)
+    ccs = _list_ccs(s, campaign_id, approval_id)
+    mine = {cc.company_id for cc in ccs}
+    due = _due_jobs(s, campaign_id, CONTACT_KINDS, clock.now() + CONTACTS_WAIT, mine)
     if due:
         _schedule_contacts_check(s, campaign_id, approval_id, clock, payload=job.payload)
         return {"waiting_for_contact_finder": len(due)}
-    ccs = _approved_ccs(s, campaign_id)
     searched = set(
         s.scalars(
             select(Job.company_id).where(Job.campaign_id == campaign_id, Job.kind == "agent.contact_finder")
@@ -1032,7 +1130,8 @@ def profiles_check(ctx: JobContext, job: Job) -> dict[str, Any]:
     cap) does not hold the batch: that lead waits for its card and is drafted when it arrives."""
     s, clock = ctx.session, ctx.clock
     campaign_id, approval_id = job.payload["campaign_id"], job.payload["approval_id"]
-    due = _due_jobs(s, campaign_id, ("agent.person_profiler",), clock.now() + CONTACTS_WAIT)
+    mine = {cc.company_id for cc in _list_ccs(s, campaign_id, approval_id)}
+    due = _due_jobs(s, campaign_id, ("agent.person_profiler",), clock.now() + CONTACTS_WAIT, mine)
     if due:
         enqueue(
             s,
@@ -1102,6 +1201,10 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
             .order_by(Lead.created_at, Lead.id)
         )
     )
+    if job.payload.get("approval_id"):
+        # rolling approvals: this run drafts only ITS target list's companies, and nobody drafted already
+        mine = {cc.id for cc in _list_ccs(s, campaign_id, job.payload["approval_id"])}
+        leads = [x for x in leads if x.campaign_company_id in mine and not _already_drafted(s, x)]
     wave_gate = _WaveGate(s, wave, clock) if wave > 1 else None
     if wave_gate is not None:  # only companies whose wave is due; a reply anywhere holds it (company lock)
         leads = [x for x in leads if wave_gate.due(x)]
@@ -1450,7 +1553,17 @@ def request_sample(ctx: JobContext, job: Job) -> dict[str, Any]:
 
     s, clock = ctx.session, ctx.clock
     campaign_id, batch_id = job.payload["campaign_id"], job.payload["batch_id"]
-    if _open_jobs(s, campaign_id, ("agent.copywriter",)):
+    # rolling approvals: wait only for THIS batch's drafts, not for another approval's
+    batch_open = [
+        j
+        for j in s.scalars(
+            select(Job).where(
+                Job.campaign_id == campaign_id, Job.kind == "agent.copywriter", Job.status.in_(OPEN)
+            )
+        )
+        if ((j.payload or {}).get("input") or {}).get("batch_id") in (batch_id, None)
+    ]
+    if batch_open:
         enqueue(
             s,
             kind="pipeline.request_sample",
