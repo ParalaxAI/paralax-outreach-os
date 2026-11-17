@@ -1,4 +1,5 @@
-"""Worker: claims one job at a time, runs its handler, records the outcome.
+"""Worker: claims one job at a time, runs its handler, records the outcome. ``run_pool`` runs several workers
+(``WORKER_CONCURRENCY``, default 4) in one process, so different agents' jobs run at the same time.
 
 The handler's DB writes and the job's completion commit in ONE transaction. If the handler raises, its
 writes are rolled back and the failure is recorded in a fresh transaction.
@@ -167,17 +168,51 @@ def install_stop_signals(stop: threading.Event) -> None:
             continue
 
 
+def run_pool(
+    factory: sessionmaker[Session],
+    stop: threading.Event,
+    *,
+    concurrency: int,
+    settings: Settings | None = None,
+    clock: Clock | None = None,
+) -> None:
+    """Run ``concurrency`` workers side by side, so agents work in parallel, not one after another.
+
+    Each thread has its own worker id (lease owner + heartbeat) and claims its own job; the queue's claim is
+    atomic, so no job runs twice. Returns once ``stop`` is set and every thread has finished its current job.
+    """
+    base = process_name("worker")[:56]
+    n = max(1, concurrency)
+    workers = [
+        Worker(factory, worker_id=f"{base}#{i + 1}" if n > 1 else base, clock=clock, settings=settings)
+        for i in range(n)
+    ]
+    threads = [
+        threading.Thread(target=w.run_forever, args=(stop,), name=w.worker_id, daemon=True) for w in workers
+    ]
+    for t in threads:
+        t.start()
+    try:
+        while any(t.is_alive() for t in threads):
+            for t in threads:
+                t.join(timeout=0.5)
+    finally:
+        stop.set()
+        for t in threads:
+            t.join()
+
+
 def run_worker() -> None:
     from paralax.core.logging import setup_logging
     from paralax.db.session import session_factory
 
     setup_logging()
     load_handler_modules()
-    worker = Worker(session_factory(), settings=get_settings())
+    settings = get_settings()
     stop = threading.Event()
     install_stop_signals(stop)
     try:
-        worker.run_forever(stop)
+        run_pool(session_factory(), stop, concurrency=settings.worker_concurrency, settings=settings)
     except KeyboardInterrupt:
         stop.set()
         log.info("worker interrupted; stopped")

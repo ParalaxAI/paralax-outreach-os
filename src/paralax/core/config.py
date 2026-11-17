@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     # worker / queue tuning
     job_lease_seconds: int = 300
     worker_poll_seconds: float = 2.0
+    # Jobs run at the same time inside one worker process (each thread claims its own job).
+    worker_concurrency: int = 4
     heartbeat_stale_seconds: int = 120
 
     blob_dir: str = "var/blobs"

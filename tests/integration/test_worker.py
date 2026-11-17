@@ -160,6 +160,41 @@ def test_heartbeat_upsert(factory, clock) -> None:
         assert hb.last_beat_at == clock.now() and hb.started_at < hb.last_beat_at
 
 
+_BARRIER = threading.Barrier(2, timeout=10)
+
+
+@handler("test.worker.rendezvous")
+def _rendezvous(ctx: JobContext, job: Job) -> dict:
+    # Returns only if the OTHER job is running at the same moment (else BrokenBarrierError).
+    _BARRIER.wait()
+    return {"met": True}
+
+
+def test_worker_pool_runs_jobs_in_parallel(factory, clock) -> None:
+    from paralax.orchestrator.worker import run_pool
+
+    ids = [_enqueue(factory, clock, "test.worker.rendezvous", f"par{i}") for i in range(2)]
+    stop = threading.Event()
+    kwargs = {"concurrency": 2, "settings": _settings(), "clock": clock}
+    t = threading.Thread(target=run_pool, args=(factory, stop), kwargs=kwargs)
+    t.start()
+    try:
+        for _ in range(1000):
+            with factory() as s:
+                if all(s.get_one(Job, i).status == "succeeded" for i in ids):
+                    break
+            stop.wait(0.01)
+    finally:
+        stop.set()
+        t.join(timeout=15)
+    assert not t.is_alive()
+    with factory() as s:
+        assert [s.get_one(Job, i).status for i in ids] == ["succeeded", "succeeded"]
+        owners = {s.get_one(Job, i).lease_owner for i in ids}
+        assert len(s.scalars(select(Heartbeat).where(Heartbeat.role == "worker")).all()) == 2
+        assert owners == {None}
+
+
 def test_run_forever_processes_and_stops(factory, clock) -> None:
     jid = _enqueue(factory, clock, "system.noop", "noop1", payload={"a": 1})
     w = _worker(factory, clock)
