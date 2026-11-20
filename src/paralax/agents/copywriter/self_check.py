@@ -533,10 +533,44 @@ _EXPLAIN = {
 }
 
 
-def explain(reason: str) -> str:
+def _number_source(reason: str, brief: Any) -> str:
+    """For a number the checker could not trace: where in THIS brief that number actually lives, so the
+    rewrite cites it instead of guessing again (live eval cw-036: the peer count "40" was written three
+    times in a claim
+    that cited another finding)."""
+    if brief is None:
+        return ""
+    import re as _re
+
+    m = _re.search(r"(\d+(?:\.\d+)?)", reason.rsplit(":", 1)[-1])
+    if not m:
+        return ""
+    n = float(m.group(1))
+    peers = getattr(brief, "peers", None)
+    if peers is not None and getattr(peers, "value", None) and float(peers.value) == n:
+        return (
+            f" The number {m.group(1)} is the PEER COUNT: the sentence that contains it needs its own claim "
+            "with fact_id 'peers' (claim_text copied from that sentence). If you cannot add that claim, "
+            "write the sentence without the number."
+        )
+    for f in brief.usable_facts():
+        if f.value is not None and float(f.value) == n:
+            return (
+                f" The number {m.group(1)} belongs to finding '{f.id}': the sentence that contains it "
+                "needs a "
+                f"claim with fact_id '{f.id}' (claim_text copied from that sentence), and no other sentence "
+                "may use it."
+            )
+    return f" The number {m.group(1)} is not in any fact you may cite: remove it."
+
+
+def explain(reason: str, brief: Any = None) -> str:
     if reason in _EXPLAIN:
         return f"{reason}: {_EXPLAIN[reason]}"
     if reason.startswith("evidence:unsupported_number:") or reason.startswith("evidence:prospect_number"):
+        where = _number_source(reason, brief)
+        if where:
+            return f"{reason}: every number must equal a cited fact's value or the peer count.{where}"
         return (
             f"{reason}: every number must equal a cited fact's value (or an exact unit conversion), the peer "
             "count, or, in a sentence about what WE offer ('we can ...'), an allow-listed offer value."

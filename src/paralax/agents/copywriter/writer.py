@@ -46,12 +46,17 @@ STEP_GUIDE = {
     "jab2_report": (
         "Jab 2, the report they asked for (CW-013, CW-036). Their name, the report link, the single headline "
         "fact in one sentence (exact value or exact unit conversion), the walkthrough video link if given. "
-        "No pitch, no booking ask; at most one question."
+        "No pitch, no booking ask. End with ONE short, easy question (for example whether they want to go "
+        "through it together). In Arabic write units in Arabic words with Western digits ('600 دقيقة'), "
+        "never English unit words."
     ),
     "jab3_insight": (
         "Jab 3, a free insight (CW-014, CW-040, CW-033). One thing the top performers in OUR research do "
-        "differently, specific enough to act on this week, tailored to the role, no ask attached; at most "
-        "one question. Use the framing given (loss or gain) for the gap. No booking link."
+        "differently, specific enough to act on this week, tailored to the role, no ask attached. State "
+        "only what the findings say: no consequence, cause or reason you were not given ('usually means', "
+        "'so fewer ...', 'makes the next order harder'). End with ONE short, easy question (for example "
+        "whether they want the rest of what the fastest teams did). Use the framing given (loss or gain) "
+        "for the gap. No booking link."
     ),
     "right_hook": (
         "Right hook, the ask (CW-015, CW-042, CW-043). Current state (their finding), the future state (the "
@@ -61,7 +66,9 @@ STEP_GUIDE = {
     ),
     "followup": (
         "Follow-up (CW-016, CW-041, CW-044). Must add something new: cite at least one NEW fact (listed in "
-        "new_fact_ids). Never 'just following up' or a repeat. One question at the end. If close_out "
+        "new_fact_ids). If no earlier message stated the company's own measured result, THAT result is the "
+        "new thing: state it plainly with its exact value and cite its finding (fact_id), alongside the peer "
+        "context. Never 'just following up' or a repeat. One question at the end. If close_out "
         "is true, "
         "write a polite close-out that makes 'no' easy (e.g. 'Shall I close this off?'), no guilt, "
         "no urgency."

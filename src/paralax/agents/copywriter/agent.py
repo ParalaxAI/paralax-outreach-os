@@ -462,7 +462,7 @@ class Copywriter:
         # Up to two rewrites (14 Nov 2026; was one). The last one also gets the exact facts it may cite,
         # because most refusals were a number or a claim the checker could not trace. Then a person decides.
         while failures and attempts < MAX_ATTEMPTS:
-            feedback = [self_check.explain(r) for r in failures]
+            feedback = [self_check.explain(r, brief) for r in failures]
             if any(r.startswith("copy:note_too_long") for r in failures):
                 feedback.append(writer.note_length_hint(brief, str(msg.get("body") or "")))
             if attempts == MAX_ATTEMPTS - 1:
