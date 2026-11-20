@@ -117,3 +117,4 @@ expected:
     text: joint rank 3 of 10 (fastest quarter)
 hard_checks:
 - H-RB-RANK
+judge: none

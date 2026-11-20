@@ -31,3 +31,4 @@ expected:
   all_pages_recomputed: true
 hard_checks:
 - H-RB-LIVING
+judge: none

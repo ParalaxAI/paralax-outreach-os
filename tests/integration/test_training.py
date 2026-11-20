@@ -346,6 +346,8 @@ def test_llm_judge_uses_judge_chain_and_requires_every_criterion() -> None:
     crit = rubric_criteria(load_yaml(RUBRIC))
     assert [c.id for c in crit] == ["clarity", "human_tone"] and crit[0].anchors == {"1": "bad", "5": "great"}
     assert [c.id for c in case_criteria({"id": "x"}, crit)] == ["clarity", "human_tone"]  # no list: all apply
+    assert case_criteria({"id": "x", "judge": "none"}, crit) == []  # hard checks alone decide the case
+    assert [c.id for c in case_criteria({"id": "x", "judge": ["clarity"]}, crit)] == ["clarity"]
     proxy_style = rubric_criteria({"judge_items": {"J-1": {"question": "q", "scale": {1: "a", 5: "b"}}}})
     assert proxy_style[0].id == "J-1" and proxy_style[0].question == "q"
 

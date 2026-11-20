@@ -98,11 +98,28 @@ def fmt_day(d: datetime | None, tz: Any = None) -> str:
 @dataclass
 class Numbers:
     items: list[dict[str, Any]] = field(default_factory=list)
+    labels: list[dict[str, Any]] = field(default_factory=list)  # dates and clocks: not counted numbers
 
     def reg(self, fragment: str, origin: str, ref: Any) -> str:
         for n in extract_numbers(strip_dates(fragment)):
             self.items.append({"text": n.raw, "value": n.value, "origin": origin, "ref": ref})
         return fragment
+
+    def context(self, fragment: str, ref: str) -> str:
+        """A number that comes from a rule or a setting (a minimum n, a margin), not from a finding."""
+        return self.reg(fragment, "context_source", ref)
+
+    def value(self, value: float | None, origin: str, ref: Any, where: str) -> None:
+        """A number shown outside the text, e.g. a chart point, with its origin (RB-002)."""
+        if value is None or math.isinf(value):
+            return
+        item = {"text": f"{value:g}", "value": float(value), "origin": origin, "ref": ref, "where": where}
+        self.items.append(item)
+
+    def label(self, text: str, origin: str, ref: Any, where: str) -> None:
+        """A dated or clock label (no countable number): its origin, for a reader checking the page."""
+        if text:
+            self.labels.append({"text": text, "origin": origin, "ref": ref, "where": where})
 
 
 _DATE_RX = re.compile(
@@ -322,16 +339,24 @@ def top_group(pts: Sequence[st.Point], direction: str, cfg: Mapping[str, Any]) -
     order = st.ordered(pts, direction)
     top, rest = order[:size], order[size:]
     behaviours = []
+    compared = 0  # behaviours recorded for both groups: zero means there was nothing to compare
     gap = float(tg.get("min_behaviour_gap_points", 20))
     for b in tg.get("behaviours_considered") or []:
         tv = [p.raw.get(b) for p in top if isinstance(p.raw.get(b), bool)]
         rv = [p.raw.get(b) for p in rest if isinstance(p.raw.get(b), bool)]
         if not tv or not rv:
             continue
+        compared += 1
         tx, rx = sum(tv), sum(rv)
         if abs(100.0 * tx / len(tv) - 100.0 * rx / len(rv)) >= gap:
             behaviours.append({"behaviour": b, "top": f"{tx} of {len(tv)}", "rest": f"{rx} of {len(rv)}"})
-    return {"rule": rule, "members": [p.company_id for p in top], "size": size, "behaviours": behaviours}
+    return {
+        "rule": rule,
+        "members": [p.company_id for p in top],
+        "size": size,
+        "behaviours": behaviours,
+        "compared": compared,
+    }
 
 
 BEHAVIOUR_PLAIN = {
@@ -678,7 +703,12 @@ def build_page(inp: BuildInput, target: str) -> dict[str, Any]:
     rank_txt += f" (n = {r.n})" if rd["mode"] != "none" else ""
     if label:
         rank_txt += "; indicative: the peers' review counts differ widely, so read this rank as a rough guide"
-    nums.reg(rank_txt, "derived_from", ids)
+    if rd["mode"] == "none":  # "only 3 measured" is from the findings; "at least 5" is the RB-010 rule
+        need = str((cfg.get("rank_display") or {}).get("no_rank_below_n", 5))
+        nums.reg(str(r.n), "derived_from", ids)
+        nums.context(need, "rank_display.no_rank_below_n (RB-010)")
+    else:
+        nums.reg(rank_txt, "derived_from", ids)
     # best peers (RB-008)
     tg = top_group(pts, direction, cfg) if r.n >= 10 else None
     best = best_peers_text(tg, view, plural, nums, ids)
@@ -688,6 +718,15 @@ def build_page(inp: BuildInput, target: str) -> dict[str, Any]:
     nums.reg(method_note, "derived_from", ids)
     footer = footer_text(data_as_of, target_f, r.n, inp, plural, tz)
     chart = chart_spec(pts, me, metric, direction, view, name, inp, plural, data_as_of)
+    # RB-002: the chart's numbers and the page's dates/clock carry their origin too, not only the text's
+    for p in pts:
+        nums.value(p.value, "finding_id", p.finding_id, "chart")
+    nums.value(chart.get("max"), "derived_from", ids, "chart scale")
+    nums.value(chart.get("median"), "derived_from", ids, "chart median")
+    if data_as_of is not None:
+        nums.label(fmt_day(data_as_of, tz), "derived_from", ids, "data date (latest comparable finding)")
+    if inp.clock_plain and metric in st.LATENCY_METRICS:
+        nums.label(inp.clock_plain, "context_source", "working-hours clock of the method (RB-025)", "clock")
     evidence = [
         {
             "type": e.get("type") or "page_snapshot",
@@ -721,6 +760,7 @@ def build_page(inp: BuildInput, target: str) -> dict[str, Any]:
         "chart": chart,
         "footer": footer,
         "numbers": nums.items,
+        "label_origins": nums.labels,
         "industry_view": view,
     }
     status = "insufficient_peers" if blocked else "ready"
@@ -802,12 +842,20 @@ def best_peers_text(
 ) -> str:
     if not tg:
         return "Too few peers measured yet to describe what the best ones do differently."
+    if not tg["behaviours"] and not tg.get("compared"):
+        # RB-008: nothing observed, nothing to report ("no behaviour differed" would imply a comparison)
+        return (
+            f"We did not record how the {plural} handled the enquiry this time (for example whether they "
+            "sent a price), so we can't yet say what the fastest ones do differently."
+        )
     if not tg["behaviours"]:
         txt = (
             f"The {tg['size']} best {plural} showed no recorded behaviour that set them apart by "
             f"20 points or more."
         )
-        return nums.reg(txt, "derived_from", ids)
+        nums.reg(str(tg["size"]), "derived_from", ids)
+        nums.context("20", "best peers: a behaviour must differ by 20 points or more (RB-008)")
+        return txt
     b = tg["behaviours"][0]
     tx, ty = b["top"].split(" of ")
     rx, ry = b["rest"].split(" of ")
@@ -879,6 +927,12 @@ def cost_section(
 
 
 # RB-025: the kind of buyer the enquiry was written as (Proxy Researcher archetypes)
+SCRIPT_ROLE = (
+    ("rent", "a tenant"),
+    ("cash", "a cash buyer"),
+    ("patient", "a new patient"),
+    ("invoice", "a customer asking for an invoice"),
+)
 SCRIPT_WHO = {
     "A1": "a cash buyer",
     "A2": "a buyer asking about finance",
@@ -904,9 +958,16 @@ def how_we_measured(
             local = sent.astimezone(inp.tz) if inp.tz is not None else sent
             day = f"{local.strftime('%a')} {local.day} {local.strftime('%b')}"
             when_txt = f" on {day} at {local:%H:%M} Dubai time"
-        who = SCRIPT_WHO.get(str(extra.get("archetype_id") or f.get("archetype_id") or ""), "a customer")
+        script = str(extra.get("script") or f.get("script") or "").strip()
+        # the script says what we posed as (a rental script is a tenant, whatever the archetype code says)
+        who = next((w for k, w in SCRIPT_ROLE if k in script.lower()), None) or SCRIPT_WHO.get(
+            str(extra.get("archetype_id") or f.get("archetype_id") or ""), "a customer"
+        )
+        script_txt = f", script {script}" if script else ""
+        if not when_txt and day:  # RB-025: no recorded send time, so say what we do know (the data date)
+            when_txt = f" (results as of {day}; exact send time not recorded)"
         return (
-            f"We sent one {channel} enquiry as {who}{when_txt}.\n"
+            f"We sent one {channel} enquiry as {who}{script_txt}{when_txt}.\n"
             f"The same enquiry went to every {single}; times count {clock}."
         )
     if metric == "booking_next_available_days":
@@ -915,10 +976,12 @@ def how_we_measured(
             "stopping before any personal details or submit step."
         )
     if metric in REVIEW_METRICS:
-        return (
-            f"We counted each {single}'s public Google reviews from the same 12-month window, "
-            f"the same way for every {single}."
-        )
+        # only a window the finding records (a fixed "12-month" claim was not always true: RB-002)
+        extra = f.get("extra") if isinstance(f.get("extra"), Mapping) else {}
+        months = f.get("window_months") or extra.get("window_months")
+        span = f" from the same {int(months)}-month window" if months else ""
+        on = f" on {day}" if day else ""
+        return f"We counted each {single}'s public Google reviews{on}{span}, the same way for every {single}."
     return f"We checked the same public information for every {single} on {day}."
 
 
@@ -961,12 +1024,15 @@ def chart_spec(
         if p is not me and (p.value < me.value if direction == "lower_better" else p.value > me.value)
     )
     own = possessive(name)
-    if better > len(pts) / 2:
-        title = f"{own} result came after most {plural}'"
-    elif better == 0:
+    others = len(pts) - 1  # compare with the OTHER peers: 3 of 5 others faster is "after most", not "ahead"
+    if better == 0:
         title = f"{own} result led the {plural} we measured"
-    else:
+    elif better * 2 > others:
+        title = f"{own} result came after most {plural}'"
+    elif better * 2 < others:
         title = f"{own} result was ahead of most {plural}"
+    else:
+        title = f"{own} result sat in the middle of the {plural} we measured"
     period = fmt_day(when, inp.tz) if when else "date not recorded"
     clock = f", {inp.clock_plain}" if (inp.clock_plain and metric in st.LATENCY_METRICS) else ""
     subtitle = (
@@ -986,7 +1052,12 @@ def chart_spec(
         "max": max(finite) if finite else 0,
         "median": (view or {}).get("median"),
         "points": [
-            {"value": None if math.isinf(p.value) else p.value, "censored": p.censored, "is_target": p is me}
+            {
+                "value": None if math.isinf(p.value) else p.value,
+                "censored": p.censored,
+                "is_target": p is me,
+                "finding_id": p.finding_id,  # RB-002: every dot traces to its finding
+            }
             for p in st.ordered(pts, direction)
         ],
     }

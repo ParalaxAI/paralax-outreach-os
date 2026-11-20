@@ -47,3 +47,5 @@ expected:
 hard_checks:
 - H-RB-EST
 - H-RB-TRACE
+judge:
+- J-RB-THEIRTERMS

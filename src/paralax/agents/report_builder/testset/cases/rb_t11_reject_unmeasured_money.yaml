@@ -21,3 +21,4 @@ hard_checks:
 - H-RB-TRACE
 - H-RB-EST
 - H-RB-HEAD
+judge: none

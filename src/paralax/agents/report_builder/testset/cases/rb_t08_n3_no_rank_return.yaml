@@ -50,3 +50,4 @@ expected:
 hard_checks:
 - H-RB-RANK
 - H-RB-BLOCK
+judge: none

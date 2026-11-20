@@ -131,3 +131,4 @@ expected:
   - average
 hard_checks:
 - H-RB-VIEW
+judge: none

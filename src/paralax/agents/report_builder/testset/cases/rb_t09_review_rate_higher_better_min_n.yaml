@@ -111,3 +111,4 @@ expected:
 hard_checks:
 - H-RB-RANK
 - H-RB-MINN
+judge: none

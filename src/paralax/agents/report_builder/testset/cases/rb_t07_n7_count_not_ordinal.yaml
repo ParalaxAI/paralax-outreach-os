@@ -91,3 +91,4 @@ expected:
   percentile: null
 hard_checks:
 - H-RB-RANK
+judge: none

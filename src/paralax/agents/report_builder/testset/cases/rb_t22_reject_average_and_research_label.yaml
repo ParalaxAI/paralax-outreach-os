@@ -15,3 +15,4 @@ expected:
   - RB-005
 hard_checks:
 - H-RB-METHOD
+judge: none

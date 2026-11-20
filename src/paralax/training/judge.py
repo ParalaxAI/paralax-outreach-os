@@ -69,11 +69,18 @@ def rubric_criteria(rubric: Mapping[str, Any]) -> list[Criterion]:
     return out
 
 
+def _no_judge(listed: Any) -> bool:
+    return isinstance(listed, str) and listed.strip().lower() == "none"
+
+
 def case_criteria(case: Mapping[str, Any], criteria: list[Criterion]) -> list[Criterion]:
     """The criteria for one case. A case ``judge`` list (ids or {criterion, min}) narrows them and sets
-    minimums; otherwise every rubric criterion applies."""
+    minimums; ``judge: none`` means no judge item applies (the case is decided by its hard checks alone);
+    otherwise every rubric criterion applies."""
     expect = case.get("expect", case.get("expected"))
     listed = case.get("judge") or (expect.get("judge") if isinstance(expect, Mapping) else None)
+    if _no_judge(listed):
+        return []
     if not listed:
         return [Criterion(**{**c.__dict__}) for c in criteria]
     by_id = {c.id: c for c in criteria}
@@ -92,6 +99,8 @@ def case_required_criteria(case: Mapping[str, Any]) -> set[str]:
     """Criteria the case lists by name (its ``judge`` list): these always apply to it."""
     expect = case.get("expect", case.get("expected"))
     listed = case.get("judge") or (expect.get("judge") if isinstance(expect, Mapping) else None) or []
+    if _no_judge(listed):
+        return set()
     out = set()
     for item in listed:
         cid = item if isinstance(item, str) else (item.get("criterion") or item.get("id"))

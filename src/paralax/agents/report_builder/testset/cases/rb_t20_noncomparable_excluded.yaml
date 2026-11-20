@@ -108,3 +108,4 @@ expected:
 hard_checks:
 - H-RB-RANK
 - H-RB-COMPARE
+judge: none

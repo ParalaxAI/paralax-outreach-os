@@ -318,3 +318,45 @@ def test_peer_progress_says_what_the_next_rank_step_needs() -> None:
         "more_needed": 0,
         "text": "10 comparable peers: a full rank is shown.",
     }
+
+
+# ----------------------------------------------------------------- credibility fixes (20 Nov 2026)
+
+
+def test_chart_title_compares_with_the_other_peers() -> None:
+    # 3 of the other 5 replied faster: the target came after most of them, not "ahead of most"
+    def title(values: list) -> str:
+        return page_for(lat(values, target_value=600))["page"]["chart"]["title"]
+
+    assert "after most" in title([4, 9, 15, 900, 1000])
+    assert "ahead of most" in title([4, 900, 1000, 1100, 1200])
+
+
+def test_method_note_names_the_script_and_the_date() -> None:
+    page = page_for(lat([4, 9, 15, 22, 38, 55, 75, 126, 180, 410], target_value=750))["page"]
+    note = page["how_we_measured"]
+    assert "script s v1" in note and "6 Nov 2026" in note and "not recorded" in note
+    assert len(note.splitlines()) == 2  # RB-025: two lines
+
+
+def test_chart_points_and_thresholds_carry_their_own_origin() -> None:
+    page = page_for(lat([4, 9, 15, 22, 38, 55, 75, 126, 180, 410], target_value=750))["page"]
+    chart = [n for n in page["numbers"] if n.get("where") == "chart"]
+    assert {n["ref"] for n in chart} >= {"ft", "f0"} and all(n["origin"] == "finding_id" for n in chart)
+    assert all(p["finding_id"] for p in page["chart"]["points"])
+    small = page_for(lat([4, 9], target_value=750))["page"]
+    need = [n for n in small["numbers"] if n["origin"] == "context_source"]
+    assert [n["text"] for n in need] == ["5"]  # the RB-010 minimum is a rule, not a finding
+
+
+def test_best_peers_says_so_when_no_behaviour_was_recorded() -> None:
+    page = page_for(lat([4, 9, 15, 22, 38, 55, 75, 126, 180, 410], target_value=750))["page"]
+    text = page["best_peers"]["text"]
+    assert "did not record" in text and "20 points" not in text  # no comparison was possible
+
+
+def test_method_note_takes_the_role_from_a_rental_script() -> None:
+    f = lat([4, 9, 15, 22, 38, 55, 75, 126, 180, 410], target_value=750)
+    for x in f:
+        x["script"] = "broker_rent_en v1"  # archetype code still A1 ("cash buyer")
+    assert "as a tenant" in page_for(f)["page"]["how_we_measured"]
