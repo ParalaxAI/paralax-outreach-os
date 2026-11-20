@@ -1,5 +1,6 @@
 #!/bin/sh
-# One-time preparation of a fresh Ubuntu 24.04 server for Paralax (run as root). Safe to run again.
+# One-time preparation of a fresh Ubuntu 24.04 server for Paralax (run as root, or `sudo sh bootstrap.sh` as the
+# image's own user, e.g. "ubuntu" on AWS). Safe to run again.
 #   - system updates and automatic security updates
 #   - Docker Engine + compose plugin
 #   - firewall: SSH, HTTP, HTTPS only
@@ -48,8 +49,14 @@ if ! id paralax >/dev/null 2>&1; then
 fi
 usermod -aG docker paralax
 mkdir -p /home/paralax/.ssh
-if [ -f /root/.ssh/authorized_keys ]; then
-  cp /root/.ssh/authorized_keys /home/paralax/.ssh/authorized_keys
+# Keys to copy: the user who ran "sudo sh bootstrap.sh" (AWS EC2 / Ubuntu images log in as "ubuntu", and root's
+# authorized_keys there only says "please login as ubuntu"), else root's own (Hetzner / Hostinger).
+KEYS=/root/.ssh/authorized_keys
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ] && [ -f "/home/$SUDO_USER/.ssh/authorized_keys" ]; then
+  KEYS="/home/$SUDO_USER/.ssh/authorized_keys"
+fi
+if [ -f "$KEYS" ]; then
+  cp "$KEYS" /home/paralax/.ssh/authorized_keys
 fi
 chown -R paralax:paralax /home/paralax/.ssh
 chmod 700 /home/paralax/.ssh

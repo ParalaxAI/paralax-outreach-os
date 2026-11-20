@@ -36,6 +36,26 @@ the server stays on around the clock.
    It installs updates, Docker, the firewall (SSH, 80, 443 only), a 2 GB swap file, automatic security
    updates, and a `paralax` user with your SSH key; password logins are turned off.
 
+### 1b. The same on AWS (EC2) instead
+
+The stack is identical; only the machine differs (owner, 20 Nov 2026: a new AWS account with credits).
+
+1. Pick the region first (top right of the console; Mumbai `ap-south-1` is closest to the team).
+2. EC2, **Launch instance**: name `paralax-1`, **Ubuntu Server 24.04**, a type marked "Free tier eligible" if the
+   plan restricts sizes, otherwise **t3.medium** (2 vCPU, 4 GB; the system needs at least 4 GB), 30 GB gp3 disk.
+   **Key pair:** import the `paralax-deploy` public key (EC2, Key Pairs, Actions, Import) or create a new one and
+   keep the downloaded file safe.
+3. **Security group:** SSH (22) from "My IP" only, HTTP (80) and HTTPS (443) from anywhere. WAHA's port stays closed.
+4. EC2, **Elastic IPs**, Allocate, then Associate it with the instance (a plain public IP changes on every stop).
+5. DNS: an A record for the dashboard domain to the Elastic IP (or `<ip-with-dashes>.sslip.io`).
+6. Log in as `ubuntu` (`ssh -i <key> ubuntu@<elastic-ip>`), copy `bootstrap.sh` over, and run it as
+   `sudo sh bootstrap.sh`. It gives the `paralax` user the same SSH key as `ubuntu`.
+7. Continue with sections 2 to 3 as `paralax`. Later updates: `sh deploy/server/push-update.sh paralax@<elastic-ip> <key-file>`.
+8. Set a billing alert (Billing, Budgets) before leaving it running.
+
+**One WhatsApp session per number:** do not run this server and another one against the same WhatsApp number at
+once (section 5). Move the DNS and the WhatsApp login together, and keep the go-live hold on until you have.
+
 ## 2. Code and settings
 
 ```bash
