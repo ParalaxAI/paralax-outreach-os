@@ -26,6 +26,22 @@ SECURITY_HEADERS = {
 }
 
 
+class AppStaticFiles(StaticFiles):
+    """Static files that browsers re-check on every page load, so a changed script or stylesheet shows at
+    once. With no Cache-Control header browsers guess a freshness time and keep running old office code
+    after an update (seen 21 Nov). A re-check costs one 304 when nothing changed (ETag). Vendored
+    libraries carry their version in the path, so they are cached for a year."""
+
+    def file_response(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        response = super().file_response(*args, **kwargs)
+        path = str(args[0] if args else kwargs.get("full_path", "")).replace("\\", "/")
+        if "/static/vendor/" in path:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(
     factory: sessionmaker[Session] | None = None,
     settings: Settings | None = None,
@@ -63,7 +79,7 @@ def create_app(
     # Static files only are gzip-compressed (three.js for the Home office is ~690 KB raw, ~170 KB gzipped).
     # Pages are not compressed: they carry CSRF tokens next to reflected input (BREACH).
     app.mount(
-        "/static", GZipMiddleware(StaticFiles(directory=str(STATIC_DIR)), minimum_size=1024), name="static"
+        "/static", GZipMiddleware(AppStaticFiles(directory=str(STATIC_DIR)), minimum_size=1024), name="static"
     )
     for router in ROUTERS:
         app.include_router(router)

@@ -208,6 +208,16 @@ def test_static_files_are_gzipped_but_pages_are_not(member_client) -> None:
     assert "content-encoding" not in page.headers  # pages carry CSRF tokens (BREACH)
 
 
+def test_changed_static_files_are_rechecked_but_vendored_libraries_are_cached(member_client) -> None:
+    # no Cache-Control let browsers keep running old office code after an update (21 Nov)
+    own = member_client.get("/static/office/office.js")
+    assert own.status_code == 200 and own.headers["cache-control"] == "no-cache"
+    vendored = member_client.get("/static/vendor/three-0.170.0/three.module.min.js")
+    assert "immutable" in vendored.headers["cache-control"]
+    again = member_client.get("/static/office/office.js", headers={"If-None-Match": own.headers["etag"]})
+    assert again.status_code == 304
+
+
 def test_panel_test_gauge_counts_the_cases_a_pass_still_needs() -> None:
     from paralax.services.office import _test_gauge
 
