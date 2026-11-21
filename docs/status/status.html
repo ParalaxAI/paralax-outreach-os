@@ -133,26 +133,27 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 
 <header class="top">
   <span class="eyebrow">Project status · Paralax Outreach OS</span>
-  <h1>Build status: Day 6 done on test data; all 12 agents built</h1>
-  <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 9 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
+  <h1>Build status: all 12 agents built; chat, live activity and smarter targeting added (21 Nov)</h1>
+  <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 21 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
 </header>
 
 <!-- 1. Summary -->
 <section aria-labelledby="s1">
   <div class="sec-head"><span class="sec-num">1</span><h2 id="s1">Summary</h2></div>
   <div class="ledger">
-    <div><span class="k">Build day</span><span class="v">6 of 7</span><span class="n">Days 1–6 done on test data, plus a testing mode, a free company source and a WhatsApp showcase (10 Nov). Your own number is linked for testing only; no real company has been contacted.</span></div>
-    <div><span class="k">Overall complete</span><span class="v">≈ 82%</span><div class="bar" aria-hidden="true"><i style="width:82%"></i></div><span class="n">Estimate, explained below</span></div>
-    <div><span class="k">Agents built</span><span class="v">12 of 12</span><span class="n">All built. The OpenAI key is set and each agent's real-model test ran on 10 Nov: none passes yet (section 2). Under the new pass rule (90% of cases, median-of-3 judge) 2 of 11 pass in a clean run: Contact Finder and Buyer Mapper; not yet recorded on the real database. Testing mode lets agents run anyway; going live needs every pass</span></div>
-    <div><span class="k">Tests passing</span><span class="v">2,030</span><span class="n">All pass on SQLite and on Postgres (12 Nov), including a new end-to-end test from brief to signed client. On CI the tests pass; the secret scan needs a gitleaks licence for the organisation</span></div>
-    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">12 Nov 2026</span><span class="n">Live on the server, in testing mode</span></div>
+    <div><span class="k">Build day</span><span class="v">7 of 7</span><span class="n">All 7 build days done on test data; since then, upgrades from 13 to 21 Nov (section 4). Your own number is linked for testing only; no real company has been contacted.</span></div>
+    <div><span class="k">Overall complete</span><span class="v">≈ 85%</span><div class="bar" aria-hidden="true"><i style="width:85%"></i></div><span class="n">Estimate, explained below</span></div>
+    <div><span class="k">Agents built</span><span class="v">12 of 12</span><span class="n">All built. 2 of 11 pass their real-model test in a clean run (Contact Finder, Buyer Mapper), not yet recorded on the real database. The Market Mapper, Qualifier and Copywriter rules changed on 21 Nov, so they must be tested again. Testing mode lets agents run anyway; going live needs every pass</span></div>
+    <div><span class="k">Tests passing</span><span class="v">2,425</span><span class="n">All pass on CI (21 Nov), including the 407 safety-rule tests, the database migration check and the secret scan</span></div>
+    <div><span class="k">Last updated</span><span class="v" style="font-size:22px">21 Nov 2026</span><span class="n">paralaxai.tech shows "domain suspended"; the dashboard runs on the laptop for now</span></div>
   </div>
   <div class="callout">
     <h3>Where things stand</h3>
     <p><b>You can start a WhatsApp campaign on the dashboard and watch it run, in testing mode.</b> The agents find companies, research them, write messages and ask for your approvals. Every safety check runs on the real company, then each message is delivered only to your own test phone, marked "[TEST, not sent to ...]". Nothing reaches a company until you click Go live and type GO LIVE. This was shown on the demo set of made-up dealers with a scripted writer; the showcase guide is in the repository (docs/RUN_WHATSAPP_CAMPAIGN.md).</p>
     <p><b>Your own dealer list is ready to import</b> (119 dealers; <code>paralax import-companies</code>, dry run first): research starts at once, each dealer's number is checked on WhatsApp, then the capped mystery-shop pilot can send (5 enquiries, raised by you). Your number is the mystery-shop number for now and must be 24 hours old before it may check numbers. A published report needs 10 measured dealers, and each has up to 5 working days to reply, so a first full run takes about a week.</p>
-    <p><b>Not live-ready:</b> only 2 of 11 agents pass their real-model test (the Copywriter, the primary writer, does not yet, though it fails safe and the gates and your sample approval still apply), nothing is recorded as qualified on the real database, and real outreach needs a dedicated SIM and your typed GO LIVE.</p>
-    <p class="small muted">How the percentage is estimated: Days 1 and 2 of the plan are built and tested on test data (about 2/7 of the work), and the research for Days 3 and 4 is done early. The Day 2 goal of a first real campaign is not met yet, so it is not counted.</p>
+    <p><b>New on 21 Nov:</b> you can chat with the whole team or with one agent. Your instructions become standing notes every agent follows (the safety rules always win), and agents only pause, redo, skip or add a company when you press the button. Home shows a live feed of what each agent is doing (which website it is reading). Each company gets a summary before the Copywriter writes (what it does, size, how it works today, pain points backed by evidence, how we help). Messages differ by channel: WhatsApp short with the company video (text only if the video is not made in time), LinkedIn an invite first and a different message after they accept, email a little longer with no video. Hotels and interior designers can be targeted, reading listing sites such as booking.com, Agoda and Houzz first (a switch per campaign, off by default). The Qualifier ranks companies against criteria taken from your brief and explains each ranking in its chat.</p>
+    <p><b>Not live-ready:</b> only 2 of 11 agents pass their real-model test (the Copywriter, the primary writer, does not yet, though it fails safe and the gates and your sample approval still apply), nothing is recorded as qualified on the real database, and real outreach needs a dedicated SIM and your typed GO LIVE. The server's domain is suspended, so the dashboard is not reachable online until it is renewed.</p>
+    <p class="small muted">How the percentage is estimated: everything in the 7-day plan is built and tested on test data and the server ran from 12 Nov. Not counted: a first real campaign, agents passing their real-model tests, and the keys and inboxes still waiting on you (section 5).</p>
   </div>
 </section>
 
@@ -173,8 +174,8 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
     <thead><tr><th>Agent</th><th>What it does</th><th>Status</th><th>Knowledge base</th><th>Planned day</th><th>What's left</th></tr></thead>
     <tbody>
       <tr class="group"><td colspan="6">Research and targeting</td></tr>
-      <tr><td><b>1. Market Mapper</b></td><td>Finds every relevant company in the target market and removes duplicates.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>26 sources: 19 / 2 / 5<br>20 test cases</td><td>Day 2</td><td>Pass its test with the real AI model. Run on real UAE companies (needs the Google Places key).</td></tr>
-      <tr><td><b>2. Qualifier</b></td><td>Scores each company on size and buying signals, with evidence for every score, and sets its priority.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">38 rules<br>19 sources: 7 / 6 / 4 (+2 not verified)<br>24 test cases</td><td>Day 2</td><td>Pass its test with the real AI model.</td></tr>
+      <tr><td><b>1. Market Mapper</b></td><td>Finds every relevant company in the target market and removes duplicates.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>26 sources: 19 / 2 / 5<br>20 test cases</td><td>Day 2</td><td>Pass its test with the real AI model (new rules on 21 Nov: listing sites first, hotels and interior designers). Companies now come free from OpenStreetMap.</td></tr>
+      <tr><td><b>2. Qualifier</b></td><td>Scores each company on size and buying signals, with evidence for every score, and sets its priority.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">38 rules<br>19 sources: 7 / 6 / 4 (+2 not verified)<br>24 test cases</td><td>Day 2</td><td>Pass its test with the real AI model (new rules on 21 Nov: campaign ranking criteria, still-trading check). Runs after the Proxy Researcher since 16 Nov.</td></tr>
       <tr><td><b>3. Buyer Mapper</b></td><td>Finds the people at each company who own the problem and plans who is contacted first.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">40 rules<br>44 sources: 29 / 5 / 7 (+3 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Wired into the campaign flow.</td></tr>
       <tr><td><b>4. Proxy Researcher</b></td><td>Measures how each company treats customers: review replies, response channels, booking.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">45 rules<br>35 sources: 10 / 11 / 13 (+1 not verified)<br>29 test cases</td><td>Day 2 (mystery-shop part: Day 6)</td><td>Pass its test with the real AI model. Real reviews need the review-scraper key. Mystery-shop checks on Day 6.</td></tr>
       <tr><td><b>5. Report Builder</b></td><td>Turns the findings into a one-page report per company, ranked against its peers.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">28 rules<br>18 sources: 8 / 5 / 5<br>22 test cases</td><td>Day 2</td><td>Pass its test with the real AI model.</td></tr>
@@ -182,7 +183,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td><b>6. Channel Strategist</b></td><td>Chooses the channel and order of contact for each person.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">39 rules<br>31 sources: 19 / 3 / 7 (+2 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Until then the brief's ticked channels decide. Wired in.</td></tr>
       <tr><td><b>7. Contact Finder</b></td><td>Finds and verifies each person's email, WhatsApp and LinkedIn, recording where each came from.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">45 rules<br>68 sources: 52 / 8 / 7 (+1 not verified)<br>25 test cases</td><td>Day 4</td><td>Pass its test with the real AI model. Named people come with the Buyer Mapper (Day 5).</td></tr>
       <tr><td><b>8. Person Profiler</b></td><td>Writes a short card on each person with at least two sourced talking points.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">39 rules<br>24 sources: 10 / 7 / 5 (+2 not verified)<br>20 test cases</td><td>Day 5</td><td>Pass its test with the real AI model. Wired into the campaign flow.</td></tr>
-      <tr><td><b>9. Copywriter</b></td><td>Writes each message from that company's own findings, with every claim tied to evidence.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">85 rules: 60 writing,<br>13 sounding human,<br>12 human messaging<br>51 sources: 32 / 11 / 8<br>40 test cases</td><td>Day 2 (person cards: Day 4)</td><td>Pass its test with the real AI model. Use person cards for messages to named people (Day 4).</td></tr>
+      <tr><td><b>9. Copywriter</b></td><td>Writes each message from that company's own findings, with every claim tied to evidence.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">85 rules: 60 writing,<br>13 sounding human,<br>12 human messaging<br>51 sources: 32 / 11 / 8<br>40 test cases</td><td>Day 2 (person cards: Day 4)</td><td>Pass its test with the real AI model (36 of 46 on 16 Nov). A self-check was added on 20 Nov. Six playbook lines still say "no video in a first message" and need your approval to change.</td></tr>
       <tr><td><b>10. Channel Operators</b></td><td>Deliver each approved message on its channel without harming account health.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">58 rules + 7 incident plans<br>48 sources: 34 / 9 / 5<br>32 test cases</td><td>Day 3</td><td>Sending on all three channels, reading chat replies, account health checks, throttling and resting all work on test data. Left: run against the real Unipile account, and have reply reading report complaints and blocks (with the Conversation Manager, Day 5).</td></tr>
       <tr class="group"><td colspan="6">Conversion and learning</td></tr>
       <tr><td><b>11. Conversation Manager</b></td><td>Reads replies, answers or hands over to a person, and books meetings.</td><td><span class="chip warn">Built on test data</span><div class="ladder" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div></td><td class="num">48 rules<br>28 sources: 17 / 5 / 5 (+1 not verified)<br>53 test cases</td><td>Day 4 (moved up)</td><td>Pass its test with the real AI model. Booking link (Day 5). Native Gulf Arabic review of its phrase lists.</td></tr>
@@ -191,21 +192,21 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
   </table>
   </div>
   <h3>Real-model test results (latest clean run)</h3>
-  <p class="small muted">Pass rule (your decision): at least 90% of cases pass, judge average at least 4.0, hard checks 100%; each case is judged 3 times and the lower median counts. Results below are from a clean run on scratch data. A later re-run on the real database failed only because OpenAI rate-limited the judge (parallel runs), so the two passes are not recorded there yet.</p>
+  <p class="small muted">Pass rule (your decision): at least 90% of cases pass, judge average at least 4.0, hard checks 100%; each case is judged 3 times and the lower median counts. Results below are from a clean run on scratch data on 10–11 Nov, with later re-runs noted. A later re-run on the real database failed only because OpenAI rate-limited the judge (parallel runs), so the two passes are not recorded there yet.</p>
   <div class="tbl">
   <table>
     <thead><tr><th>Agent</th><th>Cases passed</th><th>Hard rule checks</th><th>Judge average</th><th>Result</th></tr></thead>
     <tbody>
       <tr><td>Contact Finder</td><td class="num">23 of 25</td><td class="num">100%</td><td class="num">4.29</td><td><span class="chip ok">Passes</span></td></tr>
       <tr><td>Buyer Mapper</td><td class="num">20 of 20</td><td class="num">100%</td><td class="num">4.56</td><td><span class="chip ok">Passes</span></td></tr>
-      <tr><td>Qualifier</td><td class="num">20 of 24</td><td class="num">100%</td><td class="num">4.08</td><td><span class="chip warn">Needs 22 cases</span></td></tr>
+      <tr><td>Qualifier</td><td class="num">20 of 24</td><td class="num">100%</td><td class="num">4.08</td><td><span class="chip warn">Needs 22 cases; rules changed 21 Nov, re-run needed</span></td></tr>
       <tr><td>Proxy Researcher</td><td class="num">20 of 29</td><td class="num">100%</td><td class="num">4.25</td><td><span class="chip warn">Needs 27 cases</span></td></tr>
       <tr><td>Person Profiler</td><td class="num">10 of 20</td><td class="num">100%</td><td class="num">3.96</td><td><span class="chip bad">Not passed</span></td></tr>
-      <tr><td>Copywriter</td><td class="num">31 of 46</td><td class="num">84%</td><td class="num">3.62</td><td><span class="chip bad">Not passed: hard checks must be 100%</span></td></tr>
+      <tr><td>Copywriter</td><td class="num">36 of 46 (16 Nov)</td><td class="num">not recorded</td><td class="num">3.61</td><td><span class="chip bad">Not passed; rules changed 21 Nov</span></td></tr>
       <tr><td>Channel Strategist</td><td class="num">7 of 20</td><td class="num">100%</td><td class="num">3.08</td><td><span class="chip bad">Not passed</span></td></tr>
       <tr><td>Analyst</td><td class="num">16 of 37</td><td class="num">100%</td><td class="num">3.02</td><td><span class="chip bad">Not passed</span></td></tr>
-      <tr><td>Market Mapper</td><td class="num">11 of 20</td><td class="num">100%</td><td class="num">2.98</td><td><span class="chip bad">Not passed</span></td></tr>
-      <tr><td>Report Builder</td><td class="num">2 of 22</td><td class="num">98%</td><td class="num">2.63</td><td><span class="chip bad">Not passed (test inputs lack send dates)</span></td></tr>
+      <tr><td>Market Mapper</td><td class="num">11 of 20</td><td class="num">100%</td><td class="num">2.98</td><td><span class="chip bad">Not passed; rules changed 21 Nov</span></td></tr>
+      <tr><td>Report Builder</td><td class="num">16 of 22 (20 Nov)</td><td class="num">not recorded</td><td class="num">not recorded</td><td><span class="chip bad">Not passed (up from 2 of 22)</span></td></tr>
       <tr><td>Conversation Manager</td><td class="num" colspan="3">Run did not finish</td><td><span class="chip none">Pending</span></td></tr>
       <tr><td>Channel Operator</td><td class="num" colspan="3">No test set yet</td><td><span class="chip none">Not tested</span></td></tr>
     </tbody>
@@ -243,7 +244,9 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>AI model (OpenAI)</td><td><span class="chip warn">Key set, agents not passing yet</span></td><td>Key added 10 Nov. Every agent's real-model test has run (section 2); none passes yet.</td></tr>
       <tr><td>Company list (OpenStreetMap, free)</td><td><span class="chip ok">Done</span></td><td>Replaces paid Google Places (your decision, 10 Nov). No key. Finds only businesses with a phone or website; about 70 contactable Dubai car dealers, thinner than Google. A trial in Sharjah found 5, two of them not dealers (a rental brand and a parts shop), so relevance needs tightening. Google Places stays available if a key is ever added.</td></tr>
       <tr><td>Reviews (Apify or Outscraper)</td><td><span class="chip bad">Waiting on key</span></td><td>Both options built. Needed for owner-reply rates.</td></tr>
-      <tr><td>Company websites</td><td><span class="chip ok">Done</span></td><td>Needs no key.</td></tr>
+      <tr><td>Company websites</td><td><span class="chip ok">Done</span></td><td>Needs no key. Up to 6 companies' sites are read side by side (13 Nov).</td></tr>
+      <tr><td>Listing sites (21 Nov)</td><td><span class="chip warn">Built, off by default</span></td><td>DubiCars (no key), booking.com and Agoda (your Apify key), dubizzle, Houzz and Yellow Pages UAE (need a TinyFish key). Read first, then OpenStreetMap, then each company's own site; duplicates merged. A per-campaign admin switch, off by default, because most of these sites' terms forbid automated reading.</td></tr>
+      <tr><td>News search (Exa, 13 Nov)</td><td><span class="chip ok">Default</span></td><td>Dated news talking points for the Person Profiler; Brave stays as an alternative.</td></tr>
       <tr><td>Email verifier (NeverBounce or ZeroBounce)</td><td><span class="chip bad">Waiting on key</span></td><td>Both options built. No email can be sent without it.</td></tr>
       <tr><td>Email sending and replies</td><td><span class="chip bad">Waiting on inboxes</span></td><td>Built. Tested end to end with a local test mailbox.</td></tr>
       <tr><td>WhatsApp (WAHA, self-hosted)</td><td><span class="chip warn">Your number linked, testing only</span></td><td>WAHA runs in Docker on this laptop. Your own number is connected for testing; its 570 existing chats are recorded as off-limits and never touched. Real outreach needs a dedicated Paralax SIM (never your personal or the DubiCars number) and a second one for the mystery-shop.</td></tr>
@@ -255,13 +258,24 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td>Backups and crash safety (Day 7, no server)</td><td><span class="chip ok">Done</span></td><td><code>paralax backup</code> makes a verified copy (newest 14 kept). A worker killed mid-send in a WhatsApp campaign never sends twice (tested). Runbook updated. Server, Postgres, HTTPS: deferred by you.</td></tr>
       <tr><td>Home as an office (12 Nov)</td><td><span class="chip ok">Done</span></td><td>Home shows the 12 agents as employees at desks in three teams (Manager, Lead generation, Outreach) in a light 3D office: green = working, yellow = waiting on you (with a Review/Decide bubble), red = a failure in the last 24 hours. Click anyone for their own half-page dashboard: what they are doing now, what needs you, work done, results and last test, playbook. GO LIVE, the emergency stop and system health moved into the Control desk on Home. Phones get a flat version. About 180 KB of code, nothing drawn while idle.</td></tr>
       <tr><td>Dashboard declutter (11 Nov)</td><td><span class="chip ok">Done</span></td><td>Six main links plus a More menu, a small "Testing mode" chip instead of a banner, one alert line instead of a stack.</td></tr>
-      <tr><td>LinkedIn (Unipile, Sales Navigator)</td><td><span class="chip bad">Built, waiting on Unipile</span></td><td>Invitations, messages after acceptance, InMail with credit tracking, the daily budget and the read cap all work on test data. Three Sales Navigator settings must be checked once the account is connected.</td></tr>
+      <tr><td>LinkedIn (Unipile, Sales Navigator)</td><td><span class="chip bad">Built, waiting on Unipile</span></td><td>Invitations, messages after acceptance, InMail with credit tracking, the daily budget and the read cap all work on test data. Since 21 Nov an accepted invite gets its own follow-up message drafted for your approval (a bug that missed acceptances is fixed). Three Sales Navigator settings must be checked once the account is connected.</td></tr>
+      <tr><td>WhatsApp official API (Meta Cloud, 16 Nov)</td><td><span class="chip warn">Built, not tried live</span></td><td>Sending, templates, account health and the reply webhook, behind the same safety gates. Not yet tested against Meta.</td></tr>
+      <tr><td>Company video on WhatsApp (16 and 21 Nov)</td><td><span class="chip ok">Done</span></td><td>The video maker is inside the dashboard. Every WhatsApp first message carries its company's video (an MP4, not a link), chosen from the company's category; "Make all videos" makes a batch's videos one after another in your browser. A video not made by send time: the text goes on its own and this is recorded.</td></tr>
+      <tr><td>Other AI providers (17 Nov)</td><td><span class="chip ok">Done</span></td><td>Groq, OpenRouter, DeepSeek or Qwen can be used through one setting, as well as OpenAI, Gemini and Claude.</td></tr>
       <tr class="group"><td colspan="3">Running the system</td></tr>
       <tr><td>Alerts</td><td><span class="chip warn">Dashboard only</span></td><td>Alerts show on the dashboard. Alert emails are built but wait on the Gmail app password.</td></tr>
-      <tr><td>Automatic checks on every change (CI)</td><td><span class="chip ok">Done</span></td><td>Secret scan, code checks, guardrail tests, all tests and database migrations. Last run passed on 9 Nov.</td></tr>
+      <tr><td>Automatic checks on every change (CI)</td><td><span class="chip ok">Done</span></td><td>Secret scan, code checks, guardrail tests, all tests and database migrations. Last run passed on 21 Nov.</td></tr>
       <tr><td>Pre-send safety check</td><td><span class="chip warn">Built, not passed</span></td><td>Currently 8 items fail (missing keys, no real inboxes, agents not yet tested with the real model). Real sends cannot start until all pass.</td></tr>
-      <tr><td>Server (runs 24/7)</td><td><span class="chip ok">Live (12 Nov), testing mode</span></td><td>Hostinger VPS KVM 2 in India (2 vCPU, 8 GB), Ubuntu 26.04 LTS, at https://srv2155148.hstgr.cloud with HTTPS. Dashboard, worker, scheduler, WhatsApp (WAHA), Postgres and nightly backups (newest 14 kept) all run in Docker; only HTTPS is reachable from outside; SSH keys only. Started in testing mode: nothing reaches a company until an admin types GO LIVE. Updates: one command from the laptop (deploy/server/push-update.sh).</td></tr>
+      <tr><td>Server (runs 24/7)</td><td><span class="chip bad">Domain suspended (21 Nov)</span></td><td>Hostinger VPS KVM 2 in India (2 vCPU, 8 GB), Ubuntu 26.04 LTS, at https://srv2155148.hstgr.cloud with HTTPS. Dashboard, worker, scheduler, WhatsApp (WAHA), Postgres and nightly backups (newest 14 kept) all run in Docker; only HTTPS is reachable from outside; SSH keys only. Started in testing mode: nothing reaches a company until an admin types GO LIVE. Updates: one command from the laptop (deploy/server/push-update.sh). AWS EC2 is also supported since 20 Nov. On 21 Nov paralaxai.tech shows the registrar's "domain suspended" page, so the latest work is not deployed.</td></tr>
       <tr><td>Redesign, Costs, Technical tab, alignment audit (12 Nov)</td><td><span class="chip ok">Done</span></td><td>Lavender theme with a left sidebar on every page; Workflow and Analytics pages; a Costs page (AI and data-service spend per employee, model and day, against the AI budget); each employee's panel has a Technical tab (model, AI tasks, the playbook part of the system prompt, tools, settings). Checked against the system design: 5 bugs fixed (review scrapers fail closed, escalated alerts emailed, rested-number first messages move to a healthy number, follow-ups wait for their own account, pool and gate agree on subscriptions); open owner decisions listed in chat (agent order before Gate 2, message sequences, campaign budget cap, do-not-target people, languages).</td></tr>
+      <tr class="group"><td colspan="3">Added 13–21 Nov</td></tr>
+      <tr><td>Lead review and Outreach plan pages (13 Nov)</td><td><span class="chip ok">Done</span></td><td>Lead review shows each drafted message and how the Copywriter wrote it (angle, rules, claims with their evidence). Outreach plan shows, per campaign and sector, companies, relevance, people, channel and the drafted first message.</td></tr>
+      <tr><td>Working in waves, several jobs at once (13–17 Nov)</td><td><span class="chip ok">Done</span></td><td>New companies are mapped wave by wave up to a total you set; companies move on as soon as they are ready instead of waiting for the slowest; up to 4 jobs run at once. Every human approval is unchanged.</td></tr>
+      <tr><td>Team and agent chat (21 Nov)</td><td><span class="chip ok">Done</span></td><td>A team chat on Home and one chat per agent. Agents post updates and questions, including which companies they ranked up or down and why. What you write becomes a standing note for the agents (withdraw it any time); the safety rules always win. Actions (pause, resume, redo, skip, add a company) run only when you press them.</td></tr>
+      <tr><td>Live activity feed (21 Nov)</td><td><span class="chip ok">Done</span></td><td>Bottom of Home and each agent's panel: every website read, map search, number check and AI step as it happens, with links. Kept 7 days.</td></tr>
+      <tr><td>Company summary (21 Nov)</td><td><span class="chip ok">Done</span></td><td>Before the Copywriter writes: what the company is, its size, how it works today, its pain points (each backed by a stored finding, or dropped) and how we help. On the company page and the target-list approval. The Proxy Researcher says in its chat why it does or does not send a test enquiry.</td></tr>
+      <tr><td>Ranking criteria per campaign (21 Nov)</td><td><span class="chip ok">Done</span></td><td>Must-haves and preferences drafted from the brief (new optional "What makes a good target?" box), editable on the campaign page. A clear miss drops a company; "unknown" never does. A still-trading check. P1/P2/P3 rules unchanged.</td></tr>
+      <tr><td>Analytics: lead insights (21 Nov)</td><td><span class="chip ok">Done</span></td><td>Seven new sections on the Analytics page, including the top pain points across companies.</td></tr>
     </tbody>
   </table>
   </div>
@@ -332,10 +346,38 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       </div>
     </div>
     <div class="day">
-      <div class="when"><b>Day 7</b><span class="small muted">Planned</span><span class="chip none">Not started</span></div>
+      <div class="when"><b>13–14 Nov</b><span class="small muted">Upgrades</span><span class="chip warn">Done on test data</span></div>
+      <div class="cols">
+        <div><h3>Done</h3><ul><li>Lead review and Outreach plan pages.</li><li>Lead finding in waves, with a company cap per campaign; an optional switch lets a wave's target list approve itself in testing mode only.</li><li>Website-only reports when no comparable measured result exists, so companies can reach the Copywriter; rental brands are not counted as dealers.</li><li>Exa is the default news search; a set-password command; Safari fixes for the 3D office.</li><li>Secret scan works without a paid licence; agent qualification stays strict outside test runs.</li></ul></div>
+        <div><h3>Open</h3><ul><li>Agents still below the pass mark.</li></ul></div>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>16–17 Nov</b><span class="small muted">Upgrades</span><span class="chip warn">Done on test data</span></div>
+      <div class="cols">
+        <div><h3>Done</h3><ul><li>Qualifier runs after the Proxy Researcher; outbound messages carry no opt-out line (your decision; STOP is still honoured everywhere).</li><li>Copywriter: an extra rewrite attempt and a quality score; new read-only reports and commands.</li><li>Meta WhatsApp Cloud API connection (not yet tried live).</li><li>The video maker inside the dashboard, with a per-message video tick.</li><li>Other AI providers through one setting; 4 jobs at once; the rolling pipeline.</li></ul></div>
+        <div><h3>Open</h3><ul><li>Copywriter real-model test 36 of 46 (not passed).</li></ul></div>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>20 Nov</b><span class="small muted">Upgrades</span><span class="chip warn">Done on test data</span></div>
+      <div class="cols">
+        <div><h3>Done</h3><ul><li>Report Builder: clearer method notes and every number traced to its source; real-model test up from 2 to 16 of 22.</li><li>Narrow test cases are judged only on the rules they test (your approval; inputs and answers unchanged).</li><li>Copywriter self-check and writer fixes.</li><li>Deployment also works on AWS EC2.</li></ul></div>
+        <div><h3>Open</h3><ul><li>Report Builder and Copywriter still below the pass mark.</li></ul></div>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>21 Nov</b><span class="small muted">Upgrades</span><span class="chip warn">Done on test data</span></div>
+      <div class="cols">
+        <div><h3>Done</h3><ul><li>Team chat and a chat per agent, with standing notes and press-to-run actions.</li><li>Live activity feed on Home; seven lead-insight sections on Analytics.</li><li>Company summary before the Copywriter; mystery-shop decisions explained in chat.</li><li>Channel-specific messages: WhatsApp with the company video (text only if not made), LinkedIn invite then a follow-up after acceptance, email longer with no video.</li><li>Listing sites first for hotels, interior designers and car dealers (switch per campaign, off by default).</li><li>Ranking criteria from the brief, a still-trading check, rankings explained in chat.</li><li>CI green: 2,425 tests.</li></ul></div>
+        <div><h3>Open</h3><ul><li>A TinyFish key for dubizzle, Houzz and Yellow Pages.</li><li>Your approval to change six Copywriter playbook lines about video.</li><li>Re-test the Market Mapper, Qualifier and Copywriter.</li><li>Hotel and interior-designer size thresholds are first guesses.</li><li>Renew the paralaxai.tech domain, then deploy.</li></ul></div>
+      </div>
+    </div>
+    <div class="day">
+      <div class="when"><b>Day 7</b><span class="small muted">11–12 Nov</span><span class="chip ok">Done</span></div>
       <div class="cols">
         <div><h3>Planned</h3><ul><li>Morning: Google Sheets export and the Explee connector (moved from Day 6)</li><li>Crash and restart tests (no duplicate sends)</li><li>Server with HTTPS, Postgres, nightly backups</li><li>If a self-hosted WhatsApp transport is chosen, it runs on the same server</li><li>Runbook and final demo</li></ul></div>
-        <div><h3>Status</h3><ul><li>Done without a server: crash test, backups, runbook. Deferred by you: server, HTTPS, Postgres, Sheets export (you will create the sheets), Explee</li></ul></div>
+        <div><h3>Status</h3><ul><li>Done: crash test, backups, runbook, and the server with HTTPS, Postgres and nightly backups (live 12 Nov, testing mode). Deferred by you: Sheets export (you will create the sheets), Explee</li></ul></div>
       </div>
     </div>
   </div>
@@ -344,12 +386,14 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <!-- 5. Waiting on me -->
 <section aria-labelledby="s5">
   <div class="sec-head"><span class="sec-num">5</span><h2 id="s5">Waiting on you</h2></div>
-  <p class="muted small">Every key goes into the project's private settings file on your laptop, never in chat. None of the keys below is set yet.</p>
+  <p class="muted small">Every key goes into the project's private settings file on your laptop, never in chat. Items marked Done are set.</p>
   <div class="tbl">
   <table>
     <thead><tr><th>Item</th><th>What it unblocks</th><th>First requested</th><th>Urgency</th></tr></thead>
     <tbody>
       <tr class="group"><td colspan="4">Keys and accounts</td></tr>
+      <tr><td><b>Renew the paralaxai.tech domain</b></td><td>The dashboard online again; then the 21 Nov work can be deployed (one command, with a database update).</td><td class="num">21 Nov</td><td><span class="chip bad">Dashboard offline</span></td></tr>
+      <tr><td><b>TinyFish API key</b> (TINYFISH_API_KEY)</td><td>Reading dubizzle, Houzz and Yellow Pages UAE. Pay as you go, about USD 0.016 per agent step. booking.com and Agoda use your Apify key; DubiCars needs none.</td><td class="num">21 Nov</td><td><span class="chip warn">For listing sites</span></td></tr>
       <tr><td><b>OpenAI API key</b></td><td>Every agent's real run, and the tests each agent must pass before live work.</td><td class="num">8 Nov</td><td><span class="chip ok">Done 10 Nov</span></td></tr>
       <tr><td><b>Pre-warmed inboxes and sending domains</b> (with SPF, DKIM, DMARC set up)</td><td>Real email sending and real replies; the red-team safety check. I can compare providers and send you a cost proposal first.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Email verifier key</b> (NeverBounce or ZeroBounce)</td><td>Verified email contacts. Without it no email can be sent.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
@@ -367,9 +411,12 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td><b>Explee API key</b> (in the settings file as EXPLEE_API_KEY, never in chat)</td><td>The first real Explee test (about 50 UAE companies, data only). Everything else is built and tested without it.</td><td class="num">10 Nov</td><td><span class="chip none">When the connector is built</span></td></tr>
       <tr><td><b>Booking link</b> (Cal.com or Calendly)</td><td>Booking meetings from replies. You'll provide it before Day 5; reminder at the end of Day 4.</td><td class="num">8 Nov</td><td><span class="chip none">Day 5</span></td></tr>
       <tr><td><b>Google Sheet</b> shared with the service account, and the service-account file</td><td>Sheets export of leads, findings and verdicts. You'll provide it before Day 6; reminder at the end of Day 5.</td><td class="num">8 Nov</td><td><span class="chip none">Day 6</span></td></tr>
-      <tr><td><b>Server and a domain</b> (Hetzner or DigitalOcean, about $10–25 a month)</td><td>Running 24/7 without the laptop, with HTTPS and Postgres. You'll provide them before Day 7; reminder at the end of Day 6.</td><td class="num">8 Nov</td><td><span class="chip none">Day 7</span></td></tr>
+      <tr><td><b>Server and a domain</b></td><td>Running 24/7 without the laptop, with HTTPS and Postgres.</td><td class="num">8 Nov</td><td><span class="chip ok">Done 12 Nov (domain now suspended)</span></td></tr>
       <tr><td><b>Docker Desktop</b> (optional)</td><td>Postgres on the laptop. SQLite works until the server.</td><td class="num">8 Nov</td><td><span class="chip none">Optional</span></td></tr>
       <tr class="group"><td colspan="4">Decisions and approvals</td></tr>
+      <tr><td><b>Approve six Copywriter playbook lines</b> that still say "no video in a first message"</td><td>Makes the Copywriter's written rules match your always-video decision. Changing them creates a new playbook version that must pass its test again.</td><td class="num">21 Nov</td><td><span class="chip warn">Open</span></td></tr>
+      <tr><td><b>Check the hotel and interior-designer size thresholds</b></td><td>How the Qualifier sizes these companies; today's numbers are first guesses.</td><td class="num">21 Nov</td><td><span class="chip none">When convenient</span></td></tr>
+      <tr><td><b>Turn on listing sites</b> for a campaign (campaign page, Listing platforms)</td><td>Hotels and interior designers from booking.com, Agoda and Houzz. Off by default because most of these sites' terms forbid automated reading.</td><td class="num">21 Nov</td><td><span class="chip none">Your choice</span></td></tr>
       <tr><td><b>A real campaign brief</b> (offer, the numbers you're happy to claim, sender name and signature)</td><td>The first real campaign. So far only the demo brief exists.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Time for approvals</b>: the target list and the message sample</td><td>Nothing goes to a real company without both.</td><td class="num">8 Nov</td><td><span class="chip bad">Blocks first campaign</span></td></tr>
       <tr><td><b>Lawyer review, Q1:</b> Does the 2024 telemarketing resolution cover B2B outreach and WhatsApp?</td><td><b>Your current answer:</b> Your reading: it covers consumers, not B2B. We keep 09:00–18:00 for first messages and follow-ups anyway, as our own standard.</td><td class="num">10 Nov</td><td><span class="chip none">Before scaling volume</span></td></tr>
@@ -434,6 +481,16 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <tr><td class="num">10 Nov</td><td>If a function has no manager, supervisor or head, its most senior person may be contacted in wave 2, marked uncertain.</td><td><span class="chip info">Operating</span></td></tr>
       <tr><td class="num">10 Nov</td><td>Answers to the 7 lawyer questions recorded (see Waiting on you). We message business numbers and the right people's personal mobiles.</td><td><span class="chip warn">Lawyer review before scaling</span></td></tr>
       <tr><td class="num">10 Nov</td><td>Research becomes the agent's own plan per campaign (any industry), not a fixed industry lookup. Your instructions win; a blocked instruction is explained, never ignored. The plan needs your approval; re-plans that only use methods you already approved for that campaign go through automatically. New methods come as proposals with a small pilot.</td><td><span class="chip info">Plan (Day 6)</span></td></tr>
+      <tr><td class="num">13 Nov</td><td>Exa is the default news search; Brave stays as an alternative.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">13 Nov</td><td>Lead finding runs in waves up to a total. In testing mode only, a wave's target list may approve itself if you switch that on; live campaigns and message samples always wait for a person.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">13 Nov</td><td>A labelled "website only" report is allowed when no comparable measured result exists (no rank, no peers).</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">16 Nov</td><td>Outbound messages carry no opt-out line. An inbound STOP is still honoured on every channel at once.</td><td><span class="chip warn">Changes the 9 Nov rule</span></td></tr>
+      <tr><td class="num">16 Nov</td><td>A personalised company video (an MP4, never a link) may go with a WhatsApp first message, on WhatsApp only.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">20 Nov</td><td>Narrow test cases are judged only on the rules they test; their inputs and expected answers stay unchanged.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">21 Nov</td><td>Every WhatsApp first message carries its company's video. If the video is not made by send time, the text goes on its own.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">21 Nov</td><td>Chat with agents as notes plus actions: your messages become standing notes (the safety rules always win), and agent actions run only when you press them.</td><td><span class="chip info">Operating</span></td></tr>
+      <tr><td class="num">21 Nov</td><td>Reading listing sites (booking.com, Agoda, Houzz and others) is a per-campaign switch, off by default, admin only.</td><td><span class="chip warn">Risk to accept per campaign</span></td></tr>
+      <tr><td class="num">21 Nov</td><td>Campaign ranking criteria come from the brief and can be edited; a clear miss drops a company, "unknown" never does; P1/P2/P3 rules unchanged.</td><td><span class="chip info">Operating</span></td></tr>
     </tbody>
   </table>
   </div>
@@ -447,7 +504,10 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
       <h3><span class="chip warn">Open issues</span></h3>
       <ul>
         <li>The Day 2 goal of a first real campaign slipped. For WhatsApp it now waits on a measured result per company (a second SIM for the mystery-shop); email also needs inboxes and a verifier.</li>
-        <li>Agents: 9 of 11 do not pass; the Copywriter's hard checks are at 84% and must reach 100%. Running real-model tests in parallel makes OpenAI rate-limit the judge, so run them one at a time.</li>
+        <li>paralaxai.tech shows "domain suspended" (21 Nov): the dashboard is offline and the latest work is not deployed.</li>
+        <li>Agents: 9 of 11 do not pass. The Market Mapper, Qualifier and Copywriter rules changed on 21 Nov, so they need new test runs. Running real-model tests in parallel makes OpenAI rate-limit the judge, so run them one at a time.</li>
+        <li>Six Copywriter playbook lines still say "no video in a first message", while the code sends the video (waiting on your approval).</li>
+        <li>Without a TinyFish key, dubizzle, Houzz and Yellow Pages are skipped. Hotel and interior-designer size thresholds are first guesses.</li>
         <li>The showcase uses fictional dealers, invented measured results and a scripted writer. Do not present it as real data.</li>
         <li>The accounts page shows your number as connected 31 days ago in the demo database: a demo setting that skips the first-week limits, not real history.</li>
         <li>Finding text adds "'s" to company names ending in "s" (for example "Falcon Wheels's"). Small text fix.</li>
@@ -472,6 +532,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
         <li>Cold WhatsApp first messages (WhatsApp's policy expects opt-in).</li>
         <li>Automated LinkedIn invitations, messages and profile reads (LinkedIn's terms forbid automation).</li>
         <li>Google review scraping (Google's terms forbid scraping).</li>
+        <li>Reading listing sites such as booking.com and Agoda when you switch it on for a campaign (their terms forbid automated reading).</li>
         <li>Arabic sent without native review.</li>
         <li>Bought contact data under UAE data law.</li>
       </ul>
@@ -493,10 +554,10 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 <section aria-labelledby="s8">
   <div class="sec-head"><span class="sec-num">8</span><h2 id="s8">Path to the first real campaign</h2></div>
   <ol class="path">
-    <li><div><b>Add the remaining keys.</b> OpenAI is done and Google Places is no longer needed. Still open: a review scraper (optional), an email verifier and the alert Gmail app password (email only), a Brave Search key (optional, for news).</div><span class="chip warn owner">You</span></li>
+    <li><div><b>Add the remaining keys.</b> OpenAI is done and Google Places is no longer needed. Still open: an email verifier and the alert Gmail app password (email only), a TinyFish key (optional, for listing sites). News search uses Exa.</div><span class="chip warn owner">You</span></li>
     <li><div><b>Set up pre-warmed inboxes and sending domains.</b> I can compare providers and propose costs first.</div><span class="chip warn owner">You (I can propose)</span></li>
     <li><div><b>Write and approve a real campaign brief:</b> direction, offer, the numbers you're happy to claim, sender name and signature.</div><span class="chip warn owner">You</span></li>
-    <li><div><b>Fix the agents until they pass their real-model tests</b> (none passes yet; the Copywriter and Report Builder first).</div><span class="chip info owner">Claude</span></li>
+    <li><div><b>Fix the agents until they pass their real-model tests</b> (2 of 11 pass; the Copywriter and Report Builder first, then re-test the Market Mapper and Qualifier).</div><span class="chip info owner">Claude</span></li>
     <li><div><b>Register the inboxes</b> and confirm the domain settings pass.</div><span class="chip info owner">Claude</span></li>
     <li><div><b>Run the automated safety check</b> until every item passes.</div><span class="chip info owner">Claude</span></li>
     <li><div><b>Half-day red-team test:</b> attack-style sends to our own inboxes (STOP, suppression, evidence, hours, crash during send), then your sign-off.</div><span class="chip info owner">Claude, then you</span></li>
@@ -507,7 +568,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 </section>
 
 <footer>
-  <span>Checked against the repository on 12 Nov 2026: code, the test suite (2,000 passing locally on the last full run; CI not yet run on the office work), the real-model test runs, and the owner decisions record. Context file: docs/CONTEXT_2026-11-12.md.</span>
+  <span>Checked against the repository on 21 Nov 2026: code, the test suite (2,425 tests, all passing on CI on 21 Nov, including 407 safety-rule tests), the real-model test runs and commit notes, and the owner decisions record. Context file: docs/CONTEXT_2026-11-12.md.</span>
   <span>Contains no keys, passwords or contact details.</span>
 </footer>
 
