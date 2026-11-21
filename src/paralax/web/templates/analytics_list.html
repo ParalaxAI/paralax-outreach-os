@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, status_tag %}
+{% block title %}{{ title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/insights.css">{% endblock %}
+{% block content %}
+{% set q = ('?campaign=' ~ campaign.id) if campaign else '' %}
+<a class="an-back" href="/analytics{{ q }}">← Back to Analytics</a>
+{{ page_header(title, blurb) }}
+
+<nav class="an-tabs" aria-label="Lists">
+  {% for key, (label, _b) in lists.items() %}
+  <a href="/analytics/{{ key }}{{ q }}" {% if key == show %}aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<form method="get" action="/analytics/{{ show }}" class="an-filter">
+  <label for="an-campaign">Campaign</label>
+  <select id="an-campaign" name="campaign">
+    <option value="">All campaigns</option>
+    {% for c in campaigns %}<option value="{{ c.id }}" {% if campaign and campaign.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">Show</button>
+</form>
+
+<section class="card">
+{% if rows %}
+  {% set n = rows | length %}
+  {% if show == "companies" %}
+  <p class="muted small">{{ n }} compan{{ 'y' if n == 1 else 'ies' }}, furthest along first. Click a name to see its research and report.</p>
+  <div class="table-wrap">
+  <table class="compact an-table an-list">
+    <thead><tr><th>Company</th><th>Industry</th>{% if not campaign %}<th>Campaign</th>{% endif %}<th>City</th><th>Priority</th><th class="num">People</th><th class="num">Reached</th><th>Furthest step</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td><a href="/campaigns/{{ r.cc.campaign_id }}/research/{{ r.cc.id }}" dir="auto">{{ r.company.name if r.company else '(unknown company)' }}</a>{% if r.company and r.company.website %}<br><span class="muted an-site" dir="auto">{{ r.company.website }}</span>{% endif %}</td>
+      <td dir="auto">{{ r.industry | humanize | capitalize }}</td>
+      {% if not campaign %}<td dir="auto">{{ r.campaign.name if r.campaign else '—' }}</td>{% endif %}
+      <td dir="auto">{{ (r.company.city if r.company else '') or '—' }}</td>
+      <td>{{ ('P' ~ r.cc.priority) if r.cc.priority else ('Excluded' if r.cc.status == 'excluded' else 'Not scored yet') }}</td>
+      <td class="num">{{ r.people }}</td>
+      <td class="num">{{ r.reached }}</td>
+      <td class="an-step">{{ r.step_label }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted small">{{ n }} {{ 'person' if n == 1 else 'people' }}. Click a name to see their messages and history.</p>
+  <div class="table-wrap">
+  <table class="compact an-table an-list">
+    <thead><tr><th>Person</th><th>Company</th>{% if not campaign %}<th>Campaign</th>{% endif %}<th>First message</th><th>Replied</th><th>Status</th>{% if show == "meetings" %}<th>Since</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in rows %}{% set tz = r.campaign.timezone if r.campaign else none %}
+    <tr>
+      <td><a href="/leads/{{ r.lead.id }}" dir="auto">{{ (r.person.full_name if r.person else '') or '(company contact)' }}</a>{% if r.person and r.person.title %}<br><span class="muted small" dir="auto">{{ r.person.title }}</span>{% endif %}</td>
+      <td dir="auto">{{ r.company.name if r.company else '—' }}</td>
+      {% if not campaign %}<td dir="auto">{{ r.campaign.name if r.campaign else '—' }}</td>{% endif %}
+      <td class="small">{% if r.first_at %}{{ r.channel }}, {{ fmt_time(r.first_at, tz) }}{% else %}—{% endif %}</td>
+      <td class="small">{{ fmt_time(r.replied_at, tz) if r.replied_at else 'Not yet' }}</td>
+      <td>{{ status_tag(r.lead.state) }}</td>
+      {% if show == "meetings" %}<td class="small">{{ fmt_time(r.lead.state_changed_at, tz) if r.lead.state_changed_at else '—' }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+{% else %}
+  {% if show == "companies" %}<p class="muted">No companies discovered yet. They appear here once the Market Mapper maps a campaign.</p>
+  {% elif show == "reached" %}<p class="muted">Nobody has been reached out to yet. People appear here once their first message is sent.</p>
+  {% else %}<p class="muted">No meetings booked yet.</p>{% endif %}
+{% endif %}
+</section>
+{% endblock %}

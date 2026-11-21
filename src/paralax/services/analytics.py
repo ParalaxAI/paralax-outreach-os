@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from paralax.db.models import Campaign, CampaignCompany, ContactPoint, Lead, Message, Person
+from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person
 
 SENT = ("sent", "delivered")
 INTERESTED = ("warm", "meeting_booked", "proposal_sent", "won")
@@ -186,6 +186,112 @@ def summary(db: Session, campaign_id: str | None = None) -> dict[str, Any]:
         },
         "_facts": f,
     }
+
+
+# The headline tiles that open a list. Each list is built from the same facts as its tile, so the row count
+# always equals the number on the tile.
+LISTS: dict[str, tuple[str, str]] = {
+    "companies": ("Companies discovered", "Every company found, and the furthest step anyone there reached."),
+    "reached": ("People reached out to", "Everyone whose first message was sent or delivered, newest first."),
+    "meetings": ("Meetings booked", "Everyone who booked a meeting, or went on to a proposal or a win."),
+}
+_STEP_WORDS = ["Discovered", "Qualified", "Approved target", "Reached out", "Replied", "Meeting booked"]
+
+
+def drilldown(db: Session, show: str, campaign_id: str | None = None) -> dict[str, Any] | None:
+    """The rows behind one headline tile (``LISTS``); None for an unknown list."""
+    if show not in LISTS:
+        return None
+    campaigns = list(db.scalars(select(Campaign).order_by(Campaign.created_at.desc())))
+    chosen = next((c for c in campaigns if c.id == campaign_id), None)
+    f = _facts(db, chosen.id if chosen else None)
+    camp_of = {c.id: c for c in campaigns}
+    cc_of = {cc.id: cc for cc in f.ccs}
+    company_ids = {cc.company_id for cc in f.ccs}
+    companies: dict[str, Company] = {}
+    if company_ids:
+        companies = {c.id: c for c in db.scalars(select(Company).where(Company.id.in_(company_ids)))}
+    title, blurb = LISTS[show]
+    out: dict[str, Any] = {
+        "show": show,
+        "title": title,
+        "blurb": blurb,
+        "lists": LISTS,
+        "campaigns": campaigns,
+        "campaign": chosen,
+    }
+
+    if show == "companies":
+        from paralax.services.analytics_insights import industry_names  # it imports this module
+
+        industry_of = industry_names(db, f.ccs)
+        by_cc: dict[str, list[Lead]] = defaultdict(list)
+        for lead in f.leads:
+            by_cc[lead.campaign_company_id].append(lead)
+        rows = []
+        for cc in f.ccs:
+            leads = by_cc.get(cc.id, [])
+            reached = sum(1 for x in leads if x.id in f.first_out)
+            replied = sum(1 for x in leads if x.id in f.first_in and x.id in f.first_out)
+            met = any(x.state in MEETING for x in leads)
+            step = 0
+            for i, hit in enumerate(
+                (cc.priority in (1, 2), cc.in_approved_target_list, reached > 0, replied > 0, met), start=1
+            ):
+                if hit:
+                    step = i
+            company = companies.get(cc.company_id)
+            rows.append(
+                {
+                    "cc": cc,
+                    "company": company,
+                    "campaign": camp_of.get(cc.campaign_id),
+                    "industry": industry_of.get(cc.id, ""),
+                    "people": len(leads),
+                    "reached": reached,
+                    "step": step,
+                    "step_label": _STEP_WORDS[step],
+                }
+            )
+        rows.sort(
+            key=lambda r: (
+                -r["step"],
+                r["cc"].priority or 9,
+                (r["company"].name if r["company"] else "").lower(),
+            )
+        )
+        out["rows"] = rows
+        return out
+
+    if show == "reached":
+        picked = [lead for lead in f.leads if lead.id in f.first_out]
+    else:
+        picked = [lead for lead in f.leads if lead.state in MEETING]
+    person_ids = {lead.person_id for lead in picked}
+    people: dict[str, Person] = {}
+    if person_ids:
+        people = {p.id: p for p in db.scalars(select(Person).where(Person.id.in_(person_ids)))}
+    rows = []
+    for lead in picked:
+        cc = cc_of.get(lead.campaign_company_id)
+        first = f.first_out.get(lead.id)
+        rows.append(
+            {
+                "lead": lead,
+                "person": people.get(lead.person_id),
+                "company": companies.get(cc.company_id) if cc else None,
+                "campaign": camp_of.get(lead.campaign_id),
+                "first_at": first[0] if first else None,
+                "channel": CHANNEL_WORDS.get(first[1], first[1].capitalize()) if first else "",
+                "replied_at": f.first_in.get(lead.id) if first else None,
+            }
+        )
+    if show == "reached":
+        rows.sort(key=lambda r: r["first_at"], reverse=True)
+    else:
+        rows.sort(key=lambda r: r["lead"].state_changed_at or r["lead"].updated_at, reverse=True)
+    out["rows"] = rows
+    return out
 
 
 def page(

@@ -3,7 +3,7 @@ Outreach plan (per campaign: companies, people, channels and drafted first messa
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from paralax.db.models import User
@@ -33,6 +33,21 @@ async def analytics_page(
         db, request.app.state.clock.now(), campaign_id=campaign or None, tz=settings.default_timezone
     )
     return render(request, db, "analytics.html", data)
+
+
+@router.get("/analytics/{show}")
+async def analytics_list_page(
+    show: str,
+    request: Request,
+    campaign: str = "",
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_user),  # noqa: B008
+):
+    """The list behind a headline tile: companies discovered, people reached out to, meetings booked."""
+    data = analytics.drilldown(db, show, campaign or None)
+    if data is None:
+        raise HTTPException(status_code=404, detail="No such list.")
+    return render(request, db, "analytics_list.html", data)
 
 
 @router.get("/costs")
