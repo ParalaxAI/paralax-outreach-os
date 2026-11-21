@@ -1,12 +1,15 @@
 {# One employee's dashboard: the half-page panel on the Home office. Rendered inside home.html (?agent=name)
-   and on its own as a fragment (/office/agent/<name>) that office.js swaps in. Never extends base.html. #}
+   and on its own as a fragment (/office/agent/<name>) that office.js swaps in. Never extends base.html.
+   Layout (21 Nov 2026, owner: "make the relevant info more visible"): what they are doing now and what needs you
+   first, then the test result against its pass line, then results, work, cost, activity and knowledge as cards.
+   CSP is 'self' only, so no inline styles: bars are <progress> and the pass line uses 5% step classes. #}
 {% set p = panel %}
 <div class="op" data-agent="{{ p.name }}" data-team="{{ p.team }}">
   <header class="op-head">
-    <div class="op-avatar team-{{ p.team }}" aria-hidden="true">{{ p.first_name[0] }}</div>
+    <div class="op-avatar team-{{ p.team }}" aria-hidden="true">{{ p.first_name[0] }}<span class="op-avatar-dot dot dot-{{ p.status }}"></span></div>
     <div class="op-who">
       <h2 id="op-title">{{ p.first_name }} <span class="op-role">· {{ p.role }}</span></h2>
-      <p class="op-team">{{ p.team_label }} team{% if p.rules_only %} · <span class="tag">rules only, no AI yet</span>{% endif %}</p>
+      <p class="op-team"><span class="op-team-pill pill-{{ p.team }}">{{ p.team_label }} team</span>{% if p.rules_only %} <span class="tag">rules only, no AI yet</span>{% endif %}</p>
     </div>
     <a class="op-close" href="/" data-close-panel aria-label="Close {{ p.first_name }}'s dashboard">✕</a>
   </header>
@@ -30,111 +33,142 @@
   </section>
   {% else %}
 
+  <div class="op-cards">
   <section class="op-now status-{{ p.status }}" aria-labelledby="op-now-h">
-    <h3 id="op-now-h"><span class="dot dot-{{ p.status }}" aria-hidden="true"></span> {{ p.status_words }}</h3>
+    <p class="op-eyebrow" id="op-now-h"><span class="dot dot-{{ p.status }}" aria-hidden="true"></span> {{ p.status_words }}</p>
     <p class="op-now-line">{{ p.now }}</p>
-    <p class="muted small">{{ p.does }}</p>
-    <ul class="op-stats" aria-label="Work in hand">
-      <li><strong>{{ p.counts.running }}</strong><span>in progress</span></li>
-      <li><strong>{{ p.counts.queued }}</strong><span>lined up</span></li>
-      <li><strong>{{ p.counts.waiting }}</strong><span>paused</span></li>
-      <li class="{% if p.counts.failed_24h %}bad{% endif %}"><strong>{{ p.counts.failed_24h }}</strong><span>failed (24 h)</span></li>
+    <p class="op-does">{{ p.does }}</p>
+    <ul class="op-counts" aria-label="Work in hand">
+      {% for n, label, bad in [(p.counts.running, 'in progress', false), (p.counts.queued, 'lined up', false), (p.counts.waiting, 'paused', false), (p.counts.failed_24h, 'failed today', true)] %}
+      <li class="{% if not n %}is-zero{% elif bad %}is-bad{% endif %}"><strong>{{ n }}</strong><span>{{ label }}</span></li>
+      {% endfor %}
     </ul>
   </section>
 
   {% if p.needs %}
-  <section class="op-sec op-needs" aria-labelledby="op-needs-h">
-    <h3 id="op-needs-h">Needs you <span class="count">{{ p.needs | length }}</span></h3>
+  <section class="op-card op-needs" aria-labelledby="op-needs-h">
+    <div class="op-card-head"><h3 id="op-needs-h">Needs you</h3><span class="op-needs-count">{{ p.needs | length }}</span></div>
     <ul class="plain">
       {% for n in p.needs %}
-      <li><span dir="auto">{{ n.text }}</span>{% if n.at %} <span class="muted small">{{ fmt_time(n.at) }}</span>{% endif %}
+      <li><div class="op-need-text"><span dir="auto">{{ n.text }}</span>{% if n.at %}<span class="op-meta">{{ fmt_time(n.at) }}</span>{% endif %}</div>
         <a class="button primary small-btn" href="{{ n.href }}">{{ n.action }} ▸</a></li>
       {% endfor %}
     </ul>
   </section>
   {% endif %}
 
-  <section class="op-sec" aria-labelledby="op-work-h">
-    <h3 id="op-work-h">Work done</h3>
+  {% set e = p.knowledge.last_eval %}
+  <section class="op-card op-test" aria-labelledby="op-test-h">
+    <div class="op-card-head">
+      <h3 id="op-test-h">Last test</h3>
+      {% if e %}{% if e.incomplete %}<span class="verdict verdict-incomplete">Incomplete</span>{% elif e.passed %}<span class="verdict verdict-pass">Passed</span>{% else %}<span class="verdict verdict-fail">Failed</span>{% endif %}{% endif %}
+    </div>
+    {% if e and p.test and p.test.bars %}
+    {% for b in p.test.bars %}
+    <div class="gauge {{ 'is-ok' if b.ok else 'is-short' }}">
+      <div class="gauge-top">
+        <span class="gauge-label">{{ b.label }}</span>
+        <span class="gauge-figure">{% if b.figure %}{{ b.figure }} · {% endif %}<b>{{ '%.0f' % (b.value * 100) }}%</b></span>
+      </div>
+      <div class="gauge-track">
+        <progress max="1" value="{{ b.value }}">{{ '%.0f' % (b.value * 100) }}%</progress>
+        <span class="gauge-line at-{{ b.line_step }}" aria-hidden="true"></span>
+      </div>
+      <p class="gauge-note">{% if b.ok %}Clears the {{ '%.0f' % (b.line * 100) }}% pass line{% else %}Needs {{ '%.0f' % (b.line * 100) }}% to pass{% if b.short %} · {{ b.short }} more case{{ '' if b.short == 1 else 's' }}{% endif %}{% endif %}</p>
+    </div>
+    {% endfor %}
+    <p class="op-meta">Run {{ fmt_time(e.run_at) }}{% if e.partial %} · some cases only{% endif %}</p>
+    {% elif e %}
+    <p class="op-empty">{{ 'Passed' if e.passed else 'Failed' }}, {{ fmt_time(e.run_at) }}. No case counts were stored.</p>
+    {% else %}<p class="op-empty">Never tested with the real model.</p>{% endif %}
+  </section>
+
+  <section class="op-card" aria-labelledby="op-perf-h">
+    {% set perf = p.performance %}
+    <div class="op-card-head"><h3 id="op-perf-h">How {{ p.first_name }} is doing</h3>
+      {% if perf.campaign and not perf.error %}<a class="op-head-link" href="/results?campaign={{ perf.campaign.id }}" dir="auto">{{ perf.campaign.name }}</a>{% endif %}</div>
+    {% if perf.error %}<p class="op-empty">The numbers could not be worked out just now. The <a href="/results">Results page</a> has the details.</p>
+    {% elif not perf.campaign %}<p class="op-empty">No campaign yet, so nothing to measure.</p>
+    {% elif perf.cards %}
+    <ul class="plain op-kpis">
+      {% for c in perf.cards %}
+      <li><div><strong>{{ c.label }}</strong><span class="op-kpi-line">{{ c.sentence }}</span></div>
+        <span class="status status-{{ c.chip_class }}">{{ c.chip }}</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="op-empty">No results to measure for this employee yet.</p>{% endif %}
+  </section>
+
+  <section class="op-card" aria-labelledby="op-work-h">
+    <div class="op-card-head"><h3 id="op-work-h">Work done</h3></div>
     {% if p.work %}
-    <table class="compact op-work">
-      <thead><tr><th></th><th class="num">Done</th><th class="num">Failed</th></tr></thead>
-      <tbody>{% for w in p.work %}<tr><td>{{ w.label }}</td><td class="num">{{ w.done }}</td><td class="num {% if w.failed %}bad{% endif %}">{{ w.failed }}</td></tr>{% endfor %}</tbody>
-    </table>
-    {% else %}<p class="muted">No jobs yet.</p>{% endif %}
+    <ul class="op-tiles" aria-label="Jobs finished">
+      {% for w in p.work %}
+      <li><span class="op-tile-label">{{ w.label }}</span><strong>{{ w.done }}</strong><span class="op-tile-sub {% if w.failed %}bad{% endif %}">{{ w.failed }} failed</span></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="op-empty">No jobs yet.</p>{% endif %}
     {% if p.recent_jobs %}
     <h4>Latest jobs</h4>
     <ul class="plain op-jobs">
       {% for j in p.recent_jobs %}
-      <li><span class="status status-{{ {'succeeded': 'active', 'failed': 'rejected', 'dead': 'rejected', 'running': 'info', 'waiting': 'warning'}.get(j.status, '') }}">{{ j.status | humanize }}</span>
-        {{ j.what }} <span class="muted small">{{ fmt_time(j.at) }}{% if j.attempts > 1 %} · {{ j.attempts }} tries{% endif %}</span>
-        {% if j.error %}<div class="op-err small" dir="auto">{{ j.error }}</div>{% endif %}</li>
+      {% set tone = {'succeeded': 'ok', 'failed': 'bad', 'dead': 'bad', 'running': 'run', 'waiting': 'wait'}.get(j.status, 'idle') %}
+      <li class="job-{{ tone }}">
+        <span class="job-mark" aria-hidden="true"></span>
+        <div class="job-body">
+          <div class="job-line"><span class="job-what">{{ j.what }}</span><span class="op-meta">{{ fmt_time(j.at) }}</span></div>
+          <span class="job-status">{{ j.status | humanize }}{% if j.attempts > 1 %} · {{ j.attempts }} tries{% endif %}</span>
+          {% if j.error %}<div class="op-err" dir="auto">{{ j.error }}</div>{% endif %}
+        </div>
+      </li>
       {% endfor %}
     </ul>
     {% endif %}
   </section>
 
-  <section class="op-sec" aria-labelledby="op-perf-h">
-    <h3 id="op-perf-h">How {{ p.first_name }} is doing</h3>
-    {% set perf = p.performance %}
-    {% if perf.error %}<p class="muted">The numbers could not be worked out just now. The <a href="/results">Results page</a> has the details.</p>
-    {% elif not perf.campaign %}<p class="muted">No campaign yet, so nothing to measure.</p>
-    {% elif perf.cards %}
-    <p class="muted small">Campaign: <a href="/results?campaign={{ perf.campaign.id }}" dir="auto">{{ perf.campaign.name }}</a></p>
-    <ul class="plain op-kpis">
-      {% for c in perf.cards %}
-      <li><span class="status status-{{ c.chip_class }}">{{ c.chip }}</span> <strong>{{ c.label }}</strong>
-        <div class="small">{{ c.sentence }}</div></li>
-      {% endfor %}
-    </ul>
-    {% else %}<p class="muted">No results to measure for this employee yet.</p>{% endif %}
-
-    {% set e = p.knowledge.last_eval %}
-    <h4>Last test</h4>
-    {% if e %}
-    <p>{% if e.incomplete %}<span class="status">incomplete</span>{% else %}<span class="status {{ 'status-active' if e.passed else 'status-rejected' }}">{{ 'passed' if e.passed else 'failed' }}</span>{% endif %}
-      {% if e.pass_rate is not none %}{{ e.cases_passed }}/{{ e.cases }} cases ({{ '%.0f' % (e.pass_rate * 100) }}%){% endif %}
-      {% if e.hard_pass_rate is not none %} · must-pass checks {{ '%.0f' % (e.hard_pass_rate * 100) }}%{% endif %}
-      <span class="muted small">· {{ fmt_time(e.run_at) }}</span></p>
-    {% else %}<p class="muted">Never tested with the real model.</p>{% endif %}
-  </section>
-
   {% set c = p.costs %}
-  <section class="op-sec" aria-labelledby="op-cost-h">
-    <h3 id="op-cost-h">Usage and cost</h3>
-    <ul class="op-stats op-cost-stats" aria-label="This month">
-      <li><strong>{{ c.cost_month | usd }}</strong><span>this month</span></li>
-      <li><strong>{{ c.calls_month }}</strong><span>paid calls</span></li>
-      <li><strong>{{ c.tokens_month | tokens }}</strong><span>AI tokens</span></li>
-      <li><strong>{% if c.per_job is not none %}{{ c.per_job | usd }}{% else %}–{% endif %}</strong><span>per finished job</span></li>
+  <section class="op-card" aria-labelledby="op-cost-h">
+    <div class="op-card-head"><h3 id="op-cost-h">Usage and cost</h3><a class="op-head-link" href="/costs">All costs</a></div>
+    <ul class="op-tiles op-tiles-4" aria-label="This month">
+      <li><span class="op-tile-label">This month</span><strong>{{ c.cost_month | usd }}</strong></li>
+      <li><span class="op-tile-label">Paid calls</span><strong>{{ c.calls_month }}</strong></li>
+      <li><span class="op-tile-label">AI tokens</span><strong>{{ c.tokens_month | tokens }}</strong></li>
+      <li><span class="op-tile-label">Per job</span><strong>{% if c.per_job is not none %}{{ c.per_job | usd }}{% else %}–{% endif %}</strong></li>
     </ul>
     {% if c.services %}
     <table class="compact op-cost-table">
       <thead><tr><th>Model or service ({{ c.services_scope }})</th><th class="num">Calls</th><th class="num">Tokens</th><th class="num">Cost</th></tr></thead>
       <tbody>{% for s in c.services %}<tr><td>{{ s.label }}</td><td class="num">{{ s.calls }}{% if s.failed %} <span class="bad small">({{ s.failed }} failed)</span>{% endif %}</td><td class="num">{{ s.tokens | tokens if s.tokens else '–' }}</td><td class="num">{{ s.cost | usd }}</td></tr>{% endfor %}</tbody>
     </table>
-    {% else %}<p class="muted">No paid calls yet.</p>{% endif %}
-    <p class="small muted">All time: {{ c.cost_all | usd }} over {{ c.calls_all }} calls. <a href="/costs">All costs</a></p>
+    {% else %}<p class="op-empty">No paid calls yet.</p>{% endif %}
+    <p class="op-meta">All time: {{ c.cost_all | usd }} over {{ c.calls_all }} calls.</p>
   </section>
 
-  <section class="op-sec" aria-labelledby="op-act-h">
-    <h3 id="op-act-h">Recent activity</h3>
+  <section class="op-card" aria-labelledby="op-act-h">
+    <div class="op-card-head"><h3 id="op-act-h">Recent activity</h3></div>
     {% if p.activity %}
-    <ul class="plain op-activity">
-      {% for a in p.activity %}<li><span class="muted small">{{ fmt_time(a.at) }}</span> {{ a.what }}{% if a.campaign %} <span class="muted small" dir="auto">· {{ a.campaign }}</span>{% endif %}</li>{% endfor %}
-    </ul>
-    {% else %}<p class="muted">Nothing recorded yet.</p>{% endif %}
+    <ol class="plain op-activity">
+      {% for a in p.activity %}<li><span class="op-meta">{{ fmt_time(a.at) }}</span><span class="act-what">{{ a.what }}{% if a.times > 1 %} <span class="op-times" title="{{ a.times }} times in a row">×{{ a.times }}</span>{% endif %}{% if a.campaign %} <span class="op-meta" dir="auto">· {{ a.campaign }}</span>{% endif %}</span></li>{% endfor %}
+    </ol>
+    {% else %}<p class="op-empty">Nothing recorded yet.</p>{% endif %}
   </section>
 
-  <section class="op-sec" aria-labelledby="op-know-h">
-    <h3 id="op-know-h">What {{ p.first_name }} knows</h3>
+  <section class="op-card" aria-labelledby="op-know-h">
     {% set k = p.knowledge %}
-    <p>Playbook {{ k.version }}{% if k.active_version and k.active_version != k.version %} <span class="muted small">(in use: {{ k.active_version }})</span>{% endif %}
-      · {{ k.sources.get('total', 0) }} sources · {{ k.test_cases }} test case{{ '' if k.test_cases == 1 else 's' }}</p>
+    <div class="op-card-head"><h3 id="op-know-h">What {{ p.first_name }} knows</h3>
+      <span class="op-version">Playbook {{ k.version }}</span></div>
+    <ul class="op-tiles" aria-label="Knowledge base">
+      <li><span class="op-tile-label">Sources</span><strong>{{ k.sources.get('total', 0) }}</strong>{% if k.sources.get('total') %}<span class="op-tile-sub">{{ k.sources.get('primary', 0) }} primary</span>{% endif %}</li>
+      <li><span class="op-tile-label">Test cases</span><strong>{{ k.test_cases }}</strong></li>
+      <li><span class="op-tile-label">In use</span><strong class="op-tile-text">{{ k.active_version or k.version }}</strong>{% if k.active_version and k.active_version != k.version %}<span class="op-tile-sub warn">latest is {{ k.version }}</span>{% endif %}</li>
+    </ul>
     {% if k.sources.get('total') %}
-    <p class="small muted">{% for s in ('primary', 'partial', 'secondary', 'not verified') %}{{ k.sources.get(s, 0) }} {{ s }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    <p class="op-meta">{% for s in ('primary', 'partial', 'secondary', 'not verified') %}{{ k.sources.get(s, 0) }} {{ s }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
     {% endif %}
-    <p class="small">{% for f in k.playbook_files %}<a href="/agents/{{ p.name }}/playbook?file={{ f }}">{{ f[:-3] | lower | humanize }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% if k.playbook_files %}
+    <p class="op-files">{% for f in k.playbook_files %}<a href="/agents/{{ p.name }}/playbook?file={{ f }}">{{ f[:-3] | lower | humanize }}</a>{% endfor %}</p>
+    {% endif %}
   </section>
+  </div>
   {% endif %}
 </div>

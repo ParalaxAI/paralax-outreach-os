@@ -206,3 +206,21 @@ def test_static_files_are_gzipped_but_pages_are_not(member_client) -> None:
     assert r.text.startswith("/**") and 'const t="170"' in r.text[:400]
     page = member_client.get("/", headers={"Accept-Encoding": "gzip"})
     assert "content-encoding" not in page.headers  # pages carry CSRF tokens (BREACH)
+
+
+def test_panel_test_gauge_counts_the_cases_a_pass_still_needs() -> None:
+    from paralax.services.office import _test_gauge
+
+    gauge = _test_gauge(
+        "copywriter", {"cases": 46, "cases_passed": 30, "pass_rate": 30 / 46, "hard_pass_rate": 0.73}
+    )
+    assert gauge is not None
+    cases, hard = gauge["bars"]
+    assert cases["figure"] == "30 of 46" and cases["short"] == 12 and not cases["ok"]
+    assert cases["line_step"] == 90  # the 90% pass line (owner rule, 11 Nov)
+    assert hard["line"] == 1.0 and hard["line_step"] == 100 and not hard["ok"]
+    exact = _test_gauge(
+        "copywriter", {"cases": 10, "cases_passed": 9, "pass_rate": 0.9, "hard_pass_rate": 1.0}
+    )
+    assert exact is not None and all(b["ok"] for b in exact["bars"])  # 9 of 10 clears 90%, no float slip
+    assert _test_gauge("copywriter", None) is None

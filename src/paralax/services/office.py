@@ -16,13 +16,16 @@ by kind, and agent proposals ("decision" approvals) by the agent that proposed t
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+import yaml
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from paralax.agents.knowledge import AGENTS_ROOT
 from paralax.db.models import (
     Approval,
     Campaign,
@@ -504,20 +507,23 @@ def _work_done(db: Session, kinds: list[str], now: datetime) -> list[dict[str, A
 
 
 def _activity(db: Session, desk: str, campaigns: dict[str, str]) -> list[dict[str, Any]]:
-    out = []
+    """The latest events, newest first. A run of the same event (say ten reports saved in a row) is one line
+    with a count, so the list shows what changed rather than repeats."""
+    out: list[dict[str, Any]] = []
     for ev in db.scalars(
         select(Event)
         .where(Event.actor_id.in_(actor_ids_for(desk)))
         .order_by(Event.occurred_at.desc())
-        .limit(15)
+        .limit(60)
     ):
-        out.append(
-            {
-                "at": ev.occurred_at,
-                "what": ev.type.replace(".", ": ", 1).replace("_", " ").replace(".", " "),
-                "campaign": campaigns.get(ev.campaign_id or "", ""),
-            }
-        )
+        what = ev.type.replace(".", ": ", 1).replace("_", " ").replace(".", " ")
+        campaign = campaigns.get(ev.campaign_id or "", "")
+        if out and out[-1]["what"] == what and out[-1]["campaign"] == campaign:
+            out[-1]["times"] += 1
+            continue
+        if len(out) == 15:
+            break
+        out.append({"at": ev.occurred_at, "what": what, "campaign": campaign, "times": 1})
     return out
 
 
@@ -533,6 +539,44 @@ def _performance(db: Session, name: str, now: datetime) -> dict[str, Any]:
     campaign = page.get("campaign")
     cards = next((a["cards"] for a in page.get("agents", []) if a["name"] == name), [])
     return {"campaign": campaign, "cards": cards, "error": False}
+
+
+def _test_gauge(name: str, last_eval: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The panel's test gauge: the last real-model test set against the bars it must clear (testset/pass.yaml,
+    read the way the harness reads it), with how many more cases a pass needs."""
+    if not last_eval:
+        return None
+    from paralax.training.harness import PassRules
+
+    path = AGENTS_ROOT / name / "testset" / "pass.yaml"
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) if path.is_file() else None
+        rules = PassRules.from_dict(raw if isinstance(raw, dict) else None)
+    except (OSError, yaml.YAMLError, TypeError, ValueError):
+        rules = PassRules()
+    bars: list[dict[str, Any]] = []
+    cases, passed, rate = last_eval.get("cases"), last_eval.get("cases_passed"), last_eval.get("pass_rate")
+    if rate is not None and isinstance(cases, int) and isinstance(passed, int):
+        need = math.ceil(rules.case_pass_rate * cases - 1e-9)
+        bars.append(
+            {
+                "label": "Cases passed",
+                "value": float(rate),
+                "line": rules.case_pass_rate,
+                "figure": f"{passed} of {cases}",
+                "short": max(need - passed, 0),
+            }
+        )
+    hard = last_eval.get("hard_pass_rate")
+    if isinstance(hard, int | float):
+        bars.append(
+            {"label": "Must-pass checks", "value": float(hard), "line": rules.hard_pass_rate, "figure": None}
+        )
+    for b in bars:
+        b["ok"] = b["value"] >= b["line"] - 1e-9
+        # the CSS places the pass line in 5% steps (no inline styles under the CSP)
+        b["line_step"] = min(100, max(0, round(b["line"] * 20) * 5))
+    return {"bars": bars}
 
 
 def agent_dashboard(db: Session, name: str, now: datetime, *, tab: str = "overview") -> dict[str, Any] | None:
@@ -572,6 +616,7 @@ def agent_dashboard(db: Session, name: str, now: datetime, *, tab: str = "overvi
         "activity": _activity(db, name, _campaign_names(db, campaign_ids)),
         "performance": _performance(db, name, now),
         "knowledge": card,
+        "test": _test_gauge(name, card.last_eval),
         "costs": costs.for_agent(db, name, now),
         "tab": tab,
         "tech": agent_tech.tech(db, name, now) if tab == "technical" else None,
