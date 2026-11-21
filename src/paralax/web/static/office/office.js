@@ -591,7 +591,8 @@ class OfficeView {
     vault.href = "/leads";
     ov.appendChild(vault);
     this.vaultCard = vault;
-    this.anchors.push({ el: vault, x: this.vaultPos[0], y: 2.4, z: this.vaultPos[1], center: true });
+    this.vaultAnchor = { el: vault, x: this.vaultPos[0], y: 2.0, z: this.vaultPos[1], center: true };
+    this.anchors.push(this.vaultAnchor);
     const funnel = document.createElement("a");
     funnel.className = "o-card";
     funnel.href = "/results";
@@ -617,21 +618,28 @@ class OfficeView {
       d.tagDot = dot;
       d.tagName = name;
       d.tagRole = role;
-      this.anchors.push({ el: tag, x: d.x, y: 2.25, z: d.z + 1.0, center: true, desk: d });
+      const tagAnchor = { el: tag, x: d.x, y: 2.25, z: d.z + 1.0, center: true, desk: d };
+      this.anchors.push(tagAnchor);
 
+      // A waiting desk shows a small action pill beside the person's name tag; the full request opens
+      // above it on hover or keyboard focus, so the office underneath stays visible (21 Nov).
       const bubble = document.createElement("div");
       bubble.className = "o-bubble";
       bubble.hidden = true;
+      bubble.addEventListener("mouseenter", () => this.setHover(d.name));
+      bubble.addEventListener("mouseleave", () => this.setHover(null));
       const words = document.createElement("div");
+      words.className = "o-more";
       const who = document.createElement("b");
       const text = document.createElement("span");
       text.className = "o-text";
       words.append(who, text);
       const go = document.createElement("a");
+      go.className = "o-pill";
       bubble.append(words, go);
       ov.appendChild(bubble);
       d.bubble = { el: bubble, who, text, go };
-      this.anchors.push({ el: bubble, x: d.x, y: 2.25, z: d.z + 1.0, center: true, lift: 34, desk: d, isBubble: true });
+      this.anchors.push({ el: bubble, x: d.x, y: 2.25, z: d.z + 1.0, desk: d, isBubble: true, tagAnchor });
     }
   }
 
@@ -664,6 +672,7 @@ class OfficeView {
         b.text.title = s.bubble.text;
         b.go.textContent = `${s.bubble.action} ▸`;
         b.go.href = s.bubble.href;
+        b.go.setAttribute("aria-label", `${s.first_name}: ${s.bubble.text}. ${s.bubble.action}`);
       } else {
         b.el.hidden = true;
       }
@@ -673,7 +682,9 @@ class OfficeView {
     this.vaultCard.textContent = "";
     const title = document.createElement("b");
     title.textContent = "Lead Vault";
-    this.vaultCard.append(title, document.createTextNode(`${v.leads} leads stored`));
+    this.vaultCard.classList.add("o-chip");
+    this.vaultCard.title = "Open the stored leads";
+    this.vaultCard.append(title, document.createTextNode(` · ${v.leads} leads`));
     const f = Object.fromEntries(state.office.funnel.map((r) => [r.key, r.n]));
     this.funnelCard.textContent = "";
     const ft = document.createElement("b");
@@ -702,9 +713,17 @@ class OfficeView {
 
   setHover(name) {
     if (name === this.hoverName) return;
-    if (this.hoverName) this.byName[this.hoverName].tag.classList.remove("is-hover");
+    if (this.hoverName) {
+      const was = this.byName[this.hoverName];
+      was.tag.classList.remove("is-hover");
+      was.bubble.el.classList.remove("is-open");
+    }
     this.hoverName = name;
-    if (name) this.byName[name].tag.classList.add("is-hover");
+    if (name) {
+      const d = this.byName[name];
+      d.tag.classList.add("is-hover");
+      d.bubble.el.classList.add("is-open");
+    }
     this.stage.classList.toggle("hovering", !!name);
   }
 
@@ -813,14 +832,96 @@ class OfficeView {
   placeOverlay() {
     const w = this.width;
     const h = this.height;
+    const placed = [];
     for (const a of this.anchors) {
       if (a.el.hidden) continue;
       const p = this.tmp.set(a.x, a.y, a.z).project(this.camera);
-      const sx = (p.x * 0.5 + 0.5) * w;
-      const sy = (-p.y * 0.5 + 0.5) * h - (a.lift || 0);
+      a.sx = (p.x * 0.5 + 0.5) * w;
+      a.sy = (-p.y * 0.5 + 0.5) * h - (a.lift || 0);
+      placed.push(a);
+    }
+    const pills = placed.filter((a) => a.isBubble);
+    const others = placed.filter((a) => !a.isBubble);
+    this.placeVault(others);
+    for (const a of others) {
       const off = a.center ? "translate(-50%, -100%)" : "";
-      a.el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) ${off}`;
-      a.el.style.zIndex = String(Math.round(sy) + (a.isBubble ? 2000 : 1000));
+      a.el.style.transform = `translate(${a.sx.toFixed(1)}px, ${a.sy.toFixed(1)}px) ${off}`;
+      a.el.style.zIndex = String(Math.round(a.sy) + 1000);
+    }
+    this.placePills(pills, others);
+  }
+
+  // The Lead Vault label goes above its drums, else beside or below them, wherever no name tag is, so
+  // it never covers a person (21 Nov). Moves the anchor's screen point; placeOverlay draws it.
+  placeVault(others) {
+    const a = this.vaultAnchor;
+    if (!a || a.el.hidden) return;
+    const w = this.width;
+    const h = this.height;
+    const at = (y) => {
+      const p = this.tmp.set(a.x, y, a.z).project(this.camera);
+      return [(p.x * 0.5 + 0.5) * w, (-p.y * 0.5 + 0.5) * h];
+    };
+    const [tx, ty] = at(1.85);
+    const [, by] = at(0);
+    const bw = a.el.offsetWidth;
+    const bh = a.el.offsetHeight;
+    const reach = 34; // half the drums' width on screen, roughly, plus a gap
+    const spots = [
+      [tx, ty - 4],
+      [tx - reach - bw / 2, (ty + by) / 2 + bh / 2],
+      [tx + reach + bw / 2, (ty + by) / 2 + bh / 2],
+      [tx, by + bh + 6],
+    ];
+    const tags = others.filter((o) => o.el.classList.contains("o-tag")).map((o) => {
+      const ow = o.el.offsetWidth;
+      const oh = o.el.offsetHeight;
+      return { x0: o.sx - ow / 2, y0: o.sy - oh, x1: o.sx + ow / 2, y1: o.sy };
+    });
+    const clear = ([sx, sy]) => {
+      const b = { x0: sx - bw / 2, y0: sy - bh, x1: sx + bw / 2, y1: sy };
+      return !tags.some((t) => b.x0 < t.x1 + 3 && t.x0 < b.x1 + 3 && b.y0 < t.y1 + 3 && t.y0 < b.y1 + 3);
+    };
+    [a.sx, a.sy] = spots.find(clear) || spots[0];
+  }
+
+  // Each action pill sits flush against its person's name tag: on the right, else on the left, else
+  // just above, whichever is clear of every other name tag, card and pill. It never drifts away from
+  // the person. Sizes are the closed (pill) sizes; an opened request floats above everything.
+  placePills(pills, others) {
+    const size = (a) => {
+      if (!a.el.classList.contains("is-open") || !a.bw) {
+        a.bw = a.el.offsetWidth;
+        a.bh = a.el.offsetHeight;
+      }
+      return [a.bw, a.bh];
+    };
+    const boxOf = (a) => {
+      const [bw, bh] = size(a);
+      const x0 = a.center ? a.sx - bw / 2 : a.sx;
+      const y0 = a.center ? a.sy - bh : a.sy;
+      return { x0, y0, x1: x0 + bw, y1: y0 + bh };
+    };
+    const hit = (p, q) => p.x0 < q.x1 + 2 && q.x0 < p.x1 + 2 && p.y0 < q.y1 + 2 && q.y0 < p.y1 + 2;
+    const fixed = others.filter((a) => a.el.className !== "o-label").map((a) => ({ a, b: boxOf(a) }));
+    const done = [];
+    for (const p of pills.sort((m, n) => n.tagAnchor.sy - m.tagAnchor.sy)) {
+      const t = boxOf(p.tagAnchor);
+      const [pw, ph] = size(p);
+      const cx = (t.x0 + t.x1) / 2;
+      const sides = [
+        ["right", { x0: t.x1 + 3, y0: t.y1 - ph, x1: t.x1 + 3 + pw, y1: t.y1 }],
+        ["left", { x0: t.x0 - 3 - pw, y0: t.y1 - ph, x1: t.x0 - 3, y1: t.y1 }],
+        ["above", { x0: cx - pw / 2, y0: t.y0 - 8 - ph, x1: cx + pw / 2, y1: t.y0 - 8 }],
+      ];
+      const clear = (b) => !fixed.some((f) => f.a !== p.tagAnchor && hit(b, f.b)) && !done.some((d) => hit(b, d));
+      const [side, b] = sides.find(([, c]) => clear(c)) || sides[0];
+      done.push(b);
+      p.el.dataset.side = side;
+      const ax = side === "left" ? b.x1 : side === "above" ? cx : b.x0;
+      const off = side === "left" ? "-100%" : side === "above" ? "-50%" : "0";
+      p.el.style.transform = `translate(${ax.toFixed(1)}px, ${b.y1.toFixed(1)}px) translate(${off}, -100%)`;
+      p.el.style.zIndex = String(Math.round(b.y1) + 2000);
     }
   }
 }

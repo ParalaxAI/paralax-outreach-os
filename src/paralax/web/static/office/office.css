@@ -47,15 +47,28 @@
 .o-tag:hover .o-role, .o-tag:focus-visible .o-role, .o-tag.is-hover .o-role, .o-tag.is-selected .o-role { display: inline; }
 .o-tag:hover, .o-tag:focus-visible, .o-tag.is-hover, .o-tag.is-selected { z-index: 5000 !important; }
 .o-bubble[hidden], .o-tag[hidden] { display: none; }
-.o-bubble { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; gap: 0.6rem; max-width: 16rem; background: #161a2b; color: #fff; border-radius: 12px; padding: 0.4rem 0.45rem 0.4rem 0.75rem; font-size: 0.76rem; box-shadow: 0 6px 16px rgba(20, 20, 50, 0.28); }
-.o-bubble b { display: block; font-size: 0.8rem; }
-.o-bubble span.o-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 13rem; opacity: 0.9; }
-.o-bubble a { flex: none; background: #2f5bff; color: #fff; border-radius: 8px; padding: 0.3rem 0.6rem; font-weight: 700; text-decoration: none; }
-.o-bubble a:hover { background: #2448d6; text-decoration: none; }
+/* a waiting desk: a small action pill with a tail to the person; the request opens above on hover/focus */
+.o-bubble { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.o-bubble .o-pill { position: relative; display: inline-flex; align-items: center; gap: 0.3rem; background: #2f5bff; color: #fff; border-radius: 999px; padding: 0.14rem 0.55rem 0.14rem 0.45rem; font-size: 0.72rem; font-weight: 700; line-height: 1.35; white-space: nowrap; text-decoration: none; box-shadow: 0 3px 8px rgba(30, 50, 160, 0.3); }
+.o-bubble .o-pill::before { content: ""; width: 0.42rem; height: 0.42rem; border-radius: 50%; background: #f5b425; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85); }
+.o-bubble[data-side="right"] { align-items: flex-start; }
+.o-bubble[data-side="left"] { align-items: flex-end; }
+.o-bubble:not([data-side="above"]) .o-pill::after { display: none; }
+.o-bubble .o-pill::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; background: #2f5bff; transform: translateX(-50%) rotate(45deg); border-radius: 0 0 2px 0; }
+.o-bubble .o-pill:hover, .o-bubble .o-pill:focus-visible { background: #2448d6; text-decoration: none; }
+.o-bubble .o-pill:hover::after, .o-bubble .o-pill:focus-visible::after { background: #2448d6; }
+.o-bubble .o-pill:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.o-bubble .o-more { display: none; max-width: 15rem; background: #161a2b; color: #fff; border-radius: 10px; padding: 0.4rem 0.65rem; font-size: 0.76rem; line-height: 1.35; box-shadow: 0 6px 16px rgba(20, 20, 50, 0.28); }
+.o-bubble .o-more b { display: block; font-size: 0.8rem; }
+.o-bubble .o-more .o-text { display: block; opacity: 0.9; }
+.o-bubble:hover, .o-bubble:focus-within, .o-bubble.is-open { z-index: 6000 !important; }
+.o-bubble:hover .o-more, .o-bubble:focus-within .o-more, .o-bubble.is-open .o-more { display: block; }
 .o-label { position: absolute; left: 0; top: 0; pointer-events: none; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(60, 60, 110, 0.55); white-space: nowrap; }
 .o-card { position: absolute; left: 0; top: 0; pointer-events: auto; background: rgba(255, 255, 255, 0.95); border-radius: 10px; padding: 0.35rem 0.65rem; font-size: 0.74rem; box-shadow: 0 2px 8px rgba(40, 40, 80, 0.12); color: var(--ink); text-decoration: none; white-space: nowrap; }
 .o-card b { display: block; font-size: 0.8rem; }
 .o-card:hover { text-decoration: none; box-shadow: 0 0 0 2px var(--accent); }
+.o-card.o-chip { border-radius: 999px; padding: 0.16rem 0.6rem; }
+.o-card.o-chip b { display: inline; font-size: 0.76rem; }
 .office-stage.is-loading::after { content: "Setting up the office…"; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-size: 0.9rem; }
 
 /* flat office (no 3D) */
