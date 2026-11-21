@@ -109,7 +109,11 @@ does not move. WhatsApp sees a data-centre connection; pacing and warm-up rules 
 ## 6. Backups and restore
 
 - Nightly at 03:00 India time the `backup` service writes `paralax-YYYYMMDD-HHMMSS.dump` (checked, newest 14 kept)
-  into the `backups` volume. Hetzner's server backups cover the whole disk on top.
+  into the `backups` volume, and `blobs-YYYYMMDD-HHMMSS.tar.gz` (checked, newest 3 kept): the stored files.
+  The server's own disk backups cover the whole disk on top.
+- Stored files (evidence snapshots, company reports, message videos) live in the shared `blobs` volume, mounted
+  at `/app/var/blobs` in every app container (21 Nov 2026). Before that each container kept its own copy and a
+  deploy lost them; reports and videos made before the first deploy with this volume must be made again.
 - Off-site copy (recommended): copy the newest dump off the server daily, for example with `rclone` to a storage
   bucket, from a cron job on the host:
   `docker run --rm -v paralax_backups:/b alpine ls -1t /b | head -1` shows the newest file.
@@ -120,6 +124,8 @@ does not move. WhatsApp sees a data-centre connection; pacing and warm-up rules 
   pc exec db dropdb -U paralax paralax && pc exec db createdb -U paralax paralax
   docker run --rm --network paralax_default -v paralax_backups:/b -e PGPASSWORD=... postgres:17 \
     pg_restore -h db -U paralax -d paralax /b/paralax-YYYYMMDD-HHMMSS.dump
+  # the stored files from the same night
+  docker run --rm -v paralax_backups:/b -v paralax_blobs:/blobs alpine     sh -c 'tar -xzf /b/blobs-YYYYMMDD-HHMMSS.tar.gz -C /blobs && chown -R 10001 /blobs'
   pc start web worker scheduler
   ```
 

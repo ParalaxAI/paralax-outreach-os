@@ -44,3 +44,40 @@ jobs:
         run: |
           uv run alembic upgrade head
           uv run alembic check
+
+  # The server runs Postgres 17 (deploy/server/docker-compose.yml); the job above uses SQLite. This one applies
+  # every migration and runs the whole suite on Postgres, so a Postgres-only failure (a value too long for its
+  # column, a query SQLite allows) shows up here and not after a deploy. tests/conftest.py gives each test its
+  # own database, cloned from a template, when PARALAX_TEST_POSTGRES_URL is set.
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # a throwaway database on the CI runner only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PARALAX_TEST_POSTGRES_URL: postgresql+psycopg://postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.14"
+      - name: Install
+        run: uv sync --locked
+      - name: Migrations apply cleanly on Postgres
+        env:
+          DATABASE_URL: postgresql+psycopg://postgres@localhost:5432/paralax_migrations
+        run: |
+          psql -h localhost -U postgres -c "CREATE DATABASE paralax_migrations"
+          uv run alembic upgrade head
+          uv run alembic check
+      - name: Full test suite on Postgres
+        run: uv run pytest -q

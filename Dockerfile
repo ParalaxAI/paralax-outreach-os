@@ -23,7 +23,7 @@ COPY alembic.ini ./
 COPY src ./src
 RUN uv sync --locked --no-dev \
     && useradd --system --uid 10001 --home-dir /app paralax \
-    && mkdir -p /app/var && chown paralax /app/var
+    && mkdir -p /app/var/blobs && chown -R paralax /app/var
 
 USER paralax
 EXPOSE 8000

@@ -14,6 +14,11 @@ x-app: &app
   image: paralax:latest
   restart: unless-stopped
   env_file: ../../.env
+  # Stored files (evidence snapshots, company reports, message videos) live under var/blobs. One shared volume:
+  # a worker saves a report or reads a video that the dashboard (another container) shows or took in, and the
+  # files survive every deploy. The database only holds their keys.
+  volumes:
+    - blobs:/app/var/blobs
   environment:
     PARALAX_ENV: prod
     DATABASE_URL: "postgresql+psycopg://paralax:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/paralax"
@@ -143,6 +148,7 @@ services:
     volumes:
       - ./backup.sh:/backup.sh:ro
       - backups:/backups
+      - blobs:/blobs:ro # stored files, archived next to the database dump
     entrypoint: ["sh", "/backup.sh"]
     depends_on:
       db:
@@ -150,6 +156,7 @@ services:
 
 volumes:
   pgdata:
+  blobs:
   waha_sessions:
   caddy_data:
   caddy_config:
