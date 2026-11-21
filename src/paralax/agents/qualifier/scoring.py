@@ -35,6 +35,8 @@ SIZE_KEYS = {
     "headcount": "headcount",
     "fleet_listed": "fleet_listed",
     "fleet_count": "fleet_listed",
+    "room_count": "rooms",
+    "project_count": "projects_listed",
 }
 HARD_TYPES = {"job_post", "new_hire", "tender", "competitor_tool"}
 OBSERVATION_TYPES = {"website_observation", "judged"}
@@ -232,17 +234,23 @@ def priority_of(size: int, hard: int, soft: int, cfg: ScoringConfig) -> tuple[in
 
 
 def sort_key(res: Mapping[str, Any], cfg: ScoringConfig) -> tuple:
-    """QL-024 / QL-025: priority, then (inside P2) small+hard before big+soft, then hard, soft, size,
-    newest."""
+    """QL-024 / QL-025 / QL-039: priority, then (inside P2) small+hard before big+soft, then a company that
+    may have closed last, then more preferences met, then hard, soft, size, newest."""
     sc = res.get("scores") or {}
     der = res.get("derived") or {}
     pri = int(res.get("priority") or 9)
     group = "small_hard" if (der.get("hard") and not der.get("big")) else "big_soft"
     gidx = cfg.p2_order.index(group) if pri == 2 and group in cfg.p2_order else 0
     newest = as_date(res.get("newest_hard_evidence_date"))
+    fit = res.get("fit") or sc.get("fit") or {}
+    flags = res.get("flags") if res.get("flags") is not None else sc.get("flags")
+    may_have_closed = 1 if "may_have_closed" in (flags or []) else 0
+    prefs = int(fit.get("preferences_met") or 0) if isinstance(fit, Mapping) else 0
     return (
         pri,
         gidx,
+        may_have_closed,
+        -prefs,
         -int((sc.get("hard_intent") or {}).get("value") or 0),
         -int((sc.get("soft_intent") or {}).get("value") or 0),
         -int((sc.get("size") or {}).get("value") or 0),

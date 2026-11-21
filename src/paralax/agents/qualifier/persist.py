@@ -4,7 +4,13 @@ commits.
 ``campaign_company.scores`` =
 ``{size|hard_intent|soft_intent: {value, evidence: [evidence ids], finding_ids: [...],
 how_judged}, derived, flags, buying_unit, rank, version, evidence_not_counted, evidence_merged,
-newest_hard_evidence_date}``; ``priority`` = 1..3; ``status`` = ``qualified`` (or ``excluded``).
+newest_hard_evidence_date, fit}``; ``priority`` = 1..3; ``status`` = ``qualified`` (or ``excluded``).
+
+``fit`` (QL-039) = ``{criteria: [{text, kind, verdict, evidence_ids, finding_ids, why}], must_fail, must_met,
+must_unknown, must_total, preferences_met, preferences_total, still_trading: {verdict, evidence_ids,
+finding_ids, why}}``, re-keyed onto the campaign's stored ranking criteria. The first run of a campaign stores
+its drafted criteria (first writer wins), and every run explains itself in the Qualifier's chat: the criteria
+once, then one plain line per company scored or dropped.
 
 The evidence findings are written by ``apply_result`` (live jobs). They are matched back by
 ``finding.extra.evidence_id`` + ``campaign_company_id`` (the newest wins), or taken from ``finding_ids`` (the
@@ -24,10 +30,11 @@ from sqlalchemy.orm import Session
 from paralax.agents.base import AgentResult
 from paralax.agents.defaults import EffectiveDefaults
 from paralax.agents.knowledge import KnowledgeBase
+from paralax.agents.qualifier import fit as fit_mod
 from paralax.agents.qualifier.scoring import ScoringConfig, sort_key
 from paralax.core.clock import Clock
 from paralax.db.events import record_event
-from paralax.db.models import CampaignCompany, Finding
+from paralax.db.models import Campaign, CampaignCompany, Company, Finding
 
 AGENT = "qualifier"
 SCORE_KEYS = ("size", "hard_intent", "soft_intent")
@@ -67,6 +74,53 @@ def _finding_map(
         if extra.get("campaign_company_id") == cc.id and extra.get("evidence_id"):
             out[str(extra["evidence_id"])] = f.id  # later rows win
     return out
+
+
+def _say(session: Session, campaign_id: str, body: str, clock: Clock) -> None:
+    """Hana explains herself in her chat (once per distinct text: retries and re-runs stay quiet)."""
+    from paralax.services.agent_chat import post_update
+
+    post_update(session, agent=AGENT, campaign_id=campaign_id, body=body, clock=clock)
+
+
+def _criteria(
+    session: Session, campaign: Campaign | None, out: Mapping[str, Any], clock: Clock
+) -> dict[str, Any] | None:
+    """Store a fresh draft if the campaign has no criteria yet (first writer wins), then explain the criteria
+    in force once in the chat. Returns the campaign's stored criteria (or what this run used)."""
+    from paralax.services import ranking_criteria as rc
+
+    if campaign is None:
+        return out.get("ranking_criteria_used")
+    draft = out.get("ranking_criteria_draft")
+    if isinstance(draft, Mapping) and rc.current(campaign) is None:
+        rc.store_drafted(session, campaign, draft, clock=clock)
+    criteria = rc.current(campaign) or out.get("ranking_criteria_used")
+    if "fit" in out or criteria is not None:
+        _say(session, campaign.id, fit_mod.criteria_summary(criteria), clock)
+    return criteria
+
+
+def _fit(
+    out: Mapping[str, Any], criteria: Mapping[str, Any] | None, fmap: Mapping[str, str]
+) -> dict[str, Any] | None:
+    """The company's fit on the campaign's criteria, with every cited evidence id resolved to its finding."""
+    raw = out.get("fit")
+    if not isinstance(raw, Mapping):
+        return None
+    fit = fit_mod.align(raw, criteria) or {}
+    fit.pop("evidence", None)  # the cited items live in findings; only their ids are kept
+    entries = []
+    for e in fit.get("criteria") or []:
+        ids = [str(x) for x in e.get("evidence_ids") or []]
+        fids = [*(e.get("finding_ids") or []), *(fmap[i] for i in ids if i in fmap)]
+        entries.append({**e, "finding_ids": list(dict.fromkeys(fids))})
+    fit["criteria"] = entries
+    st = dict(fit.get("still_trading") or {})
+    if st:
+        st["finding_ids"] = [fmap[i] for i in st.get("evidence_ids") or [] if i in fmap]
+        fit["still_trading"] = st
+    return fit
 
 
 def rerank(
@@ -142,10 +196,28 @@ def persist(
     if decision not in ("scored", "excluded"):
         return ret  # waiting for a signal-map approval: nothing to write
 
-    if out.get("excluded"):
+    fmap = _finding_map(session, result, cc, finding_ids)
+    campaign = session.get(Campaign, campaign_id)
+    company = session.get(Company, cc.company_id)
+    name = (company.name if company is not None else "") or "This company"
+    criteria = _criteria(session, campaign, out, clock)
+    fit = _fit(out, criteria, fmap)
+    excluded = out.get("excluded")
+    if isinstance(excluded, Mapping) and excluded.get("reason") == "not_a_fit" and fit is not None:
+        failed = [
+            {"text": e["text"], "why": e["why"]}
+            for e in fit["criteria"]
+            if e["kind"] == fit_mod.MUST and e["verdict"] == "fails"
+        ]
+        # judged against a draft that lost the race to the stored criteria: the stored ones decide
+        excluded = {**excluded, "failed": failed} if failed or not out.get("scores") else None
+
+    if excluded:
         cc.status = "excluded"
         cc.priority = None
-        cc.scores = {"excluded": out["excluded"], "version": out.get("version")}
+        cc.scores = {"excluded": dict(excluded), "version": out.get("version")} | (
+            {"fit": fit} if fit is not None else {}
+        )
         session.flush()
         ret.update({"status": "excluded", "priority": None, "rank": None})
         record_event(
@@ -156,12 +228,12 @@ def persist(
             actor_type="agent",
             actor_id=AGENT,
             campaign_id=campaign_id,
-            payload=dict(out["excluded"]),
+            payload=dict(excluded),
             clock=clock,
         )
+        _say(session, campaign_id, fit_mod.dropped_line(name, excluded), clock)
         return ret
 
-    fmap = _finding_map(session, result, cc, finding_ids)
     scores: dict[str, Any] = {}
     missing: list[str] = []
     for k in SCORE_KEYS:
@@ -187,6 +259,8 @@ def persist(
             "rank": (cc.scores or {}).get("rank"),
         }
     )
+    if fit is not None:
+        scores["fit"] = fit
     changed = cc.scores != scores or cc.priority != out.get("priority") or cc.status != "qualified"
     cc.scores = scores
     cc.priority = int(out["priority"])
@@ -205,6 +279,12 @@ def persist(
             payload={"priority": cc.priority, **{k: scores[k]["value"] for k in SCORE_KEYS}},
             clock=clock,
         )
+    _say(
+        session,
+        campaign_id,
+        fit_mod.company_line(name, {**out, "fit": fit}, priority=cc.priority, rank=ranks.get(cc.id)),
+        clock,
+    )
     ret.update(
         {
             "status": "qualified",

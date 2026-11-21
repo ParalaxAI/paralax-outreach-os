@@ -13,6 +13,8 @@
       → pipeline.research_check  → agent.report_builder {campaign_id}. ROLLING (owner, 17 Nov 2026): it runs
         as soon as an industry has RB-027's minimum of finished peers (10), again as more companies finish,
         and a last time when all research is done: companies do not wait for the slowest one.
+        Its after-run hook also queues company.summarize per reported P1/P2 company (company_summary: what
+        they are, size, how they work, cited pain points, how we help); drafting writes any still missing.
       → Gate 2: target-list approval (P1/P2 with a report)    [human]; one approval per report run, so
         approvals arrive over time. Everything below is scoped to ITS approval's companies.
       → pipeline.find_contacts, per APPROVED company:
@@ -363,6 +365,9 @@ def _after_proxy(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> d
     # scored when the enquiry finishes (``enquiry_finished``); a start deferred to later is retried then.
     inp = job.payload.get("input") or {}
     cc_id = inp.get("campaign_company_id")
+    from paralax.agents.proxy_researcher.enquiry_chat import post_enquiry_decision  # why (not) messaged
+
+    post_enquiry_decision(jctx.session, campaign_company_id=cc_id, output=output, clock=jctx.clock)
     cc = jctx.session.get(CampaignCompany, cc_id) if cc_id else None
     status, qualifier_queued = "no_company", False
     if cc is not None:
@@ -482,6 +487,9 @@ def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, A
 
     s, clock, campaign_id = jctx.session, jctx.clock, job.campaign_id
     out = _persist("report_builder")(s, result, campaign_id=campaign_id, clock=clock) or {}
+    from paralax.services.company_summary import queue_summaries  # the company summary before drafting
+
+    out["summaries_queued"] = queue_summaries(s, campaign_id, out.get("versions") or {}, clock)
     _schedule_research_check(s, campaign_id, clock)  # rolling: companies that finished meanwhile get theirs
     out["peer_count_findings"] = _store_peer_count_findings(s, campaign_id, clock)
     reported = {r.campaign_company_id for r in s.scalars(select(Report))}
@@ -1276,6 +1284,8 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
             if c is not None:
                 picks.append((lead, *c))
 
+    # every company we draft for has a current summary first (the Copywriter builds on its top pain point)
+    out["company_summaries"] = _ensure_summaries(ctx, job, {lead.campaign_company_id for lead, _, _ in picks})
     by_channel: dict[str, list[tuple[Lead, dict[str, Any]]]] = {c: [] for c in channels}
     for lead, ch, extra in picks:
         by_channel.setdefault(ch, []).append((lead, extra))
@@ -1325,6 +1335,25 @@ def draft_first_touches(ctx: JobContext, job: Job) -> dict[str, Any]:
     if not late:
         _schedule_next_wave(s, campaign_id, wave, wave_gate, job, clock, out)
     return out
+
+
+def _ensure_summaries(ctx: JobContext, job: Job, cc_ids: set[str]) -> int:
+    """Write the company summary for any of these companies that has none, or an outdated one (inline, so the
+    Copywriter never runs without one; without the AI it is written from the stored facts). Returns how many
+    were written."""
+    from paralax.orchestrator.company_summaries import summary_llm
+    from paralax.services.company_summary import ensure_summary, is_current
+
+    llm: Any = False  # built once, only when a summary is needed
+    written = 0
+    for cc_id in sorted(cc_ids):
+        cc = ctx.session.get(CampaignCompany, cc_id)
+        if cc is None or is_current(ctx.session, cc):
+            continue
+        if llm is False:
+            llm = summary_llm(ctx, job)
+        written += int(ensure_summary(ctx.session, cc, llm=llm, clock=ctx.clock)[1])
+    return written
 
 
 # ------------------------------------------------------------------ waves 2 and 3 (CW-064, BM-013)

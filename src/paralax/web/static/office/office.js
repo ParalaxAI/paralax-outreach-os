@@ -78,6 +78,10 @@ function readInitialState() {
   }
 }
 
+function tabOf(value) {
+  return value === "technical" || value === "chat" ? value : "overview";
+}
+
 function webglAvailable() {
   try {
     const c = document.createElement("canvas");
@@ -129,9 +133,9 @@ function wireControlDesk() {
 function makePanel(panel, onSelect) {
   const base = page.dataset.panelUrl;
   let currentName = new URLSearchParams(location.search).get("agent") || null;
-  let currentTab = new URLSearchParams(location.search).get("tab") === "technical" ? "technical" : "overview";
+  let currentTab = tabOf(new URLSearchParams(location.search).get("tab"));
   const urlFor = (name, tab) =>
-    "/?agent=" + encodeURIComponent(name) + (tab === "technical" ? "&tab=technical" : "");
+    "/?agent=" + encodeURIComponent(name) + (tab !== "overview" ? "&tab=" + tab : "");
   let refresh = null;
   let seq = 0;
 
@@ -139,7 +143,7 @@ function makePanel(panel, onSelect) {
     const mine = ++seq;
     panel.classList.add("is-loading");
     try {
-      const url = base + encodeURIComponent(name) + (tab === "technical" ? "?tab=technical" : "");
+      const url = base + encodeURIComponent(name) + (tab !== "overview" ? "?tab=" + tab : "");
       const res = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
       if (res.redirected) {
         location.href = urlFor(name, tab); // signed out: let the server handle it
@@ -158,11 +162,13 @@ function makePanel(panel, onSelect) {
   function scheduleRefresh() {
     clearInterval(refresh);
     refresh = setInterval(() => {
-      if (currentName && !document.hidden) load(currentName);
+      // the Chat tab refreshes its own thread (live.js); reloading the panel would wipe what you are typing
+      if (currentName && !document.hidden && currentTab !== "chat") load(currentName);
     }, PANEL_REFRESH_MS);
   }
 
-  async function open(name, push, tab = "overview") {
+  // clicking an employee opens their chat first (owner, 21 Nov 2026)
+  async function open(name, push, tab = "chat") {
     const changed = name !== currentName || panel.hidden || tab !== currentTab;
     currentName = name;
     currentTab = tab;
@@ -217,7 +223,7 @@ function makePanel(panel, onSelect) {
   window.addEventListener("popstate", () => {
     const q = new URLSearchParams(location.search);
     const name = q.get("agent");
-    if (name) open(name, false, q.get("tab") === "technical" ? "technical" : "overview");
+    if (name) open(name, false, tabOf(q.get("tab")));
     else if (currentName) close(false);
   });
   if (currentName) scheduleRefresh();

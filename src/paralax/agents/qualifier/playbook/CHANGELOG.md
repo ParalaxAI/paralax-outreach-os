@@ -2,6 +2,17 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it ([S2 §9]). A released version is never edited in place: add a new version instead. Changes happen one variable at a time, and only on a QL-035 trigger.
 
+## v1.1 · 21 Nov 2026 · ranking criteria per campaign (owner instruction)
+
+**Added**
+- **QL-039** ranking criteria: must-haves (a clear fail excludes as `not_a_fit`) and preferences (more met ranks higher inside a priority), drafted once per campaign from the approved brief plus the owner's own words (brief box "What makes a good target?"), editable by the owner on the campaign page. Each criterion is judged per company as meets, fails or unknown from cited evidence only; unknown is never a fail.
+- **Still-trading check** on the live path: a page saying the business closed excludes it as `closed`; no sign of activity, a website that does not answer or a "temporarily closed" listing sets the new flag `may_have_closed`, which sorts the company last in its group.
+- **Ordering inside a priority** (QL-025 extended): the locked P2 order first, then `may_have_closed` last, then preferences met, then the QL-025 tie-break.
+- The Qualifier explains the criteria once in its chat and posts one plain line per company scored or dropped.
+- **Industries:** `hotels` (rooms, properties, headcount) and `interior_designers` (projects shown, team size, studios/showrooms) size thresholds and model-dependence examples, and the size signals `room_count` and `project_count`. Starting values, not validated (QL-035).
+
+**Unchanged:** the locked P1/P2/P3 rules (QL-022, QL-023), the P2 order (QL-024) and evidence or zero (QL-004). The test set is unchanged; this version needs a new eval run before the agent runs live.
+
 ## v1.0 · 8 Nov 2026 · first cited version (research sprint)
 
 **Added**

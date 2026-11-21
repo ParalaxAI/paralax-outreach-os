@@ -10,6 +10,7 @@ from paralax.db.models.accounts import (
     WhatsAppNumberCheck,
 )
 from paralax.db.models.campaigns import Brief, Campaign, NumberAllowlist
+from paralax.db.models.chat import ActivityLine, AgentPause, ChatMessage, OwnerNote
 from paralax.db.models.control import (
     Alert,
     Approval,
@@ -39,19 +40,24 @@ from paralax.db.models.messages import (
 from paralax.db.models.ops import AdapterBinding, AdapterCall, Heartbeat, Job, KillSwitch
 from paralax.db.models.research import ResearchEnquiry
 from paralax.db.models.research_plan import ResearchPlan
+from paralax.db.models.summary import CompanySummary
 
 __all__ = [
     "AccountAction",
     "AccountPool",
+    "ActivityLine",
     "AdapterBinding",
     "AdapterCall",
+    "AgentPause",
     "Alert",
     "Approval",
     "Brief",
     "Campaign",
     "CampaignCompany",
     "CapacityPlan",
+    "ChatMessage",
     "Company",
+    "CompanySummary",
     "CompliancePack",
     "ContactPoint",
     "Decision",
@@ -76,6 +82,7 @@ __all__ = [
     "MessageBatch",
     "MessageClaim",
     "NumberAllowlist",
+    "OwnerNote",
     "Person",
     "PlaybookVersion",
     "Policy",

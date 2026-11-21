@@ -24,6 +24,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from paralax.adapters.capabilities.listings import normalize_platform
 from paralax.agents.base import AgentContext, AgentResult, LoggedDecision, ProposedDecision
 from paralax.agents.market_mapper import checks as _checks  # noqa: F401  (registers the hard checks)
 from paralax.agents.market_mapper.brief_validation import validate_brief
@@ -34,6 +35,7 @@ from paralax.agents.market_mapper.dedupe import (
     dedupe,
     listing_from_fixture,
     listing_from_place,
+    listing_from_platform,
     phone_type,
     prefilter,
     reject_rows,
@@ -57,6 +59,7 @@ from paralax.domain.normalize import normalize_domain, normalize_email, normaliz
 from paralax.orchestrator.errors import Permanent
 
 AGENT = "market_mapper"
+MAP_SOURCE_NAMES = {"osm": "OpenStreetMap", "google": "Google Maps", "fake": "the map"}
 SPEND_KEY = "places.propose_if_projected_spend_usd_over"
 ENRICH_SITES_AT_ONCE = 6  # different companies' sites read in parallel (each site keeps its own pacing gap)
 CONTACT_LINK_WORDS = (
@@ -131,6 +134,11 @@ class IndustryCandidate(BaseModel):
     places_type: str | None = Field(default=None, description="Google Places Table A type, if one fits")
     keywords_en: list[str] = Field(default_factory=list)
     keywords_ar: list[str] = Field(default_factory=list)
+    listing_platforms: list[str] = Field(
+        default_factory=list,
+        description="domains of sites that list many businesses of this industry in the geography in one "
+        "place (e.g. booking.com for hotels, a dealer directory for car dealers); only sites you know exist",
+    )
     rule_ids: list[str] = Field(default_factory=list)
 
 
@@ -259,7 +267,9 @@ class _Run:
             "geography, offer_value 1-5, reachability 0-1), all labelled estimates (MM-009). Never change "
             "the brief (MM-005): put any suggestion in suggestion_note. Reuse these industry ids where they "
             f"fit: {', '.join(known)}. For an industry not in that list, give a Google Places type (if one "
-            "exists) and English and Arabic search keywords. Cite rule ids in rule_ids."
+            "exists) and English and Arabic search keywords. For each industry, name the listing platforms "
+            "(sites that list many of these businesses in the geography in one place) in listing_platforms "
+            "(MM-046). Cite rule ids in rule_ids."
         )
         user = (
             "Approved Direction Brief:\n"
@@ -295,6 +305,7 @@ class _Run:
                 "places_type": c.places_type,
                 "keywords_en": list(c.keywords_en),
                 "keywords_ar": list(c.keywords_ar),
+                "listing_platforms": [str(x) for x in c.listing_platforms if str(x).strip()],
                 "rule_ids": list(c.rule_ids),
             }
         ranked = sorted(seen.values(), key=lambda x: -x["rank_score"])
@@ -571,6 +582,289 @@ class _Run:
             reasoning=f"saturated tiles were split; {sat} tile(s) stayed saturated at the minimum size",
         )
         return hits, summaries
+
+    # ------------------------------------------------------------------ C2. listing platforms (MM-041..046)
+
+    def run_platforms(
+        self, campaign: Any, ind: Mapping[str, Any], locations: list[str], *, campaign_id: str
+    ) -> tuple[list[tuple[Any, dict[str, Any], str]], dict[str, Any]]:
+        """Platforms first (MM-041), behind the owner's listing_scraping switch (MM-042)."""
+        from paralax.services.campaign_options import listing_scraping
+
+        specs = self.platforms_for(ind)
+        report: dict[str, Any] = {
+            "switch": "listing_scraping",
+            "configured": [s["platform"] for s in specs],
+            "by_platform": {},
+            "listings": 0,
+            "detail_reads": 0,
+        }
+        if not listing_scraping(campaign):
+            report["status"] = "skipped_switch_off"
+            if specs:
+                self.flags.append("listing_platforms_skipped")
+                self.log(
+                    f"skipped listing platforms {', '.join(report['configured'])}: listing_scraping is off",
+                    rules=["MM-042"],
+                    reasoning="the owner has not accepted the platforms' terms-of-use risk for this campaign",
+                )
+            return [], report
+        self.propose_platforms(ind, specs, campaign_id=campaign_id)
+        if not specs:
+            report["status"] = "none_configured"
+            return [], report
+        try:
+            source = self.ctx.adapters["listings"]
+        except Exception as exc:  # noqa: BLE001 - no reader: the map sweep still runs
+            report.update({"status": "unavailable", "error": str(exc)[:240]})
+            self.flags.append("listings_unavailable")
+            self.run_log.append({"capability": "listings", "action": "unavailable", "error": str(exc)[:200]})
+            return [], report
+        hits, by = self.platform_sweep(source, specs, locations)
+        known = self.campaign_listing_urls(campaign_id)
+        reads = self.platform_details(source, hits, known_urls=known, report=by)
+        report.update({"status": "swept", "by_platform": by, "listings": len(hits), "detail_reads": reads})
+        return hits, report
+
+    def campaign_listing_urls(self, campaign_id: str) -> set[str]:
+        s = self.ctx.session
+        if s is None:
+            return set()
+        from sqlalchemy import select
+
+        from paralax.db.models import CampaignCompany, Company
+
+        rows = s.scalars(
+            select(Company.external_ids)
+            .join(CampaignCompany, CampaignCompany.company_id == Company.id)
+            .where(CampaignCompany.campaign_id == campaign_id)
+        )
+        out: set[str] = set()
+        for ext in rows:
+            for urls in ((ext or {}).get("listing_urls") or {}).values():
+                out.update(str(u) for u in urls or [])
+        return out
+
+    def platforms_for(self, ind: Mapping[str, Any]) -> list[dict[str, Any]]:
+        """The configured platforms for an industry (an approved Gate 4 change replaces the list, MM-046)."""
+        raw = self.d.get(f"listing_platforms.{ind['id']}") or []
+        out: list[dict[str, Any]] = []
+        for x in raw if isinstance(raw, list) else []:
+            spec = {"platform": x} if isinstance(x, str) else dict(x) if isinstance(x, Mapping) else {}
+            p = normalize_platform(str(spec.get("platform") or ""))
+            if p and all(o["platform"] != p for o in out):
+                spec["platform"] = p
+                spec["query"] = str(spec.get("query") or ind.get("name") or ind["id"]).strip()
+                spec["detail"] = str(spec.get("detail") or "when_no_contact")
+                out.append(spec)
+        return out
+
+    def propose_platforms(
+        self, ind: Mapping[str, Any], configured: list[dict[str, Any]], *, campaign_id: str | None
+    ) -> None:
+        """Platforms the model suggested that are not configured become ONE Gate 4 proposal (never used before
+        approval, MM-046). A key already proposed for this campaign is not proposed again."""
+        if not self.d.get("listings.propose_new_platforms", True):
+            return
+        have = {c["platform"] for c in configured}
+        new = []
+        for x in ind.get("listing_platforms") or []:
+            p = normalize_platform(str(x))
+            if p and "." in p and p not in have and p not in new:
+                new.append(p)
+        if not new:
+            return
+        key = f"listing_platforms.{ind['id']}"
+        s = self.ctx.session
+        if s is not None and campaign_id:
+            from sqlalchemy import select
+
+            from paralax.db.models import Decision
+
+            asked = s.scalars(
+                select(Decision.id).where(Decision.campaign_id == campaign_id, Decision.default_key == key)
+            ).first()
+            if asked is not None:
+                return
+        query = str(ind.get("name") or ind["id"])
+        self.proposals.append(
+            ProposedDecision(
+                default_key=key,
+                proposed_value=[
+                    *configured,
+                    *({"platform": p, "query": query, "detail": "never"} for p in new),
+                ],
+                scope_type="campaign",
+                scope_ref={"campaign_id": campaign_id} if campaign_id else {},
+                reasoning=(
+                    f"Sites that list many {query.lower()} in one place are the cheapest first source "
+                    f"(MM-041). Not configured yet: {', '.join(new)} (suggested by the model, not verified). "
+                    "Approving adds them to this campaign's platform sweep, read by the TinyFish web agent."
+                ),
+                options_considered=["add them", "keep the configured platforms only"],
+                expected_effect="more companies found in one pass",
+                cost_estimate="TinyFish about US$0.016 per agent step; a results page is usually 10-30 steps",
+                risk="the site's terms may forbid automated collection; it may block the reader",
+                confidence=0.5,
+            )
+        )
+
+    def platform_sweep(
+        self, source: Any, specs: list[dict[str, Any]], locations: list[str]
+    ) -> tuple[list[tuple[Any, dict[str, Any], str]], dict[str, Any]]:
+        """Read every configured platform for every emirate, page by page (MM-041). One platform failing never
+        stops the others."""
+        page_limit = int(self.d.get("listings.page_limit") or 50)
+        max_pages = int(self.d.get("listings.max_pages_per_platform") or 10)
+        max_listings = int(self.d.get("listings.max_listings_per_platform") or 400)
+        hits: list[tuple[Any, dict[str, Any], str]] = []
+        seen: set[str] = set()
+        report: dict[str, Any] = {}
+        for spec in specs:
+            p, q = spec["platform"], spec["query"]
+            rep = report.setdefault(p, {"query": q, "listings": 0, "calls": 0, "errors": []})
+            for loc in locations:
+                token: str | None = None
+                got = 0
+                for _ in range(max_pages):
+                    try:
+                        page = source.search(p, q, location=loc, page_token=token, limit=page_limit)
+                    except Exception as exc:  # noqa: BLE001 - one platform never fails the run
+                        err = f"{loc}: {type(exc).__name__}: {exc}"[:240]
+                        rep["errors"].append(err)
+                        self.run_log.append(
+                            {"capability": "listings", "action": "error", "platform": p, "error": err}
+                        )
+                        break
+                    rep["calls"] += 1
+                    self.run_log.append(
+                        {
+                            "capability": "listings",
+                            "action": "search",
+                            "platform": p,
+                            "query": q,
+                            "location": loc,
+                            "page_token": token,
+                            "results": len(page.listings),
+                        }
+                    )
+                    for li in page.listings:
+                        if li.listing_url in seen or got >= max_listings:
+                            continue
+                        seen.add(li.listing_url)
+                        hits.append((li, spec, loc))
+                        got += 1
+                        rep["listings"] += 1
+                    token = page.next_page_token
+                    if not token or not page.listings or got >= max_listings:
+                        break
+            used = getattr(source, "used", None)
+            rep["reader"] = (used or {}).get(p) if isinstance(used, Mapping) else None
+            rep["reader"] = rep["reader"] or getattr(source, "name", None)
+        if any(r["errors"] for r in report.values()):
+            self.flags.append("listing_platform_errors")
+        self.log(
+            f"read {len(specs)} listing platform(s) for {', '.join(locations)}: "
+            + "; ".join(f"{p} {r['listings']} listings" for p, r in report.items()),
+            rules=["MM-041", "MM-042"],
+            options=[s["platform"] for s in specs],
+            reasoning="platforms list many companies in one place, so they are read before the map sweep",
+        )
+        return hits, report
+
+    def platform_details(
+        self,
+        source: Any,
+        hits: list[tuple[Any, dict[str, Any], str]],
+        *,
+        known_urls: set[str],
+        report: dict[str, Any],
+    ) -> int:
+        """Read listing pages (MM-045): a listing with no phone and no website first (that is what makes it
+        a company we can reach), up to ``listings.detail_max_per_run``. Pages already in the campaign are
+        skipped. Replaces each hit's row with the fuller detail row."""
+        budget = int(self.d.get("listings.detail_max_per_run") or 0)
+        want: list[tuple[int, int, int]] = []
+        for i, (li, spec, _) in enumerate(hits):
+            mode = spec.get("detail", "when_no_contact")
+            if mode == "never" or li.listing_url in known_urls:
+                continue
+            missing = not li.phones and not li.website
+            if mode == "always" or (mode == "when_no_contact" and missing):
+                size = int(li.review_count or 0) + int((li.extra or {}).get("cars_listed") or 0)
+                want.append((0 if missing else 1, -size, i))
+        reads = 0
+        for _, _, i in sorted(want)[: max(0, budget)]:
+            li, spec, loc = hits[i]
+            try:
+                full = source.detail(li.listing_url)
+            except Exception as exc:  # noqa: BLE001
+                err = f"{type(exc).__name__}: {exc}"[:240]
+                self.run_log.append(
+                    {"capability": "listings", "action": "error", "url": li.listing_url, "error": err}
+                )
+                continue
+            reads += 1
+            self.run_log.append({"capability": "listings", "action": "detail", "url": li.listing_url})
+            merged = full.model_copy(
+                update={
+                    "platform": li.platform,
+                    "listing_url": li.listing_url,
+                    "listing_id": full.listing_id or li.listing_id,
+                    "location": full.location or li.location,
+                    "address": full.address or li.address,
+                    "city": full.city or li.city,
+                    "extra": {**(li.extra or {}), **(full.extra or {})},
+                    "rating": full.rating if full.rating is not None else li.rating,
+                    "rating_scale": full.rating_scale or li.rating_scale,
+                    "review_count": full.review_count if full.review_count is not None else li.review_count,
+                    "star_class": full.star_class if full.star_class is not None else li.star_class,
+                    "price_band": full.price_band or li.price_band,
+                    "category": full.category or li.category,
+                }
+            )
+            hits[i] = (merged, spec, loc)
+            report.setdefault(li.platform, {}).setdefault("detail_reads", 0)
+            report[li.platform]["detail_reads"] += 1
+        if want:
+            self.log(
+                f"read {reads} listing page(s) of {len(want)} wanted (cap {budget})",
+                rules=["MM-045", "MM-039"],
+                reasoning="listings without a phone or website first: the listing page often shows them",
+            )
+        return reads
+
+    def source_summary(
+        self, companies: list[dict[str, Any]], *, map_name: str, industry: str, platforms: dict[str, Any]
+    ) -> dict[str, Any]:
+        """How many companies came from each source, and the owner's chat line (MM-044)."""
+        by: dict[str, int] = {}
+        multi = 0
+        for c in companies:
+            found = []
+            for s in c.get("sources") or []:
+                kind = s.get("kind")
+                k = s.get("platform") if kind == "listing" else map_name if kind == "places" else None
+                if k and k not in found:
+                    found.append(k)
+            for k in found:
+                by[k] = by.get(k, 0) + 1
+            multi += len(found) > 1
+        n = len(companies)
+        parts = [f"{v} from {k}" for k, v in sorted(by.items(), key=lambda kv: -kv[1])]
+        if multi:
+            parts.append(f"{multi} on {'both' if len(by) == 2 else 'more than one'}")
+        line = f"Found {n} {industry}" + (": " + ", ".join(parts) if parts else "") + "."
+        status = platforms.get("status")
+        if status == "skipped_switch_off":
+            line += (
+                f" Listing platforms ({', '.join(platforms.get('configured') or [])}) were skipped: the "
+                "listing scraping switch is off for this campaign."
+            )
+        failed = [p for p, r in (platforms.get("by_platform") or {}).items() if r.get("errors")]
+        if failed:
+            line += f" Could not read: {', '.join(failed)} (see the run log)."
+        return {"companies": n, "by_source": by, "on_more_than_one": multi, "message": line}
 
     # ------------------------------------------------------------------ D/E. rows
 
@@ -1166,9 +1460,14 @@ class MarketMapper:
                 }
             )
             return r.result(out)
+        # C2. listing platforms first (MM-041): many companies in one place, cheaply; then the map sweep
+        platform_hits, out["platforms"] = r.run_platforms(campaign, chosen, wanted, campaign_id=campaign_id)
         hits, tiling = r.sweep(places, queries, areas, budget)
         out["tiling"] = tiling
-        listings = [listing_from_place(r.cfg, p, query=q["text"], language=q["language"]) for p, q in hits]
+        listings = [
+            listing_from_platform(r.cfg, li, query=spec["query"], industry_id=chosen["id"], area=loc)
+            for li, spec, loc in platform_hits
+        ] + [listing_from_place(r.cfg, p, query=q["text"], language=q["language"]) for p, q in hits]
 
         # D/E. dedupe and rows
         limits = brief.get("limits") or {}
@@ -1180,6 +1479,12 @@ class MarketMapper:
             segments=None,
         )
         out.update(res)
+        summary = r.source_summary(
+            out["companies"],
+            map_name=MAP_SOURCE_NAMES.get(str(getattr(places, "name", "")), "the map"),
+            industry=str(chosen.get("name") or chosen["id"]).lower(),
+            platforms=out["platforms"],
+        )
         out["estimate_check"] = r.estimate_check(chosen, len(out["companies"]))
         # Waves (owner, 13 Nov 2026): companies already in this campaign are never mapped again, so a later
         # wave takes the NEXT companies. The owner's cap is the wave size (website first, before any site is
@@ -1217,6 +1522,11 @@ class MarketMapper:
                 rules=["MM-012"],
                 reasoning="companies with their own website first, so contacts can be read from it",
             )
+        if out.get("not_mapped_over_cap"):
+            summary["message"] += f" Mapping {len(out['companies'])} of them in this wave."
+        out["sources_summary"] = summary
+        if out["platforms"].get("status") != "none_configured":
+            out["owner_update"] = summary["message"]  # posted to the owner's chat by persist (MM-044)
         out["wave"] = {
             "already_in_campaign": len(in_campaign),
             "new": len(out["companies"]),
@@ -1238,6 +1548,7 @@ class MarketMapper:
         out["decision"] = "mapped"
         out["stats"] = {
             "listings": len(listings),
+            "platform_listings": len(platform_hits),
             "companies": len(out["companies"]),
             "rejected": len(out["rejected"]),
             "requests": sum(t["requests"] for t in tiling),

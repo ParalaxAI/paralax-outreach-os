@@ -3,6 +3,15 @@
 {% block title %}Analytics{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/insights.css">{% endblock %}
 {% macro rate(x) %}{% if x is none %}–{% else %}{{ '%.0f' % (x * 100) }}%{% endif %}{% endmacro %}
+{% macro money(x) %}{% if x is none %}n/a{% else %}{{ x | usd }}{% endif %}{% endmacro %}
+{% macro rate_table(rows, first, empty) %}
+{% if rows %}
+<table class="compact an-table">
+  <thead><tr><th>{{ first }}</th><th class="num">Reached out</th><th class="num">Replied</th><th class="num">Reply rate</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td dir="auto">{{ r.label }}</td><td class="num">{{ r.reached }}</td><td class="num">{{ r.replied }}</td><td class="num">{{ rate(r.rate) }}</td></tr>{% endfor %}</tbody>
+</table>
+{% else %}<p class="muted">{{ empty }}</p>{% endif %}
+{% endmacro %}
 {% macro funnel(stages, unit) %}
 <table class="an-funnel">
   <thead><tr><th>Stage</th><th class="an-bar-col"><span class="sr-only">Share of the first stage</span></th><th class="num">{{ unit }}</th><th class="num">Of previous</th></tr></thead>
@@ -105,6 +114,151 @@
 </section>
 {% endif %}
 
+{% if insights is defined %}{% set ins = insights %}
+<div class="an-grid">
+  <section class="card" aria-labelledby="an-prio-h">
+    <h2 id="an-prio-h">Companies by priority and industry</h2>
+    {% set bp = ins.by_priority %}
+    {% if bp.rows %}
+    <div class="table-wrap">
+    <table class="compact an-table">
+      <thead><tr><th>Industry</th><th class="num">P1</th><th class="num">P2</th><th class="num">P3</th><th class="num">Excluded</th><th class="num">Not scored yet</th><th class="num">Total</th></tr></thead>
+      <tbody>
+      {% for r in bp.rows %}
+      <tr><td dir="auto">{{ r.industry }}</td><td class="num">{{ r.p1 }}</td><td class="num">{{ r.p2 }}</td><td class="num">{{ r.p3 }}</td><td class="num">{{ r.excluded }}</td><td class="num">{{ r.unscored }}</td><td class="num"><strong>{{ r.total }}</strong></td></tr>
+      {% endfor %}
+      </tbody>
+      {% if bp.rows | length > 1 %}
+      {% set t = bp.total %}
+      <tfoot><tr class="an-total"><td>All industries</td><td class="num">{{ t.p1 }}</td><td class="num">{{ t.p2 }}</td><td class="num">{{ t.p3 }}</td><td class="num">{{ t.excluded }}</td><td class="num">{{ t.unscored }}</td><td class="num">{{ t.total }}</td></tr></tfoot>
+      {% endif %}
+    </table>
+    </div>
+    {% else %}<p class="muted">No companies discovered yet.</p>{% endif %}
+  </section>
+  <section class="card" aria-labelledby="an-excl-h">
+    <h2 id="an-excl-h">Why companies were excluded</h2>
+    {% if ins.exclusions %}
+    <table class="compact an-table">
+      <thead><tr><th>Reason</th><th class="num">Companies</th><th class="num">Share</th></tr></thead>
+      <tbody>{% for r in ins.exclusions %}<tr><td>{{ r.label }}</td><td class="num">{{ r.n }}</td><td class="num">{{ rate(r.share) }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <p class="muted small">Excluded companies are never researched or contacted.</p>
+    {% else %}<p class="muted">No companies excluded yet.</p>{% endif %}
+  </section>
+</div>
+
+<div class="an-grid">
+  <section class="card" aria-labelledby="an-rind-h">
+    <h2 id="an-rind-h">Reply rate by industry</h2>
+    {{ rate_table(ins.reply_by.industry, "Industry", "No first messages sent yet.") }}
+  </section>
+  <section class="card" aria-labelledby="an-rpri-h">
+    <h2 id="an-rpri-h">Reply rate by priority</h2>
+    {{ rate_table(ins.reply_by.priority, "Priority", "No first messages sent yet.") }}
+    <p class="muted small">Counted in people. The reply rate by channel is in the table next to the weekly chart.</p>
+  </section>
+</div>
+
+{% if ins.speed or ins.enquiry_speed %}
+<div class="an-grid">
+  {% if ins.speed %}{% set sp = ins.speed %}
+  <section class="card" aria-labelledby="an-speed-h">
+    <h2 id="an-speed-h">How fast prospects replied</h2>
+    <dl class="an-stats">
+      <div><dt>Typical reply</dt><dd>{{ sp.median_text }}</dd></div>
+      <div><dt>9 in 10 replied within</dt><dd>{{ sp.p90_text }}</dd></div>
+    </dl>
+    <p class="muted small">From our first message to their first message after it, over {{ sp.n }} repl{{ 'y' if sp.n == 1 else 'ies' }}. Typical = the middle value (median).</p>
+  </section>
+  {% endif %}
+  {% if ins.enquiry_speed %}{% set es = ins.enquiry_speed %}
+  <section class="card" aria-labelledby="an-enq-h">
+    <h2 id="an-enq-h">How fast companies answered our test enquiries</h2>
+    {% if es.answered %}
+    <dl class="an-stats">
+      <div><dt>Typical company</dt><dd>{{ es.median_text }}</dd></div>
+      <div><dt>Fastest</dt><dd>{{ es.best.text }}</dd><dd class="an-who" dir="auto">{{ es.best.company }}</dd></div>
+      <div><dt>Slowest</dt><dd>{{ es.worst.text }}</dd><dd class="an-who" dir="auto">{{ es.worst.company }}</dd></div>
+    </dl>
+    {% endif %}
+    <p class="muted small">{{ es.answered }} of {{ es.companies }} compan{{ 'y' if es.companies == 1 else 'ies' }} gave a human reply{% if es.no_answer %}; {{ es.no_answer }} did not reply within the test window{% endif %}. Time to the first human reply, in the company's working hours.</p>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+
+<section class="card" aria-labelledby="an-stage-h">
+  <h2 id="an-stage-h">Stage by stage</h2>
+  {% set d = ins.drop_off %}
+  {% if d.total %}
+  <div class="table-wrap">
+  <table class="an-funnel">
+    <thead><tr><th>Stage</th><th class="an-bar-col"><span class="sr-only">Share of all leads</span></th><th class="num">Got this far</th><th class="num">Went on to the next</th><th class="num">Now here</th></tr></thead>
+    <tbody>
+    {% for s in d.rows %}
+    <tr>
+      <td>{{ s.label }}</td>
+      <td class="an-bar-col">
+        <svg class="an-bar" width="100%" height="14" role="img" aria-label="{{ s.label }}: {{ s.got }} got this far">
+          <rect class="an-track" width="100%" height="14" rx="4"></rect>
+          {% if s.got %}<rect class="an-fill" width="{{ '%.2f' % [s.share * 100, 1.5] | max }}%" height="14" rx="4"><title>{{ s.label }}: {{ s.got }} got this far</title></rect>{% endif %}
+        </svg>
+      </td>
+      <td class="num"><strong>{{ s.got }}</strong></td>
+      <td class="num muted">{% if loop.last %}–{% else %}{{ rate(s.carried) }}{% endif %}</td>
+      <td class="num">{{ s.now }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    <tbody class="an-side">
+    {% for s in d.side %}
+    <tr><td>{{ s.label }}</td><td class="an-bar-col"></td><td class="num muted">–</td><td class="num muted">–</td><td class="num">{{ s.now }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Got this far: the lead reached this stage at some point, even if it later dropped out. Lost, gone cold and do not contact are where leads left the path.</p>
+  {% else %}<p class="muted">No people found yet.</p>{% endif %}
+</section>
+
+<div class="an-grid">
+  <section class="card" aria-labelledby="an-cost-h">
+    <h2 id="an-cost-h">What it cost</h2>
+    {% set c = ins.cost %}
+    <dl class="an-stats">
+      <div><dt>Spent</dt><dd>{{ c.total | usd }}</dd><dd class="an-who">AI {{ c.ai | usd }} · data {{ c.data | usd }}</dd></div>
+      <div><dt>Per company researched</dt><dd>{{ money(c.per_company) }}</dd><dd class="an-who">{{ c.researched }} researched</dd></div>
+      <div><dt>Per person reached out to</dt><dd>{{ money(c.per_reached) }}</dd><dd class="an-who">{{ c.reached }} reached out to</dd></div>
+      <div><dt>Per reply</dt><dd>{{ money(c.per_reply) }}</dd><dd class="an-who">{{ c.replied }} replied</dd></div>
+    </dl>
+    <p class="muted small">{{ c.calls }} paid AI and data call{{ '' if c.calls == 1 else 's' }}{% if not campaign and c.untied_calls %}; tests and setup not tied to a campaign cost another {{ c.untied | usd }}{% endif %}. Details on the <a href="/costs">Costs page</a>.</p>
+  </section>
+  <section class="card" aria-labelledby="an-work-h">
+    <h2 id="an-work-h">Agent work, last 7 days</h2>
+    {% if ins.agent_work %}
+    <div class="table-wrap">
+    <table class="compact an-table">
+      <thead><tr><th>Agent</th><th class="num">Done</th><th class="num">Failed</th><th class="num">Failure rate</th><th class="num">Typical run</th></tr></thead>
+      <tbody>{% for r in ins.agent_work %}<tr><td><a href="/?agent={{ r.agent }}">{{ r.label }}</a></td><td class="num">{{ r.succeeded }}</td><td class="num">{{ r.failed }}</td><td class="num{% if r.failed %} bad{% endif %}">{{ rate(r.failure_rate) }}</td><td class="num">{{ r.run_text or '–' }}</td></tr>{% endfor %}</tbody>
+    </table>
+    </div>
+    <p class="muted small">Jobs that finished in the last 7 days. Typical run is the middle value of the time spent on AI and data calls (the queue does not record when a job started).</p>
+    {% else %}<p class="muted">No agent jobs finished in the last 7 days.</p>{% endif %}
+  </section>
+</div>
+
+{% if ins.pain_points %}
+<section class="card" aria-labelledby="an-pain-h">
+  <h2 id="an-pain-h">Top pain points</h2>
+  <table class="compact an-table">
+    <thead><tr><th>Pain point</th><th class="num">Companies</th></tr></thead>
+    <tbody>{% for p in ins.pain_points %}<tr><td dir="auto">{{ p.label }}</td><td class="num">{{ p.companies }}</td></tr>{% endfor %}</tbody>
+  </table>
+</section>
+{% endif %}
+{% endif %}
+
 <details class="card an-defs">
   <summary><h2>How these are counted</h2></summary>
   <ul>
@@ -112,6 +266,9 @@
     <li><b>Replied:</b> a person we reached out to wrote back at least once.</li>
     <li><b>Interested:</b> the conversation is warm, or a meeting, proposal or win followed.</li>
     <li><b>Conversion:</b> meetings booked divided by people reached out to.</li>
+    <li><b>Priority:</b> the Qualifier's P1, P2 or P3. Excluded companies (do-not-target, existing clients, closed, outside the country) are never scored.</li>
+    <li><b>Company researched:</b> the Qualifier scored it, or at least one research finding about it is stored.</li>
+    <li><b>Cost:</b> AI and paid data calls. A call counts for its campaign, or for the campaign of the job that made it.</li>
     <li>Plain counts of everything recorded so far. The <a href="/results">Results page</a> has the Analyst's view: only mature cohorts, with ranges that show how sure we can be.</li>
   </ul>
 </details>

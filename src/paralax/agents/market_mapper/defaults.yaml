@@ -1,8 +1,8 @@
-# Market Mapper (Agent 1): defaults, playbook v1.0 (8 Nov 2026)
+# Market Mapper (Agent 1): defaults, playbook v1.1 (21 Nov 2026; v1.0 8 Nov 2026)
 # Every value is a DEFAULT (changeable only through a Gate 4 decision proposal) unless marked LOCKED.
 # Each comment names the rule (playbook/PLAYBOOK.md) and the source (playbook/SOURCES.md).
 
-playbook_version: "1.0"
+playbook_version: "1.1"   # v1.1 (21 Nov 2026): listing platforms first, MM-041..MM-046
 
 brief:
   min_direction_words: 6          # MM-002 (mirrors brief_validation.MIN_DIRECTION_WORDS) LOCKED
@@ -62,6 +62,9 @@ places:
     clinics: {included_type: medical_clinic, also_types: [dental_clinic, doctor, skin_care_clinic, medical_center], keywords_en: ["clinic", "polyclinic", "dental clinic"], keywords_ar: ["عيادة", "عيادة أسنان", "مجمع طبي"]}
     jewellery_retailers: {included_type: jewelry_store, keywords_en: ["jewellery", "gold jewellery"], keywords_ar: ["مجوهرات", "محل ذهب"]}
     beauty_salons: {included_type: beauty_salon, keywords_en: ["beauty salon"], keywords_ar: ["صالون تجميل"]}
+    # owner, 21 Nov 2026: hotel (guest chatbot) and interior-designer campaigns. OSM tags: adapters/impl/places_osm.py
+    hotels: {included_type: hotel, also_types: [lodging, resort_hotel, extended_stay_hotel, motel], keywords_en: ["hotel", "hotel apartments", "resort"], keywords_ar: ["فندق", "شقق فندقية", "منتجع"]}
+    interior_designers: {included_type: null, keywords_en: ["interior design", "interior designers", "interior fit-out"], keywords_ar: ["تصميم داخلي", "ديكور داخلي"]}   # no Table A type for interior design: keyword queries only
 
 geography:
   uae_emirates: [Abu Dhabi, Dubai, Sharjah, Ajman, Umm Al Quwain, Ras Al Khaimah, Fujairah]   # MM-014 [S22]
@@ -79,7 +82,8 @@ dedupe:
   platform_domains:               # MM-029 not a website key [S21 high-u values]
     [facebook.com, instagram.com, linktr.ee, wa.me, api.whatsapp.com, business.site, sites.google.com, google.com, maps.app.goo.gl,
      linkedin.com, x.com, twitter.com, tiktok.com, youtube.com, snapchat.com, dubicars.com, dubizzle.com, bayut.com,
-     propertyfinder.ae, yellowpages.ae, connect.ae, booking.com, practo.com, okadoc.com]
+     propertyfinder.ae, yellowpages.ae, connect.ae, booking.com, practo.com, okadoc.com,
+     agoda.com, expedia.com, hotels.com, tripadvisor.com, houzz.com, houzz.ae, yellowpages-uae.com]   # MM-029 + listing platforms (MM-041)
   legal_suffixes:                 # MM-022 [S25 secondary]; Arabic forms unverified (SOURCES "Not found")
     [llc, l.l.c, l.l.c., co, co., company, est, est., establishment, trading, tr, fze, fzco, fzc, fz-llc, fz llc, "fz-co", ltd, limited, plc, group,
      "ذ.م.م", "ش.ذ.م.م", "م.م.ح", "ش.م.ح", "ش.م.م"]
@@ -90,6 +94,8 @@ dedupe:
     real_estate_brokers: [real, estate, properties, property, realty, brokers, broker, "عقارات", "العقارية"]
     jewellery_retailers: [jewellery, jewelry, jewellers, jewelers, gold, diamonds, "مجوهرات", "ذهب"]
     car_rental: [rent, rental, "a", car, cars, "تأجير"]
+    hotels: [hotel, hotels, resort, resorts, suites, suite, apartments, apartment, inn, spa, by, "فندق", "منتجع", "شقق"]
+    interior_designers: [interior, interiors, design, designs, designer, designers, decor, decoration, studio, fit, out, "fit-out", "تصميم", "ديكور"]
   merge_log_required: true        # MM-027 LOCKED
   franchise_rule: shared_own_domain_or_brand_phone_is_one_company   # MM-026
 
@@ -113,6 +119,29 @@ coverage:                         # MM-033 .. MM-037
   unmatched_review_required: true # MM-036 LOCKED
   fresh_sample_each_round: true   # MM-037
   min_gain_per_round: 0.02        # MM-037 two rounds below +2 pts → free sources exhausted → MM-038
+
+listings:                         # MM-041 .. MM-046 listing platforms first (owner, 21 Nov 2026)
+  switch: campaign.listing_scraping   # MM-042 LOCKED owner switch per campaign, off by default; checked by the agent and the adapter registry
+  page_limit: 50                  # MM-041 listings asked for per call (one directory page, one Apify run or one TinyFish run)
+  max_pages_per_platform: 10      # MM-041 per platform and emirate
+  max_listings_per_platform: 400  # MM-041 per platform and emirate
+  detail_max_per_run: 40          # MM-045 listing pages read per run (each is a paced fetch or a paid run)
+  same_site_m: 500                # MM-043 a platform pin vs a map pin of the same business (judgement)
+  propose_new_platforms: true     # MM-046 platforms the model names become ONE Gate 4 proposal, never used before approval
+
+listing_platforms:                # MM-041 read in this order, for every emirate of the brief, BEFORE the map sweep
+  # detail: when_no_contact = read the listing page when the result list shows no phone or website;
+  # never = the result list is enough (booking.com and Agoda pages show no phone or own website).
+  # Readers (adapters/impl/listings_router.py): dubicars -> httpx (free), booking/agoda -> Apify, others -> TinyFish
+  used_car_dealers:
+    - {platform: dubicars.com, query: "used car dealers", detail: when_no_contact}   # dealer directory; dealer page has phone + own site (JSON-LD)
+    - {platform: dubizzle.com, query: "used car dealers", detail: when_no_contact}   # Dubizzle Motors dealer showrooms
+  hotels:
+    - {platform: booking.com, query: hotels, detail: never}
+    - {platform: agoda.com, query: hotels, detail: never}
+  interior_designers:
+    - {platform: houzz.com, query: "interior designers", detail: when_no_contact}   # Houzz pro directory (UAE pros)
+    - {platform: yellowpages-uae.com, query: "interior designers", detail: when_no_contact}   # Yellow Pages UAE category
 
 paid_sources:                     # MM-038
   require_gate4: true             # LOCKED [S2 §3a]

@@ -70,11 +70,12 @@ def test_nothing_is_attached_unless_the_owner_ticks(session, clock, world) -> No
     assert world.message.video_enabled is False and world.message.video_file == ""
 
 
-def test_a_ticked_video_that_is_not_made_yet_holds_the_message(session, clock, world) -> None:
+def test_a_ticked_video_that_is_not_made_yet_sends_the_text_only(session, clock, world) -> None:
+    # owner decision (21 Nov 2026): a video not made by send time does not hold the message
     mv.set_enabled(session, world.message, True, user_id=None, clock=clock, template="car")
     report = run_send_gates(session, world.message, clock=clock)
-    assert "content:video_not_rendered" in report.reasons()
-    assert not report.allowed
+    assert "content:video_not_rendered" not in report.reasons()
+    assert "compliance:whatsapp_first_touch_not_text_only" not in report.reasons()
 
 
 def test_a_ticked_and_made_video_passes_the_first_message_rules(session, clock, world, blobs) -> None:
@@ -162,13 +163,35 @@ def test_the_prepared_call_carries_the_video_only_when_ticked(
     assert chat_sends.prepare(session, world.message).video == MP4
 
 
-def test_a_ticked_video_that_is_missing_stops_the_send(session, clock, world, blobs, monkeypatch) -> None:
+def test_a_ticked_video_not_made_goes_as_text_only(session, clock, world, blobs, monkeypatch) -> None:
     monkeypatch.setattr(
         "paralax.core.config.get_settings", lambda: type("S", (), {"blob_dir": str(blobs.root)})()
     )
     world.message.video_enabled = True
+    assert chat_sends.prepare(session, world.message).video is None
+
+
+def test_a_made_video_whose_file_is_gone_stops_the_send(session, clock, world, blobs, monkeypatch) -> None:
+    monkeypatch.setattr(
+        "paralax.core.config.get_settings", lambda: type("S", (), {"blob_dir": str(blobs.root)})()
+    )
+    world.message.video_enabled = True
+    world.message.video_file = "video/ab/" + "0" * 64  # made once, but the stored file is missing
     with pytest.raises(Permanent, match="video not sent"):
         chat_sends.prepare(session, world.message)
+
+
+def test_a_send_without_its_ticked_video_is_recorded(session, clock, world) -> None:
+    from sqlalchemy import select
+
+    from paralax.db.models import Event
+
+    world.message.video_enabled = True
+    chat_sends.after_confirmed_send(session, world.message, {"kind": "whatsapp", "chat_id": ""}, clock=clock)
+    ev = session.scalars(
+        select(Event).where(Event.entity_id == world.message.id, Event.type == "message.sent_without_video")
+    ).one()
+    assert ev.payload["reason"] == "video not made"
 
 
 def test_the_fake_provider_records_a_video_send() -> None:

@@ -12,11 +12,23 @@
   </header>
 
   <nav class="op-tabs" aria-label="{{ p.first_name }}'s dashboard">
-    <a href="/?agent={{ p.name }}" data-panel-tab="overview" class="{% if p.tab != 'technical' %}active{% endif %}">Overview</a>
+    <a href="/?agent={{ p.name }}&amp;tab=chat" data-panel-tab="chat" class="{% if p.tab == 'chat' %}active{% endif %}">Chat</a>
+    <a href="/?agent={{ p.name }}" data-panel-tab="overview" class="{% if p.tab not in ('technical', 'chat') %}active{% endif %}">Overview</a>
     <a href="/?agent={{ p.name }}&amp;tab=technical" data-panel-tab="technical" class="{% if p.tab == 'technical' %}active{% endif %}">Technical</a>
   </nav>
 
-  {% if p.tab == 'technical' %}{% include "office_panel_tech.html" %}{% else %}
+  {% if p.tab == 'technical' %}{% include "office_panel_tech.html" %}{% elif p.tab == 'chat' and p.chat %}
+  <section class="op-chat" aria-label="Chat with {{ p.first_name }}">
+    <p class="op-now-line"><span class="dot dot-{{ p.status }}" aria-hidden="true"></span> {{ p.now }}</p>
+    {% set chat = p.chat %}{% include "chat_box.html" %}
+    {% if p.live %}
+    <h4 class="op-live-h">What {{ p.first_name }} did just now</h4>
+    <div class="op-live" data-activity data-url="/activity" data-agent="{{ p.name }}" data-campaign="{{ p.chat.campaign_id }}">
+      <div data-activity-lines>{% set feed = p.live %}{% include "activity_lines.html" %}</div>
+    </div>
+    {% endif %}
+  </section>
+  {% else %}
 
   <section class="op-now status-{{ p.status }}" aria-labelledby="op-now-h">
     <h3 id="op-now-h"><span class="dot dot-{{ p.status }}" aria-hidden="true"></span> {{ p.status_words }}</h3>

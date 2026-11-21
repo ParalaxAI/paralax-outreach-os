@@ -459,7 +459,52 @@ def brief_payload(brief: CopyBrief) -> dict[str, Any]:
             {"from": t.who, "channel": t.channel, "step": t.step, "text": t.text} for t in brief.thread
         ],
         "cut_lines": brief.cut_lines,
+        **_summary_payload(brief),
     }
+
+
+SUMMARY_NOTE = (
+    "Company summary: build the message around pain_points[0] (the top pain point). Cite it through the "
+    "facts with the ids in its fact_ids (claims as usual; proof_fact_id rules still apply). Use how_we_help "
+    "only as the offer says it. The summary is background: never quote it, never add a number it or the "
+    "facts do not hold."
+)
+
+
+def summary_view(raw: Any, brief: CopyBrief) -> dict[str, Any] | None:
+    """The company summary as the writer sees it: only pain points whose cited facts are usable in this brief
+    (their ids are the fact ids the claims use). None when there is no summary or no usable pain point."""
+    if not isinstance(raw, dict):
+        return None
+    usable = {f.finding_id or f.id for f in brief.usable_facts()} | {f.id for f in brief.usable_facts()}
+    pains = []
+    for p in raw.get("pain_points") or []:
+        if not isinstance(p, dict):
+            continue
+        ids = [str(i) for i in p.get("finding_ids") or [] if str(i) in usable]
+        if ids and str(p.get("text") or "").strip():
+            pains.append(
+                {
+                    "text": str(p["text"]),
+                    "severity": str(p.get("severity") or "medium"),
+                    "fact_ids": ids,
+                    "how_we_help": str(p.get("how_we_help") or ""),
+                }
+            )
+    if not pains:
+        return None
+    return {
+        "what_they_are": str(raw.get("what_they_are") or ""),
+        "how_they_operate_now": str(raw.get("how_they_operate_now") or ""),
+        "pain_points": pains,
+        "how_we_help": str(raw.get("how_we_help") or ""),
+        "note": SUMMARY_NOTE,
+    }
+
+
+def _summary_payload(brief: CopyBrief) -> dict[str, Any]:
+    view = getattr(brief, "company_summary", None)
+    return {"company_summary": view} if view else {}
 
 
 def _hook_view(brief: CopyBrief) -> dict[str, Any] | None:

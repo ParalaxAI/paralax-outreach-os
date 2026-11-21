@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     # Jobs run at the same time inside one worker process (each thread claims its own job).
     worker_concurrency: int = 4
     heartbeat_stale_seconds: int = 120
+    # Live activity lines ("Reading https://..."): on unless PARALAX_ENV=test (tests switch it on themselves).
+    activity_log: bool | None = None
 
     blob_dir: str = "var/blobs"
     # the video maker's big base videos and 3D scenes (not in git; see docs/VIDEO_MAKER.md)

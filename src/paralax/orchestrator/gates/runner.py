@@ -262,7 +262,9 @@ def build_context(
         inv_week = w if inv_week is None else inv_week
 
     # A ticked personalised video is the one attachment a first message may carry (domain/attachments.py).
-    if "attachments" not in ex and message.video_enabled:
+    # Owner decision (21 Nov 2026): a ticked video that was never made is not attached and does not hold the
+    # message; the text is checked and sent on its own.
+    if "attachments" not in ex and message.video_enabled and message.video_file:
         ex["attachments"] = [
             {"kind": "video", "owner_approved": True, "rendered": bool(message.video_file)}
         ]

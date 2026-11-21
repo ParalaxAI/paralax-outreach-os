@@ -406,13 +406,23 @@
 - Example: `{priority: 2, rank: 4, scores: {size: {value: 1, evidence: [E3]}, hard_intent: {value: 3, evidence: [E1]}, soft_intent: {value: 2, evidence: [E2]}}, flags: [], version: …}`.
 - Default or locked: locked
 
+## K. Ranking criteria per campaign
+
+### QL-039 · Rank by stated criteria: must-haves filter, preferences order, both judged from evidence
+- Rule: Each campaign has written ranking criteria, drafted once from the approved brief and industry knowledge when qualifying starts: must-haves (a company that clearly fails one is excluded as `not_a_fit`, never put in P3) and preferences (more met ranks higher inside its priority, after the locked P2 order and before the QL-025 tie-break). The owner's own words ("What makes a good target?") come first and are never dropped; the owner can replace the criteria. Always check that the company still trades: a page saying it has closed excludes it as `closed`; no sign of activity, a website that does not answer, or a "temporarily closed" listing flags `may_have_closed`, which sorts it last in its group. Judge each criterion per company as meets, fails or unknown, citing evidence ids or an exact page quote; without them the verdict is unknown, and unknown is never a fail. Explain the criteria once in the chat, then one plain line per company.
+- Why: The owner needs to know exactly how companies are ranked, and campaigns differ (a 3-star hotel campaign must not chase 5-star resorts). Criteria that are written down, evidence-backed and shown to the owner keep the list auditable without changing the SOP priority rules.
+- Source: [S1 Qualifier standards; "evidence or zero"], owner instruction 21 Nov 2026
+- Check: deterministic (verdicts without evidence become unknown; must-have fails exclude; order) + judge (the criteria fit the brief)
+- Example: Brief "3- or 4-star hotels in Dubai"; a resort whose site says "our five-star resort" fails the must-have → "Dropped Burj Resort: 5-star (must-have: 3- or 4-star hotel)". A hotel with no star rating anywhere is unknown on that must-have and stays in.
+- Default or locked: locked (evidence only; unknown is never a fail; the owner's words are kept); default (the criteria themselves)
+
 ---
 
 ## Output schema (per company)
 
 ```yaml
 company_id: str
-excluded?: {reason: do_not_target|closed|outside_geography|existing_client|bad_contact}
+excluded?: {reason: do_not_target|closed|outside_geography|existing_client|bad_contact|not_a_fit}
 scores:
   size:        {value: 0-3, evidence: [Eid], how_judged?: str}
   hard_intent: {value: 0-3, evidence: [Eid], how_judged?: str}
@@ -420,7 +430,9 @@ scores:
 derived: {big: bool, hard: bool, soft: bool}
 priority: 1|2|3
 rank: int                 # within the priority (QL-024, QL-025)
-flags: [size_unknown|low_footprint|stale_hard_signal|size_from_proxy_only]
+flags: [size_unknown|low_footprint|stale_hard_signal|size_from_proxy_only|may_have_closed]
+fit?: {criteria: [{text, kind: must_have|preference, verdict: meets|fails|unknown, evidence_ids, why}],
+       must_fail, preferences_met, preferences_total, still_trading: {verdict, evidence_ids, why}}   # QL-039
 buying_unit?: str         # QL-014
 evidence: [{id, signal_type, source_url, published_at?, observed_at, excerpt, language, match_key, kind}]
 version: {playbook: "1.0", defaults_sha256: str}

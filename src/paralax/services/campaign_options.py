@@ -11,6 +11,9 @@ Switches (on = owner default / off):
 - review_scraping: scrapers allowed after the official Places API / official API only
 - arabic_auto_send: Arabic messages send automatically / Arabic messages blocked (a human sends)
 - linkedin_profile_reading: Unipile lookups (then Apify fallback) / no LinkedIn profile reading (decision D1)
+- listing_scraping (owner, 21 Nov 2026; OFF unless switched on): the Market Mapper reads listing platforms
+  (booking.com, Agoda, DubiCars, Houzz, ...) / map sources and companies' own websites only. Stored beside the
+  switches above (``listing_scraping()``), not in DEFAULT_OPTIONS, whose set is pinned by the guardrail tests.
 """
 
 from __future__ import annotations
@@ -49,9 +52,54 @@ def campaign_options(campaign: Any) -> dict[str, bool]:
 
 
 def option(campaign: Any, key: str) -> bool:
+    if key == LISTING_SCRAPING_KEY:
+        return listing_scraping(campaign)
     if key not in DEFAULT_OPTIONS:
         raise KeyError(key)
     return campaign_options(campaign)[key]
+
+
+# Listing platforms (owner, 21 Nov 2026): reading booking.com, Agoda, DubiCars and similar sites in bulk.
+# Most of them forbid automated collection in their terms of use, so this is an accepted risk the owner
+# switches on per campaign (admin only). Off by default; the registry blocks every listing reader while off.
+LISTING_SCRAPING_KEY = "listing_scraping"
+LISTING_SCRAPING_LABEL = "Read listing platforms (booking.com, Agoda, DubiCars, Houzz...) in bulk"
+LISTING_SCRAPING_HELP = (
+    "The Market Mapper reads sites that list many businesses in one place before it maps companies one by "
+    "one. Risk you accept: booking.com, Agoda and most directories forbid automated collection in their "
+    "terms of use, so they may block our readers or object. Only business facts are read (names, listing "
+    "pages, phones and websites the site shows, stars, ratings); no logins, no bookings. Off: map sources "
+    "and the companies' own websites only."
+)
+
+
+def listing_scraping(campaign: Any) -> bool:
+    """True only when the owner switched listing-platform reading on for this campaign (default off)."""
+    return (getattr(campaign, "options", None) or {}).get(LISTING_SCRAPING_KEY) is True
+
+
+def set_listing_scraping(
+    session: Session, campaign: Any, on: bool, *, user_id: str, clock: Clock | None = None
+) -> bool:
+    """Switch listing-platform reading on or off (callers check the user is an admin). Logged."""
+    before = listing_scraping(campaign)
+    stored = dict(getattr(campaign, "options", None) or {})
+    stored[LISTING_SCRAPING_KEY] = bool(on)
+    campaign.options = stored
+    if before != bool(on):
+        record_event(
+            session,
+            entity_type="campaign",
+            entity_id=campaign.id,
+            type="campaign.options_changed",
+            actor_type="user",
+            actor_id=user_id,
+            campaign_id=campaign.id,
+            payload={"changes": {LISTING_SCRAPING_KEY: {"from": before, "to": bool(on)}}},
+            clock=clock or SystemClock(),
+        )
+    session.flush()
+    return bool(on)
 
 
 PILOT_CAP_KEY = "mystery_shop_pilot_cap"  # an integer stored beside the on/off switches

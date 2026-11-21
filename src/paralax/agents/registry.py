@@ -84,6 +84,74 @@ def _default_llm(jctx: Any, job: Any) -> Any:
     )
 
 
+def _parked_for_pause(session: Any, job: Any, agent_name: str) -> dict[str, Any] | None:
+    """The owner paused this agent here (chat, 21 Nov 2026): park the job until they resume it."""
+    from paralax.orchestrator import queue
+    from paralax.services.owner_notes import active_pause, pause_key
+
+    pause = active_pause(session, agent_name, job.campaign_id)
+    if pause is None:
+        return None
+    queue.set_waiting(session, job, pause_key(agent_name, pause.campaign_id))
+    return {"mode": "live", "paused": True, "agent": agent_name}
+
+
+def _activity_on(settings: Any) -> bool:
+    flag = getattr(settings, "activity_log", None)
+    if flag is not None:
+        return bool(flag)
+    return getattr(settings, "paralax_env", "dev") != "test"
+
+
+def _recorder(jctx: Any, job: Any, agent_name: str) -> Any:
+    """Live activity lines for this job (services/activity.py); off in tests unless switched on."""
+    from paralax.services.activity import Recorder, activity_engine
+
+    if not _activity_on(jctx.settings):
+        return Recorder.off()
+    company = ""
+    if job.company_id:
+        from paralax.db.models import Company
+
+        with jctx.session.no_autoflush:
+            c = jctx.session.get(Company, job.company_id)
+        company = c.name if c is not None else ""
+    try:
+        eng = activity_engine(jctx.session.get_bind())
+    except Exception:  # noqa: BLE001 - the feed is best effort
+        eng = None
+    return Recorder(
+        engine=eng,
+        clock=jctx.clock,
+        agent=agent_name,
+        campaign_id=job.campaign_id,
+        job_id=job.id,
+        company_id=job.company_id,
+        company=company,
+    )
+
+
+def _steered(llm: Any, session: Any, job: Any, agent_name: str, rec: Any) -> Any:
+    """The owner's notes on every AI prompt, and each AI task named in the live feed."""
+    from paralax.services.activity import task_words
+    from paralax.services.owner_notes import SteeredLLM, active_notes
+
+    notes = [n.text for n in active_notes(session, agent_name, job.campaign_id)]
+    on_task = (lambda task: rec.line("think", f"Working out: {task_words(task)}")) if rec.on else None
+    if not notes and on_task is None:
+        return llm
+    return SteeredLLM(llm, notes, on_task)
+
+
+def _start_words(agent_name: str) -> str:
+    try:
+        from paralax.services.office import WORK_WORDS
+
+        return f"Started: {WORK_WORDS[agent_name][0].lower()}"
+    except Exception:  # noqa: BLE001
+        return "Started work"
+
+
 def _scope_from_job(job: Any) -> dict[str, Any]:
     payload = job.payload or {}
     scope = {k: v for k, v in (payload.get("scope") or {}).items() if k in POLICY_SCOPE_KEYS}
@@ -129,12 +197,17 @@ def agent_job_handler(
         if mode not in ("live", "dry_run"):
             raise Permanent(f"unknown agent job mode {mode!r}")
         agent = get_agent(agent_name)
+        if mode == "live":
+            paused = _parked_for_pause(session, job, agent_name)
+            if paused is not None:
+                return paused
         try:
             kb = KnowledgeBase.load(agent_name, kb_root)
         except KnowledgeBaseNotFound as exc:
             raise Permanent(str(exc)) from None
         pv = register_version(session, kb, clock)
-        llm = (llm_factory or _default_llm)(jctx, job)
+        rec = _recorder(jctx, job, agent_name)
+        llm = _steered((llm_factory or _default_llm)(jctx, job), session, job, agent_name, rec)
 
         if mode != "dry_run" and not is_qualified(session, agent_name, llm.model_config_hash()):
             raise Permanent(
@@ -149,6 +222,10 @@ def agent_job_handler(
             adapters = adapters_factory(jctx, job)
         else:
             adapters = AdapterLookup(resolver=default_adapter_resolver(session, job.campaign_id))
+        if rec.on:
+            from paralax.services.activity import ActivityAdapters
+
+            adapters = ActivityAdapters(adapters, rec)
         ctx = AgentContext(
             session=session,
             clock=clock,
@@ -166,7 +243,13 @@ def agent_job_handler(
             company_id=job.company_id,
         )
         inp = payload.get("input", payload)
-        result = agent.run(ctx, inp)
+        rec.line("start", _start_words(agent_name) + (" (test run)" if mode == "dry_run" else ""))
+        try:
+            result = agent.run(ctx, inp)
+        except Exception as exc:
+            rec.line("error", f"Stopped with a problem ({type(exc).__name__}); it will be retried or flagged")
+            raise
+        rec.line("done", "Finished" + (" and waiting for your decision" if result.wait_for_decisions else ""))
 
         if mode == "dry_run":
             return {"mode": "dry_run", "output": result.output, "would_apply": result_summary(result)}

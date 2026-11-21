@@ -69,7 +69,17 @@ TAG_GROUPS: list[tuple[re.Pattern[str], list[str]]] = [
         ["shop=hairdresser|beauty", "amenity=spa"],
     ),
     (re.compile(r"\b(gym|gyms|fitness)\b", re.I), ["leisure=fitness_centre"]),
-    (re.compile(r"\b(hotel|hotels)\b", re.I), ["tourism=hotel"]),
+    # hotels (owner, 21 Nov 2026: guest-chatbot campaign): hotels, hotel apartments, resorts, guest houses
+    (
+        re.compile(r"\b(hotel|hotels|resort|resorts|motel|motels|hostel|hostels|guest ?house\w*)\b", re.I),
+        ["tourism=hotel|apartment|motel|guest_house|hostel"],
+    ),
+    # interior designers (owner, 21 Nov 2026); taginfo counts on 21 Nov: shop=interior_decoration ~28k,
+    # office=interior_design ~400, craft=interior_decorator ~200
+    (
+        re.compile(r"\b(interior\w*|fit[- ]?outs?|decorat\w*)\b", re.I),
+        ["office=interior_design", "craft=interior_decorator", "shop=interior_decoration"],
+    ),
     (re.compile(r"\b(jewel\w*|gold)\b", re.I), ["shop=jewelry"]),
     (
         re.compile(r"\b(school|schools|academy|academies|nursery|nurseries|training)\b", re.I),
@@ -191,7 +201,7 @@ def to_place(el: dict[str, Any]) -> Place | None:
     kind = el.get("type", "node")
     types = [
         f"{k}={tags[k]}"
-        for k in ("shop", "amenity", "office", "healthcare", "leisure", "tourism")
+        for k in ("shop", "amenity", "office", "healthcare", "leisure", "tourism", "craft")
         if k in tags
     ]
     return Place(

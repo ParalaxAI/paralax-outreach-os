@@ -31,6 +31,7 @@ DEFAULT_CHANNELS = ("email",)
 DEFAULT_LANGUAGES = ("en",)
 MAX_GOAL = 100_000
 RESEARCH_GUIDANCE_MAX = 1500  # same limit as services.campaigns.RESEARCH_GUIDANCE_MAX
+GOOD_TARGET_MAX = 1000  # same limit as services.ranking_criteria.GOOD_TARGET_MAX
 
 
 @dataclass
@@ -195,6 +196,15 @@ def check_brief(form: Any, *, today: date) -> FormResult:
                 "Enter the budget as a number in US dollars, for example 500, or leave it empty."
             )
     v["do_not_target"] = str(form.get("do_not_target", "") or "")
+
+    # "What makes a good target?" (owner, 21 Nov 2026): optional; the Qualifier starts its ranking criteria
+    # from these words and never drops them (QL-039).
+    good = str(form.get("good_target", "") or "").strip()
+    v["good_target"] = good
+    if len(good) > GOOD_TARGET_MAX:
+        r.errors["good_target"] = (
+            f"Keep this under {GOOD_TARGET_MAX} characters (now {len(good)}). One line per point works best."
+        )
 
     # "How should we research?" (owner decision M1): optional; the Research Planner follows it, and explains
     # (rule, reason, closest allowed alternative) any part that would break a locked rule.

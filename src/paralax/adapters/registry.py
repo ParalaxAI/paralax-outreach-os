@@ -38,6 +38,7 @@ CAPABILITIES = (
     "contact_vendor",
     "booking",
     "web_search",
+    "listings",
 )
 
 # Production defaults when no binding exists. Change with ``set_default``.
@@ -65,6 +66,10 @@ DEFAULTS: dict[str, str] = {
     # an alternative binding). A missing key is AdapterNotConfigured and the collector records
     # "web_search not configured".
     "web_search": "exa",
+    # Listing platforms (owner, 21 Nov 2026: platforms first, then company by company): the router sends each
+    # platform to its reader (DubiCars -> httpx, booking.com/Agoda -> Apify, anything else -> TinyFish).
+    # Every real reader is gated by the campaign's listing_scraping switch (default off; see below).
+    "listings": "router",
     # Paid contact-data vendors (Contact Finder CF-031..CF-037) have NO production default: the paid step
     # is skipped until a binding exists. Explee drops in later as an implementation of this capability.
 }
@@ -103,6 +108,11 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.web_search_fake",
     "paralax.adapters.impl.web_search_brave",
     "paralax.adapters.impl.web_search_exa",
+    "paralax.adapters.impl.listings_fake",
+    "paralax.adapters.impl.listings_router",
+    "paralax.adapters.impl.listings_httpx",
+    "paralax.adapters.impl.listings_apify",
+    "paralax.adapters.impl.listings_tinyfish",
 )
 
 
@@ -194,6 +204,11 @@ def candidates(
 REVIEW_SCRAPERS = frozenset({"apify", "outscraper"})
 
 
+# Listing-platform readers (booking.com, Agoda, DubiCars, ...) are only usable when the campaign's owner
+# switch ``listing_scraping`` is on (owner, 21 Nov 2026): most platforms' terms forbid automated collection.
+LISTING_SCRAPERS = frozenset({"router", "httpx", "apify", "tinyfish"})
+
+
 # LinkedIn profile readers (Day 4: "unipile" lookups first, "apify" scrapers as fallback) obey decision D1 and
 # the 2026-11-09 budget decision: every reader is wrapped in BudgetedProfileReader (50-a-day cap per account).
 LINKEDIN_PROFILE_CAPABILITY = "linkedin_profile"
@@ -218,6 +233,20 @@ def _owner_switch_blocks(capability: str, name: str, *, campaign_id: str | None,
             # owner decision 2026-11-09: wait for the cap; Apify only after an approved Gate 4 proposal
             if not apify_fallback_approved(session, campaign_id):
                 return "the Apify fallback needs an approved linkedin_profile.apify_fallback decision"
+        return None
+    if capability == "listings":
+        if name not in LISTING_SCRAPERS:
+            return None
+        if not campaign_id:
+            return "listing scraping needs a campaign (fail closed)"
+        if session is None:
+            return "listing_scraping switch can't be checked without a session (fail closed)"
+        from paralax.db.models import Campaign
+        from paralax.services.campaign_options import listing_scraping
+
+        campaign = session.get(Campaign, campaign_id)
+        if campaign is None or not listing_scraping(campaign):
+            return "listing_scraping is off for this campaign"
         return None
     if capability != "reviews" or name not in REVIEW_SCRAPERS:
         return None

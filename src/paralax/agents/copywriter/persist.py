@@ -6,6 +6,10 @@ Creates the ``Message`` (status ``draft``, ``variant_id``, ``playbook_version_id
 channel): a second call updates the same draft in place (claims replaced, never duplicated); a message that
 already left ``draft`` is never touched. Adds and flushes only; the caller commits.
 
+A WhatsApp first message gets its personalised video ticked here (owner decision, 21 Nov 2026:
+``services.message_video.auto_tick``); when the batch's last draft is in and videos are still to make, the
+Copywriter's chat says how many.
+
 ``gate_results`` carries ``is_reply`` (read by the send gates for messages written after the person replied)
 and a ``copywriter`` block (step, channel, LinkedIn kind, sender name) for the Channel Operator.
 """
@@ -37,6 +41,17 @@ def _find_existing(session: Session, lead_id: str, step: str, channel: str) -> M
         if meta.get("step") == step and meta.get("channel") == channel:
             return m
     return None
+
+
+def _last_draft_of_batch(session: Session, batch_id: str) -> bool:
+    """No other Copywriter job for this batch is still open (the one being persisted is still running)."""
+    from paralax.db.models import Job
+
+    open_jobs = session.scalars(
+        select(Job).where(Job.kind == "agent.copywriter", Job.status.in_(("queued", "running", "waiting")))
+    )
+    mine = [j for j in open_jobs if ((j.payload or {}).get("input") or {}).get("batch_id") == batch_id]
+    return len(mine) <= 1
 
 
 def _claim_rows(session: Session, message_id: str, claims: list[dict[str, Any]]) -> list[MessageClaim]:
@@ -147,11 +162,12 @@ def persist(
             "copywriter": meta,
         }
         session.flush()
-        # the system chooses which personalised video fits the company's category (the owner ticks whether it
-        # is sent, in the approval); nothing is attached by default
-        from paralax.services.message_video import suggest as suggest_video
+        # the system chooses which personalised video fits the company's category; a WhatsApp first message
+        # always carries it (owner, 21 Nov 2026: ticked here, made in the approval's "Make all videos")
+        from paralax.services import message_video
 
-        suggest_video(session, message)
+        if not message_video.auto_tick(session, message, clock=clock):
+            message_video.suggest(session, message)
         for row in _claim_rows(session, message.id, list(msg.get("claims") or [])):
             session.add(row)
         session.flush()
@@ -186,6 +202,9 @@ def persist(
                 },
                 clock=clock,
             )
+        if message.video_enabled and message.batch_id and _last_draft_of_batch(session, message.batch_id):
+            # the batch's drafts are all in: tell the owner how many videos are still to make
+            message_video.nudge_missing(session, message.batch_id, campaign_id=campaign_id, clock=clock)
     claim_ids = list(
         session.scalars(select(MessageClaim.id).where(MessageClaim.message_id == message.id)).all()
     )

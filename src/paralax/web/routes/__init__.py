@@ -6,6 +6,7 @@ from paralax.web.routes import (
     auth_routes,
     booking_webhooks,
     campaigns,
+    chat,
     home,
     inbox,
     insights,
@@ -24,6 +25,7 @@ from paralax.web.routes import (
 ROUTERS = [
     auth_routes.router,
     home.router,
+    chat.router,
     campaigns.router,
     approvals.router,
     inbox.router,

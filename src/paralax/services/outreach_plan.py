@@ -81,6 +81,7 @@ VERIFICATION_RANK = {"verified": 0, "unverified": 1, "risky": 2, "failed": 3}
 EXCLUDED_WORDS = {
     "do_not_target": "On the brief's do-not-target list",
     "existing_client": "Excluded: already a client",
+    "not_a_fit": "Excluded: not a fit for the ranking criteria",
     "closed": "The business is closed permanently",
     "outside_geography": "Outside the campaign's target country",
 }

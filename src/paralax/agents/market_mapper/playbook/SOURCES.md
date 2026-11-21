@@ -184,6 +184,16 @@ The practical effect for matching is that the **English name is usually a transl
 
 **[S26] Google Maps Platform policies on scraping ([S8]) and the SOP's read-only research standard ([S1] §3, [S2] guardrail 8).** These are restated together because they combine into MM-039 and MM-040.
 
+## Listing platforms (added 21 Nov 2026, v1.1)
+
+**[S27] TinyFish Agent API reference, "Run browser automation synchronously".** https://docs.tinyfish.ai/api-reference/automation/run-browser-automation-synchronously (and https://docs.tinyfish.ai/agent-api/reference). What we used: `POST https://agent.tinyfish.ai/v1/automation/run`, `X-API-Key` header, body `url` + `goal` (+ `browser_profile`, `agent_config.max_steps`, `proxy_config`), response `status` COMPLETED/FAILED, `result`, `error.category`; the sync call stops after 10 minutes. Pricing page (https://tinyfish.ai/pricing, as captured 12 Nov 2026): pay as you go, about US$0.016 per agent step. *Status: verified (primary docs, read 21 Nov 2026); the price is plan-dependent.*
+
+**[S28] DubiCars dealer directory and robots.txt.** https://www.dubicars.com/dealers/{emirate}?page=N and https://www.dubicars.com/robots.txt (read 21 Nov 2026). What we used: robots.txt disallows /search, /api, /ajax and some query strings, not /dealers or `?page=`; each card shows the dealer's name, emirate, cars listed and map position; the dealer page has a schema.org `AutoDealer` JSON-LD block with telephone, `sameAs` (own website), address and price range. *Status: verified (primary, read). The site's terms of use were not reviewed; see MM-042.*
+
+**[S29] Apify actors for hotel platforms.** booking.com: `voyager/booking-scraper` (https://apify.com/voyager/booking-scraper; input `search`, `maxItems`; output `name`, `url`, `stars`, `rating`, `reviews`, `address`, `location`; "from US$2.00 / 1,000 results", some pages show US$5.00). Agoda: `memo23/agoda-scraper` (https://apify.com/memo23/agoda-scraper; input `location`, `maxItems`; output `star-rating`, `review-score`, `review-count`, `city`, `latitude`/`longitude`, `url`; "from US$1.00 / 1,000 results"). Run-sync endpoint as [reviews_apify]. Neither shows a hotel's phone or own website. *Status: verified (actor pages, read 21 Nov 2026); third-party actors can change, so re-check before a large run.*
+
+**[S30] Platform terms of use.** booking.com and Agoda terms prohibit automated access and data extraction from their sites without permission; most directories have similar clauses. *Status: secondary (general knowledge of these terms; the current texts were not re-read on 21 Nov 2026). This is why reading platforms is an owner-accepted risk behind a per-campaign switch (MM-042), off by default.*
+
 ---
 
 ### Not found or not verified (do not cite as fact)

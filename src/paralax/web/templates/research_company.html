@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import status_tag, page_header, details %}
+{% from "company_summary.html" import summary_block %}
 {% block title %}{{ company.name }} · Research{% endblock %}
 {% block content %}
 {% set tz = campaign.timezone %}
@@ -12,8 +13,14 @@
   · <a href="/leads?campaign_id={{ campaign.id }}">people in this campaign</a>
 </p>
 <p class="links-row">
-  Jump to: <a href="#qualifier">How it scored</a> · <a href="#report">Report</a> · <a href="#peers">Compared with</a> · <a href="#findings">Facts found ({{ findings | length }})</a>
+  Jump to: <a href="#summary">Summary</a> · <a href="#qualifier">How it scored</a> · <a href="#report">Report</a> · <a href="#peers">Compared with</a> · <a href="#findings">Facts found ({{ findings | length }})</a>
 </p>
+
+<section class="card" id="summary">
+  <h2>Company summary</h2>
+  <p class="muted small">Written before any message is drafted: what the company is, how it works today and the pain points we would solve. Every line cites the facts found below.</p>
+  {{ summary_block(summary, link_findings=True) }}
+</section>
 
 <section class="card" id="qualifier">
   <h2>How it scored</h2>

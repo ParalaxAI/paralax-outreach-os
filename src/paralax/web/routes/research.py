@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, CampaignCompany, Company, Evidence, Finding, Report, User
 from paralax.services import research_views as rv
+from paralax.services.company_summary import view as company_summary_view
 from paralax.storage.blobs import BlobStore
 from paralax.web.auth import require_user
 from paralax.web.deps import get_db
@@ -131,6 +132,7 @@ async def research_company(
             "reports": reports,
             "report": reports[0] if reports else None,
             "peers": rv.peer_view(db, cc),
+            "summary": company_summary_view(db, cc.id),
         },
     )
 

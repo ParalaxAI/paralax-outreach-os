@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from paralax.db.models import Approval, Brief, Campaign, ResearchEnquiry, User
 from paralax.domain import countries as country_list
+from paralax.services import ranking_criteria
 from paralax.services.campaign_options import (
     DEFAULT_OPTIONS,
     LABELS,
@@ -20,6 +21,7 @@ from paralax.services.campaign_options import (
     map_total,
     pilot_cap,
     set_auto_target_list,
+    set_listing_scraping,
     set_map_cap,
     set_map_total,
     set_options,
@@ -114,6 +116,7 @@ def _brief_form_values(campaign: Campaign, brief: Brief | None) -> dict:
             "languages": list(forms.DEFAULT_LANGUAGES),
             "budget": "",
             "do_not_target": "",
+            "good_target": "",
             "research_guidance": "",
         }
     lim = brief.limits or {}
@@ -138,6 +141,7 @@ def _brief_form_values(campaign: Campaign, brief: Brief | None) -> dict:
         "languages": list(lim.get("languages") or []),
         "budget": "" if lim.get("budget") in (None, "") else str(lim.get("budget")),
         "do_not_target": "\n".join(lim.get("do_not_target") or []),
+        "good_target": str(lim.get("good_target") or ""),
         "research_guidance": brief.research_guidance or "",
     }
 
@@ -153,6 +157,7 @@ def _detail_ctx(
     import_error: str = "",
     pilot_cap_error: str = "",
     map_cap_error: str = "",
+    ranking_error: str = "",
 ) -> dict:
     brief = latest_brief(db, campaign.id)
     briefs = db.scalars(
@@ -199,6 +204,8 @@ def _detail_ctx(
         "auto_targets": auto_target_list(campaign),
         "map_cap_max": MAP_CAP_MAX,
         "map_cap_error": map_cap_error,
+        "ranking": ranking_criteria.card_view(campaign, approved_brief or brief),
+        "ranking_error": ranking_error,
     }
 
 
@@ -255,6 +262,23 @@ async def campaign_pilot_cap_update(
     return redirect(f"/campaigns/{campaign.id}")
 
 
+@router.post("/campaigns/{campaign_id}/listing-scraping")
+async def campaign_listing_scraping_update(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Admin only: let the Market Mapper read listing platforms (booking.com, Agoda, DubiCars...) first."""
+    campaign = _get_campaign(db, campaign_id)
+    form = await request.form()
+    on = str(form.get("on", "")) == "1"
+    set_listing_scraping(db, campaign, on, user_id=user.id, clock=request.app.state.clock)
+    db.commit()
+    flash(request, "Listing platforms switched " + ("on." if on else "off."), "warning" if on else "info")
+    return redirect(f"/campaigns/{campaign.id}")
+
+
 @router.post("/campaigns/{campaign_id}/map-cap")
 async def campaign_map_cap_update(
     campaign_id: str,
@@ -292,6 +316,41 @@ async def campaign_map_cap_update(
     db.commit()
     flash(request, "Lead-finding waves saved.", "info")
     return redirect(f"/campaigns/{campaign.id}")
+
+
+@router.post("/campaigns/{campaign_id}/ranking-criteria")
+async def campaign_ranking_criteria_update(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """The owner's own ranking criteria for the Qualifier (QL-039): must-haves and preferences, one per line.
+    Admin only; the change is an event and Hana posts the new criteria in her chat."""
+    campaign = _get_campaign(db, campaign_id)
+    form = await request.form()
+    clock = request.app.state.clock
+    try:
+        ranking_criteria.set_owner_criteria(
+            db,
+            campaign,
+            must_haves=str(form.get("must_haves") or ""),
+            preferences=str(form.get("preferences") or ""),
+            user_id=user.id,
+            clock=clock,
+        )
+    except ValueError as exc:
+        db.rollback()
+        return render(
+            request,
+            db,
+            "campaign_detail.html",
+            _detail_ctx(db, campaign, clock, ranking_error=str(exc)),
+            status_code=422,
+        )
+    db.commit()
+    flash(request, "Ranking criteria saved. Companies scored from now on are checked against them.", "info")
+    return redirect(f"/campaigns/{campaign.id}#ranking-criteria")
 
 
 async def _import_plan_from_form(form):  # type: ignore[no-untyped-def]
@@ -423,6 +482,7 @@ async def campaign_brief(
                 "channels_allowed": v["channels"],
                 "languages": v["languages"],
                 "do_not_target": v["do_not_target"],
+                "good_target": v["good_target"],
             },
             user_id=user.id,
             clock=clock,

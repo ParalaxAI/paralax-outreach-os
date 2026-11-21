@@ -1,0 +1,82 @@
+{# One chat's thread: polled by live.js every few seconds (GET /chat) and returned after each post. Needs t
+   (web/chat_views.thread_view), csrf_field and error. #}
+<div class="chat-inner" data-waiting="{{ '1' if t.waiting_reply else '0' }}">
+  {% if error %}<p class="chat-error" role="alert">{{ error }}</p>{% endif %}
+  {% if t.paused %}
+  <p class="chat-banner">Paused by you {{ 'in this campaign' if t.campaign_id else 'in every campaign' }}: new work waits until you resume. Ask "{{ t.speaker }}, resume" to start again.</p>
+  {% endif %}
+
+  {% if t.waiting %}
+  <div class="chat-waiting" aria-label="Waiting on you">
+    <h4>Waiting on you</h4>
+    <ul class="plain">
+      {% for w in t.waiting %}
+      <li>
+        <span dir="auto">{{ w.text }}</span>
+        {% if w.inline %}
+        <form method="post" action="/chat/decide/{{ w.id }}" class="chat-inline" data-chat-post>
+          {{ csrf_field }}<input type="hidden" name="agent" value="{{ t.agent }}"><input type="hidden" name="campaign" value="{{ t.campaign_id }}">
+          <button type="submit" name="decision" value="approved" class="primary small-btn">Approve</button>
+          <button type="submit" name="decision" value="rejected" class="small-btn">Reject</button>
+          <a class="small" href="/approvals?kind=decision">Details</a>
+        </form>
+        {% else %}
+        <a class="button primary small-btn" href="{{ w.href }}">Review ▸</a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if t.notes %}
+  <details class="chat-notes">
+    <summary>Standing notes <span class="count">{{ t.notes | length }}</span></summary>
+    <ul class="plain">
+      {% for n in t.notes %}
+      <li><span dir="auto">{{ n.text }}</span> <span class="muted small">· for {{ n.for }}, {{ n.where }}</span>
+        <form method="post" action="/chat/note/{{ n.id }}/withdraw" class="chat-inline" data-chat-post>
+          {{ csrf_field }}<input type="hidden" name="agent" value="{{ t.agent }}"><input type="hidden" name="campaign" value="{{ t.campaign_id }}">
+          <button type="submit" class="small-btn link-btn">Withdraw</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+
+  <ol class="chat-list">
+    {% for it in t.entries %}
+    <li class="chat-item chat-{{ it.kind }}">
+      <div class="chat-meta"><b>{{ it.who }}</b>{% if it.kind == 'update' %} <span class="chat-tag">update</span>{% endif %} <span class="muted small">{{ fmt_time(it.at) }}</span></div>
+      <div class="chat-text" dir="auto">{{ it.text }}</div>
+      {% if it.note %}
+      <div class="chat-saved small">{% if it.note.status == 'active' %}Saved as a standing note ({{ it.note_for }}).{% else %}Note withdrawn.{% endif %}</div>
+      {% endif %}
+      {% if it.actions %}
+      <div class="chat-actions">
+        {% for a in it.actions %}
+        {% if a.status == 'proposed' %}
+        <form method="post" action="/chat/action" class="chat-inline" data-chat-post>
+          {{ csrf_field }}
+          <input type="hidden" name="message_id" value="{{ it.message_id }}"><input type="hidden" name="action_id" value="{{ a.id }}">
+          <input type="hidden" name="agent" value="{{ t.agent }}"><input type="hidden" name="campaign" value="{{ t.campaign_id }}">
+          <button type="submit" name="decision" value="do" class="primary small-btn">{{ a.label }}</button>
+          <button type="submit" name="decision" value="decline" class="small-btn">Not now</button>
+        </form>
+        {% else %}
+        <p class="small chat-done"><span class="status {{ 'status-active' if a.status == 'done' else ('status-rejected' if a.status == 'failed' else '') }}">{{ a.status | humanize }}</span> {{ a.label }}{% if a.result and a.status != 'done' %}: {{ a.result }}{% endif %}</p>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </li>
+    {% else %}
+    <li class="chat-empty muted">
+      {% if t.agent %}Ask {{ t.speaker }} what is going on, give an instruction for the rest of this campaign ("only research dealers in Dubai"), or ask to pause, redo or skip a company. Instructions are kept as standing notes; the locked rules always win.
+      {% else %}Write to the whole team. {{ t.speaker }}, the manager, passes each instruction to the right employee, or keeps it as a note for everyone.{% endif %}
+    </li>
+    {% endfor %}
+    {% if t.waiting_reply %}<li class="chat-item chat-agent chat-typing"><div class="chat-meta"><b>{{ t.speaker }}</b></div><div class="chat-text muted">is writing…</div></li>{% endif %}
+  </ol>
+</div>

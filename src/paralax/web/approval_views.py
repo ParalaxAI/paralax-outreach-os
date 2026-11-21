@@ -37,7 +37,8 @@ from paralax.db.models import (
     Person,
     User,
 )
-from paralax.services.message_video import video_status
+from paralax.services.message_video import batch_videos, video_status
+from paralax.services.ranking_criteria import fit_view
 from paralax.web.timeline import UUID_RE, scrub, title_words, words
 
 PRIORITY_LABELS = {1: "P1", 2: "P2", 3: "P3"}
@@ -304,6 +305,12 @@ def _score_finding_ids(score: Mapping[str, Any]) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
+def _company_summary(session: Session, campaign_company_id: str | None) -> dict[str, Any] | None:
+    from paralax.services.company_summary import view
+
+    return view(session, campaign_company_id)
+
+
 def target_list_view(session: Session, approval: Approval) -> list[dict[str, Any]]:
     rows = list((approval.snapshot or {}).get("companies") or [])
     ccs = {
@@ -359,8 +366,10 @@ def target_list_view(session: Session, approval: Approval) -> list[dict[str, Any
                 "website": co.website if co is not None and (co.website or "").startswith("http") else "",
                 "reasons": reasons,
                 "flags": [words(f) for f in (scores.get("flags") or []) if isinstance(f, str)],
+                "fit": fit_view(scores),  # QL-039: meets / fails / unknown per ranking criterion
                 "scored": bool(reasons),
                 "ids": {"campaign_company": r.get("campaign_company_id"), "company": r.get("company_id")},
+                "summary": _company_summary(session, r.get("campaign_company_id")),
             }
         )
     order = sorted(items, key=lambda i: (i["priority"] or 99, i["rank"] or 9999, i["name"]))
@@ -382,9 +391,19 @@ def target_list_view(session: Session, approval: Approval) -> list[dict[str, Any
 # ------------------------------------------------------------------------------------------ message sample
 
 
+class SampleRows(list):
+    """The sample's message rows, plus the whole batch's video count (``videos``: total, made, missing)."""
+
+    videos: dict[str, Any]
+
+
 def sample_view(session: Session, approval: Approval, *, clock: Clock) -> list[dict[str, Any]]:
     rows = list((approval.snapshot or {}).get("messages") or [])
-    out = []
+    out = SampleRows()
+    batch = session.scalars(
+        select(MessageBatch).where(MessageBatch.sample_approval_id == approval.id)
+    ).first()
+    out.videos = batch_videos(session, batch.id if batch is not None else None)
     for r in rows:
         m = session.get(Message, r.get("message_id") or "")
         lead = session.get(Lead, m.lead_id) if m is not None else None
@@ -432,7 +451,7 @@ def sample_view(session: Session, approval: Approval, *, clock: Clock) -> list[d
                 "edited": m is not None
                 and ((m.subject or "") != (r.get("subject") or "") or m.body != r.get("body")),
                 "missing": m is None,
-                "video": video_status(m) if m is not None else None,
+                "video": video_status(m, session) if m is not None else None,
                 "claims": claim_views,
                 "gates": gates,
                 "wave_info": copy_view,  # not "copy": Jinja would find dict.copy

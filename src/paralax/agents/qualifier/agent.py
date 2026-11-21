@@ -30,10 +30,12 @@ from pydantic import BaseModel, Field
 
 from paralax.agents.base import AgentContext, AgentResult, LoggedDecision, ProposedDecision
 from paralax.agents.qualifier import checks as _checks  # noqa: F401  (registers the hard checks)
+from paralax.agents.qualifier import fit as fit_mod
 from paralax.agents.qualifier.calibration import evaluate
 from paralax.agents.qualifier.scoring import Campaign, ScoringConfig, as_date, rank, score_company
 from paralax.agents.qualifier.signals import SourceEnv, signal_sources
 from paralax.agents.registry import register_agent
+from paralax.llm.errors import LLMUnavailable
 from paralax.orchestrator.errors import Permanent
 
 AGENT = "qualifier"
@@ -86,6 +88,8 @@ class ExtractedSize(BaseModel):
         "practitioners_listed",
         "headcount",
         "fleet_listed",
+        "room_count",
+        "project_count",
     ]
     value: float
     excerpt: str = Field(description="the exact words from the page that state the number")
@@ -280,10 +284,10 @@ class _Run:
             f"Industry: {campaign.industry}. Offer type: {campaign.offer_type}. Problem: "
             f"{campaign.problem}.\n"
             "From these public pages, list: size statements with a number (branches, stores, listings, "
-            "agents, practitioners, headcount, fleet); job posts (title, the duties in the page's words, "
-            "the posting date if shown, the employer named on the page); and sentences describing how "
-            "enquiries, bookings or stock are handled. Quote the page exactly in every excerpt; give the "
-            "page URL as source_url.\n\n" + body
+            "agents, practitioners, headcount, fleet, hotel rooms, completed projects); job posts (title, "
+            "the duties in the page's words, the posting date if shown, the employer named on the page); "
+            "and sentences describing how enquiries, bookings or stock are handled. Quote the page exactly "
+            "in every excerpt; give the page URL as source_url.\n\n" + body
         )
         ext = self.ctx.llm.complete_json(
             "qualifier.extract_signals",
@@ -393,46 +397,182 @@ class _Run:
         for k in SCORE_KEYS:
             for eid in res["scores"][k]["evidence"]:
                 uses.setdefault(str(eid), []).append(k)
-        fresh = int(self.ctx.defaults.get("freshness.job_post_fresh_days"))
         for ev in res.get("evidence") or []:
-            eid = str(ev["id"])
-            observed = _dt(ev.get("observed_at"), self.now)
-            pub = as_date(ev.get("published_at"))
-            stale_after = None
-            if ev.get("signal_type") == "job_post" and pub is not None:
-                stale_after = datetime(pub.year, pub.month, pub.day, tzinfo=UTC) + timedelta(days=fresh)
-            value = ev.get("value")
-            self.findings.append(
-                {
-                    "company_id": str(company.get("id")),
-                    "campaign_id": self.ctx.campaign_id,
-                    "kind": "public_fact",
-                    "method": METHODS.get(str(ev.get("signal_type")), "website_check"),
-                    "metric_key": f"qualifier.{ev.get('signal_type')}",
-                    "value_num": float(value) if isinstance(value, int | float) else None,
-                    "unit": str(ev.get("signal_type")) if isinstance(value, int | float) else "",
-                    "text": str(ev.get("excerpt") or ev.get("title") or "")[:2000],
-                    "observed_at": observed,
-                    "source_url": str((ev.get("urls") or [ev.get("source_url")])[0] or "")[:1000],
-                    "captured_by": AGENT,
-                    "confidence": 1.0,
-                    "stale_after": stale_after,
-                    "extra": _jsonable(
-                        {
-                            "evidence_id": eid,
-                            "signal_type": ev.get("signal_type"),
-                            "published_at": ev.get("published_at"),
-                            "language": ev.get("language"),
-                            "match_key": ev.get("match_key"),
-                            "urls": ev.get("urls"),
-                            "score_keys": uses.get(eid, []),
-                            "campaign_company_id": cc_id,
-                            "how_judged": ev.get("how_judged"),
-                            "playbook_version": self.version["playbook"],
-                        }
-                    ),
-                }
+            self._finding(ev, company, cc_id=cc_id, score_keys=uses.get(str(ev["id"]), []))
+
+    def _finding(
+        self, ev: Mapping[str, Any], company: Mapping[str, Any], *, cc_id: str | None, score_keys: list[str]
+    ) -> None:
+        """One evidence item -> one finding row (persist finds it by evidence id + campaign company)."""
+        fresh = int(self.ctx.defaults.get("freshness.job_post_fresh_days"))
+        eid = str(ev["id"])
+        observed = _dt(ev.get("observed_at"), self.now)
+        pub = as_date(ev.get("published_at"))
+        stale_after = None
+        if ev.get("signal_type") == "job_post" and pub is not None:
+            stale_after = datetime(pub.year, pub.month, pub.day, tzinfo=UTC) + timedelta(days=fresh)
+        value = ev.get("value")
+        self.findings.append(
+            {
+                "company_id": str(company.get("id")),
+                "campaign_id": self.ctx.campaign_id,
+                "kind": "public_fact",
+                "method": METHODS.get(str(ev.get("signal_type")), "website_check"),
+                "metric_key": f"qualifier.{ev.get('signal_type')}",
+                "value_num": float(value) if isinstance(value, int | float) else None,
+                "unit": str(ev.get("signal_type")) if isinstance(value, int | float) else "",
+                "text": str(ev.get("excerpt") or ev.get("title") or "")[:2000],
+                "observed_at": observed,
+                "source_url": str((ev.get("urls") or [ev.get("source_url")])[0] or "")[:1000],
+                "captured_by": AGENT,
+                "confidence": 1.0,
+                "stale_after": stale_after,
+                "extra": _jsonable(
+                    {
+                        "evidence_id": eid,
+                        "signal_type": ev.get("signal_type"),
+                        "published_at": ev.get("published_at"),
+                        "language": ev.get("language"),
+                        "match_key": ev.get("match_key"),
+                        "urls": ev.get("urls"),
+                        "score_keys": score_keys,
+                        "campaign_company_id": cc_id,
+                        "how_judged": ev.get("how_judged"),
+                        "playbook_version": self.version["playbook"],
+                    }
+                ),
+            }
+        )
+
+    # ------------------------------------------------------------------ ranking criteria + fit (QL-039)
+
+    def criteria_for(
+        self, camp: Any, brief: Any, industry: str
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """(the criteria to judge this company with, a fresh draft for persist to store, or None). The draft
+        is one AI call, made only while the campaign has no stored criteria; the owner's words are kept."""
+        from paralax.services.ranking_criteria import current, good_target
+
+        stored = current(camp)
+        if stored is not None:
+            return stored, None
+        owner = good_target(brief)
+        max_per_kind = int(self.ctx.defaults.get("fit.max_per_kind") or 5)
+        draft: fit_mod.DraftCriteria | None = None
+        try:
+            draft = self.ctx.llm.complete_json(
+                "qualifier.draft_criteria",
+                system=self._system("draft this campaign's ranking criteria from the brief (QL-039)"),
+                user=fit_mod.draft_prompt(
+                    {
+                        "direction": getattr(brief, "direction", ""),
+                        "offer": getattr(brief, "offer", ""),
+                        "geography": getattr(brief, "geography", ""),
+                    },
+                    industry,
+                    fit_mod.owner_items(owner),
+                    max_per_kind,
+                ),
+                schema=fit_mod.DraftCriteria,
             )
+        except LLMUnavailable as exc:
+            self.log(
+                "ranking criteria not drafted (AI unavailable): the owner's words only, not stored",
+                rules=["QL-039"],
+                reasoning=str(exc)[:300],
+                confidence=0.5,
+            )
+        crit = fit_mod.build_criteria(
+            owner,
+            draft,
+            max_per_kind=max_per_kind,
+            drafted_at=self.now.isoformat(),
+            brief_version=getattr(brief, "version", None),
+        )
+        if draft is None:
+            return (crit if fit_mod.criteria_list(crit) else None), None
+        self.log(
+            f"drafted ranking criteria: {len(crit['must_haves'])} must-have(s), "
+            f"{len(crit['preferences'])} preference(s)",
+            rules=["QL-039"],
+            reasoning=str(draft.how_judged or "")[:500],
+            options=[c["text"] for c in fit_mod.criteria_list(crit)],
+            confidence=0.7,
+        )
+        return crit, crit
+
+    def fit(
+        self,
+        company: Mapping[str, Any],
+        criteria: Mapping[str, Any] | None,
+        signals: list[dict[str, Any]],
+        pages: list[dict[str, Any]],
+        today: date,
+        *,
+        res: Mapping[str, Any],
+        cc_id: str | None,
+    ) -> dict[str, Any]:
+        """Judge each criterion from evidence (one AI call when there are criteria), then the deterministic
+        still-trading check. Writes a finding for every cited evidence item not already stored."""
+        crit = fit_mod.criteria_list(criteria)
+        judgement: fit_mod.FitJudgement | None = None
+        if crit:
+            try:
+                judgement = self.ctx.llm.complete_json(
+                    "qualifier.judge_fit",
+                    system=self._system(
+                        "judge the campaign's ranking criteria from stored evidence (QL-039)"
+                    ),
+                    user=fit_mod.fit_prompt(company, crit, signals, pages),
+                    schema=fit_mod.FitJudgement,
+                )
+            except LLMUnavailable as exc:
+                self.log(
+                    "fit not judged (AI unavailable): every criterion is unknown",
+                    rules=["QL-039", "QL-030"],
+                    reasoning=str(exc)[:300],
+                    company_id=str(company.get("id")),
+                    confidence=0.5,
+                )
+        entries, extra, closed = fit_mod.judge_fit_verdicts(
+            crit, judgement, signals, pages, observed_at=self.now.isoformat()
+        )
+        out = fit_mod.summarize(entries)
+        out["still_trading"] = fit_mod.still_trading(
+            company,
+            signals,
+            pages,
+            self.run_log,
+            today=today,
+            max_days=int(self.ctx.defaults.get("fit.trading_activity_max_days") or 365),
+            closed=closed,
+        )
+        # evidence only: every cited item becomes (or already is) a stored finding
+        stored = {str(e.get("id")) for e in res.get("evidence") or []}
+        pool = {str(s.get("id")): s for s in [*signals, *extra] if s.get("id")}
+        cited = [i for e in entries for i in e["evidence_ids"]] + list(out["still_trading"]["evidence_ids"])
+        fit_evidence = []
+        for i in dict.fromkeys(cited):
+            s = pool.get(i)
+            if s is None or i in stored or s.get("finding_id"):
+                continue
+            fit_evidence.append(s)
+            self._finding(s, company, cc_id=cc_id, score_keys=["fit"])
+        out["evidence"] = [
+            {k: s.get(k) for k in ("id", "signal_type", "source_url", "excerpt", "title", "value")}
+            for s in fit_evidence
+        ]
+        st = out["still_trading"]
+        self.log(
+            f"fit: must-haves {out['must_met']}/{out['must_total']} met"
+            + (f", failed: {'; '.join(out['must_fail'])}" if out["must_fail"] else "")
+            + f"; preferences {out['preferences_met']}/{out['preferences_total']}; "
+            f"still trading: {st['verdict']}",
+            rules=["QL-039", "QL-004", "QL-030"],
+            reasoning="; ".join(f"{e['text']}: {e['verdict']} ({e['why']})" for e in entries)[:2000],
+            company_id=str(company.get("id")),
+        )
+        return out
 
 
 def _campaign_from(d: Mapping[str, Any]) -> Campaign:
@@ -553,6 +693,7 @@ class Qualifier:
             "country": company_row.country or "AE",
             "branches": sig.get("branches"),
             "is_group": bool(sig.get("is_group")),
+            "mm_flags": [str(x) for x in sig.get("flags") or []],  # e.g. closed_temporarily (Market Mapper)
             "size_signals": sig,
             # pages recorded for the company that are not its own site (portal or social listings)
             "listing_urls": [
@@ -669,11 +810,41 @@ class Qualifier:
             reasoning="job boards not available in week 1: careers page and supplied job-post URLs only",
         )
         res = r.score(company, signals, campaign, today, cc_id=cc.id)
+        extra_out: dict[str, Any] = {}
+        if not res.get("excluded"):
+            # QL-039: the campaign's ranking criteria and the still-trading check, judged from evidence
+            criteria, draft = r.criteria_for(camp, brief, campaign.industry)
+            fit = r.fit(company, criteria, signals, pages, today, res=res, cc_id=cc.id)
+            res["fit"] = fit
+            st = fit["still_trading"]
+            if st["verdict"] == "unclear":
+                res["flags"] = list(dict.fromkeys([*(res.get("flags") or []), "may_have_closed"]))
+            if st["verdict"] == "closed":
+                res["excluded"] = {"reason": "closed", "why": st["why"]}
+            elif fit["must_fail"]:
+                res["excluded"] = {
+                    "reason": "not_a_fit",
+                    "failed": [
+                        {"text": e["text"], "why": e["why"]}
+                        for e in fit["criteria"]
+                        if e["kind"] == fit_mod.MUST and e["verdict"] == "fails"
+                    ],
+                }
+            if res.get("excluded"):
+                r.log(
+                    f"excluded after research: {res['excluded']['reason']}",
+                    rules=["QL-003", "QL-039"],
+                    company_id=company_row.id,
+                )
+            extra_out["ranking_criteria_used"] = criteria
+            if draft is not None:
+                extra_out["ranking_criteria_draft"] = draft
         if not res.get("excluded"):
             rank([res], r.cfg)  # provisional; persist ranks across the campaign
         out = {
             **base_out,
             **res,
+            **extra_out,
             "decision": "excluded" if res.get("excluded") else "scored",
             "signals_collected": len(signals),
             "signal_sources": sources,

@@ -223,10 +223,19 @@ def store_chat_messages(
 
 
 def detect_linkedin_connections(
-    session: Any, account: SendingAccount, chats: list[Any], *, clock: Any
+    session: Any,
+    account: SendingAccount,
+    chats: list[Any],
+    *,
+    clock: Any,
+    connected: list[Any] | None = None,
 ) -> int:
     """A new 1:1 LinkedIn chat with a lead we invited (connection note sent from THIS account) means the
-    invitation was accepted → ``chat_sends.mark_linkedin_connected``. Foreign chats never count."""
+    invitation was accepted → ``chat_sends.mark_linkedin_connected``. Foreign chats never count.
+
+    With ``connected`` (a list) the newly connected contact points are appended to it and the planned
+    LinkedIn message is NOT queued here: the caller queues it once the chats' new messages are stored, so a
+    reply that came with the acceptance holds it (company lock)."""
     from paralax.db.models import ContactPoint, ForeignThread
     from paralax.domain.normalize import normalize_linkedin
     from paralax.orchestrator.chat_sends import mark_linkedin_connected
@@ -265,7 +274,9 @@ def detect_linkedin_connections(
                 )
             ).first()
             if invited is not None:
-                mark_linkedin_connected(session, cp, account, clock=clock)
+                mark_linkedin_connected(session, cp, account, clock=clock, queue_followup=connected is None)
+                if connected is not None:
+                    connected.append(cp)
                 marked += 1
     return marked
 
@@ -300,8 +311,11 @@ def poll_account(
     for c in chats:
         if not c.account_id:
             c.account_id = ref  # the chat came from this account; filter_inbound uses it
+    connected: list[Any] = []
     if account.channel == "linkedin":
-        totals["connections"] = detect_linkedin_connections(session, account, chats, clock=clock)
+        totals["connections"] = detect_linkedin_connections(
+            session, account, chats, clock=clock, connected=connected
+        )
     matches = filter_inbound(session, chats)
     totals["ours"] = len(matches)
     totals["ignored"] = len(chats) - len(matches)
@@ -327,6 +341,15 @@ def poll_account(
     cfg[CURSOR_KEY] = cursors
     account.config = cfg
     session.flush()
+
+    # (3b) LinkedIn: an accepted invite queues the planned LinkedIn message, now that a reply that came
+    # with the acceptance is stored (a reply anywhere at the company holds it)
+    if connected:
+        from paralax.orchestrator.chat_sends import queue_post_accept_messages
+
+        totals["post_accept_drafts"] = sum(
+            len(queue_post_accept_messages(session, cp, clock=clock)) for cp in connected
+        )
 
     # (4) testing mode: what the owner types in the test chat is a reply from the company last "messaged"
     if account.channel == "whatsapp":

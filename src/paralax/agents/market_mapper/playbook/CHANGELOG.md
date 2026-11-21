@@ -2,6 +2,19 @@
 
 Every change gets a version, a date, what changed, and why (with the evidence or result that triggered it). The Analyst ties outcomes to the playbook version ([S2 §9]), so a released version is never edited in place: add a new version instead.
 
+## v1.1 · 21 Nov 2026 · listing platforms first (owner instruction)
+
+**Added**
+- Rules MM-041 to MM-046 (section H): read the industry's listing platforms before the map sweep, behind the owner's `listing_scraping` switch (off by default); merge platform rows with map rows by phone, domain or name and place; keep platform pages as `listing` sources and their facts as size signals; read listing pages for contacts when the card shows none; new platforms only through Gate 4. Sources S27 to S30.
+- `defaults.yaml`: `listings` limits, `listing_platforms` for used-car dealers (DubiCars, dubizzle), hotels (booking.com, Agoda) and interior designers (Houzz, Yellow Pages UAE); `hotels` and `interior_designers` in `places.type_map` and `dedupe.generic_tokens`; listing platforms added to `dedupe.platform_domains`.
+- The industries prompt asks the model for each industry's listing platforms (used only as a Gate 4 proposal, MM-046).
+
+**Why:** the owner's next campaigns are hotels (a guest chatbot) and interior designers, and platforms list many companies in one place, which is cheaper than finding them one by one.
+
+**Open points for a human decision**
+1. **Terms of use.** booking.com and Agoda (and most directories) forbid automated collection ([S30]). The switch makes this an explicit owner choice per campaign; it is not a legal opinion.
+2. **Hotels seen only on booking.com or Agoda have no phone or website there**, so they are rejected as `platform_only` unless the map sweep finds the same hotel (MM-043, MM-045). A web search for the hotel's own site would close this gap.
+
 ## v1.0 · 8 Nov 2026 · first cited version (research sprint)
 
 **Added**

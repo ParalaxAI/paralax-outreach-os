@@ -11,7 +11,8 @@ per company (name and logo painted over pre-rendered base videos or 3D scenes) e
 3. Export (about 25 s for the 2D videos, about a minute for the 3D worlds), then **Attach to the message**. The MP4
    is stored on the message (blob store, SHA-256 checked).
 4. At send time the gates see the video as the one attachment a first message may carry, but only if it is
-   ticked AND made. Unticked: text only, as before. Ticked but not made: held (`content:video_not_rendered`).
+   ticked AND made. Unticked: text only, as before. Ticked but not made (owner decision, 21 Nov 2026): the text
+   goes out on its own and `message.sent_without_video` is recorded.
 5. The video goes out as a **video message** (never a link) with the message text as its caption: WAHA
    `/api/sendVideo`, or the Meta Cloud API (upload media, then send by media id).
 

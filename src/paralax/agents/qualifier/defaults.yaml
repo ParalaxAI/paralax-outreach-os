@@ -82,6 +82,15 @@ size_thresholds:                           # QL-010 starting values (unvalidated
   car_rental:
     branches: {big: 3, very_big: 8}
     fleet_listed: {big: 100, very_big: 400}
+  hotels:                                  # added 21 Nov 2026 (owner: hotel campaign next); unvalidated
+    rooms: {big: 80, very_big: 200}        # rooms stated on the hotel's own site or listing
+    branches: {big: 2, very_big: 5}        # properties run by the same operator
+    headcount: {big: 50, very_big: 200}
+  interior_designers:                      # added 21 Nov 2026 (owner: interior-designer campaign next); unvalidated
+    projects_listed: {big: 30, very_big: 100}   # completed projects shown in the portfolio
+    headcount: {big: 15, very_big: 50}     # designers/team listed
+    branches: {big: 2, very_big: 4}        # studios or showrooms
+    stores: {big: 2, very_big: 4}          # showrooms stated as stores
   default:
     headcount: {big: 25, very_big: 100}
     branches: {big: 3, very_big: 8}
@@ -94,11 +103,20 @@ soft_intent:                               # QL-020 / QL-019
     clinics: "no online booking; WhatsApp/phone is the only booking path"
     real_estate_brokers: "portal listings route enquiries to agents' WhatsApp/phone with no instant response"
     jewellery_retailers: "stock priced by weight at the daily gold rate and held across branches (from the company site)"
+    hotels: "direct bookings and guest enquiries go to WhatsApp, phone or email with no instant reply or booking engine"
+    interior_designers: "new project enquiries arrive by WhatsApp, Instagram or phone and wait for a designer to reply"
   industry_only_reasoning_score: 0         # QL-020 evidence-or-zero
   weak_sign_score: 1                       # QL-019 trigger or one ambiguous mention; does not count as soft
   same_evidence_for_size_and_soft: false   # QL-020
   trigger_sets_soft_min: 1                 # QL-019 expansion/funding/new branch → soft = max(soft, 1); ab_test
   trigger_types: [new_branch, funding_round, new_licence_activity, expansion_news]
+
+fit:                                       # QL-039 ranking criteria per campaign (owner, 21 Nov 2026)
+  max_per_kind: 5                          # AI-drafted must-haves / preferences each; the owner's own items are never dropped
+  trading_activity_max_days: 365           # a dated review or job post this recent shows the business still trades
+  unknown_is_fail: false                   # LOCKED evidence only (QL-004, QL-030): unknown never excludes
+  must_have_fail_excludes: true            # LOCKED a clear fail -> excluded "not_a_fit" (QL-003), never P3
+  order_within_priority: [p2_order, may_have_closed_last, preferences_met, tie_break]   # QL-039 then QL-025
 
 consistency:                               # QL-032
   sample_share: 0.10
@@ -106,7 +124,7 @@ consistency:                               # QL-032
 
 bias:                                      # QL-029 .. QL-031
   languages_searched: [en, ar]
-  flags: [size_unknown, low_footprint, stale_hard_signal, size_from_proxy_only]
+  flags: [size_unknown, low_footprint, stale_hard_signal, size_from_proxy_only, may_have_closed]
   low_footprint_if: "no own website OR (no job posts AND <5 reviews AND no size evidence)"
 
 calibration:                               # QL-033 .. QL-035

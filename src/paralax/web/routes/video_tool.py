@@ -3,6 +3,12 @@
 ``GET /video?message=<id>`` opens the maker for one message: the company name, the video kind the system chose
 for its category and a way back to the approval are filled in. Nothing is regenerated: the base videos and 3D
 scenes are pre-rendered; the browser paints the company's name and logo over them and exports an MP4.
+``GET /video?batch=<batch_id>`` is "Make all videos" in the sample approval: it opens the maker on the batch's
+next ticked WhatsApp message that has no MP4 yet; after "Attach" the page moves on to the next one, and when
+none is left it goes back to the approval. With ``auto=1`` the page exports and attaches each video by itself
+(the owner can switch that off to add a logo); ``skip`` lists messages the owner passed over this round.
+The MP4 is made in the browser (WebCodecs + canvas), so there is no server-side rendering: the batch flow
+walks the owner's browser through the videos instead.
 ``POST /video/upload/<message_id>`` takes that MP4 and stores it on the message.
 ``POST /messages/<message_id>/video`` is the owner's tick ("Send the video") in the approval.
 
@@ -18,13 +24,16 @@ from __future__ import annotations
 import json
 import logging
 import mimetypes
+import re
 from pathlib import Path
+from typing import Any
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
-from paralax.db.models import CampaignCompany, Company, Lead, Message, User
+from paralax.db.models import CampaignCompany, Company, Lead, Message, MessageBatch, User
 from paralax.services import message_video as mv
 from paralax.storage.blobs import BlobStore
 from paralax.web.auth import csrf_token, require_user
@@ -79,16 +88,72 @@ def _company_name(db: Session, m: Message) -> str:
     return company.name if company is not None else ""
 
 
+SAMPLES_URL = "/approvals?kind=message_sample"
+_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")
+
+
+def _batch_step(db: Session, batch_id: str, *, auto: bool, skip: str) -> dict[str, Any]:
+    """For "Make all videos": the next message to make, with the batch's progress and the next pages' links
+    (``{"done": False, "message", "cfg"}``), or ``{"done": True, ...counts}`` when none is left."""
+    batch = db.get(MessageBatch, batch_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="Batch not found.")
+    skipped = [s for s in skip.split(",") if _ID.match(s)][:500]
+    info = mv.batch_videos(db, batch.id)
+    nxt = mv.next_missing(db, batch.id, set(skipped))
+    if nxt is None:
+        return {"done": True, **info, "skipped": len(skipped)}
+
+    def url(auto_on: bool, skips: list[str]) -> str:
+        tail = f"&skip={quote(','.join(skips))}" if skips else ""
+        return f"/video?batch={quote(batch.id)}&auto={'1' if auto_on else '0'}{tail}"
+
+    return {
+        "done": False,
+        "message": nxt,
+        "cfg": {
+            "id": batch.id,
+            "made": info["made"],
+            "total": info["total"],
+            "left": len(info["missing"]),
+            "position": info["made"] + len(skipped) + 1,
+            "auto": auto,
+            # after "Attach" the same page again picks the next message (the attached one has its video now)
+            "auto_url": url(True, skipped),
+            "manual_url": url(False, skipped),
+            "skip_url": url(auto, [*skipped, nxt.id]),
+        },
+    }
+
+
 @router.get("/video")
 async def video_page(
     request: Request,
     message: str = "",
     company: str = "",
     template: str = "",
+    batch: str = "",
+    auto: str = "",
+    skip: str = "",
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
-    cfg: dict[str, str] = {"csrf": csrf_token(request), "company": company[:120], "template": ""}
+    cfg: dict[str, Any] = {"csrf": csrf_token(request), "company": company[:120], "template": ""}
+    if batch:
+        step = _batch_step(db, batch, auto=auto in ("1", "on", "true", "yes"), skip=skip)
+        if step["done"]:
+            if step["missing"]:
+                flash(
+                    request,
+                    f"{step['made']} of {step['total']} videos made; {len(step['missing'])} skipped this "
+                    "round still need making (they are held at send until they are).",
+                    "error",
+                )
+            else:
+                flash(request, f"All {step['total']} videos are made for this batch.", "info")
+            return redirect(SAMPLES_URL)
+        message = step["message"].id
+        cfg["batch"] = step["cfg"]
     if message:
         m = _message_or_404(db, message)
         mv.suggest(db, m)
@@ -97,7 +162,7 @@ async def video_page(
             message_id=m.id,
             company=_company_name(db, m),
             template=m.video_template,
-            return_to=f"/approvals?msg={m.id}",
+            return_to=SAMPLES_URL if batch else f"/approvals?msg={m.id}",
         )
     if template and mv.valid_template(template):
         cfg["template"] = template

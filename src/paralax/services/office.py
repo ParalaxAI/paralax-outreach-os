@@ -536,10 +536,11 @@ def _performance(db: Session, name: str, now: datetime) -> dict[str, Any]:
 
 
 def agent_dashboard(db: Session, name: str, now: datetime, *, tab: str = "overview") -> dict[str, Any] | None:
-    """The panel. ``tab`` "technical" adds the technical view (model, AI tasks, prompt, tools, settings)."""
+    """The panel. ``tab`` "technical" adds the technical view (model, AI tasks, prompt, tools, settings);
+    "chat" shows the agent's chat (the route adds it: web/chat_views.py)."""
     if name not in TEAM_OF:
         return None
-    if tab not in ("overview", "technical"):
+    if tab not in ("chat", "overview", "technical"):
         tab = "overview"
     state = office_state(db, now)
     desk = next(d for d in state["desks"] if d["name"] == name)

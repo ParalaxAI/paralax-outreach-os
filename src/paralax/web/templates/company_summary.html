@@ -1,0 +1,40 @@
+{# The company summary (services/company_summary.view). link_findings: the finding ids link to #f-<id> rows on the same page. #}
+
+{% macro finding_refs(ids, link_findings) -%}
+{%- if ids %} <span class="muted small">({% for fid in ids %}{% if link_findings %}<a href="#f-{{ fid }}">finding {{ loop.index }}</a>{% else %}finding {{ loop.index }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor %})</span>{% endif -%}
+{%- endmacro %}
+
+{% macro summary_block(s, link_findings=False) -%}
+{% if not s %}
+<p class="muted small">No company summary yet (it is written once the research and the Qualifier are done, before any message is drafted).</p>
+{% else %}
+<dl class="kv">
+  <dt>What they are</dt><dd dir="auto">{{ s.what_they_are or '—' }}{{ finding_refs(s.what_they_are_finding_ids, link_findings) }}</dd>
+  <dt>Size</dt><dd dir="auto">{% if s.size and s.size.label %}{{ s.size.label }}{% if s.size.basis %} <span class="muted small">based on {{ s.size.basis }}</span>{% endif %}{{ finding_refs(s.size.finding_ids, link_findings) }}{% else %}<span class="muted">not known</span>{% endif %}</dd>
+  <dt>How they work now</dt><dd dir="auto">{% if s.how_they_operate_now %}{{ s.how_they_operate_now }}{{ finding_refs(s.operate_finding_ids, link_findings) }}{% else %}<span class="muted">not shown by any finding yet</span>{% endif %}</dd>
+  {% if s.basics %}
+  <dt>Basics</dt><dd dir="auto">{{ s.basics.location or 'location not known' }}{% if s.basics.channels %} · public channels: {{ s.basics.channels | join(', ') }}{% endif %}</dd>
+  {% endif %}
+</dl>
+<h4>Pain points we would solve</h4>
+{% if s.pain_points %}
+<ol>
+  {% for p in s.pain_points %}
+  <li>
+    <span class="score score-{{ 3 if p.severity == 'high' else (2 if p.severity == 'medium' else 1) }}">{{ p.severity }}</span>
+    <span dir="auto">{{ p.text }}</span>{{ finding_refs(p.finding_ids, link_findings) }}
+    {% if p.how_we_help %}<div class="small" dir="auto">How we help: {{ p.how_we_help }}</div>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="muted small">No pain point is backed by a stored finding yet, so none is named.</p>
+{% endif %}
+{% if s.how_we_help %}<p class="small" dir="auto"><strong>How we help overall:</strong> {{ s.how_we_help }}</p>{% endif %}
+{% if s.unknowns %}<p class="muted small" dir="auto">Not known yet: {{ s.unknowns | join(' · ') }}</p>{% endif %}
+<p class="muted small">
+  Version {{ s.version }}{% if s.generated_by == 'fallback' %} · written from the stored facts only (the AI summary was not available){% endif %}
+  {% if s.dropped %} · {{ s.dropped | length }} {{ 'line' if s.dropped | length == 1 else 'lines' }} left out by the evidence check{% endif %}
+</p>
+{% endif %}
+{%- endmacro %}

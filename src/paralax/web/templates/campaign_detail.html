@@ -192,6 +192,16 @@
     </fieldset>
 
     <fieldset>
+      <legend>Targets</legend>
+      <div class="field {% if errors.good_target %}has-error{% endif %}">
+        <label for="f-good_target">What makes a good target? <span class="optional">optional</span></label>
+        <textarea id="f-good_target" name="good_target" rows="3" maxlength="1000" dir="auto" aria-describedby="h-good_target">{{ v.good_target }}</textarea>
+        <p class="hint" id="h-good_target">One point per line. Hana, the Qualifier, starts her ranking criteria from your words and never drops them; she adds her own from the brief and shows you the full list. A company that clearly fails a must-have is left out. Example: 3- or 4-star hotels, not 5-star; mid-sized, about 50 to 200 rooms; independent, not part of a big chain.</p>
+        {{ field_error(errors.good_target) }}
+      </div>
+    </fieldset>
+
+    <fieldset>
       <legend>Limits</legend>
       <div class="grid-2">
         <div class="field {% if errors.budget %}has-error{% endif %}">
@@ -223,6 +233,49 @@
 </details>
 </section>
 
+{# ---------------------------------------------------------------- ranking criteria (QL-039) #}
+<section class="card" id="ranking-criteria" aria-labelledby="ranking-h">
+  <h2 id="ranking-h">Ranking criteria</h2>
+  <p class="muted">How Hana, the Qualifier, decides the priority list. A company that clearly fails a must-have is left out as not a fit. Inside each priority (P1 = big + urgent need, P2, P3), companies that meet more preferences come first, and a company that may have closed comes last. She judges every criterion from stored evidence only: if she can't tell, it counts as unknown, never as a fail. She also always checks that a company is still trading, in the target country, not on the never-contact list and not an existing client.</p>
+  {% if ranking.owner_words %}<p class="small"><strong>Your words from the brief:</strong> <span dir="auto" class="pre">{{ ranking.owner_words }}</span></p>{% endif %}
+  {% if ranking.set %}
+    <p class="muted small">{{ ranking.source }}{% if ranking.drafted_at %} · {{ ranking.drafted_at[:10] }}{% endif %}</p>
+    <div class="grid-2">
+      <div>
+        <h3>Must-haves</h3>
+        {% if ranking.must_haves %}<ul>{% for c in ranking.must_haves %}<li dir="auto">{{ c.text }}{% if c.evidence %} <span class="muted small">(shown by: {{ c.evidence }})</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">None.</p>{% endif %}
+      </div>
+      <div>
+        <h3>Preferences</h3>
+        {% if ranking.preferences %}<ul>{% for c in ranking.preferences %}<li dir="auto">{{ c.text }}{% if c.evidence %} <span class="muted small">(shown by: {{ c.evidence }})</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p class="muted">None.</p>{% endif %}
+      </div>
+    </div>
+  {% else %}
+    <p class="muted">Not set yet. Hana drafts them from the approved brief when she qualifies the first company, and posts them in her chat. You can also set them yourself now.</p>
+  {% endif %}
+  {% if user.role == 'admin' %}
+  <details{% if ranking_error %} open{% endif %}>
+    <summary>Edit the criteria</summary>
+    <form method="post" action="/campaigns/{{ campaign.id }}/ranking-criteria" class="form">
+      {{ csrf_field }}
+      <div class="grid-2">
+        <div class="field {% if ranking_error %}has-error{% endif %}">
+          <label for="rc-must">Must-haves, one per line</label>
+          <textarea id="rc-must" name="must_haves" rows="4" dir="auto" aria-describedby="rc-help">{{ ranking.must_text }}</textarea>
+        </div>
+        <div class="field">
+          <label for="rc-pref">Preferences, one per line</label>
+          <textarea id="rc-pref" name="preferences" rows="4" dir="auto" aria-describedby="rc-help">{{ ranking.pref_text }}</textarea>
+        </div>
+      </div>
+      <p class="hint" id="rc-help">Short phrases that a website, listing or reviews could show, for example "3- or 4-star hotel" or "50 to 200 rooms". Saving replaces Hana's draft. Companies already scored keep their checks until they are qualified again.</p>
+      {{ field_error(ranking_error) }}
+      <div class="actions"><button type="submit">Save criteria</button></div>
+    </form>
+  </details>
+  {% else %}<p class="muted small">Only an admin can change these.</p>{% endif %}
+</section>
+
 {# ---------------------------------------------------------------- owner switches #}
 <section class="card">
 <details>
@@ -238,6 +291,20 @@
     {% if user.role == 'admin' %}<div class="actions"><button type="submit">Save switches</button></div>{% else %}<p class="muted">Only an admin can change these.</p>{% endif %}
   </form>
 </details>
+</section>
+
+<section class="card" id="listing-platforms">
+  <h2>Listing platforms</h2>
+  {% set lp_on = (campaign.options or {}).get('listing_scraping') is sameas true %}
+  <p class="muted">When on, the Market Mapper reads listing sites first (DubiCars for car dealers, booking.com and Agoda for hotels, Houzz and Yellow Pages for interior designers), then the map, then each company's own website. Risk you accept: booking.com, Agoda and most directories forbid automated reading in their terms of use. Only business facts are read: no logins, no bookings, no personal emails. Needs an Apify token (booking.com, Agoda) and a TinyFish key (other sites).</p>
+  <p>Now: {% if lp_on %}<span class="status status-warning">On</span>{% else %}<span class="status">Off</span>{% endif %}</p>
+  {% if user.role == 'admin' %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/listing-scraping" class="form inline-form">
+    {{ csrf_field }}
+    <input type="hidden" name="on" value="{{ '0' if lp_on else '1' }}">
+    <div class="actions"><button type="submit"{% if not lp_on %} class="danger"{% endif %}>{{ 'Switch listing platforms off' if lp_on else 'Switch listing platforms on' }}</button></div>
+  </form>
+  {% else %}<p class="muted">Only an admin can change this.</p>{% endif %}
 </section>
 
 <section class="card">

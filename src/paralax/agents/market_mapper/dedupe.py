@@ -49,6 +49,9 @@ class DedupeConfig:
     strict_type_filtering: bool
     drop_status: frozenset[str]
     flag_status: frozenset[str]
+    # MM-043: a platform's map pin and a map listing of the same business can sit further apart than
+    # ``same_site_m`` (big hotels, pins on the building vs the entrance)
+    platform_same_site_m: float = 500.0
 
     @classmethod
     def from_defaults(cls, d: Any) -> DedupeConfig:
@@ -78,6 +81,7 @@ class DedupeConfig:
             strict_type_filtering=bool(need("places.strict_type_filtering")),
             drop_status=frozenset(str(x) for x in need("places.drop_business_status")),
             flag_status=frozenset(str(x) for x in need("places.flag_business_status")),
+            platform_same_site_m=float(d.get("listings.same_site_m") or 500.0),
         )
 
     def is_platform(self, domain: str) -> bool:
@@ -112,9 +116,16 @@ class Listing:
     industry_hint: str
     tokens: list[str]
     core: list[str]
+    # Set only for a listing-platform row (MM-041): the platform's domain, the business's page there and the
+    # business facts the platform shows (stars, rating, review count, rooms, price band, cars listed ...).
+    platform: str = ""
+    listing_url: str = ""
+    listing: dict[str, Any] = field(default_factory=dict)
 
     @property
     def place_url(self) -> str:
+        if self.listing_url:
+            return self.listing_url
         return self.maps_uri or f"https://www.google.com/maps/place/?q=place_id:{self.place_id}"
 
 
@@ -161,12 +172,15 @@ def _make(
     maps_uri: str,
     query: str,
     language: str,
+    industry_hint: str = "",
 ) -> Listing:
     website, domain, profiles = _site_parts(cfg, website_raw)
     phones, invalid = _phones(cfg, phones_raw)
     ptype = primary_type or (types[0] if types else "")
-    hint = cfg.type_to_industry.get(ptype) or next(
-        (cfg.type_to_industry[t] for t in types if t in cfg.type_to_industry), ""
+    hint = (
+        industry_hint
+        or cfg.type_to_industry.get(ptype)
+        or next((cfg.type_to_industry[t] for t in types if t in cfg.type_to_industry), "")
     )
     toks = name_tokens(name, cfg.rules)
     return Listing(
@@ -240,6 +254,55 @@ def listing_from_place(cfg: DedupeConfig, p: Place, *, query: str, language: str
         query=query,
         language=language,
     )
+
+
+LISTING_SIGNAL_KEYS = (
+    "rating",
+    "rating_scale",
+    "review_count",
+    "star_class",
+    "rooms",
+    "price_band",
+    "category",
+)
+
+
+def listing_from_platform(
+    cfg: DedupeConfig, li: Any, *, query: str, industry_id: str, area: str = ""
+) -> Listing:
+    """A listing-platform row (``adapters.capabilities.listings.Listing``) as a dedupe listing (MM-041).
+
+    The platform page is never the company's own website (MM-029): it goes to ``profile_urls``. When the
+    platform shows no address that names an emirate, the searched area (e.g. "Dubai") stands in for it."""
+    address = li.address or ""
+    if not parse_address(address).emirate:
+        address = ", ".join(x for x in (li.address, li.city or area, "United Arab Emirates") if x)
+    signals = {k: getattr(li, k) for k in LISTING_SIGNAL_KEYS if getattr(li, k) not in (None, "")}
+    signals.update({k: v for k, v in (li.extra or {}).items() if v not in (None, "")})
+    out = _make(
+        cfg,
+        ref=f"{li.platform}:{li.listing_id or li.listing_url}",
+        place_id="",
+        name=li.name,
+        address=address,
+        latlng=li.location,
+        phones_raw=list(li.phones or []),
+        website_raw=li.website,
+        primary_type="",
+        types=[],
+        business_status="",
+        user_rating_count=None,
+        maps_uri="",
+        query=query,
+        language="en",
+        industry_hint=industry_id,
+    )
+    out.platform = li.platform
+    out.listing_url = li.listing_url
+    out.listing = signals
+    if li.listing_url not in out.profile_urls:
+        out.profile_urls.append(li.listing_url)
+    return out
 
 
 # ----------------------------------------------------------------------------------------- pre-filters
@@ -514,9 +577,57 @@ def dedupe(listings: Sequence[Listing], cfg: DedupeConfig) -> DedupeResult:
                         [f"name_sim:{sim:.2f}"],
                     )
 
+    # 5. a listing-platform row against every other row in the same emirate (MM-043). Platform rows have no
+    # place id and usually no phone or website, so passes 1 to 3 rarely link them; their names and pins do.
+    # Runs only when platform rows exist, so a map-only sweep dedupes exactly as before.
+    plat = [i for i, li in enumerate(listings) if li.platform]
+    if plat:
+        _platform_pass(listings, plat, cfg, uf, domains, union, flag)
+
     groups = [[listings[j] for j in sorted(members[r])] for r in sorted(members)]
     open_reviews = [r for k, r in review.items() if len({uf.find(i) for i in k}) == 2]
     return DedupeResult(groups=groups, merges=merges, review=open_reviews)
+
+
+def _platform_pass(
+    listings: Sequence[Listing],
+    plat: Sequence[int],
+    cfg: DedupeConfig,
+    uf: _UF,
+    domains: Any,
+    union: Any,
+    flag: Any,
+) -> None:
+    is_plat = set(plat)
+    for a in plat:
+        la = listings[a]
+        generic = cfg.generic_tokens.get(la.industry_hint, ())
+        core_a = core_tokens(la.tokens, generic)
+        for b in range(len(listings)):
+            if b == a or (b in is_plat and b < a) or uf.find(a) == uf.find(b):
+                continue
+            lb = listings[b]
+            ea, eb = la.location.emirate, lb.location.emirate
+            if ea and eb and ea != eb:
+                continue
+            if la.script != lb.script:
+                continue  # MM-025: never compared across scripts
+            da, db = domains(a), domains(b)
+            if da and db and not (da & db):
+                continue  # two different own websites: distinct companies
+            sim = similarity(core_a, core_tokens(lb.tokens, generic))
+            if sim < cfg.review_threshold:
+                continue
+            site = _same_site(la, lb, cfg.platform_same_site_m)
+            d = _distance(la, lb)
+            site_key = f"distance_m:{d:.0f}" if d is not None else ("same_address" if site else "no_location")
+            keys = [f"name_sim:{sim:.2f}", site_key, f"platform:{la.platform}"]
+            if site and sim >= cfg.review_threshold:
+                union(a, b, "MM-043", keys, sim)  # same place and a close name, from two independent sources
+            elif site is None and sim >= cfg.auto_merge_threshold and ea and eb:
+                union(a, b, "MM-043", [*keys, f"emirate:{ea}"], sim)
+            elif sim >= cfg.auto_merge_threshold:
+                flag(a, b, "MM-043", "same name on a listing platform but not the same place", keys)
 
 
 # ----------------------------------------------------------------------------------------- rows
@@ -536,14 +647,60 @@ def phone_type(e164: str) -> str:
 
 
 def _clusters(group: Sequence[Listing], same_site_m: float) -> list[list[Listing]]:
+    """Sites (branches) of one company. A listing-platform row never makes a branch of its own (MM-043): it
+    joins the site it is nearest to, so a hotel found on booking.com and on the map is one site, not two."""
     out: list[list[Listing]] = []
-    for li in group:
+    for li in (x for x in group if not x.platform):
         for c in out:
             if any(m.place_id == li.place_id or _same_site(m, li, same_site_m) for m in c):
                 c.append(li)
                 break
         else:
             out.append([li])
+    for li in (x for x in group if x.platform):
+        if not out:
+            out.append([li])
+            continue
+        dist = [min((d for m in c if (d := _distance(m, li)) is not None), default=float("inf")) for c in out]
+        out[dist.index(min(dist))].append(li)
+    return out
+
+
+_SIGNAL_KINDS = {
+    "star_class": "star_class",
+    "rating": "listing_rating",
+    "review_count": "listing_review_count",
+    "rooms": "rooms",
+    "price_band": "price_band",
+    "cars_listed": "listed_inventory",
+}
+
+
+def _listing_signals(li: Listing, observed_at: str) -> list[dict[str, Any]]:
+    out = []
+    for key, kind in _SIGNAL_KINDS.items():
+        v = li.listing.get(key)
+        if v in (None, ""):
+            continue
+        sig: dict[str, Any] = {
+            "kind": kind,
+            "value": v,
+            "platform": li.platform,
+            "source_url": li.listing_url,
+            "observed_at": observed_at,
+        }
+        if key == "rating" and li.listing.get("rating_scale"):
+            sig["scale"] = li.listing["rating_scale"]
+        out.append(sig)
+    return out
+
+
+def _listing_urls(listed: Sequence[Listing]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for li in listed:
+        urls = out.setdefault(li.platform, [])
+        if li.listing_url not in urls:
+            urls.append(li.listing_url)
     return out
 
 
@@ -556,7 +713,8 @@ def build_rows(result: DedupeResult, cfg: DedupeConfig, *, retrieved_at: str) ->
         review_refs.setdefault(b, []).append(a)
 
     for g in result.groups:
-        latin = [li for li in g if li.script == "latin"]
+        # map listings before listing-platform rows (stable): their names and street addresses are fuller
+        latin = sorted((li for li in g if li.script == "latin"), key=lambda li: bool(li.platform))
         arabic = [li for li in g if li.script == "ar"]
         doms = list(dict.fromkeys(li.domain for li in g if li.domain))
         clusters = _clusters(g, cfg.same_site_m)
@@ -616,6 +774,17 @@ def build_rows(result: DedupeResult, cfg: DedupeConfig, *, retrieved_at: str) ->
                     "observed_at": retrieved_at,
                 }
             )
+        listed = [li for li in g if li.platform]
+        for li in listed:  # MM-044: the platform page is evidence the company exists, and its size signals
+            sources.append(
+                {
+                    "kind": "listing",
+                    "platform": li.platform,
+                    "url": li.listing_url,
+                    "retrieved_at": retrieved_at,
+                }
+            )
+            size_signal += _listing_signals(li, retrieved_at)
         flags = []
         if any(li.business_status in cfg.flag_status for li in g):
             flags.append("closed_temporarily")
@@ -653,7 +822,11 @@ def build_rows(result: DedupeResult, cfg: DedupeConfig, *, retrieved_at: str) ->
                 "types": list(dict.fromkeys(t for li in g for t in li.types)),
                 "size_signal": size_signal or [{"kind": "none_found"}],
                 "sources": sources,
-                "external_ids": {"google_place_id": pids[0] if pids else None, "google_place_ids": pids},
+                "external_ids": {
+                    "google_place_id": pids[0] if pids else None,
+                    "google_place_ids": pids,
+                    **({"listing_urls": _listing_urls(listed)} if listed else {}),
+                },
                 "flags": flags,
                 "review_with": reviews,
                 "industry_id": None,

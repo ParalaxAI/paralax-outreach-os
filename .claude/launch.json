@@ -4,8 +4,44 @@
     {
       "name": "paralax-demo",
       "runtimeExecutable": "C:/Users/Ronit Pahuja/AppData/Roaming/Python/Python314/Scripts/uv.exe",
-      "runtimeArgs": ["run", "paralax", "web", "--port", "8765", "--database-url", "sqlite:///var/demo.db"],
+      "runtimeArgs": [
+        "run",
+        "paralax",
+        "web",
+        "--port",
+        "8765",
+        "--database-url",
+        "sqlite:///var/demo.db"
+      ],
       "port": 8765
+    },
+    {
+      "name": "paralax-wa-demo",
+      "runtimeExecutable": "C:/Users/Ronit Pahuja/AppData/Roaming/Python/Python314/Scripts/uv.exe",
+      "runtimeArgs": [
+        "run",
+        "--no-sync",
+        "paralax",
+        "web",
+        "--port",
+        "8001",
+        "--database-url",
+        "sqlite:///var/demo_wa.db"
+      ],
+      "port": 8001
+    },
+    {
+      "name": "paralax-local",
+      "runtimeExecutable": "C:/Users/Ronit Pahuja/AppData/Roaming/Python/Python314/Scripts/uv.exe",
+      "runtimeArgs": [
+        "run",
+        "--no-sync",
+        "paralax",
+        "web",
+        "--port",
+        "8000"
+      ],
+      "port": 8000
     }
   ]
 }

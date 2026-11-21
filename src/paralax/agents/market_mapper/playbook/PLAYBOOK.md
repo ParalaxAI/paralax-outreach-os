@@ -392,6 +392,56 @@
 - Example: A mobile found only in a leaked spreadsheet → not stored. A mobile printed on the dealer's own contact page → stored, `publicly_listed: true`.
 - Default or locked: locked
 
+## H. Listing platforms first (owner, 21 Nov 2026)
+
+### MM-041 · Read the industry's listing platforms first, then the map, then each company
+- Rule: When `listing_platforms.<industry>` names platforms (sites that list many businesses of the industry in one place: DubiCars for car dealers, booking.com and Agoda for hotels, Houzz and Yellow Pages UAE for interior designers), read each platform for every emirate of the brief **before** the map sweep, page by page, up to `listings.max_pages_per_platform` pages and `listings.max_listings_per_platform` listings per platform and emirate. Then run the map sweep (MM-012 to MM-016), merge both (MM-043), and read each kept company's own website as before (MM-039).
+- Why: One platform page lists 16 to 50 companies with their size signals, so it is the cheapest first source; the owner asked for platforms as the primary target and company-by-company reading alongside it.
+- Source: [S27], [S28], [S29]; owner instruction 21 Nov 2026
+- Check: deterministic
+- Example: Hotels in Dubai: booking.com (Apify) and Agoda (Apify) first, then OpenStreetMap `tourism=hotel`, then each hotel's own site.
+- Default or locked: default (platform list, limits)
+
+### MM-042 · Platforms are read only with the owner's listing_scraping switch on
+- Rule: Read no listing platform unless the campaign's `listing_scraping` switch is on (admin only, off by default). When it is off, skip every platform, map from the map sources only, and say so in the output (`platforms.status: skipped_switch_off`) and in the owner's chat.
+- Why: booking.com, Agoda and most directories forbid automated collection in their terms of use. Reading them is a risk only the owner can accept, campaign by campaign.
+- Source: [S30]; owner instruction 21 Nov 2026; decision record 2026-11-09 (accepted-risk switches)
+- Check: deterministic
+- Example: A hotel campaign with the switch off maps 60 hotels from OpenStreetMap and reports "Listing platforms (booking.com, agoda.com) were skipped".
+- Default or locked: locked
+
+### MM-043 · A platform row joins a map row on a shared phone or domain, or a close name at the same place
+- Rule: Link a platform row to another row by the MM-023 keys (own domain, phone with a second signal). Otherwise compare names (core tokens, the industry's generic words removed) with rows in the same emirate and the same script: merge when the name similarity is at least `dedupe.review_threshold` and the two pins are within `listings.same_site_m`, or when it is at least `dedupe.auto_merge_threshold` and neither has a pin; send a near-identical name at a different place to review. A platform page is never the company's own website (MM-029) and never makes a branch of its own.
+- Why: Platform rows rarely carry a phone or website, so their names and pins are the only keys; two independent sources agreeing on name and place is strong evidence of one business.
+- Source: [S20], [S21] (blocking and thresholds, as MM-024)
+- Check: deterministic
+- Example: "Rove Downtown" (booking.com, pin 120 m away) and "Rove Downtown Hotel" (OpenStreetMap) → one company, sources from both.
+- Default or locked: default (`listings.same_site_m`)
+
+### MM-044 · Keep the platform data as evidence and size signals, and tell the owner where companies came from
+- Rule: Every platform a company was found on is a `sources` entry of kind `listing` (platform, URL, time), and its business facts become size signals (`star_class`, `listing_rating` with its scale, `listing_review_count`, `rooms`, `price_band`, `listed_inventory`). The platform pages are kept in `external_ids.listing_urls`. Report how many companies came from each source and how many were on more than one, and post that line to the owner's chat.
+- Why: The Qualifier scores size from public signals (MM-032), and the owner wants to see which platforms paid off.
+- Source: [S1 MM row standard], owner instruction 21 Nov 2026
+- Check: deterministic
+- Example: "Found 180 hotels: 140 from booking.com, 60 from OpenStreetMap, 20 on both."
+- Default or locked: default
+
+### MM-045 · A platform-only company needs a name and a phone or website; read its listing page to find them
+- Rule: A company found only on a platform is kept when it has a name and a public phone or its own website (MM-028); otherwise it is rejected as `platform_only`. Before rejecting, read the listing page (`listings.detail`) of platform rows that show no phone and no website, for platforms whose `detail` is `when_no_contact`, up to `listings.detail_max_per_run` pages a run (rows with more reviews or listed stock first, pages already in the campaign skipped). Read listing pages only at the platform reader's pace (MM-039); never log in, book or fill in a form other than the platform's public search.
+- Why: Directory cards often hide the phone that the listing page shows (DubiCars), while booking.com and Agoda show no phone or website at all, so reading their pages would cost money for nothing.
+- Source: [S28], [S29], MM-028, MM-039
+- Check: deterministic
+- Example: A DubiCars card has no phone; its dealer page's JSON-LD has the phone and the dealer's own website → kept, website read next.
+- Default or locked: default (`detail` per platform, `listings.detail_max_per_run`)
+
+### MM-046 · New platforms only through Gate 4
+- Rule: The model may name extra listing platforms for an industry; any that are not configured go into ONE `listing_platforms.<industry>` Gate 4 proposal for the campaign (the configured list plus the new ones), with the reader's price and the terms-of-use risk. They are not read before approval, and a key already proposed for the campaign is not proposed again.
+- Why: A new site is a new source with its own cost and terms; adding it silently would break MM-038 and MM-042.
+- Source: [S2 §3a decisions], MM-038
+- Check: deterministic
+- Example: For clinics the model names okadoc.com and practo.com → one proposal; after approval they are swept in the next run.
+- Default or locked: locked (approval needed)
+
 ---
 
 ## Handover schema (what Agent 2 receives)

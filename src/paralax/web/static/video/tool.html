@@ -63,6 +63,7 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:9/16;max-width:100%}
 .chk{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink2)}
 .chk input{accent-color:var(--accent);width:16px;height:16px}
 .linkbtn{background:none;border:0;color:var(--accent);font:600 13.5px var(--f-ui);cursor:pointer;padding:0}
+.batchbar{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13.5px;background:var(--sel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .done video{width:100%;border-radius:12px;background:#000;aspect-ratio:9/16;max-height:280px;object-fit:contain}
 @media (max-width:820px){ .wrap{grid-template-columns:minmax(0,1fr)} .player{position:static;max-width:400px;width:100%;justify-self:center} }
 </style>
@@ -71,6 +72,12 @@ canvas{display:block;width:100%;height:auto;aspect-ratio:9/16;max-width:100%}
   <header>
     <svg width="28" height="24" viewBox="0 0 40 34" aria-hidden="true"><path d="M14 0h9L9 22H0z" fill="currentColor"/><path d="M27 10h9L22 32h-9z" fill="#9A9A9A"/></svg>
     <div><h1>Instant Video</h1><p>Type a company name, get the 60-second video. Nothing is regenerated.</p></div>
+    <div class="batchbar" id="batchBar" hidden>
+      <b id="batchTitle"></b> <span class="tc" id="batchInfo"></span>
+      <label class="chk"><input type="checkbox" id="batchAuto"> Export and attach each one by itself</label>
+      <a class="linkbtn" id="batchSkip" href="/approvals?kind=message_sample">Skip this one</a>
+      <a class="linkbtn" id="batchBack" href="/approvals?kind=message_sample">Back to the approval</a>
+    </div>
   </header>
 
   <section class="card" aria-label="Video brief">
@@ -447,7 +454,8 @@ function finishExport(blob,ext,t0){
   lastBlob={blob,ext}; exporting=false; $('exportBtn').disabled=false; $('playBtn').disabled=false; $('exportBar').hidden=true;
   const mb=(blob.size/1048576).toFixed(1), sec=((performance.now()-t0)/1000).toFixed(0);
   $('exportMsg').textContent = blob.size<=LIMIT ? `Ready in ${sec}s · ${mb} MB (fits WhatsApp)` : `Ready · ${mb} MB, still over WhatsApp's 16 MB limit`;
-  $('saveBtn').hidden=false; $('useBtn').hidden=!CFG.message_id; $('result').src=URL.createObjectURL(blob); $('doneBox').hidden=false; }
+  $('saveBtn').hidden=false; $('useBtn').hidden=!CFG.message_id; $('result').src=URL.createObjectURL(blob); $('doneBox').hidden=false;
+  if(BATCH&&BATCH.auto&&CFG.message_id){ if(ext==='mp4'&&blob.size<=LIMIT) setTimeout(()=>$('useBtn').click(),400); else { BATCH.auto=false; $('batchAuto').checked=false; } } }
 
 /* Fallback for browsers without WebCodecs: play once in real time and record. */
 const TYPES=['video/mp4;codecs="avc1.640028,mp4a.40.2"','video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
@@ -482,7 +490,8 @@ $('useBtn').onclick=async()=>{ if(!lastBlob||!CFG.message_id) return;
   const fd=new FormData(); fd.append('file',lastBlob.blob,'video.mp4'); fd.append('template',cat); fd.append('company',$('company').value.trim());
   try{ const r=await fetch(`/video/upload/${encodeURIComponent(CFG.message_id)}`,{method:'POST',headers:{'x-csrf-token':CFG.csrf},body:fd});
     const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.ok){ $('exportMsg').textContent='Attached. Go back to the approval and tick "Send the video".'; if(CFG.return_to){ $('useBtn').textContent='Back to the approval'; $('useBtn').disabled=false; $('useBtn').onclick=()=>{ location.href=CFG.return_to; }; } }
+    if(r.ok&&j.ok&&BATCH){ $('exportMsg').textContent='Attached. Opening the next video…'; setTimeout(()=>{ location.href=BATCH.auto?BATCH.auto_url:BATCH.manual_url; },700); return; }
+    if(r.ok&&j.ok){ $('exportMsg').textContent='Attached. It goes with the message while "Send the video" is ticked in the approval.'; if(CFG.return_to){ $('useBtn').textContent='Back to the approval'; $('useBtn').disabled=false; $('useBtn').onclick=()=>{ location.href=CFG.return_to; }; } }
     else{ $('exportMsg').textContent=j.error||'Could not attach the video.'; $('useBtn').disabled=false; } }
   catch(e){ $('exportMsg').textContent='Could not attach the video.'; $('useBtn').disabled=false; } };
 
@@ -495,6 +504,25 @@ if(CFG.company) $('company').value=CFG.company; else $('company').value='Your Co
 if(CFG.country) $('reCountry').value=CFG.country;
 names();
 (document.fonts? document.fonts.load('600 40px Inter') : Promise.resolve()).finally(async()=>{ setCat(applyTemplate(CFG.template)); });
+
+/* Paralax: "Make all videos" (the sample approval). The server picks the batch's next message without a video;
+   with "by itself" on, this page exports and attaches it as soon as the video is loaded, then opens the next. */
+const BATCH=CFG.batch||null;
+let autoTimer=null;
+function autoGo(){ clearInterval(autoTimer); if(!BATCH||!BATCH.auto) return;
+  autoTimer=setInterval(()=>{ if(!BATCH.auto){ clearInterval(autoTimer); return; }
+    if(!exporting && !lastBlob && !$('exportBtn').disabled){ clearInterval(autoTimer); $('exportBtn').click(); } },500); }
+if(BATCH){
+  $('batchBar').hidden=false;
+  $('batchTitle').textContent=`Video ${BATCH.position} of ${BATCH.total}`;
+  $('batchInfo').textContent=`${BATCH.made} made · ${BATCH.left} to go`;
+  $('batchAuto').checked=!!BATCH.auto;
+  $('batchAuto').onchange=()=>{ BATCH.auto=$('batchAuto').checked; autoGo(); };
+  $('batchSkip').href=BATCH.skip_url; if(CFG.return_to) $('batchBack').href=CFG.return_to;
+  $('batchSkip').onclick=e=>{ e.preventDefault(); location.href=BATCH.skip_url.replace(/auto=[01]/,'auto='+(BATCH.auto?'1':'0')); };
+  $('useBtn').textContent='Attach and open the next';
+  autoGo();
+}
 </script>
 
 </body></html>

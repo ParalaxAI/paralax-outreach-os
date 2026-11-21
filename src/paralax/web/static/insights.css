@@ -51,6 +51,16 @@ svg.an-weeks { display: block; max-height: 15rem; }
 .an-tick { font-size: 11px; fill: var(--muted); }
 .an-defs ul { margin: 0.4rem 0 0; padding-inline-start: 1.2rem; }
 
+/* ---------- Analytics: lead insights (21 Nov 2026) */
+.an-table tfoot td, .an-total td { font-weight: 600; border-top: 2px solid var(--line); }
+.an-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.8rem; margin: 0 0 0.6rem; }
+.an-stats > div { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
+.an-stats dt { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+.an-stats dd { margin: 0; font-size: 1.35rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.an-stats dd.an-who { font-size: 0.82rem; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.an-funnel tbody.an-side td { color: var(--muted); }
+.an-funnel tbody.an-side tr:first-child td { border-top: 2px solid var(--line); }
+
 /* ---------- Workflow */
 .wf-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; align-items: center; font-size: 0.88rem; margin-bottom: 1rem; }
 .wf-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }

@@ -9,6 +9,7 @@ from paralax.db.models import Campaign, HumanTask, Lead, Person, User
 from paralax.services import office, ops
 from paralax.services.campaign_progress import APPROVAL_LABELS, campaign_progress
 from paralax.services.campaigns import pending_approval_counts
+from paralax.web import chat_views
 from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
 from paralax.web.render import flash, redirect, render
@@ -47,15 +48,20 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
     )
     now = request.app.state.clock.now()
     agent = request.query_params.get("agent", "")
+    campaign = request.query_params.get("campaign", "") or chat_views.default_campaign_id(db)
+    tab = request.query_params.get("tab", "overview")
+    panel = office.agent_dashboard(db, agent, now, tab=tab) if agent else None
+    if panel is not None and panel["tab"] == "chat":
+        _add_chat(db, panel, campaign, now)
     return render(
         request,
         db,
         "home.html",
         {
             "office": office.office_state(db, now),
-            "panel": office.agent_dashboard(db, agent, now, tab=request.query_params.get("tab", "overview"))
-            if agent
-            else None,
+            "panel": panel,
+            "team_chat": chat_views.chat_box(db, "", campaign or None, now),
+            "feed": chat_views.activity_view(db),
             "alerts": ops.safe_open_alerts(db, min_severity="warning"),
             "approvals": approvals,
             "pending_total": sum(counts.values()),
@@ -79,14 +85,24 @@ async def office_agent_panel(
     name: str,
     request: Request,
     tab: str = "overview",
+    campaign: str = "",
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
     """One employee's dashboard as an HTML fragment for the half-page panel (tab: overview | technical)."""
-    panel = office.agent_dashboard(db, name, request.app.state.clock.now(), tab=tab)
+    now = request.app.state.clock.now()
+    panel = office.agent_dashboard(db, name, now, tab=tab)
     if panel is None:
         raise HTTPException(status_code=404, detail="No such employee.")
+    if panel["tab"] == "chat":
+        _add_chat(db, panel, campaign or chat_views.default_campaign_id(db), now)
     return render(request, db, "office_panel.html", {"panel": panel, "fragment": True})
+
+
+def _add_chat(db: Session, panel: dict, campaign_id: str, now) -> None:  # noqa: ANN001
+    """The agent's chat and its own live lines, for the panel's Chat tab."""
+    panel["chat"] = chat_views.chat_box(db, panel["name"], campaign_id or None, now)
+    panel["live"] = chat_views.activity_view(db, agent=panel["name"], campaign_id=campaign_id, limit=12)
 
 
 @router.post("/go-live")

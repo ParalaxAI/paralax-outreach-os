@@ -1,0 +1,29 @@
+{# A whole chat: campaign picker, thread and the write box. Needs chat (web/chat_views.chat_box) and
+   csrf_field. Used in the agent panel's Chat tab (one agent) and on Home (the team chat, agent ""). #}
+{% set cid = 'chat-' ~ (chat.agent or 'team') %}
+<div class="chat" data-chat data-agent="{{ chat.agent }}" data-campaign="{{ chat.campaign_id }}" data-thread-url="/chat">
+  <form class="chat-top" method="get" action="/">
+    {% if chat.agent %}<input type="hidden" name="agent" value="{{ chat.agent }}"><input type="hidden" name="tab" value="chat">{% endif %}
+    <label for="{{ cid }}-camp">Campaign</label>
+    <select id="{{ cid }}-camp" name="campaign" data-chat-campaign>
+      <option value=""{% if not chat.campaign_id %} selected{% endif %}>No campaign (every campaign)</option>
+      {% for c in chat.campaigns %}<option value="{{ c.id }}"{% if c.id == chat.campaign_id %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit" class="small-btn">Show</button></noscript>
+  </form>
+
+  <div class="chat-thread" data-chat-thread aria-live="polite">
+    {% set t = chat %}{% set error = '' %}{% include "chat_thread.html" %}
+  </div>
+
+  <form method="post" action="/chat" class="chat-form" data-chat-form>
+    {{ csrf_field }}
+    <input type="hidden" name="agent" value="{{ chat.agent }}">
+    <input type="hidden" name="campaign" value="{{ chat.campaign_id }}" data-chat-campaign-field>
+    <label class="chat-sr" for="{{ cid }}-body">Message to {{ chat.speaker }}</label>
+    <textarea id="{{ cid }}-body" name="body" rows="2" maxlength="4000" required
+      placeholder="{% if chat.agent %}Message {{ chat.speaker }}…{% else %}Message the team…{% endif %}"></textarea>
+    <button type="submit" class="primary">Send</button>
+  </form>
+  <p class="muted small chat-hint">Enter sends, Shift+Enter adds a line. Actions only run when you press their button.</p>
+</div>

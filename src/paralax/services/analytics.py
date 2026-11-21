@@ -11,6 +11,8 @@ Two funnels, because companies and people are different units:
 message from them. Lead states come from ``domain.lead_states`` (written only by ``transition_lead``).
 The Results page keeps the Analyst's statistical view (mature cohorts, ranges); this page is the plain tally.
 The Home office's funnel screen uses ``summary()`` from here, so both always agree.
+The lead-insight sections under the funnels (priority, exclusions, reply rates, response speed, stage by
+stage, cost, agent work) are in ``services.analytics_insights``, built from the same facts.
 """
 
 from __future__ import annotations
@@ -245,6 +247,8 @@ def page(
             h = summary(db, c.id)["headline"]
             per_campaign.append({"campaign": c, **h})
 
+    from paralax.services import analytics_insights  # it imports this module
+
     return {
         "campaigns": campaigns,
         "campaign": chosen,
@@ -253,4 +257,5 @@ def page(
         "weeks": weeks,
         "weeks_total_reached": sum(reached_w),
         "per_campaign": per_campaign,
+        "insights": analytics_insights.insights(db, now, f, campaign_id=chosen.id if chosen else None),
     }

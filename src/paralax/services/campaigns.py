@@ -98,7 +98,10 @@ def normalize_limits(raw: dict[str, Any] | None) -> dict[str, Any]:
     dnt = raw.get("do_not_target") or []
     if isinstance(dnt, str):
         dnt = dnt.splitlines()
+    # "What makes a good target?" (QL-039): kept only when given, so older briefs keep their shape and hash
+    good = str(raw.get("good_target") or "").strip()[:1000]
     return {
+        **({"good_target": good} if good else {}),
         "budget": budget,
         "channels_allowed": sorted(
             {

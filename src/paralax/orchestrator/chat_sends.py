@@ -183,9 +183,13 @@ def prepare(session: Session, msg: Message) -> ChatCall:
 
 
 def _video_for(msg: Message) -> bytes | None:
-    """The ticked, rendered MP4 for this message, or None. A ticked video that cannot be read stops the send
-    (Permanent): a message the owner approved WITH a video is never sent without it."""
-    if not msg.video_enabled:
+    """The ticked, rendered MP4 for this message, or None.
+
+    Owner decision (21 Nov 2026): a ticked video that was never made does not hold the message; the text
+    goes out on its own (``after_confirmed_send`` records ``message.sent_without_video``). A video that WAS
+    made but cannot be read stops the send (Permanent): a stored file that is missing or altered is a fault
+    to look at, not a reason to quietly drop it."""
+    if not msg.video_enabled or not msg.video_file:
         return None
     from paralax.core.config import get_settings
     from paralax.services.message_video import VideoError, video_bytes
@@ -248,9 +252,19 @@ def after_confirmed_send(
 ) -> None:
     """Record what a confirmed chat send created: our thread for a new chat, InMail credit spent."""
     chat_id = str(response.get("chat_id") or "")
+    if msg.channel == "whatsapp" and msg.video_enabled and not response.get("video_bytes"):
+        record_event(
+            session,
+            entity_type="message",
+            entity_id=msg.id,
+            type="message.sent_without_video",
+            actor_type="system",
+            actor_id="channel_operator",
+            payload={"lead_id": msg.lead_id, "template": msg.video_template, "reason": "video not made"},
+            clock=clock,
+        )
     if response.get("kind") == "whatsapp_sandbox":
         # the owner's own chat, not the company's: no thread, no lead reply path; counted for the daily cap
-        from paralax.db.events import record_event
         from paralax.orchestrator import sandbox
 
         record_event(
@@ -369,10 +383,17 @@ def apply_account_limits(account: SendingAccount, limits: dict[str, Any], *, clo
 
 
 def mark_linkedin_connected(
-    session: Session, contact_point: ContactPoint, account: SendingAccount, *, clock: Clock
+    session: Session,
+    contact_point: ContactPoint,
+    account: SendingAccount,
+    *,
+    clock: Clock,
+    queue_followup: bool = True,
 ) -> None:
     """The person accepted our connection request from ``account`` (e.g. Unipile ``new_relation`` webhook or
-    the relations poll): plain LinkedIn messages from that account are now allowed by the gates."""
+    the relations poll): plain LinkedIn messages from that account are now allowed by the gates, and the
+    planned LinkedIn message is queued for drafting (``queue_post_accept_messages``). ``queue_followup=False``
+    lets the chat poll queue it after it stored the chat's new messages (a reply there holds it)."""
     if contact_point.channel != "linkedin" or account.channel != "linkedin":
         raise ValueError("mark_linkedin_connected needs a LinkedIn contact point and account")
     contact_point.linkedin_connected_at = contact_point.linkedin_connected_at or clock.now()
@@ -388,3 +409,183 @@ def mark_linkedin_connected(
         clock=clock,
     )
     session.flush()
+    if queue_followup:
+        queue_post_accept_messages(session, contact_point, clock=clock)
+
+
+# ------------------------------------------------------------------ LinkedIn: the message after the invite
+
+
+POST_ACCEPT_STEP, POST_ACCEPT_CHANNEL = "jab1", "linkedin_message"
+_OPEN_JOBS = ("queued", "running", "waiting")
+
+
+def post_accept_job_key(lead_id: str) -> str:
+    """The Copywriter job's idempotency key (the same shape as ``pipeline.draft_first_touches``)."""
+    return f"agent.copywriter:{lead_id}:{POST_ACCEPT_STEP}:{POST_ACCEPT_CHANNEL}"
+
+
+def _planned_message_touch(session: Session, lead_id: str) -> tuple[bool, dict[str, Any], str | None]:
+    """(a LinkedIn message is planned, that touch, the plan's sequence id). With no channel plan at all (the
+    Channel Strategist not qualified: the brief's channels decided) the owner's rule applies: the connection
+    request first, then the message."""
+    from paralax.agents.channel_strategist.persist import current_plan_row
+
+    row = current_plan_row(session, lead_id)
+    if row is None:
+        return True, {}, None
+    for touch in (row.plan or {}).get("sequence") or []:
+        if touch.get("channel") == "linkedin" and touch.get("linkedin_kind") == "message":
+            return True, dict(touch), row.id
+    return False, {}, row.id
+
+
+def _not_before(touch: dict[str, Any], clock: Clock) -> str | None:
+    """The planned touch's earliest day (09:00 Dubai), when it is later than today."""
+    from datetime import date, datetime, time
+    from zoneinfo import ZoneInfo
+
+    raw = touch.get("not_before_date")
+    if not raw:
+        return None
+    try:
+        day = date.fromisoformat(str(raw))
+    except ValueError:
+        return None
+    at = datetime.combine(day, time(9, 0), tzinfo=ZoneInfo("Asia/Dubai"))
+    return at.isoformat() if at > clock.now() else None
+
+
+def _post_accept_batch(session: Session, campaign_id: str, clock: Clock) -> Any:
+    """A small LinkedIn batch for post-accept messages: one still drafting for this campaign is reused (so
+    acceptances found in one poll share one sample approval), else a new one. Its sample goes to the owner
+    (Gate 3) like any batch; nothing is sent before that approval."""
+    from paralax.db.models import Job, MessageBatch
+
+    for j in session.scalars(
+        select(Job).where(
+            Job.kind == "agent.copywriter", Job.campaign_id == campaign_id, Job.status.in_(_OPEN_JOBS)
+        )
+    ):
+        inp = dict((j.payload or {}).get("input") or {})
+        if inp.get("post_accept") and inp.get("batch_id"):
+            batch = session.get(MessageBatch, inp["batch_id"])
+            if batch is not None and batch.status == "drafting":
+                return batch
+    today = clock.now().date().isoformat()
+    batch = MessageBatch(campaign_id=campaign_id, channel="linkedin", planned_for=today)
+    session.add(batch)
+    session.flush()
+    return batch
+
+
+def queue_post_accept_messages(session: Session, contact_point: ContactPoint, *, clock: Clock) -> list[str]:
+    """The person accepted our connection request: queue the Copywriter for the planned LinkedIn message
+    (``linkedin_message``, jab 1 after the note, CW-055) for each of their leads whose note went out, whose
+    plan has a LinkedIn message step and where nobody at the company has replied yet. Idempotent per lead.
+
+    The draft lands in a small batch with its own sample approval (``pipeline.request_sample``), so it goes
+    through the owner's approval and every send gate like any first message. The Channel Operator's chat says
+    the invite was accepted and the follow-up is being drafted. Returns the queued jobs' lead ids."""
+    from paralax.agents.copywriter.waves import company_replied
+    from paralax.db.models import CampaignCompany, Company, Job, Lead, Person
+    from paralax.orchestrator import pipeline
+    from paralax.orchestrator.queue import enqueue
+
+    if contact_point.person_id is None:
+        return []
+    queued: list[str] = []
+    leads = session.scalars(
+        select(Lead).where(Lead.person_id == contact_point.person_id, Lead.state.in_(("new", "contacted")))
+    )
+    for lead in list(leads):
+        invited = session.scalars(
+            select(Message.id).where(
+                Message.lead_id == lead.id,
+                Message.channel == "linkedin",
+                Message.direction == "out",
+                Message.linkedin_kind == "connection_note",
+                Message.status.in_(("sent", "delivered")),
+            )
+        ).first()
+        if invited is None:
+            continue
+        drafted = session.scalars(
+            select(Message.id).where(
+                Message.lead_id == lead.id,
+                Message.channel == "linkedin",
+                Message.direction == "out",
+                Message.linkedin_kind == "message",
+            )
+        ).first()
+        key = post_accept_job_key(lead.id)
+        if drafted is not None or session.scalars(select(Job.id).where(Job.idempotency_key == key)).first():
+            continue
+        planned, touch, sequence_id = _planned_message_touch(session, lead.id)
+        cc = session.get(CampaignCompany, lead.campaign_company_id)
+        if not planned or cc is None or company_replied(session, cc):
+            continue
+        batch = _post_accept_batch(session, lead.campaign_id, clock)
+        inp: dict[str, Any] = {
+            "lead_id": lead.id,
+            "step": POST_ACCEPT_STEP,
+            "channel": POST_ACCEPT_CHANNEL,
+            "batch_id": batch.id,
+            "linkedin_kind": "message",
+            "linkedin_connected": True,
+            "post_accept": True,
+            "contact_point_id": contact_point.id,
+        }
+        if sequence_id:
+            inp["sequence_id"] = sequence_id
+        if nb := _not_before(touch, clock):
+            inp["not_before"] = nb
+        pipeline._agent_job(
+            session,
+            "copywriter",
+            inp,
+            key=key.removeprefix("agent.copywriter:"),
+            clock=clock,
+            campaign_id=lead.campaign_id,
+            lead_id=lead.id,
+            company_id=cc.company_id,
+        )
+        enqueue(
+            session,
+            kind="pipeline.request_sample",
+            payload={"campaign_id": lead.campaign_id, "batch_id": batch.id},
+            idempotency_key=f"pipeline.request_sample:{batch.id}",
+            run_after=clock.now() + pipeline.CHECK_DELAY,
+            campaign_id=lead.campaign_id,
+            clock=clock,
+        )
+        record_event(
+            session,
+            entity_type="lead",
+            entity_id=lead.id,
+            type="linkedin.post_accept_message_queued",
+            actor_type="system",
+            actor_id="channel_operator",
+            campaign_id=lead.campaign_id,
+            payload={"contact_point_id": contact_point.id, "batch_id": batch.id},
+            clock=clock,
+        )
+        person = session.get(Person, lead.person_id)
+        company = session.get(Company, cc.company_id)
+        who = (person.full_name if person is not None else "") or "A contact"
+        at = f" at {company.name}" if company is not None and company.name else ""
+        from paralax.services.agent_chat import post_update
+
+        post_update(
+            session,
+            agent="channel_operator",
+            campaign_id=lead.campaign_id,
+            body=(
+                f"{who}{at} accepted our LinkedIn connection request. The Copywriter is drafting the "
+                "LinkedIn message that follows it; it comes to you for approval before anything is sent."
+            ),
+            clock=clock,
+        )
+        queued.append(lead.id)
+    session.flush()
+    return queued

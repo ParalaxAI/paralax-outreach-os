@@ -1,0 +1,22 @@
+{# The live activity lines, newest first: polled by live.js (GET /activity). Needs feed
+   (web/chat_views.activity_view). #}
+<div class="act-inner">
+  {% if not feed.enabled %}
+  <p class="muted">Live activity is not recorded for this database.</p>
+  {% elif feed.lines %}
+  <ol class="act-list">
+    {% for ln in feed.lines %}
+    {% set label = (ln.text.replace(ln.url, '') | trim) if ln.url else ln.text %}
+    <li class="act-line act-{{ ln.action or 'note' }}">
+      <span class="act-time">{{ fmt_time(ln.at) }}</span>
+      <span class="act-who" title="{{ ln.role }}">{{ ln.who }}</span>
+      <span class="act-text" dir="auto">{{ label }}{% if ln.url and (ln.url | http_url) %} <a href="{{ ln.url | http_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ ln.url | truncate(90, True, '…') }}</a>{% endif %}</span>
+      {% if ln.company %}<span class="act-co" dir="auto">{{ ln.company }}</span>{% endif %}
+      {% if ln.campaign and not feed.campaign_id %}<span class="act-camp muted small" dir="auto">{{ ln.campaign }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="muted">Nothing yet{% if feed.agent or feed.campaign_id %} for this filter{% endif %}. Lines appear here as soon as an employee starts work: every website read, map search, number check and AI step.</p>
+  {% endif %}
+</div>

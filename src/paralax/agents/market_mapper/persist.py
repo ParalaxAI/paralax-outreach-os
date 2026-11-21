@@ -18,6 +18,7 @@ signals on the company row (MM-032: the Qualifier scores them).
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
@@ -30,6 +31,8 @@ from paralax.agents.market_mapper.names import basic
 from paralax.core.clock import Clock
 from paralax.db.events import record_event
 from paralax.db.models import CampaignCompany, Company, ContactPoint, Industry, Lead, Person
+
+log = logging.getLogger(__name__)
 
 AGENT = "market_mapper"
 BUYING_ROLE = "company_contact"
@@ -70,6 +73,7 @@ class _CompanyIndex:
         self.by_domain: dict[str, Company] = {}
         self.by_place: dict[str, Company] = {}
         self.by_phone_name: dict[tuple[str, str], Company] = {}
+        self.by_listing: dict[str, Company] = {}
         for c in companies if companies is not None else session.scalars(select(Company)):
             self.add(c)
 
@@ -80,6 +84,9 @@ class _CompanyIndex:
         for pid in [ext.get("google_place_id"), *(ext.get("google_place_ids") or [])]:
             if pid:
                 self.by_place.setdefault(str(pid), c)
+        for urls in (ext.get("listing_urls") or {}).values():
+            for u in urls or []:
+                self.by_listing.setdefault(str(u), c)
         name = basic(c.name)
         for p in c.phones or []:
             self.by_phone_name.setdefault((str(p), name), c)
@@ -96,6 +103,10 @@ class _CompanyIndex:
             hit = self.by_phone_name.get((p["e164"], name))
             if hit is not None:
                 return hit
+        for urls in ((row.get("external_ids") or {}).get("listing_urls") or {}).values():
+            for u in urls or []:
+                if u in self.by_listing:
+                    return self.by_listing[u]
         return None
 
 
@@ -131,6 +142,12 @@ def _upsert_company(session: Session, index: _CompanyIndex, row: Mapping[str, An
         ext.setdefault("google_place_id", ext["google_place_ids"][0])
     if row.get("name_ar"):
         ext.setdefault("name_ar", row["name_ar"])
+    new_listings = (row.get("external_ids") or {}).get("listing_urls") or {}
+    if new_listings:  # MM-044: the company's pages on listing platforms, by platform
+        have = {k: list(v or []) for k, v in (ext.get("listing_urls") or {}).items()}
+        for platform, urls in new_listings.items():
+            have[platform] = _union(have.get(platform, []), list(urls or []), key=str)
+        ext["listing_urls"] = have
     c.external_ids = ext
     sig = dict(c.size_signals or {})
     sig["signals"] = _union(
@@ -375,4 +392,19 @@ def persist(
         payload={"created": created, "companies": len(ret["company_ids"])},
         clock=clock,
     )
+    _tell_owner(session, out, campaign_id=campaign_id, clock=clock)
     return ret
+
+
+def _tell_owner(session: Session, out: Mapping[str, Any], *, campaign_id: str, clock: Clock) -> None:
+    """Post the run's source summary in the Market Mapper's chat (which platforms were read, how many
+    companies came from each). Telling the owner must never fail the persist step."""
+    note = str(out.get("owner_update") or "").strip()
+    if not note:
+        return
+    try:
+        from paralax.services.agent_chat import post_update
+
+        post_update(session, agent=AGENT, campaign_id=campaign_id, body=note, clock=clock)
+    except Exception:  # noqa: BLE001 - the chat is a courtesy; the companies are already written
+        log.warning("market_mapper: could not post the source summary to the owner chat", exc_info=True)

@@ -1,4 +1,5 @@
 {# Readable approval bodies (built by web.approval_views). No ids here: they live in the "details" disclosure. #}
+{% from "company_summary.html" import summary_block %}
 
 {% macro source_line(f) -%}
 <span class="src muted">
@@ -37,6 +38,17 @@
       </ul>
       {% else %}<p class="muted small">Not scored by the Qualifier yet.</p>{% endif %}
       {% if c.flags %}<p class="small warn-text">Watch out: {{ c.flags | join(', ') | humanize }}</p>{% endif %}
+      {% if c.fit %}
+      <div class="fit small">
+        {% if c.fit.line %}<p><strong>Fit:</strong> {{ c.fit.line }}</p>{% endif %}
+        {% if c.fit.criteria %}<ul class="plain">{% for f in c.fit.criteria %}<li><span class="fit-{{ f.verdict }}" aria-hidden="true">{{ f.mark }}</span> {{ f.kind }}: <span dir="auto">{{ f.text }}</span>: {{ f.verdict_word }}{% if f.why %} <span class="muted">({{ f.why }})</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+        {% if c.fit.may_have_closed %}<p class="warn-text">May have closed: {{ c.fit.may_have_closed }}. It sits lower in its group.</p>{% endif %}
+      </div>
+      {% endif %}
+      <details class="summary">
+        <summary>Company summary{% if c.summary and c.summary.pain_points %}: {{ c.summary.pain_points[0].text | truncate(90) }}{% endif %}</summary>
+        {{ summary_block(c.summary) }}
+      </details>
       <details class="tech">
         <summary>Details</summary>
         <dl class="kv tech-kv">
@@ -71,6 +83,15 @@
 
 {% macro message_sample(messages, batch_size, csrf_field='') -%}
 <p class="muted">{{ messages | length }} sample message{{ '' if messages | length == 1 else 's' }}{% if batch_size %} from a batch of {{ batch_size }}{% endif %}. Approving releases the whole batch.</p>
+{% set vids = messages.videos if messages.videos is defined else none %}
+{% if vids and vids.total %}
+<div class="video-batch">
+  <p><strong>{{ vids.made }} of {{ vids.total }} WhatsApp video{{ '' if vids.total == 1 else 's' }} made</strong> for this batch.
+  {% if vids.missing %}<span class="warn-text">{{ vids.missing | length }} still to make: a message whose video is not made by send time goes as text only.</span>{% else %}<span class="ok-text">All made.</span>{% endif %}</p>
+  {% if vids.missing %}<p><a class="button small" href="/video?batch={{ vids.batch_id }}&amp;auto=1">Make all videos</a></p>{% endif %}
+  <p class="muted small">Every WhatsApp first message carries its company's video (an MP4, not a link). Make all videos opens the maker on each missing one in turn, exports it, attaches it and moves on to the next; keep the tab open until it says all are made.</p>
+</div>
+{% endif %}
 {% for m in messages %}
 <article class="sample">
   <div class="muted small">{{ m.channel | humanize | capitalize }} to <span dir="auto">{{ m.to_name or 'the company contact' }}</span>{% if m.to_address %} <span dir="ltr">&lt;{{ m.to_address }}&gt;</span>{% else %} <span class="warn-text">(no verified address yet)</span>{% endif %}{% if m.company %} at <span dir="auto">{{ m.company }}</span>{% endif %}</div>
@@ -89,8 +110,8 @@
       <strong>Send the video</strong> with this message (an MP4, not a link)
     </label>
     <span class="muted small">
-      {% if m.video.template %}Chosen for this company's category: {{ m.video.label }}.{% else %}No video kind matched this company's category; pick one in the maker.{% endif %}
-      {% if m.video.rendered %}<span class="ok-text">Made.</span>{% elif m.video.enabled %}<span class="warn-text">Not made yet: the message will not send until it is.</span>{% endif %}
+      {% if m.video.template and m.video.default_kind %}No video kind matched this company's category, so the default was picked: {{ m.video.label }}. Change it in the maker if it does not fit.{% elif m.video.template %}Chosen for this company's category: {{ m.video.label }}.{% else %}No video kind matched this company's category; pick one in the maker.{% endif %}
+      {% if m.video.rendered %}<span class="ok-text">Made.</span>{% elif m.video.enabled %}<span class="warn-text">Not made yet: if it is still not made at send time, the text goes on its own.</span>{% endif %}
     </span>
     <button class="button small" type="submit">Save tick</button>
     <a class="button small" href="/video?message={{ m.ids.message }}">{% if m.video.rendered %}Remake the video{% else %}Make the video{% endif %}</a>

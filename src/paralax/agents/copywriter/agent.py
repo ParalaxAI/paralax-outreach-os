@@ -62,13 +62,35 @@ def load_input(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
     return load_from_db(ctx, {**inp, "lead_id": lead_id})
 
 
+def _linkedin_accepted(s: Any, lead: Any) -> bool:
+    """Did this person accept our LinkedIn connection request? The acceptance is stored on the person's
+    LinkedIn contact point (``ContactPoint.linkedin_connected_at`` and the ``linkedin.connection_accepted``
+    event, recorded against the contact point by ``chat_sends.mark_linkedin_connected``), not on the lead."""
+    from paralax.db.models import ContactPoint, Event
+
+    cps = list(
+        s.scalars(
+            select(ContactPoint).where(
+                ContactPoint.person_id == lead.person_id,
+                ContactPoint.channel == "linkedin",
+                ContactPoint.erased_at.is_(None),
+            )
+        )
+    )
+    if any(cp.linkedin_connected_at is not None for cp in cps):
+        return True
+    ev = Event
+    on_lead = (ev.entity_id == lead.id) & ev.type.like("%accepted%")
+    on_cp = ev.entity_id.in_([cp.id for cp in cps]) & (ev.type == "linkedin.connection_accepted")
+    return bool(s.scalar(select(func.count(ev.id)).where(on_lead | on_cp)))
+
+
 def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
     from paralax.db.models import (
         Brief,
         Campaign,
         CampaignCompany,
         Company,
-        Event,
         Finding,
         Industry,
         Lead,
@@ -180,11 +202,7 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
                 "finding_ids": list(ids),
             }
         )
-    accepted = bool(inp.get("linkedin_connected")) or bool(
-        s.scalar(
-            select(func.count(Event.id)).where(Event.entity_id == lead.id, Event.type.like("%accepted%"))
-        )
-    )
+    accepted = bool(inp.get("linkedin_connected")) or _linkedin_accepted(s, lead)
 
     card = dict(person.card or {})
     # each card hook gets the id of the finding that backs it (copywriter.hooks), so the personal line is
@@ -270,7 +288,15 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
         "hooks_need_record": True,
         # CW-065: a mystery-shop enquiry here ended with the AI-assistant disclosure -> say it was ours
         "mystery_shop_disclosure": disclosure_for_company(s, company.id),
+        # the company summary (services/company_summary): what they are, how they work, cited pain points
+        "company_summary": _company_summary(s, cc.id),
     }
+
+
+def _company_summary(session: Any, campaign_company_id: str) -> dict[str, Any] | None:
+    from paralax.services.company_summary import for_copywriter
+
+    return for_copywriter(session, campaign_company_id)
 
 
 # --------------------------------------------------------------------------------------------- deviations
@@ -446,6 +472,8 @@ class Copywriter:
         raw = load_input(ctx, inp)
         now = ctx.clock.now()
         brief = build_brief(raw, defaults=ctx.defaults, now=now)
+        # the company summary's pain points, kept only where they cite facts this brief may use
+        brief.company_summary = writer.summary_view(raw.get("company_summary"), brief)
         if brief.escalation:
             return self._escalate(brief, brief.escalation, [brief.escalation_detail])
 
