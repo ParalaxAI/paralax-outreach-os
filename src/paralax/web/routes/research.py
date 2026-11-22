@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, CampaignCompany, Company, Evidence, Finding, Report, User
+from paralax.db.models.campaigns import listed_campaigns
 from paralax.services import research_views as rv
 from paralax.services.company_summary import view as company_summary_view
 from paralax.storage.blobs import BlobStore
@@ -46,7 +47,7 @@ def _campaign(db: Session, campaign_id: str) -> Campaign:
 
 @router.get("/research")
 async def research_hub(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
-    campaigns = db.scalars(select(Campaign).order_by(Campaign.created_at.desc())).all()
+    campaigns = db.scalars(listed_campaigns().order_by(Campaign.created_at.desc())).all()
     companies = dict(
         db.execute(
             select(CampaignCompany.campaign_id, func.count(CampaignCompany.id)).group_by(

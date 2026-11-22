@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, HumanTask, Lead, Person, User
+from paralax.db.models.campaigns import listed_campaigns
 from paralax.services import office, ops
 from paralax.services.campaign_progress import APPROVAL_LABELS, campaign_progress
 from paralax.services.campaigns import pending_approval_counts
@@ -41,7 +42,7 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
                 "at": task.created_at,
             }
         )
-    campaigns = db.scalars(select(Campaign).order_by(Campaign.created_at.desc())).all()
+    campaigns = db.scalars(listed_campaigns().order_by(Campaign.created_at.desc())).all()
     settings = request.app.state.settings
     health = ops.heartbeats(
         db, stale_after_seconds=settings.heartbeat_stale_seconds, clock=request.app.state.clock

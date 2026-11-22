@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, User
+from paralax.db.models.campaigns import listed_campaigns
 from paralax.services import research_views as rv
 from paralax.web.auth import require_user
 from paralax.web.deps import get_db
@@ -17,7 +17,7 @@ router = APIRouter()
 
 @router.get("/pipeline")
 async def pipeline_all(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
-    campaigns = db.scalars(select(Campaign).order_by(Campaign.created_at.desc())).all()
+    campaigns = db.scalars(listed_campaigns().order_by(Campaign.created_at.desc())).all()
     rows = [(c, rv.pipeline(db, c)) for c in campaigns]
     headers = [s.label for s in rows[0][1]] if rows else []
     return render(request, db, "pipeline_all.html", {"rows": rows, "headers": headers})

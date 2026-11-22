@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import Approval, Campaign, Decision, Event, OwnerNote
+from paralax.db.models.campaigns import listed_campaigns
 from paralax.services import agent_chat, office, owner_notes
 from paralax.services.activity import activity_engine, recent_lines
 
@@ -37,7 +38,7 @@ class Item:
 
 
 def campaigns(db: Session) -> list[Campaign]:
-    return list(db.scalars(select(Campaign).order_by(Campaign.created_at.desc())))
+    return list(db.scalars(listed_campaigns().order_by(Campaign.created_at.desc())))
 
 
 def default_campaign_id(db: Session) -> str:

@@ -27,6 +27,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person
+from paralax.db.models.campaigns import ARCHIVED, listed_campaigns
 
 SENT = ("sent", "delivered")
 INTERESTED = ("warm", "meeting_booked", "proposal_sent", "won")
@@ -54,6 +55,10 @@ def _facts(db: Session, campaign_id: str | None) -> _Facts:
     if campaign_id:
         q_cc = q_cc.where(CampaignCompany.campaign_id == campaign_id)
         q_lead = q_lead.where(Lead.campaign_id == campaign_id)
+    else:  # all campaigns: archived ones (test runs, abandoned campaigns) are left out of the totals
+        archived = select(Campaign.id).where(Campaign.status == ARCHIVED)
+        q_cc = q_cc.where(CampaignCompany.campaign_id.notin_(archived))
+        q_lead = q_lead.where(Lead.campaign_id.notin_(archived))
     ccs = list(db.scalars(q_cc))
     leads = list(db.scalars(q_lead))
     lead_ids = {lead.id for lead in leads}
@@ -202,7 +207,7 @@ def drilldown(db: Session, show: str, campaign_id: str | None = None) -> dict[st
     """The rows behind one headline tile (``LISTS``); None for an unknown list."""
     if show not in LISTS:
         return None
-    campaigns = list(db.scalars(select(Campaign).order_by(Campaign.created_at.desc())))
+    campaigns = list(db.scalars(listed_campaigns().order_by(Campaign.created_at.desc())))
     chosen = next((c for c in campaigns if c.id == campaign_id), None)
     f = _facts(db, chosen.id if chosen else None)
     camp_of = {c.id: c for c in campaigns}
@@ -298,7 +303,7 @@ def page(
     db: Session, now: datetime, *, campaign_id: str | None = None, tz: str = "Asia/Kolkata"
 ) -> dict[str, Any]:
     """Everything the Analytics page shows."""
-    campaigns = list(db.scalars(select(Campaign).order_by(Campaign.created_at.desc())))
+    campaigns = list(db.scalars(listed_campaigns().order_by(Campaign.created_at.desc())))
     chosen = next((c for c in campaigns if c.id == campaign_id), None)
     s = summary(db, chosen.id if chosen else None)
     f: _Facts = s.pop("_facts")

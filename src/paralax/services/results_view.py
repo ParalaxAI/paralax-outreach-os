@@ -16,6 +16,7 @@ from paralax.agents.analyst import engine as en
 from paralax.agents.analyst import kpis as live
 from paralax.agents.analyst.review import analyst_defaults
 from paralax.db.models import Campaign, Event
+from paralax.db.models.campaigns import listed_campaigns
 from paralax.services.agent_catalog import DISPLAY_NAMES
 
 CHIPS = {
@@ -213,7 +214,7 @@ def _reviews(session: Session, campaign_id: str) -> list[dict[str, Any]]:
 
 
 def results_page(session: Session, campaign_id: str | None, *, now: datetime) -> dict[str, Any]:
-    campaigns = list(session.scalars(select(Campaign).order_by(Campaign.created_at.desc())))
+    campaigns = list(session.scalars(listed_campaigns().order_by(Campaign.created_at.desc())))
     chosen = next((c for c in campaigns if c.id == campaign_id), None)
     if chosen is None:
         chosen = next((c for c in campaigns if c.status == "active"), campaigns[0] if campaigns else None)

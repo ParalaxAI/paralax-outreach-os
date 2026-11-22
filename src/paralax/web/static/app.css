@@ -188,3 +188,12 @@ ul.gate-blocks { margin: 0.1rem 0 0.3rem; padding-inline-start: 1.2rem; color: v
 .tl-item details.tech { margin-top: 0.15rem; }
 .tl-lead::before { background: var(--ok); }
 .tl-gate::before, .tl-suppression::before { background: var(--crit); }
+
+/* Archived campaigns */
+.archived-banner { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; justify-content: space-between; background: var(--warn-bg); color: var(--warn); border-radius: var(--radius, 10px); padding: 0.7rem 1rem; margin-bottom: 1rem; }
+.archived-banner p { margin: 0; }
+.archived-banner form { margin: 0; }
+.archive-card summary h2 { display: inline; font-size: 1rem; }
+.archived-list { margin-top: 1rem; }
+.archived-list summary { color: var(--muted); font-size: 0.9rem; }
+.archived-list ul { margin: 0.5rem 0 0; }

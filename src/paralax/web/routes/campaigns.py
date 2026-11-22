@@ -28,7 +28,15 @@ from paralax.services.campaign_options import (
     set_pilot_cap,
 )
 from paralax.services.campaign_progress import campaign_progress
-from paralax.services.campaigns import campaign_today, create_campaign, latest_brief, submit_brief
+from paralax.services.campaigns import (
+    ARCHIVED,
+    archive_campaign,
+    campaign_today,
+    create_campaign,
+    latest_brief,
+    restore_campaign,
+    submit_brief,
+)
 from paralax.web import forms
 from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
@@ -52,13 +60,26 @@ def _campaign_form_ctx(values: dict | None = None, errors: dict | None = None) -
 
 
 def _campaign_rows(db: Session) -> list:
-    campaigns = db.scalars(select(Campaign).order_by(Campaign.created_at.desc())).all()
+    campaigns = db.scalars(
+        select(Campaign).where(Campaign.status != ARCHIVED).order_by(Campaign.created_at.desc())
+    ).all()
     return [(c, campaign_progress(db, c)) for c in campaigns]
+
+
+def _archived(db: Session) -> list[Campaign]:
+    return list(
+        db.scalars(select(Campaign).where(Campaign.status == ARCHIVED).order_by(Campaign.created_at.desc()))
+    )
 
 
 @router.get("/campaigns")
 async def list_campaigns(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
-    return render(request, db, "campaigns.html", {"rows": _campaign_rows(db), **_campaign_form_ctx()})
+    return render(
+        request,
+        db,
+        "campaigns.html",
+        {"rows": _campaign_rows(db), "archived": _archived(db), **_campaign_form_ctx()},
+    )
 
 
 @router.post("/campaigns")
@@ -68,6 +89,7 @@ async def new_campaign(request: Request, db: Session = Depends(get_db), user: Us
     if not result.ok:
         ctx = {
             "rows": _campaign_rows(db),
+            "archived": _archived(db),
             **_campaign_form_ctx(result.values, result.errors),
             "form_open": True,
         }
@@ -218,6 +240,41 @@ async def campaign_detail(
 ):
     campaign = _get_campaign(db, campaign_id)
     return render(request, db, "campaign_detail.html", _detail_ctx(db, campaign, request.app.state.clock))
+
+
+@router.post("/campaigns/{campaign_id}/archive")
+async def campaign_archive(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Archive, never delete: the campaign leaves every list and stops, and can be restored."""
+    campaign = _get_campaign(db, campaign_id)
+    done = archive_campaign(db, campaign, user_id=user.id, clock=request.app.state.clock)
+    db.commit()
+    extra = []
+    if done["jobs"]:
+        extra.append(f"{done['jobs']} queued job{'s' if done['jobs'] != 1 else ''} stopped")
+    if done["approvals"]:
+        extra.append(f"{done['approvals']} pending approval{'s' if done['approvals'] != 1 else ''} withdrawn")
+    tail = f" ({'; '.join(extra)})" if extra else ""
+    flash(request, f'Campaign "{campaign.name}" archived{tail}. Nothing was deleted.', "info")
+    return redirect("/campaigns")
+
+
+@router.post("/campaigns/{campaign_id}/restore")
+async def campaign_restore(
+    campaign_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    campaign = _get_campaign(db, campaign_id)
+    restore_campaign(db, campaign, user_id=user.id, clock=request.app.state.clock)
+    db.commit()
+    flash(request, f'Campaign "{campaign.name}" restored.', "info")
+    return redirect(f"/campaigns/{campaign.id}")
 
 
 @router.post("/campaigns/{campaign_id}/options")

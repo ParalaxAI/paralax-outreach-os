@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person, User
+from paralax.db.models.campaigns import listed_campaigns
 from paralax.domain.lead_states import LeadState
 from paralax.services.campaigns import lead_timeline
 from paralax.services.lead_review import potential_leads
@@ -33,7 +34,7 @@ async def lead_review_page(
             "items": potential_leads(
                 db, campaign_id=campaign_id, priority=selected_priority
             ),
-            "campaigns": db.scalars(select(Campaign).order_by(Campaign.name)).all(),
+            "campaigns": db.scalars(listed_campaigns().order_by(Campaign.name)).all(),
             "campaign_id": campaign_id,
             "priority": selected_priority,
         },
@@ -61,7 +62,7 @@ async def leads_page(
     if state in states:
         stmt = stmt.where(Lead.state == state)
     rows = db.execute(stmt.order_by(Lead.updated_at.desc()).limit(500)).all()
-    campaigns = db.scalars(select(Campaign).order_by(Campaign.name)).all()
+    campaigns = db.scalars(listed_campaigns().order_by(Campaign.name)).all()
     return render(
         request,
         db,

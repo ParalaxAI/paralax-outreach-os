@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Date, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Date, Float, ForeignKey, Integer, Select, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from paralax.db.base import Base, IdMixin, TimestampMixin
@@ -24,6 +24,14 @@ class Campaign(IdMixin, TimestampMixin, Base):
     options: Mapped[dict[str, Any]] = mapped_column(default=dict)
     owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
     approved_brief_id: Mapped[str | None] = mapped_column(String(36), default=None)
+
+
+ARCHIVED = "archived"
+
+
+def listed_campaigns() -> Select[tuple[Campaign]]:
+    """Campaigns shown in lists and filters: every one except archived ones."""
+    return select(Campaign).where(Campaign.status != ARCHIVED)
 
 
 class Brief(IdMixin, TimestampMixin, Base):

@@ -49,6 +49,7 @@ from paralax.db.models import (
     Person,
     Sequence,
 )
+from paralax.db.models.campaigns import listed_campaigns
 
 ALL = "all"  # the campaign selector's "All campaigns" value
 DEFAULT_TZ = "Asia/Dubai"
@@ -424,7 +425,7 @@ def page(
     """Everything the Outreach plan page shows, for one campaign (default: the most recent) or, with
     ``campaign_id="all"``, every campaign; the rows grouped into one bucket per sector, today's sectors
     first."""
-    campaigns = list(db.scalars(select(Campaign).order_by(Campaign.created_at.desc(), Campaign.id)))
+    campaigns = list(db.scalars(listed_campaigns().order_by(Campaign.created_at.desc(), Campaign.id)))
     everything = campaign_id == ALL
     chosen = next((c for c in campaigns if c.id == campaign_id), None) or (
         campaigns[0] if campaigns else None

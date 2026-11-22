@@ -27,12 +27,14 @@ from paralax.db.models import (
     Campaign,
     CampaignCompany,
     Event,
+    Job,
     Lead,
     Message,
     MessageClaim,
     NumberAllowlist,
     User,
 )
+from paralax.db.models.campaigns import ARCHIVED
 
 APPROVAL_KINDS = (
     "brief",
@@ -289,6 +291,79 @@ def _supersede_pending_brief_approvals(session: Session, campaign_id: str, clock
         approval.status = "superseded"
         approval.decided_at = clock.now()
     return len(pending)
+
+
+# ------------------------------------------------------------------------------------------ archive
+
+
+def archive_campaign(session: Session, campaign: Campaign, *, user_id: str, clock: Clock) -> dict[str, int]:
+    """Archive a campaign instead of deleting it: it leaves every list, its queued and parked work is
+    cancelled, and its pending approvals are withdrawn. Nothing is deleted. The send gate already blocks
+    any campaign that is not active, so an archived campaign can never send."""
+    if campaign.status == ARCHIVED:
+        return {"jobs": 0, "approvals": 0}
+    previous = campaign.status
+    jobs = list(
+        session.scalars(
+            select(Job).where(Job.campaign_id == campaign.id, Job.status.in_(("queued", "waiting")))
+        )
+    )
+    for job in jobs:
+        job.status = "cancelled"
+        job.waiting_for = None
+    approvals = list(
+        session.scalars(
+            select(Approval).where(Approval.campaign_id == campaign.id, Approval.status == "pending")
+        )
+    )
+    for approval in approvals:
+        approval.status = "superseded"
+        approval.decided_at = clock.now()
+    campaign.status = ARCHIVED
+    session.flush()
+    record_event(
+        session,
+        entity_type="campaign",
+        entity_id=campaign.id,
+        type="campaign.archived",
+        actor_type="user",
+        actor_id=user_id,
+        campaign_id=campaign.id,
+        payload={
+            "previous_status": previous,
+            "cancelled_jobs": len(jobs),
+            "withdrawn_approvals": [a.id for a in approvals],
+        },
+        clock=clock,
+    )
+    return {"jobs": len(jobs), "approvals": len(approvals)}
+
+
+def restore_campaign(session: Session, campaign: Campaign, *, user_id: str, clock: Clock) -> str:
+    """Bring an archived campaign back with the status it had. Work cancelled by the archive is not
+    restarted, and withdrawn approvals stay withdrawn. Returns the restored status."""
+    if campaign.status != ARCHIVED:
+        return campaign.status
+    last = session.scalars(
+        select(Event)
+        .where(Event.entity_id == campaign.id, Event.type == "campaign.archived")
+        .order_by(Event.occurred_at.desc())
+    ).first()
+    previous = str((last.payload or {}).get("previous_status") or "draft") if last else "draft"
+    campaign.status = previous if previous != ARCHIVED else "draft"
+    session.flush()
+    record_event(
+        session,
+        entity_type="campaign",
+        entity_id=campaign.id,
+        type="campaign.restored",
+        actor_type="user",
+        actor_id=user_id,
+        campaign_id=campaign.id,
+        payload={"status": campaign.status},
+        clock=clock,
+    )
+    return campaign.status
 
 
 # URLs, bare domains and email addresses: mail clients turn all of them into links.

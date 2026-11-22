@@ -6,6 +6,17 @@
 {% set v = values %}
 <p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>
 {{ page_header(campaign.name, "Where this campaign stands, what is waiting on you, and its brief.") }}
+{% if campaign.status == 'archived' %}
+<div class="archived-banner" role="status">
+  <p><strong>This campaign is archived.</strong> It is hidden from the lists and nothing runs or sends for it.</p>
+  {% if user.role == 'admin' %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/restore">
+    {{ csrf_field }}
+    <button type="submit">Restore campaign</button>
+  </form>
+  {% endif %}
+</div>
+{% endif %}
 <p class="meta muted">{{ campaign.target_countries | country_names }} · times in {{ tz | replace('_', ' ') }} ·
   <a href="/leads?campaign_id={{ campaign.id }}">People</a> ·
   <a href="/campaigns/{{ campaign.id }}/research">Research and reports</a> ·
@@ -394,6 +405,19 @@
   </table>
   </div>
 </details>
+</section>
+{% endif %}
+
+{% if user.role == 'admin' and campaign.status != 'archived' %}
+<section class="card archive-card" aria-labelledby="archive-h">
+  <details>
+    <summary><h2 id="archive-h">Archive this campaign</h2></summary>
+    <p>Archiving takes this campaign off every list and stops it: queued agent work is cancelled, pending approvals are withdrawn, and nothing can be sent. Nothing is deleted. You can restore it from the archived list on the Campaigns page.</p>
+    <form method="post" action="/campaigns/{{ campaign.id }}/archive">
+      {{ csrf_field }}
+      <div class="actions"><button type="submit" class="danger">Archive "{{ campaign.name }}"</button></div>
+    </form>
+  </details>
 </section>
 {% endif %}
 <script src="/static/forms.js" defer></script>

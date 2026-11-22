@@ -24,6 +24,14 @@
   </table>
   </div>
   {% else %}<p class="muted">No campaigns yet. Create the first one below.</p>{% endif %}
+  {% if archived %}
+  <details class="archived-list">
+    <summary>Archived campaigns ({{ archived | length }})</summary>
+    <ul class="plain">
+      {% for c in archived %}<li><a href="/campaigns/{{ c.id }}" dir="auto">{{ c.name }}</a> <span class="muted small">created {{ fmt_time(c.created_at, c.timezone) }}</span></li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
 </section>
 
 <section class="card" id="new-campaign">
