@@ -44,7 +44,7 @@ def test_admin_connects_a_google_workspace_inbox(admin_client, factory, clock, d
         assert acc.config["imap_host"] == "imap.gmail.com"
         assert (acc.current_daily_volume, acc.default_daily_volume) == (5, 20)
         assert acc.platform_limit == {"daily": 20}
-        assert acc.config["cold_sends_from"] == (clock.now().date() + timedelta(days=21)).isoformat()
+        assert acc.config["cold_sends_from"] == (clock.now().date() + timedelta(days=14)).isoformat()
         dom = s.get(SendingDomain, acc.domain_id)
         assert dom is not None and dom.domain == "paralax.si"
         assert dom.spf_ok and dom.dkim_ok and dom.dmarc_ok

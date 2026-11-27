@@ -144,7 +144,7 @@
       <div class="field {% if ie.cold_sends_from %}has-error{% endif %}">
         <label for="in-cold_sends_from">Cold email starts on</label>
         <input type="date" id="in-cold_sends_from" name="cold_sends_from" value="{{ iv.cold_sends_from or '' }}">
-        <p class="hint">When warm-up is done. Leave empty for 21 days from today. Use the date your warm-up service says it is done.</p>
+        <p class="hint">When warm-up is done. Leave empty for 14 days from today. Use the date your warm-up service says it is done.</p>
         {{ field_error(ie.cold_sends_from) }}
       </div>
       <div class="field {% if ie.start_per_day or ie.max_per_day %}has-error{% endif %}">

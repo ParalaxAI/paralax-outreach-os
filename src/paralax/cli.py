@@ -250,7 +250,7 @@ def build_parser() -> argparse.ArgumentParser:
     ai.add_argument("--imap-port", default="", help="IMAP port (custom only)")
     ai.add_argument("--start-per-day", default="5")
     ai.add_argument("--max-per-day", default="20")
-    ai.add_argument("--cold-sends-from", default="", help="YYYY-MM-DD; default 21 days from today")
+    ai.add_argument("--cold-sends-from", default="", help="YYYY-MM-DD; default 14 days from today")
     ai.set_defaults(func=_cmd_add_email_inbox)
     ic = sub.add_parser(
         "email-inbox-check", help="sign in to an inbox's sending and reading servers (sends nothing)"

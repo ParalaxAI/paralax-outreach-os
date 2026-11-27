@@ -46,7 +46,7 @@ EMAIL_READINESS: list[dict[str, str]] = [
         "rule": "CO-024",
         "needs": "A new inbox warms 14-21 days and passes a placement test first",
         "status": PARTLY,
-        "detail": "A connected inbox sends nothing before its warm-up date (default 21 days), then ramps "
+        "detail": "A connected inbox sends nothing before its warm-up date (default 14 days), then ramps "
         "from 5 a day by approved steps. There is no placement test.",
     },
     {

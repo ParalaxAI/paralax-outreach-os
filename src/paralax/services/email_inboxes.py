@@ -9,7 +9,7 @@ password, which needs 2-Step Verification on the account).
 
 New inboxes start slow and hold until warm-up is done (CO-024, CO-025):
 - ``cold_sends_from`` (in ``config``): no email at all leaves the inbox before this date. Warm-up (a separate
-  service, e.g. Mailpool's add-on) runs on its own meanwhile. Default: 21 days after the inbox is added.
+  service, e.g. Mailpool's add-on) runs on its own meanwhile. Default: 14 days after the inbox is added.
 - the daily volume starts at 5 and rises only by approved ramp steps (``account_health``) up to the inbox's
   target (default 20), which is also its hard daily cap.
 """
@@ -58,7 +58,7 @@ PRESETS: dict[str, dict[str, Any]] = {
 }
 DEFAULT_START = 5  # CO-025: even a pre-warmed inbox starts at 5 a day
 DEFAULT_TARGET = 20  # about 20 cold emails a day per inbox after warm-up (owner, 27 Nov 2026)
-DEFAULT_WARMUP_DAYS = 21  # CO-024: 14-21 days; Mailpool warm-up runs 21 (27 Nov 2026)
+DEFAULT_WARMUP_DAYS = 14  # CO-024: 14-21 days; Mailpool warm-up set to 14 (27 Nov 2026)
 POOL_NAME = "Email inboxes"
 _ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")
 _HOST = re.compile(r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
