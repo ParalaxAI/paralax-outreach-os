@@ -577,6 +577,10 @@ def explain(reason: str, brief: Any = None) -> str:
         )
     if reason.startswith("copy:banned_phrase:") or reason.startswith("content:banned_phrase:"):
         return f"{reason}: remove this phrase."
+    if reason.startswith("content:spam:"):
+        from paralax.domain.spam_signals import explain as spam_explain
+
+        return f"{reason}: {spam_explain(reason) or 'mail filters treat this as spam; rewrite it plainly.'}"
     if reason.startswith("evidence:"):
         return f"{reason}: cite a fresh, sourced finding about this company; copy claim text verbatim."
     return reason

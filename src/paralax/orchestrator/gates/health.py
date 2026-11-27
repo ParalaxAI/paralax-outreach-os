@@ -94,6 +94,28 @@ def _kill_switch_hits(ctx: SendContext) -> list[str]:
     return out
 
 
+def _email_auth_reasons(s, sa: SendingAccount, channel: str) -> list[str]:  # type: ignore[no-untyped-def]
+    """CO-022: a real SMTP send needs its domain to publish SPF, DKIM and DMARC (``services.email_auth``
+    checks them daily). Without them Gmail, Yahoo and Outlook put the mail in spam or refuse it. Fake and seed
+    senders (tests, demos) reach no real mailbox and are not checked."""
+    from paralax.adapters.impl.email_smtp import SMTP_PROVIDERS
+    from paralax.domain.normalize import email_domain
+
+    if channel != "email" or (sa.provider or "") not in SMTP_PROVIDERS:
+        return []
+    dom = s.get(SendingDomain, sa.domain_id) if sa.domain_id else None
+    if dom is None:
+        name = email_domain(sa.address or "")
+        dom = s.scalars(select(SendingDomain).where(SendingDomain.domain == name)).first() if name else None
+    if dom is None:
+        return ["health:email_domain_not_set_up"]
+    return [
+        f"health:email_auth:{k}"
+        for k, ok in (("spf", dom.spf_ok), ("dkim", dom.dkim_ok), ("dmarc", dom.dmarc_ok))
+        if not ok
+    ]
+
+
 def check(ctx: SendContext) -> list[GateBlock]:
     r: list[str] = []
     msg, sa, pool = ctx.message, ctx.sending_account, ctx.pool
@@ -169,6 +191,7 @@ def check(ctx: SendContext) -> list[GateBlock]:
                 d_today = sent_count(s, start=start, end=end, domain_id=dom.id, exclude_message_id=msg.id)
                 if d_today >= (dom.current_daily_volume or 0):
                     r.append("health:domain_daily_volume_exhausted")
+    r += _email_auth_reasons(s, sa, msg.channel)
 
     # Sales Navigator InMail (owner decision 2026-11-09): Priority 1 only, where a connection request isn't
     # suitable (the sender must say so; default = suitable, so no InMail), and only with credits left

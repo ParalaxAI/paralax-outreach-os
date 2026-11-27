@@ -42,6 +42,8 @@ class SendingDomain(IdMixin, TimestampMixin, Base):
     spf_ok: Mapped[bool] = mapped_column(Boolean, default=False)
     dkim_ok: Mapped[bool] = mapped_column(Boolean, default=False)
     dmarc_ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The DKIM selector the mail provider signs with (e.g. "google"); empty = try the common ones.
+    dkim_selector: Mapped[str] = mapped_column(String(63), default="", server_default="")
     default_daily_volume: Mapped[int] = mapped_column(Integer, default=25)
     current_daily_volume: Mapped[int] = mapped_column(Integer, default=25)
     approved_raise_decision_id: Mapped[str | None] = mapped_column(String(36), default=None)

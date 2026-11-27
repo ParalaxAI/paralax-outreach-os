@@ -37,6 +37,7 @@ from paralax.orchestrator.errors import ChannelProblem, Permanent
 from paralax.orchestrator.handlers import JobContext, handler
 from paralax.orchestrator.outbox import send_via_outbox
 from paralax.orchestrator.queue import enqueue
+from paralax.services.unsubscribe import unsubscribe_url
 
 log = logging.getLogger(__name__)
 
@@ -364,6 +365,7 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
                 in_reply_to=earlier[-1] if earlier else None,
                 references=tuple(earlier),
                 sending_account_id=account.id,
+                unsubscribe_url=unsubscribe_url(ctx.settings, mid),
             )
             sender = _sender_for(account)
         return sender.send(email)

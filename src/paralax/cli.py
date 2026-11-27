@@ -227,6 +227,12 @@ def build_parser() -> argparse.ArgumentParser:
     rt.add_argument("--months", type=int, default=None, help="override RETENTION_MONTHS (default 6)")
     rt.add_argument("--database-url", default=None, help="override DATABASE_URL")
     rt.set_defaults(func=_cmd_retention)
+    ea = sub.add_parser(
+        "email-auth-check",
+        help="look up SPF, DKIM and DMARC for every sending domain now and store the result",
+    )
+    ea.add_argument("--database-url", default=None, help="override DATABASE_URL")
+    ea.set_defaults(func=_cmd_email_auth_check)
     dn = sub.add_parser("import-dnc", help="import a do-not-call list (CSV/TXT) into the suppression list")
     dn.add_argument("--file", required=True)
     dn.add_argument("--source", required=True, help='e.g. "TDRA DNCR extract 2026-11"')
@@ -510,6 +516,33 @@ def _cmd_erase(args: argparse.Namespace) -> int:
         f"Request id {res.request_id}."
     )
     return 0
+
+
+def _cmd_email_auth_check(args: argparse.Namespace) -> int:
+    from sqlalchemy import select
+
+    from paralax.core.clock import SystemClock
+    from paralax.db.models import SendingDomain
+    from paralax.db.session import make_engine, session_factory, session_scope
+    from paralax.services.email_auth import problem_words, refresh_domains
+
+    factory = session_factory(make_engine(args.database_url)) if args.database_url else None
+    with session_scope(factory) as s:
+        res = refresh_domains(s, clock=SystemClock())
+        rows = list(s.scalars(select(SendingDomain).order_by(SendingDomain.domain)))
+        if not rows:
+            print("No sending domains yet. Add one on the Accounts page first.")
+            return 0
+        for d in rows:
+            info = dict((d.reputation or {}).get("dns_auth") or {})
+            flags = " ".join(f"{k.upper()} {'ok' if v else 'MISSING'}" for k, v in
+                             (("spf", d.spf_ok), ("dkim", d.dkim_ok), ("dmarc", d.dmarc_ok)))
+            print(f"{d.domain}: {flags}")
+            for code in info.get("problems") or []:
+                print(f"  - {problem_words(code)}")
+    for name in res["dns_unavailable"]:
+        print(f"{name}: DNS could not be reached; kept the last result.")
+    return 1 if res["failing"] else 0
 
 
 def _cmd_retention(args: argparse.Namespace) -> int:

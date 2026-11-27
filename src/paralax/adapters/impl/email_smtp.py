@@ -12,7 +12,9 @@ The message is plain text only (no HTML, no tracking pixel, no links added by us
 deterministic ``Message-ID`` on the sender's domain (derived from the outbox idempotency key, so a
 reconciliation can find it in the Sent folder), ``Date``, ``From`` with display name, ``To``, ``Subject``,
 optional ``In-Reply-To``/``References`` for follow-ups, and a
-``List-Unsubscribe: <mailto:...?subject=unsubscribe>`` header.
+``List-Unsubscribe: <mailto:...?subject=unsubscribe>`` header. With an HTTPS ``unsubscribe_url`` the header
+also carries that address first, plus ``List-Unsubscribe-Post: List-Unsubscribe=One-Click`` (RFC 8058), which
+Gmail and Yahoo expect. A non-ASCII body is quoted-printable (never base64 or undeclared 8-bit).
 
 Error mapping (the orchestrator's taxonomy):
 - auth failure, connection refused/reset, TLS failure, timeout, server gone (before DATA)
@@ -59,6 +61,7 @@ _PROTECTED_HEADERS = {
     "in-reply-to",
     "references",
     "list-unsubscribe",
+    "list-unsubscribe-post",
     "cc",
     "bcc",
     "content-type",
@@ -167,12 +170,22 @@ def build_message(email: OutboundEmail, *, now: Any) -> tuple[EmailMessage, str]
         if refs:
             msg["References"] = " ".join(refs)
         unsub = normalize_email(email.unsubscribe_address or email.from_address)
-        msg["List-Unsubscribe"] = f"<mailto:{unsub}?subject=unsubscribe>"
+        mailto = f"<mailto:{unsub}?subject=unsubscribe>"
+        url = (email.unsubscribe_url or "").strip()
+        if url.startswith("https://") and not any(c in url for c in "<>, \r\n"):
+            # RFC 8058 one-click: the HTTPS address first, the mailto kept as a fallback.
+            msg["List-Unsubscribe"] = f"<{url}>, {mailto}"
+            msg["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+        else:
+            msg["List-Unsubscribe"] = mailto
         for k, v in email.headers.items():
             if k.lower() in _PROTECTED_HEADERS:
                 continue
             msg[k] = v
-        msg.set_content(email.body_text, subtype="plain", charset="utf-8")
+        # Plain ASCII goes as 7bit. Anything else (curly quotes, Arabic) as quoted-printable: it survives
+        # every server, unlike undeclared 8-bit, and unlike base64 text it is not a spam signal.
+        cte = None if email.body_text.isascii() else "quoted-printable"
+        msg.set_content(email.body_text, subtype="plain", charset="utf-8", cte=cte)
     except (ValueError, TypeError) as exc:
         raise Permanent(f"cannot build email: {exc}") from exc
     return msg, msgid

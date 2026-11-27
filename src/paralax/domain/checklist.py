@@ -4,7 +4,8 @@ Locked rules (guardrails 2/3, never overridable):
   proof before pitch; message 1 has no links and no booking ask; names correct (and no OTHER campaign
   company named: the wrong-recipient catch); unique within the company; no empty template fields.
 Default rules (overridable only by an approved Gate 4 policy key):
-  word limits, exactly one question at the end, no attachments/images/price in message 1, banned phrases.
+  word limits, exactly one question at the end, no attachments/images/price in message 1, banned phrases,
+  and for email the spam signals in ``domain.spam_signals`` (policy key ``content.spam_signals``).
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from typing import Any
 
 from paralax.domain.attachments import owner_videos_only
 from paralax.domain.optout import strip_opt_out
+from paralax.domain.spam_signals import email_spam_signals
 
 CHAT_CHANNELS = frozenset({"whatsapp", "linkedin", "sms"})
 
@@ -230,4 +232,13 @@ def default_content_blocks(ctx: ContentContext, overrides: Mapping[str, Any] | N
         for p in BANNED_PHRASES:
             if p in full_low:
                 out.append(f"content:banned_phrase:{p}")
+
+    if kind == "email" and not _off(ov, "content.spam_signals"):
+        out += email_spam_signals(
+            ctx.subject,
+            body,  # our own opt-out line ("Reply STOP ...") is not the writer's text
+            is_first_touch=ctx.is_first_touch,
+            is_reply=ctx.is_reply,
+            names=[ctx.company_name, ctx.recipient_first_name or ""],
+        )
     return out

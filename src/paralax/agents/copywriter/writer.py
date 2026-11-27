@@ -233,6 +233,16 @@ def defaults_section(defaults: EffectiveDefaults, brief: CopyBrief) -> str:
     for k in ("content.banned_phrases", "content.banned_phrases_ar", "humanizer.ai_tells"):
         v = defaults.get(k) or []
         lines.append(f"- never use ({k}): {', '.join(map(str, v))}")
+    if brief.channel == "email":
+        from paralax.domain.spam_signals import SPAM_PHRASES
+
+        lines.append(
+            "- email must read as one person writing to one person, so mail filters do not mark it as "
+            "spam (content.spam_signals): a short plain subject in normal case with no '!', emoji or 'Re:'; "
+            "no words in capitals beyond short acronyms like UAE; at most one '!' in the whole email; no "
+            "emoji; no link shorteners; no invisible characters; and never these selling phrases: "
+            + ", ".join(SPAM_PHRASES)
+        )
     labels = defaults.get(f"evidence.estimate_labels.{'ar' if brief.is_arabic else 'en'}") or []
     lines.append(f"- estimate labels (CW-047): {', '.join(map(str, labels))}")
     return "\n".join(lines)

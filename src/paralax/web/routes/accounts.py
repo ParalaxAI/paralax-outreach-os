@@ -11,16 +11,16 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import AccountPool, SendingAccount, SendingDomain, User
 from paralax.orchestrator import linkedin_budget as lb
 from paralax.orchestrator.pools import sent_today
-from paralax.web.auth import require_user
+from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
-from paralax.web.render import render
+from paralax.web.render import flash, redirect, render
 
 router = APIRouter()
 
@@ -173,4 +173,72 @@ async def accounts_page(
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
-    return render(request, db, "accounts.html", accounts_overview(db, request.app.state.clock.now()))
+    data = accounts_overview(db, request.app.state.clock.now())
+    return render(request, db, "accounts.html", {**data, "email_domains": _email_domains(db)})
+
+
+def _email_domains(db: Session) -> list[dict]:
+    """Each sending domain with its SPF/DKIM/DMARC result in plain words (``services.email_auth``)."""
+    from paralax.services.email_auth import problem_words
+
+    out = []
+    for d in db.scalars(select(SendingDomain).order_by(SendingDomain.domain)):
+        info = dict((d.reputation or {}).get("dns_auth") or {})
+        out.append(
+            {
+                "domain": d,
+                "problems": [problem_words(c) for c in info.get("problems") or []],
+                "checked_at": info.get("checked_at") or "",
+                "found_selector": info.get("dkim_selector") or "",
+                "policy": info.get("dmarc_policy") or "",
+                "error": info.get("last_error") or "",
+            }
+        )
+    return out
+
+
+@router.post("/accounts/email-domains/check")
+async def email_domains_check(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Look up SPF, DKIM and DMARC for every sending domain now (the scheduler also does it daily)."""
+    from paralax.services.email_auth import refresh_domains
+
+    res = refresh_domains(db, clock=request.app.state.clock)
+    db.commit()
+    if res["dns_unavailable"]:
+        flash(request, "DNS could not be reached for: " + ", ".join(res["dns_unavailable"]) + ".", "error")
+    elif res["failing"]:
+        flash(request, "Not ready to send email: " + ", ".join(res["failing"]) + ". See below.", "error")
+    else:
+        flash(request, f"Checked {res['checked']} domain(s): SPF, DKIM and DMARC all set up.", "info")
+    return redirect("/accounts#email-domains")
+
+
+@router.post("/accounts/email-domains/selector")
+async def email_domain_selector(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Set the DKIM selector the domain's mail provider signs with, then re-check that domain."""
+    import re
+
+    from paralax.services.email_auth import refresh_domains
+
+    form = await request.form()
+    name = str(form.get("domain") or "").strip().lower()
+    dom = db.scalars(select(SendingDomain).where(SendingDomain.domain == name)).first() if name else None
+    if dom is None:
+        raise HTTPException(status_code=404, detail="Domain not found.")
+    selector = str(form.get("selector") or "").strip().lower()
+    if selector and not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,62}", selector):
+        flash(request, "A DKIM selector is letters, numbers, dots, dashes or underscores.", "error")
+        return redirect("/accounts#email-domains")
+    dom.dkim_selector = selector
+    refresh_domains(db, clock=request.app.state.clock, domain_ids=[dom.id])
+    db.commit()
+    flash(request, f"DKIM selector for {dom.domain} saved and checked.", "info")
+    return redirect("/accounts#email-domains")

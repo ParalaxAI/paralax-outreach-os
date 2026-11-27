@@ -46,6 +46,8 @@ CSRF_EXEMPT_PATHS = frozenset(
         "/webhooks/booking/calendly",
     }
 )
+# One-click unsubscribe (RFC 8058): the mail app POSTs without our CSRF token; the signed URL is the check.
+CSRF_EXEMPT_PREFIXES = ("/u/",)
 
 _hasher = PasswordHasher()
 
@@ -169,7 +171,7 @@ async def csrf_protect(request: Request) -> None:
     """App-wide dependency: every unsafe request must carry the session's CSRF token."""
     if request.method not in UNSAFE_METHODS:
         return
-    if request.url.path in CSRF_EXEMPT_PATHS:
+    if request.url.path in CSRF_EXEMPT_PATHS or request.url.path.startswith(CSRF_EXEMPT_PREFIXES):
         return
     expected = request.session.get(SESSION_CSRF_KEY)
     sent = request.headers.get("x-csrf-token")

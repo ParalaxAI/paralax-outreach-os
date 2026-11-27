@@ -2,7 +2,8 @@
 
 The Channel Operator's playbook has 20 email rules (CO-020 to CO-039). Email is not in the WhatsApp pilot, so
 this has not mattered yet, but turning email on would assume protections that are not all built. This is the
-plain list, checked against the code on 14-16 Nov 2026, so nobody turns email on thinking they are. Status:
+plain list, checked against the code on 14-16 Nov 2026 (CO-022/023/028 updated 23 Nov), so nobody turns email
+on thinking they are. Status:
 ``built`` (enforced in code), ``partly`` (something exists but it does not fully do the job), ``not_built``.
 Update it when the code changes; ``tests/unit/test_email_readiness.py`` fails if a rule id is missing."""
 
@@ -28,16 +29,17 @@ EMAIL_READINESS: list[dict[str, str]] = [
     {
         "rule": "CO-022",
         "needs": "SPF, DKIM and DMARC pass before the first send",
-        "status": PARTLY,
-        "detail": "The safety check reads three yes/no flags per domain (spf_ok, dkim_ok, dmarc_ok). Nothing "
-        "tests DNS to set them, and no send gate blocks on them.",
+        "status": BUILT,
+        "detail": "The records are looked up in DNS every day (and on demand on the Accounts page or with "
+        "paralax email-auth-check). The send gate blocks any real email from a domain missing one.",
     },
     {
         "rule": "CO-023",
         "needs": "List-Unsubscribe header on every cold email; act on any opt-out at once",
-        "status": PARTLY,
-        "detail": "A mailto List-Unsubscribe header is added, and a reply that opts out is acted on at once. "
-        "The one-click form (RFC 8058, List-Unsubscribe-Post) is not built.",
+        "status": BUILT,
+        "detail": "Every email carries List-Unsubscribe; with an HTTPS PUBLIC_BASE_URL it is the "
+        "one-click form (RFC 8058, List-Unsubscribe-Post) and pressing it suppresses the person on every "
+        "channel at once. A reply that opts out is acted on at once too.",
     },
     {
         "rule": "CO-024",
@@ -68,7 +70,9 @@ EMAIL_READINESS: list[dict[str, str]] = [
         "rule": "CO-028",
         "needs": "Plain text, no tracking pixel, open tracking off, honest headers",
         "status": BUILT,
-        "detail": "The SMTP sender sends plain text with no tracking and no links added by us.",
+        "detail": "The SMTP sender sends plain text with no tracking and no links added by us; non-ASCII "
+        "text is quoted-printable. The content check blocks spam signals (shouting, selling phrases, link "
+        "shorteners, hidden characters, a fake 'Re:') and the Copywriter rewrites any draft that has them.",
     },
     {
         "rule": "CO-029",

@@ -74,6 +74,52 @@
 </section>
 {% endif %}
 
+{% if email_domains or (user and user.role == 'admin') %}
+<section class="card" id="email-domains" aria-labelledby="email-domains-h">
+  <h2 id="email-domains-h">Email domains</h2>
+  <p class="muted">Gmail, Yahoo and Outlook send mail to spam unless the sending domain publishes SPF, DKIM and DMARC records. No email goes out from a domain until all three are found. They are checked every day.</p>
+  {% if email_domains %}
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Domain</th><th>Records</th><th>DKIM selector</th><th>Last checked</th></tr></thead>
+    <tbody>
+    {% for e in email_domains %}{% set d = e.domain %}
+    <tr>
+      <td dir="auto"><strong>{{ d.domain }}</strong></td>
+      <td>
+        {{ tick(d.spf_ok, 'SPF') }} {{ tick(d.dkim_ok, 'DKIM') }} {{ tick(d.dmarc_ok, 'DMARC') }}
+        {% if e.policy %}<div class="muted small">DMARC policy: {{ e.policy }}</div>{% endif %}
+        {% if e.problems %}<ul class="plain small">{% for p in e.problems %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
+        {% if e.error %}<div class="muted small">Last attempt could not reach DNS.</div>{% endif %}
+      </td>
+      <td>
+        {% if user and user.role == 'admin' %}
+        <form method="post" action="/accounts/email-domains/selector" class="row">
+          {{ csrf_field }}
+          <input type="hidden" name="domain" value="{{ d.domain }}">
+          <label class="sr-only" for="sel-{{ loop.index }}">DKIM selector for {{ d.domain }}</label>
+          <input id="sel-{{ loop.index }}" name="selector" value="{{ d.dkim_selector }}" placeholder="{{ e.found_selector or 'e.g. google' }}" size="12">
+          <button type="submit">Save</button>
+        </form>
+        {% else %}{{ d.dkim_selector or e.found_selector or '—' }}{% endif %}
+        {% if e.found_selector and not d.dkim_selector %}<div class="muted small">Found: {{ e.found_selector }}</div>{% endif %}
+      </td>
+      <td class="small">{{ (e.checked_at | string)[:10] | fmt_date if e.checked_at else 'not yet' }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">No sending domains yet.</p>{% endif %}
+  {% if user and user.role == 'admin' and email_domains %}
+  <form method="post" action="/accounts/email-domains/check">
+    {{ csrf_field }}
+    <button type="submit">Check the records now</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
 <section class="card">
   <h2>Pools</h2>
   <p class="muted">A pool is a group of accounts on one channel. Each message goes out from the healthiest account in the pool that still has room today.</p>

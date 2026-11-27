@@ -21,6 +21,9 @@ class OutboundEmail:
     references: tuple[str, ...] = ()
     # Where "unsubscribe" mail goes (List-Unsubscribe mailto). Defaults to the from address.
     unsubscribe_address: str | None = None
+    # One-click unsubscribe (RFC 8058): an HTTPS address that stops all contact when POSTed to. When set, the
+    # message also carries List-Unsubscribe-Post, so the mail app can show its own Unsubscribe button.
+    unsubscribe_url: str | None = None
     # Lets a multi-account sender (SMTP) pick the account without a lookup by from address.
     sending_account_id: str | None = None
 
