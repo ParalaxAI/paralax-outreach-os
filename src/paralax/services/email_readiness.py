@@ -17,8 +17,9 @@ EMAIL_READINESS: list[dict[str, str]] = [
     {
         "rule": "CO-020",
         "needs": "Never send cold email from the main domain",
-        "status": NOT_BUILT,
-        "detail": "Nothing stops a sending account on the main domain; it relies on how accounts are set up.",
+        "status": BUILT,
+        "detail": "An inbox on a main domain (EMAIL_NEVER_SEND_DOMAINS, default paralaxai.com and "
+        "paralaxai.tech) is refused when connected, gets no sending capacity, and is blocked at send time.",
     },
     {
         "rule": "CO-021",
@@ -45,7 +46,8 @@ EMAIL_READINESS: list[dict[str, str]] = [
         "rule": "CO-024",
         "needs": "A new inbox warms 14-21 days and passes a placement test first",
         "status": PARTLY,
-        "detail": "Accounts have a warming state and a ramp from 5 a day; there is no placement test.",
+        "detail": "A connected inbox sends nothing before its warm-up date (default 21 days), then ramps "
+        "from 5 a day by approved steps. There is no placement test.",
     },
     {
         "rule": "CO-025",

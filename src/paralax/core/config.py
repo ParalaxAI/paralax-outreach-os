@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     # Comma-separated E.164 numbers Paralax must NEVER send from or connect (e.g. the DubiCars number).
     # Enforced at connect time and in the health gate (orchestrator/never_send.py).
     paralax_never_send_from: str = ""
+    # Comma-separated domains cold email must NEVER be sent from (playbook CO-020: never the main domain). The
+    # company's own site and the app's address; outreach uses separate domains (e.g. paralax.si). Adding an
+    # inbox on one is refused, and the health gate blocks any send from one (domain/never_send.py).
+    email_never_send_domains: str = "paralaxai.com,paralaxai.tech"
     # The owner's own phone: the ONLY recipient of `paralax whatsapp-test` (orchestrator/owner_test.py).
     owner_test_whatsapp: str = ""
     # PDPL storage limitation (Day 5, services/retention.py): leads who never replied have their personal data

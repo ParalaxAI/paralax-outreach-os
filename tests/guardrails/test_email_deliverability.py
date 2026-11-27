@@ -4,6 +4,8 @@ compliant first-touch email of ``build_world`` and changes one thing."""
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 from paralax.db.models import Policy, SendingDomain
@@ -89,3 +91,48 @@ def test_spam_signals_can_be_switched_off_by_an_approved_policy(w):
     w.set_body(BODY.replace("mystery-shopped", "MYSTERY-SHOPPED"))
     w.session.add(Policy(campaign_id=w.campaign.id, default_key="content.spam_signals", value=False))
     assert_passes(w.run())
+
+
+# ---- the inbox itself: main domain, warm-up, honest sender (CO-020, CO-024, CO-021) -----------------------
+
+
+def test_main_domain_never_sends(w):
+    w.account.address = "ronit@paralaxai.com"
+    assert_blocked(w.run(), "health", "health:never_send_from_this_domain")
+
+
+def test_subdomain_of_main_domain_never_sends(w):
+    w.account.address = "ronit@mail.paralaxai.com"
+    assert_blocked(w.run(), "health", "health:never_send_from_this_domain")
+
+
+def test_inbox_still_warming_up_sends_nothing(w):
+    w.account.config = {"cold_sends_from": (w.now.date() + timedelta(days=3)).isoformat()}
+    assert_blocked(w.run(), "health", "health:email_warming_up_until:")
+
+
+def test_inbox_sends_once_warm_up_date_arrives(w):
+    w.account.config = {"cold_sends_from": w.now.date().isoformat()}
+    assert_passes(w.run())
+
+
+def test_email_must_be_signed_by_the_inbox_owner(w):
+    w.account.display_name = "Aliasger Bhanpurawala"  # the draft is signed "Ronit, Paralax"
+    assert_blocked(w.run(), "compliance", "compliance:sender_name_missing")
+
+
+def test_email_signed_by_the_inbox_owner_passes(w):
+    w.account.display_name = "Aliasger Bhanpurawala"
+    w.set_body(BODY.replace("Ronit, Paralax", "Aliasger, Paralax"))
+    assert_passes(w.run())
+
+
+def test_main_domain_and_warming_inboxes_get_no_capacity(w):
+    from paralax.orchestrator.pools import headroom
+
+    assert headroom(w.session, w.account, w.now) > 0
+    w.account.config = {"cold_sends_from": (w.now.date() + timedelta(days=1)).isoformat()}
+    assert headroom(w.session, w.account, w.now) == 0
+    w.account.config = {}
+    w.account.address = "ronit@paralaxai.com"
+    assert headroom(w.session, w.account, w.now) == 0

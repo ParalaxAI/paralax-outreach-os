@@ -482,6 +482,7 @@ def check(
 
 _EXPLAIN = {
     "content:link_in_first_message": "Message 1 has no link, URL or domain, not even in a signature.",
+    "compliance:sender_name_missing": "Sign off with the sender's first name from the brief.",
     "content:booking_ask_in_first_message": "Message 1 must not ask for a call, meeting or time slot.",
     "content:no_measured_finding": "Cite the proof fact (a measured finding) in a claim.",
     "content:recipient_name_missing": "Use the person's first name exactly as on the card.",

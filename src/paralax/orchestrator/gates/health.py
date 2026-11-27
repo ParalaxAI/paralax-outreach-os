@@ -143,6 +143,15 @@ def check(ctx: SendContext) -> list[GateBlock]:
 
     if is_never_send(sa.address):
         r.append(GATE_REASON)  # PARALAX_NEVER_SEND_FROM, e.g. the DubiCars number (locked rule)
+    if sa.channel == "email":
+        from paralax.domain.never_send import EMAIL_GATE_REASON, is_never_send_email
+        from paralax.services.email_inboxes import warming_until
+
+        if is_never_send_email(sa.address):
+            r.append(EMAIL_GATE_REASON)  # CO-020: never cold email from the company's main domain
+        until = warming_until(sa, ctx.now)
+        if until is not None:
+            r.append(f"health:email_warming_up_until:{until.isoformat()}")  # CO-024
     if msg.channel == "whatsapp":
         from paralax.orchestrator.waha_events import TIMELOCK_GATE_REASON, timelock_active
 

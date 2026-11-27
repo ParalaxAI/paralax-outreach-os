@@ -233,6 +233,30 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ea.add_argument("--database-url", default=None, help="override DATABASE_URL")
     ea.set_defaults(func=_cmd_email_auth_check)
+    ai = sub.add_parser(
+        "add-email-inbox",
+        help="connect an inbox Paralax sends cold email from (the password stays in .env, by name only)",
+    )
+    ai.add_argument("--address", required=True, help="e.g. ali@paralax.si")
+    ai.add_argument("--sender-name", required=True, help="who it belongs to, e.g. Aliasger Bhanpurawala")
+    ai.add_argument("--secret-ref", required=True, help="NAME of the .env setting holding its app password")
+    ai.add_argument(
+        "--preset", default="google_workspace", choices=["google_workspace", "microsoft365", "custom"]
+    )
+    ai.add_argument("--host", default="", help="SMTP host (custom only)")
+    ai.add_argument("--port", default="", help="SMTP port (custom only)")
+    ai.add_argument("--security", default="", help="ssl or starttls (custom only)")
+    ai.add_argument("--imap-host", default="", help="IMAP host (custom only)")
+    ai.add_argument("--imap-port", default="", help="IMAP port (custom only)")
+    ai.add_argument("--start-per-day", default="5")
+    ai.add_argument("--max-per-day", default="20")
+    ai.add_argument("--cold-sends-from", default="", help="YYYY-MM-DD; default 21 days from today")
+    ai.set_defaults(func=_cmd_add_email_inbox)
+    ic = sub.add_parser(
+        "email-inbox-check", help="sign in to an inbox's sending and reading servers (sends nothing)"
+    )
+    ic.add_argument("--address", required=True)
+    ic.set_defaults(func=_cmd_email_inbox_check)
     dn = sub.add_parser("import-dnc", help="import a do-not-call list (CSV/TXT) into the suppression list")
     dn.add_argument("--file", required=True)
     dn.add_argument("--source", required=True, help='e.g. "TDRA DNCR extract 2026-11"')
@@ -516,6 +540,79 @@ def _cmd_erase(args: argparse.Namespace) -> int:
         f"Request id {res.request_id}."
     )
     return 0
+
+
+def _cmd_add_email_inbox(args: argparse.Namespace) -> int:
+    from paralax.core.clock import SystemClock
+    from paralax.db.session import session_scope
+    from paralax.orchestrator.account_health import PoolPausedForReview
+    from paralax.services.email_auth import DnsUnavailable, refresh_domains
+    from paralax.services.email_inboxes import add_inbox, check_form, secret_is_set
+
+    clock = SystemClock()
+    form = check_form(
+        {
+            "address": args.address,
+            "sender_name": args.sender_name,
+            "secret_ref": args.secret_ref,
+            "preset": args.preset,
+            "host": args.host,
+            "port": args.port,
+            "security": args.security,
+            "imap_host": args.imap_host,
+            "imap_port": args.imap_port,
+            "start_per_day": args.start_per_day,
+            "max_per_day": args.max_per_day,
+            "cold_sends_from": args.cold_sends_from,
+        },
+        today=clock.now().date(),
+    )
+    if not form.ok:
+        for k, m in form.errors.items():
+            print(f"{k}: {m}", file=sys.stderr)
+        return 2
+    with session_scope() as s:
+        try:
+            acc = add_inbox(s, form, clock=clock, user_id="cli")
+        except (ValueError, PoolPausedForReview) as exc:
+            print(str(exc) or "the email pool is paused for review", file=sys.stderr)
+            return 2
+        try:
+            refresh_domains(s, clock=clock, domain_ids=[acc.domain_id] if acc.domain_id else None)
+        except DnsUnavailable:
+            pass
+        v = form.values
+        print(
+            f"{acc.address} ({acc.display_name}) connected. No email before "
+            f"{v['cold_sends_from']:%Y-%m-%d}; then {acc.current_daily_volume} a day, rising by approved "
+            f"steps to {acc.default_daily_volume}."
+        )
+        if not secret_is_set(acc.secret_ref):
+            print(f"Next: put the inbox's app password in .env as {acc.secret_ref}=..., then restart and run "
+                  f"paralax email-inbox-check --address {acc.address}")
+    return 0
+
+
+def _cmd_email_inbox_check(args: argparse.Namespace) -> int:
+    from sqlalchemy import select
+
+    from paralax.db.models import SendingAccount
+    from paralax.db.session import session_scope
+    from paralax.services.email_inboxes import try_sign_in
+
+    with session_scope() as s:
+        acc = s.scalars(
+            select(SendingAccount).where(
+                SendingAccount.channel == "email", SendingAccount.address == args.address.strip().lower()
+            )
+        ).first()
+        if acc is None:
+            print(f"No email inbox {args.address} is connected.", file=sys.stderr)
+            return 2
+        res = try_sign_in(acc)
+    print(f"Sending (SMTP): {res.smtp}")
+    print(f"Reading (IMAP): {res.imap}")
+    return 0 if res.ok else 1
 
 
 def _cmd_email_auth_check(args: argparse.Namespace) -> int:

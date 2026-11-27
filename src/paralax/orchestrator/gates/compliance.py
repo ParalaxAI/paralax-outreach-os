@@ -6,6 +6,8 @@ record (``compliance/lawful_basis.py``). No session, no lead or no record -> blo
 
 from __future__ import annotations
 
+import re
+
 from paralax.compliance.base import get_pack, resolve_country
 from paralax.orchestrator.gates.base import GateBlock, SendContext, blocks
 
@@ -22,8 +24,22 @@ def lawful_basis_reasons(ctx: SendContext) -> list[str]:
     return problems(get_record(ctx.session, ctx.lead.id))
 
 
+def sender_name_reasons(ctx: SendContext) -> list[str]:
+    """Locked (honest identity, CO-021): an email is signed by the person whose inbox sends it. A draft signed
+    'Ronit' must not leave from ali@ (the brief's sender and the inbox's name must agree)."""
+    sa = ctx.sending_account
+    if ctx.message.channel != "email" or sa is None:
+        return []
+    first = next(iter(re.findall(r"[^\W\d_]{2,}", sa.display_name or "")), "")
+    if not first:
+        return []
+    if re.search(rf"(?<!\w){re.escape(first)}(?!\w)", ctx.message.body or "", re.IGNORECASE):
+        return []
+    return ["compliance:sender_name_missing"]
+
+
 def check(ctx: SendContext) -> list[GateBlock]:
-    lb = lawful_basis_reasons(ctx)
+    lb = lawful_basis_reasons(ctx) + sender_name_reasons(ctx)
     country = resolve_country(ctx.company, ctx.contact_point)
     if not country:
         return blocks(NAME, [*lb, "compliance:unknown_country"])

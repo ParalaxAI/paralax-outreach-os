@@ -53,3 +53,29 @@ def is_never_send(address: str | None) -> bool:
         return False
     e164 = normalize_phone(address)
     return bool(e164) and e164 in never_send_numbers()
+
+
+# ---- email: domains that must never send cold email (CO-020) -------------------------------------------
+
+EMAIL_ENV_NAME = "EMAIL_NEVER_SEND_DOMAINS"
+EMAIL_GATE_REASON = "health:never_send_from_this_domain"
+
+
+def never_send_email_domains() -> frozenset[str]:
+    """The company's main domains (setting ``EMAIL_NEVER_SEND_DOMAINS``; default paralaxai.com and
+    paralaxai.tech). Cold email from the main domain puts the whole company's mail at risk (CO-020)."""
+    if EMAIL_ENV_NAME in os.environ:
+        raw = os.environ[EMAIL_ENV_NAME]
+    else:
+        from paralax.core.config import get_settings
+
+        raw = get_settings().email_never_send_domains or ""
+    return frozenset(p.strip().lower().lstrip("@").rstrip(".") for p in raw.split(",") if p.strip())
+
+
+def is_never_send_email(address: str | None) -> bool:
+    """True if ``address`` is on, or under, a domain that must never send cold email."""
+    domain = (address or "").rpartition("@")[2].strip().lower().rstrip(".")
+    if not domain:
+        return False
+    return any(domain == d or domain.endswith(f".{d}") for d in never_send_email_domains())

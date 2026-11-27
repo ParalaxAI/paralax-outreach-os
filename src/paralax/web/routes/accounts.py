@@ -173,8 +173,84 @@ async def accounts_page(
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
-    data = accounts_overview(db, request.app.state.clock.now())
-    return render(request, db, "accounts.html", {**data, "email_domains": _email_domains(db)})
+    return render(request, db, "accounts.html", _accounts_ctx(request, db))
+
+
+def _accounts_ctx(request: Request, db: Session, **extra: Any) -> dict[str, Any]:
+    from paralax.services.email_inboxes import PRESETS, inbox_rows
+
+    now = request.app.state.clock.now()
+    return {
+        **accounts_overview(db, now),
+        "email_domains": _email_domains(db),
+        "email_inboxes": inbox_rows(db, now),
+        "inbox_presets": PRESETS,
+        "inbox_values": {},
+        "inbox_errors": {},
+        **extra,
+    }
+
+
+@router.post("/accounts/email-inboxes")
+async def email_inbox_add(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Connect an email inbox Paralax sends from (the password stays in the server's .env, by name only)."""
+    from paralax.orchestrator.account_health import PoolPausedForReview
+    from paralax.services.email_auth import refresh_domains
+    from paralax.services.email_inboxes import add_inbox, check_form
+
+    clock = request.app.state.clock
+    form = check_form(await request.form(), today=clock.now().date())
+    if form.ok:
+        try:
+            acc = add_inbox(db, form, clock=clock, user_id=user.id)
+        except ValueError as exc:
+            form.errors["address"] = str(exc).capitalize() + "."
+        except PoolPausedForReview:
+            form.errors["address"] = "The email pool is paused for review after complaints: no new inbox."
+    if not form.ok:
+        ctx = _accounts_ctx(request, db, inbox_values=form.values, inbox_errors=form.errors, inbox_open=True)
+        return render(request, db, "accounts.html", ctx, status_code=422)
+    refresh_domains(db, clock=clock, domain_ids=[acc.domain_id] if acc.domain_id else None)
+    db.commit()
+    flash(
+        request,
+        f"{acc.address} connected. It sends nothing before {form.values['cold_sends_from']:%d %b %Y}, then "
+        f"starts at {acc.current_daily_volume} a day.",
+        "info",
+    )
+    return redirect("/accounts#email-inboxes")
+
+
+@router.post("/accounts/email-inboxes/test")
+async def email_inbox_test(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Sign in to the inbox's SMTP and IMAP servers and sign out: proves the password works. Sends nothing."""
+    from paralax.services.email_inboxes import try_sign_in
+
+    address = str((await request.form()).get("address") or "").strip().lower()
+    acc = db.scalars(
+        select(SendingAccount).where(SendingAccount.channel == "email", SendingAccount.address == address)
+    ).first()
+    if acc is None:
+        raise HTTPException(status_code=404, detail="Inbox not found.")
+    res = try_sign_in(acc)
+    h = dict(acc.health or {})
+    h["sign_in"] = {"smtp": res.smtp, "imap": res.imap, "at": request.app.state.clock.now().isoformat()}
+    acc.health = h
+    db.commit()
+    if res.ok:
+        flash(request, f"{acc.address}: signed in to sending and reading. Nothing was sent.", "info")
+    else:
+        problem = res.smtp if res.smtp != "ok" else res.imap
+        flash(request, f"{acc.address}: {problem}", "error")
+    return redirect("/accounts#email-inboxes")
 
 
 def _email_domains(db: Session) -> list[dict]:

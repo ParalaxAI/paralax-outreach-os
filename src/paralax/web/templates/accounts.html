@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import page_header %}
+{% from "macros.html" import page_header, field_error %}
 {% block title %}Accounts{% endblock %}
 {% block content %}
 {{ page_header("Accounts", "The email inboxes, WhatsApp numbers and LinkedIn accounts we send from: their state, today's use and health.") }}
@@ -73,6 +73,103 @@
   <p class="muted small">For LinkedIn the daily limit covers messages, invitations and profile reads together, and profile reads are also capped at {{ read_cap }} a day per account.</p>
 </section>
 {% endif %}
+
+{% set iv = inbox_values %}{% set ie = inbox_errors %}
+<section class="card" id="email-inboxes" aria-labelledby="email-inboxes-h">
+  <h2 id="email-inboxes-h">Email inboxes</h2>
+  <p class="muted">Paralax sends cold email itself from these inboxes and reads the replies. A new inbox sends nothing until its warm-up date, then starts at 5 a day and goes up only when you approve a step.</p>
+  {% if email_inboxes %}
+  <div class="table-wrap">
+  <table class="compact">
+    <thead><tr><th>Inbox</th><th>Sender name</th><th>Cold email</th><th>Password setting</th><th>Sign-in</th></tr></thead>
+    <tbody>
+    {% for r in email_inboxes %}{% set a = r.account %}
+    <tr>
+      <td dir="auto"><strong>{{ a.address }}</strong></td>
+      <td dir="auto">{{ a.display_name or '—' }}</td>
+      <td class="small">
+        {% if r.warming %}Warming up: starts {{ r.cold_sends_from | string | fmt_date }}{% else %}On{% endif %}
+        <div class="muted">{{ a.current_daily_volume }} a day now, up to {{ a.default_daily_volume }}</div>
+      </td>
+      <td class="small"><code>{{ a.secret_ref }}</code> {% if r.secret_set %}<span class="dns-check dns-ok">✓ set</span>{% else %}<span class="dns-check dns-bad">✗ not set on this server</span>{% endif %}</td>
+      <td class="small">
+        {% if r.sign_in %}{% if r.sign_in.smtp == 'ok' and r.sign_in.imap == 'ok' %}<span class="dns-check dns-ok">✓ works</span>{% else %}<span class="dns-check dns-bad">✗ failed</span><div class="muted" dir="auto">{{ r.sign_in.smtp if r.sign_in.smtp != 'ok' else r.sign_in.imap }}</div>{% endif %}
+        {% else %}<span class="muted">not tested</span>{% endif %}
+        {% if user and user.role == 'admin' %}
+        <form method="post" action="/accounts/email-inboxes/test">
+          {{ csrf_field }}<input type="hidden" name="address" value="{{ a.address }}">
+          <button type="submit">Test sign-in</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Test sign-in logs in to sending and reading and logs out again. It sends nothing.</p>
+  {% else %}<p class="muted">No email inboxes connected yet.</p>{% endif %}
+
+  {% if user and user.role == 'admin' %}
+  <details class="inbox-form" {% if inbox_open %}open{% endif %}>
+    <summary><strong>Connect an email inbox</strong></summary>
+    {% if ie %}<div class="form-errors" role="alert"><strong>Please fix {{ 'this' if ie|length == 1 else 'these ' ~ ie|length ~ ' things' }}:</strong><ul>{% for k, m in ie.items() %}<li><a href="#in-{{ k }}">{{ m }}</a></li>{% endfor %}</ul></div>{% endif %}
+    <form method="post" action="/accounts/email-inboxes" class="form" novalidate>
+      {{ csrf_field }}
+      <div class="field {% if ie.address %}has-error{% endif %}">
+        <label for="in-address">Inbox address</label>
+        <input type="email" id="in-address" name="address" value="{{ iv.address or '' }}" placeholder="ali@paralax.si">
+        <p class="hint">An inbox on an outreach domain, never the company's main domain.</p>
+        {{ field_error(ie.address) }}
+      </div>
+      <div class="field {% if ie.sender_name %}has-error{% endif %}">
+        <label for="in-sender_name">Sender name</label>
+        <input type="text" id="in-sender_name" name="sender_name" value="{{ iv.sender_name or '' }}" placeholder="Aliasger Bhanpurawala" dir="auto">
+        <p class="hint">The person the inbox belongs to. Emails from it must be signed with this first name, so make the campaign brief's sender the same person.</p>
+        {{ field_error(ie.sender_name) }}
+      </div>
+      <div class="field">
+        <label for="in-preset">Inbox type</label>
+        <select id="in-preset" name="preset">
+          {% for key, p in inbox_presets.items() %}<option value="{{ key }}" {% if (iv.preset or 'google_workspace') == key %}selected{% endif %}>{{ p.label }}</option>{% endfor %}
+        </select>
+        <p class="hint">Google Workspace and Microsoft 365 fill in the mail servers for you.</p>
+      </div>
+      <div class="field {% if ie.secret_ref %}has-error{% endif %}">
+        <label for="in-secret_ref">Password setting name</label>
+        <input type="text" id="in-secret_ref" name="secret_ref" value="{{ iv.secret_ref or '' }}" placeholder="INBOX_ALI_PASSWORD" autocomplete="off">
+        <p class="hint">Not the password itself. Put the inbox's app password in the server's .env under this name (for Google: turn on 2-Step Verification, then create an app password).</p>
+        {{ field_error(ie.secret_ref) }}
+      </div>
+      <div class="field {% if ie.cold_sends_from %}has-error{% endif %}">
+        <label for="in-cold_sends_from">Cold email starts on</label>
+        <input type="date" id="in-cold_sends_from" name="cold_sends_from" value="{{ iv.cold_sends_from or '' }}">
+        <p class="hint">When warm-up is done. Leave empty for 21 days from today. Use the date your warm-up service says it is done.</p>
+        {{ field_error(ie.cold_sends_from) }}
+      </div>
+      <div class="field {% if ie.start_per_day or ie.max_per_day %}has-error{% endif %}">
+        <label for="in-start_per_day">Emails a day</label>
+        <div class="row">
+          <input type="number" id="in-start_per_day" name="start_per_day" value="{{ iv.start_per_day or 5 }}" min="1" max="50"> to start, up to
+          <input type="number" id="in-max_per_day" name="max_per_day" value="{{ iv.max_per_day or 20 }}" min="1" max="50" aria-label="At most, per day">
+        </div>
+        <p class="hint">Goes up by 5 after 3 clean days, each step approved by you, never past the second number.</p>
+        {{ field_error(ie.start_per_day) }}{{ field_error(ie.max_per_day) }}
+      </div>
+      <details>
+        <summary>Mail servers (only for "Other")</summary>
+        <div class="field {% if ie.host %}has-error{% endif %}"><label for="in-host">Sending server (SMTP)</label><input type="text" id="in-host" name="host" value="{{ iv.host if iv.preset == 'custom' else '' }}" placeholder="smtp.example.com">{{ field_error(ie.host) }}</div>
+        <div class="field {% if ie.port %}has-error{% endif %}"><label for="in-port">SMTP port</label><input type="number" id="in-port" name="port" value="{{ iv.port if iv.preset == 'custom' else '' }}" placeholder="465">{{ field_error(ie.port) }}</div>
+        <div class="field {% if ie.security %}has-error{% endif %}"><label for="in-security">SMTP security</label>
+          <select id="in-security" name="security"><option value="">Default</option><option value="ssl">SSL</option><option value="starttls">STARTTLS</option></select>{{ field_error(ie.security) }}</div>
+        <div class="field {% if ie.imap_host %}has-error{% endif %}"><label for="in-imap_host">Reading server (IMAP)</label><input type="text" id="in-imap_host" name="imap_host" value="{{ iv.imap_host if iv.preset == 'custom' else '' }}" placeholder="imap.example.com">{{ field_error(ie.imap_host) }}</div>
+        <div class="field {% if ie.imap_port %}has-error{% endif %}"><label for="in-imap_port">IMAP port</label><input type="number" id="in-imap_port" name="imap_port" value="{{ iv.imap_port if iv.preset == 'custom' else '' }}" placeholder="993">{{ field_error(ie.imap_port) }}</div>
+      </details>
+      <div class="actions"><button type="submit" class="primary">Connect inbox</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
 
 {% if email_domains or (user and user.role == 'admin') %}
 <section class="card" id="email-domains" aria-labelledby="email-domains-h">

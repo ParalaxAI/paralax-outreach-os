@@ -97,6 +97,12 @@ def headroom(session: Session, account: SendingAccount, now: datetime, *, new_ch
 
     if is_never_send(account.address):
         return 0  # PARALAX_NEVER_SEND_FROM (e.g. the DubiCars number): never sends for Paralax
+    if account.channel == "email":
+        from paralax.domain.never_send import is_never_send_email
+        from paralax.services.email_inboxes import warming_until
+
+        if is_never_send_email(account.address) or warming_until(account, now) is not None:
+            return 0  # the main domain never sends (CO-020); an inbox still warming up waits (CO-024)
     used = sent_today(session, account, now)
     room = max(0, int(account.current_daily_volume) - used)
     if account.channel == "linkedin":
