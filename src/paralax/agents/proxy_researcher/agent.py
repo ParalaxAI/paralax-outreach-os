@@ -23,6 +23,7 @@ from typing import Any
 
 from sqlalchemy import select
 
+from paralax.agents import conditions
 from paralax.agents.base import AgentContext, LoggedDecision, ProposedDecision
 from paralax.agents.proxy_researcher import checks as _checks  # noqa: F401  (registers the hard checks)
 from paralax.agents.proxy_researcher.conduct import (
@@ -65,6 +66,10 @@ from paralax.agents.proxy_researcher.working_hours import _tz
 from paralax.agents.registry import register_agent
 
 AGENT_NAME = "proxy_researcher"
+METHOD_NOT_RUN = conditions.register("pr.method_not_run", "the {method} method was not run: {reason}")
+METHOD_UNAVAILABLE = conditions.register(
+    "pr.method_unavailable", "the {method} method is not available in this system yet"
+)
 MOMENT_PLAIN = {
     "first_reply_to_buyer": "the first reply a buyer gets to an enquiry",
     "getting_an_appointment": "getting an appointment",
@@ -452,11 +457,14 @@ class _CampaignRun:
                 refusals.append(sc.as_dict())
         self._load_plan()
         for m in self._choose_methods():
-            if self.plan_row is not None:
-                self._run_method(m)
-                continue
-            self.methods_out["run"].append(m)
-            getattr(self, f"_m_{m}")()
+            with self.ctx.trail.because(*self._method_causes(m)):
+                if self.plan_row is not None:
+                    self._run_method(m)
+                    continue
+                self.methods_out["run"].append(m)
+                getattr(self, f"_m_{m}")()
+        self._trail_skips()
+        self._trail_outputs()
         from paralax.agents.proxy_researcher.acceptance import company_completeness
 
         self.result.findings = []  # persist() writes findings + evidence; apply_result must not
@@ -479,6 +487,63 @@ class _CampaignRun:
             "method_description": f"we checked public data as a customer would on {fmt_date(self.now)}",
         }
         return self.result
+
+    # ---------------------------------------------------------------- agent trail (owner, 29 Nov 2026)
+
+    def _method_causes(self, m: str) -> list[Any]:
+        """Why this method ran: the approved plan entry, else the approving decision or setting, else the
+        moment rules (PR-001/PR-003) that pick a method for the moment."""
+        from paralax.services import trail
+
+        if self.plan_row is not None:
+            if m in {canonical_method(str(x)) for x in (self.plan_row.methods or [])}:
+                return [trail.plan(self.plan_row.id, m)]
+            key = f"methods.enabled.{m}"
+            d = self._prior_decision(key)
+            if d is not None and d.status == "approved":
+                return [trail.decision(d.id, "approved")]
+            if self.ctx.defaults.get(key) is True:
+                return [trail.setting(key, True)]
+            return []
+        causes = [trail.rule("PR-001"), trail.rule("PR-003")]
+        if self.inp.get("methods"):
+            causes.append(trail.condition(conditions.JOB_INPUT, what=f"the {m.replace('_', ' ')} method"))
+        return causes
+
+    def _trail_skips(self) -> None:
+        from paralax.services import trail
+
+        t = self.ctx.trail
+        for e in self.methods_out.get("refused") or []:
+            m = str(e.get("method") or "")
+            causes = [trail.rule(str(e["rule"]))] if e.get("rule") else []
+            t.skip(f"method: {m.replace('_', ' ')}", *causes, detail=str(e.get("reason") or "")[:300])
+        for e in self.methods_out.get("skipped") or []:
+            m = str(e.get("method") or "")
+            reason = str(e.get("reason") or "")
+            what = "every method" if m == "*" else m.replace("_", " ")
+            causes = [trail.condition(METHOD_NOT_RUN, method=what, reason=reason)]
+            if "PR-045" in reason:
+                causes.append(trail.rule("PR-045"))
+            t.skip(f"method: {what}", *causes)
+        for e in self.methods_out.get("unavailable") or []:
+            m = str(e.get("method") if isinstance(e, Mapping) else e)
+            t.skip(f"method: {m.replace('_', ' ')}", trail.condition(METHOD_UNAVAILABLE, method=m))
+
+    def _trail_outputs(self) -> None:
+        from paralax.services import trail
+
+        for f in self.findings:
+            ref = f.get("id")
+            if not ref:
+                continue
+            m = str(f.get("method") or "")
+            basis: list[Any] = [trail.rule("PR-014")]
+            if self.plan_row is not None and m in {
+                canonical_method(str(x)) for x in self.plan_row.methods or []
+            }:
+                basis.insert(0, trail.plan(self.plan_row.id, m))
+            self.ctx.trail.output("finding", f"ref:{ref}", intent=self.moment["sentence"], based_on=basis)
 
     def _cfg(self, key: str) -> dict[str, Any]:
         v = self.ctx.defaults.get(key)

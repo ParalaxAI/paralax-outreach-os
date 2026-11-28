@@ -54,6 +54,9 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
     panel = office.agent_dashboard(db, agent, now, tab=tab) if agent else None
     if panel is not None and panel["tab"] == "chat":
         _add_chat(db, panel, campaign, now)
+    if panel is not None and panel["tab"] == "trail":
+        q = request.query_params
+        _add_trail(db, panel, q.get("campaign", ""), q.get("q", ""), q.get("page", "1"))
     return render(
         request,
         db,
@@ -87,17 +90,38 @@ async def office_agent_panel(
     request: Request,
     tab: str = "overview",
     campaign: str = "",
+    q: str = "",
+    page: str = "1",
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
-    """One employee's dashboard as an HTML fragment for the half-page panel (tab: overview | technical)."""
+    """One employee's dashboard as an HTML fragment for the half-page panel
+    (tab: chat | overview | trail | technical)."""
     now = request.app.state.clock.now()
     panel = office.agent_dashboard(db, name, now, tab=tab)
     if panel is None:
         raise HTTPException(status_code=404, detail="No such employee.")
     if panel["tab"] == "chat":
         _add_chat(db, panel, campaign or chat_views.default_campaign_id(db), now)
+    if panel["tab"] == "trail":
+        _add_trail(db, panel, campaign, q, page)
     return render(request, db, "office_panel.html", {"panel": panel, "fragment": True})
+
+
+def _add_trail(db: Session, panel: dict, campaign_id: str, query: str, page: str) -> None:
+    """What the agent did and why, per company (agent trail), with its live lines on top."""
+    from paralax.services import trail_view
+
+    cid = campaign_id or trail_view.default_campaign(db, panel["name"])
+    try:
+        page_no = max(1, int(page or 1))
+    except ValueError:
+        page_no = 1
+    panel["trail"] = trail_view.agent_trail(
+        db, panel["name"], campaign_id=cid, query=query[:100], page=page_no
+    )
+    panel["trail"]["campaigns"] = trail_view.campaigns_for(db, panel["name"])
+    panel["live"] = chat_views.activity_view(db, agent=panel["name"], campaign_id=cid, limit=5)
 
 
 def _add_chat(db: Session, panel: dict, campaign_id: str, now) -> None:  # noqa: ANN001

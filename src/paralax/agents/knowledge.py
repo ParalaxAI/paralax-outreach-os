@@ -349,6 +349,43 @@ def active_playbook_version(session: Session, agent: str) -> Any:
     ).first()
 
 
+_SOURCE_HEAD = re.compile(r"^#{2,4}\s+\[([A-Z]{1,3}\d{1,4})\]\s*(.+?)\s*$")
+
+
+def parse_source_titles(markdown: str) -> dict[str, str]:
+    """``### [S1] Loewenstein (1994), ...`` headings of a SOURCES.md, as {"S1": "Loewenstein (1994), ..."}."""
+    out: dict[str, str] = {}
+    for line in markdown.splitlines():
+        m = _SOURCE_HEAD.match(line)
+        if m and m.group(1) not in out:
+            out[m.group(1)] = m.group(2)[:300]
+    return out
+
+
+def _snapshot(session: Session, kb: KnowledgeBase, playbook_version_id: str) -> None:
+    """Keep this version's rules and source titles (agent trail): a rule shown for old work is the rule as it
+    was then. Written once per version."""
+    from paralax.db.models import PlaybookSnapshot
+
+    if session.scalar(
+        select(PlaybookSnapshot.id).where(PlaybookSnapshot.playbook_version_id == playbook_version_id)
+    ):
+        return
+    rules = [
+        {"id": r.id, "name": r.name, "rule": r.rule, "why": r.why, "source": r.source, "kind": r.kind}
+        for r in kb.rules
+    ]
+    session.add(
+        PlaybookSnapshot(
+            playbook_version_id=playbook_version_id,
+            agent=kb.agent,
+            rules=rules,
+            sources=parse_source_titles(kb.sources_md),
+        )
+    )
+    session.flush()
+
+
 def register_version(session: Session, kb: KnowledgeBase, clock: Clock) -> Any:
     """Idempotent by content hash. The registered version becomes the agent's active one (others retire)."""
     from paralax.db.events import record_event
@@ -371,6 +408,7 @@ def register_version(session: Session, kb: KnowledgeBase, clock: Clock) -> Any:
         if r is not match and r.status == "active":
             r.status = "retired"
     session.flush()
+    _snapshot(session, kb, match.id)
     if changed:
         record_event(
             session,

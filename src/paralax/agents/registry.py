@@ -131,16 +131,21 @@ def _recorder(jctx: Any, job: Any, agent_name: str) -> Any:
     )
 
 
-def _steered(llm: Any, session: Any, job: Any, agent_name: str, rec: Any) -> Any:
-    """The owner's notes on every AI prompt, and each AI task named in the live feed."""
+def _steered(llm: Any, session: Any, job: Any, agent_name: str, rec: Any, trail_rec: Any = None) -> Any:
+    """The owner's notes on every AI prompt, each AI task named in the live feed, and each AI call recorded
+    in the agent trail (with the ids of the notes it was given)."""
     from paralax.services.activity import task_words
     from paralax.services.owner_notes import SteeredLLM, active_notes
 
-    notes = [n.text for n in active_notes(session, agent_name, job.campaign_id)]
+    active = active_notes(session, agent_name, job.campaign_id)
+    notes = [n.text for n in active]
     on_task = (lambda task: rec.line("think", f"Working out: {task_words(task)}")) if rec.on else None
-    if not notes and on_task is None:
+    tracing = trail_rec is not None and trail_rec.on
+    if not notes and on_task is None and not tracing:
         return llm
-    return SteeredLLM(llm, notes, on_task)
+    return SteeredLLM(
+        llm, notes, on_task, note_ids=[n.id for n in active], trail=trail_rec if tracing else None
+    )
 
 
 def _start_words(agent_name: str) -> str:
@@ -207,7 +212,20 @@ def agent_job_handler(
             raise Permanent(str(exc)) from None
         pv = register_version(session, kb, clock)
         rec = _recorder(jctx, job, agent_name)
-        llm = _steered((llm_factory or _default_llm)(jctx, job), session, job, agent_name, rec)
+        from paralax.services import trail
+
+        trail_rec = trail.TrailRecorder(
+            agent=agent_name,
+            clock=clock,
+            campaign_id=job.campaign_id,
+            job_id=job.id,
+            company_id=job.company_id,
+            lead_id=job.lead_id,
+            playbook_version_id=pv.id,
+            attempt=max(1, int(job.attempts or 1)),
+            enabled=mode == "live",
+        )
+        llm = _steered((llm_factory or _default_llm)(jctx, job), session, job, agent_name, rec, trail_rec)
 
         if mode != "dry_run" and not is_qualified(session, agent_name, llm.model_config_hash()):
             raise Permanent(
@@ -222,6 +240,9 @@ def agent_job_handler(
             adapters = adapters_factory(jctx, job)
         else:
             adapters = AdapterLookup(resolver=default_adapter_resolver(session, job.campaign_id))
+        trail_rec.defaults = defaults
+        if trail_rec.on:
+            adapters = trail.TrailAdapters(adapters, trail_rec)
         if rec.on:
             from paralax.services.activity import ActivityAdapters
 
@@ -241,6 +262,7 @@ def agent_job_handler(
             playbook_version_id=pv.id,
             lead_id=job.lead_id,
             company_id=job.company_id,
+            trail=trail_rec,
         )
         inp = payload.get("input", payload)
         rec.line("start", _start_words(agent_name) + (" (test run)" if mode == "dry_run" else ""))
@@ -248,6 +270,11 @@ def agent_job_handler(
             result = agent.run(ctx, inp)
         except Exception as exc:
             rec.line("error", f"Stopped with a problem ({type(exc).__name__}); it will be retried or flagged")
+            # the worker writes this attempt's trail in its failure transaction (services.trail.write_failed)
+            try:
+                exc.paralax_trail = trail_rec  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001, S110 - some exceptions refuse attributes; the trail is lost
+                pass
             raise
         rec.line("done", "Finished" + (" and waiting for your decision" if result.wait_for_decisions else ""))
 
@@ -264,6 +291,8 @@ def agent_job_handler(
         hook = _AFTER_HOOKS.get(agent_name)
         if hook is not None and not (result.wait_for_decisions and pending):
             out["pipeline"] = hook(jctx, job, result, applied) or {}
+        refs = (out.get("pipeline") or {}).get("trail_refs") or {}
+        out["trail"] = trail.write(session, trail_rec, ref_map=refs)
         return out
 
     kind = f"agent.{agent_name}"

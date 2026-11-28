@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from paralax.db.models import Campaign, CampaignCompany, Company, Evidence, Finding, Report, User
 from paralax.db.models.campaigns import listed_campaigns
 from paralax.services import research_views as rv
+from paralax.services import trail_view
 from paralax.services.company_summary import view as company_summary_view
 from paralax.storage.blobs import BlobStore
 from paralax.web.auth import require_user
@@ -133,6 +134,8 @@ async def research_company(
             "reports": reports,
             "report": reports[0] if reports else None,
             "peers": rv.peer_view(db, cc),
+            "trail": trail_view.company_trail(db, cc.company_id),
+            "trail_release": trail_view.RELEASE_DATE,
             "summary": company_summary_view(db, cc.id),
         },
     )

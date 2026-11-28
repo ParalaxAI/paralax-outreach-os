@@ -325,6 +325,7 @@ def _after_market_mapper(jctx: Any, job: Job, result: Any, applied: dict[str, An
     _schedule_research_check(s, campaign_id, clock)
     return {
         "persisted": out,
+        "trail_refs": dict(out.get("trail_refs") or {}),
         "proxy_jobs": researched,
         "excluded_up_front": excluded,
         "research_held": gate.why if gate.hold else "",
@@ -377,7 +378,12 @@ def _after_proxy(jctx: Any, job: Job, result: Any, applied: dict[str, Any]) -> d
         if status == "ready":
             qualifier_queued = _queue_qualifier(jctx.session, cc, f"{cc.id}:after:{job.id}", jctx.clock)
     _schedule_research_check(jctx.session, job.campaign_id, jctx.clock)
-    return {"persisted": out, "enquiry": status, "qualifier_queued": qualifier_queued}
+    return {
+        "persisted": out,
+        "enquiry": status,
+        "qualifier_queued": qualifier_queued,
+        "trail_refs": dict(out.get("by_ref") or {}),
+    }
 
 
 MAX_ENQUIRY_RETRIES = 8  # a start deferred (weekend, time band, daily cap) is retried this many times at most

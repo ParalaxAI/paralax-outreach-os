@@ -13,6 +13,7 @@ when they come up, without using an attempt; resuming puts them back in the queu
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -116,11 +117,21 @@ class SteeredLLM:
     """The job's LLM with the owner's notes added to every system prompt. ``on_task(task)`` is told each AI
     task's name (the live activity feed). Everything else is the wrapped client's own."""
 
-    def __init__(self, inner: Any, notes: list[str], on_task: Callable[[str], None] | None = None) -> None:
+    def __init__(
+        self,
+        inner: Any,
+        notes: list[str],
+        on_task: Callable[[str], None] | None = None,
+        *,
+        note_ids: list[str] | None = None,
+        trail: Any = None,
+    ) -> None:
         self._inner = inner
         self._notes = list(notes)
         self._block = notes_block(self._notes)
         self._on_task = on_task
+        self._note_ids = list(note_ids or [])
+        self._trail = trail  # services.trail.TrailRecorder: one "ai" step per call (agent trail)
 
     def complete_json(self, task: str, *, system: str, user: str, schema: Any, **kwargs: Any) -> Any:
         if self._on_task is not None:
@@ -130,10 +141,30 @@ class SteeredLLM:
                 pass
         if self._block:
             system = f"{system}\n\n{self._block}"
-        return self._inner.complete_json(task, system=system, user=user, schema=schema, **kwargs)
+        try:
+            out = self._inner.complete_json(task, system=system, user=user, schema=schema, **kwargs)
+        except Exception as exc:
+            self._trace(task, None, failed=type(exc).__name__)
+            raise
+        self._trace(task, out)
+        return out
+
+    def _trace(self, task: str, reply: Any, failed: str = "") -> None:
+        if self._trail is None or not getattr(self._trail, "on", False):
+            return
+        try:
+            seq = self._trail.ai(task, reply, self._note_ids if self._block else [])
+            if failed:
+                for s in self._trail.steps:
+                    if s.seq == seq:
+                        s.outcome, s.detail = "failed", failed
+        except Exception:  # noqa: BLE001 - the trail never breaks the work
+            logging.getLogger(__name__).debug("trail: ai step not recorded", exc_info=True)
 
     def bind(self, **kwargs: Any) -> SteeredLLM:
-        return SteeredLLM(self._inner.bind(**kwargs), self._notes, self._on_task)
+        return SteeredLLM(
+            self._inner.bind(**kwargs), self._notes, self._on_task, note_ids=self._note_ids, trail=self._trail
+        )
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._inner, name)

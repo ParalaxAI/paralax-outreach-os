@@ -231,6 +231,7 @@ def persist(
         "contact_point_ids": [],
         "rows": [],
         "created": created,
+        "trail_refs": {},  # the agent's row ref -> company id (agent trail)
     }
     if out.get("brief", {}).get("accepted") is False:
         return ret
@@ -308,6 +309,7 @@ def persist(
             "lead_id": None,
         }
         ret["company_ids"].append(company.id)
+        ret["trail_refs"][str(row.get("ref"))] = company.id
         ret["campaign_company_ids"].append(cc.id)
 
         contacts = [x for x in row.get("contacts") or [] if x.get("value")]

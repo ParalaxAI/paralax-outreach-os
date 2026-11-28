@@ -145,6 +145,14 @@ class AgentContext:
     playbook_version_id: str | None = None
     lead_id: str | None = None
     company_id: str | None = None
+    # services.trail.TrailRecorder: what this job did and why (agent trail); off unless the handler sets it
+    trail: Any = None
+
+    def __post_init__(self) -> None:
+        if self.trail is None:
+            from paralax.services.trail import TrailRecorder
+
+            self.trail = TrailRecorder.off()
 
     @property
     def dry_run(self) -> bool:

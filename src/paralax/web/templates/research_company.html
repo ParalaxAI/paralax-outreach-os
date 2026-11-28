@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% from "macros.html" import status_tag, page_header, details %}
 {% from "company_summary.html" import summary_block %}
+{% from "_trail.html" import attempts_list %}
 {% block title %}{{ company.name }} · Research{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/trail.css">{% endblock %}
 {% block content %}
 {% set tz = campaign.timezone %}
 <p class="crumbs"><a href="/research">Research</a> / <a href="/campaigns/{{ campaign.id }}/research" dir="auto">{{ campaign.name }}</a> /</p>
@@ -117,6 +119,24 @@
   <p class="muted small">Built the same way the Report Builder picks its comparison. These names are shown only to you; the report we send never names other companies.</p>
   {% else %}
   <p class="muted">{{ peers.note or 'No peer set.' }}</p>
+  {% endif %}
+</section>
+
+<section class="card" id="agent-trail">
+  <h2>How the agents worked on this company</h2>
+  {% if trail %}
+  <p class="muted small">Every step an agent took here, with the reason it was taken. Reasons link to the rule, plan, instruction or fact behind them; a step with none says so.</p>
+  <div class="tr">
+  {% for a in trail %}
+  <details class="tr-group"{% if loop.first %} open{% endif %}>
+    <summary><span class="tr-company">{{ a.first_name }} · {{ a.agent | humanize }}</span><span class="op-meta">{{ fmt_time(a.latest_at, tz) }}</span></summary>
+    {{ attempts_list(a.attempts, a.first_name) }}
+    <p class="tr-tell"><a href="/?agent={{ a.agent }}&amp;tab=chat&amp;chat_company={{ company.id }}">Tell {{ a.first_name }} something about this ▸</a></p>
+  </details>
+  {% endfor %}
+  </div>
+  {% else %}
+  <p class="muted">Nothing recorded yet. Reasons are recorded for work done from {{ trail_release.day }} {{ trail_release.strftime('%b %Y') }} on.</p>
   {% endif %}
 </section>
 

@@ -47,6 +47,20 @@ HANDLER_MODULES: tuple[str, ...] = (
 )
 
 
+def _write_failed_trail(session: object, error: BaseException) -> None:
+    """A failed agent attempt still shows what it did (agent trail): the job handler hung its buffered steps
+    on the exception; they are written here, after the job's own transaction was rolled back."""
+    rec = getattr(error, "paralax_trail", None)
+    if rec is None:
+        return
+    try:
+        from paralax.services.trail import write_failed
+
+        write_failed(session, rec, error)
+    except Exception:  # noqa: BLE001 - the trail never stops the job from being marked failed
+        log.warning("failed attempt's trail not written", exc_info=True)
+
+
 def load_handler_modules() -> None:
     for name in HANDLER_MODULES:
         importlib.import_module(name)
@@ -134,6 +148,7 @@ class Worker:
                 log.warning("job %s (%s) raised %s", job.id, job.kind, type(error).__name__, exc_info=error)
             with self.factory() as s:
                 if self._still_owned(s, job.id):
+                    _write_failed_trail(s, error)
                     queue.fail(s, s.get_one(Job, job.id), error, clock=self.clock)
                     s.commit()
         return True

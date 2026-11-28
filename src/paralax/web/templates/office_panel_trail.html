@@ -1,0 +1,51 @@
+{# "Work & why" tab of an employee's panel (agent trail, owner 29 Nov 2026): per company, every step with its
+   reason, newest first; the live strip on top. Included from office_panel.html. #}
+{% from "_trail.html" import attempts_list, cause_list %}
+{% set t = p.trail %}
+<section class="tr" aria-label="What {{ p.first_name }} did and why">
+  {% if p.live and p.live.lines %}
+  <div class="tr-live" data-activity data-url="/activity" data-agent="{{ p.name }}" data-campaign="{{ t.campaign_id }}">
+    <p class="op-eyebrow"><span class="dot dot-{{ p.status }}" aria-hidden="true"></span> Live</p>
+    <div data-activity-lines>{% set feed = p.live %}{% include "activity_lines.html" %}</div>
+  </div>
+  {% endif %}
+
+  <form class="tr-filter" method="get" action="/">
+    <input type="hidden" name="agent" value="{{ p.name }}">
+    <input type="hidden" name="tab" value="trail">
+    <label>Campaign
+      <select name="campaign">
+        {% for c in t.campaigns %}<option value="{{ c.id }}"{% if c.id == t.campaign_id %} selected{% endif %}>{{ c.name }}{% if not c.has_trail %} (nothing recorded yet){% endif %}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Company <input type="search" name="q" value="{{ t.query }}" placeholder="Search a company…"></label>
+    <button class="button small-btn" type="submit">Show</button>
+  </form>
+
+  {% if not t.groups %}
+  <p class="op-empty">{% if t.query %}No company matches “{{ t.query }}”.{% else %}Nothing recorded for this campaign yet. Each step {{ p.first_name }} takes from now on is listed here with its reason.{% endif %}</p>
+  {% endif %}
+
+  {% for g in t.groups %}
+  <details class="tr-group"{% if loop.first and t.page == 1 %} open{% endif %}>
+    <summary><span class="tr-company" dir="auto">{{ g.label }}</span>
+      <span class="op-meta">{% if g.old %}before {{ t.release_date.day }} {{ t.release_date.strftime('%b') }}{% else %}{{ fmt_time(g.latest_at) }} · {{ g.steps_total }} step{{ '' if g.steps_total == 1 else 's' }}{% endif %}</span></summary>
+    {% if g.old %}
+    <p class="tr-old">Reasons were not recorded for work done before {{ t.release_date.day }} {{ t.release_date.strftime('%b %Y') }}.</p>
+    {% if g.rules %}<div class="tr-why"><span class="tr-why-label">rules it logged</span>{{ cause_list(g.rules) }}</div>{% endif %}
+    {% else %}
+    {{ attempts_list(g.attempts, p.first_name) }}
+    {% endif %}
+    {% if g.company_id %}
+    <p class="tr-tell"><a href="/?agent={{ p.name }}&amp;tab=chat&amp;chat_company={{ g.company_id }}">Tell {{ p.first_name }} something about this ▸</a></p>
+    {% endif %}
+  </details>
+  {% endfor %}
+
+  {% if t.page > 1 or t.has_more %}
+  <nav class="tr-pages" aria-label="More companies">
+    {% if t.page > 1 %}<a href="/?agent={{ p.name }}&amp;tab=trail&amp;campaign={{ t.campaign_id }}&amp;q={{ t.query | urlencode }}&amp;page={{ t.page - 1 }}">◂ Newer</a>{% endif %}
+    {% if t.has_more %}<a href="/?agent={{ p.name }}&amp;tab=trail&amp;campaign={{ t.campaign_id }}&amp;q={{ t.query | urlencode }}&amp;page={{ t.page + 1 }}">Older ▸</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>

@@ -79,7 +79,7 @@ function readInitialState() {
 }
 
 function tabOf(value) {
-  return value === "technical" || value === "chat" ? value : "overview";
+  return value === "technical" || value === "chat" || value === "trail" ? value : "overview";
 }
 
 function webglAvailable() {
@@ -162,8 +162,9 @@ function makePanel(panel, onSelect) {
   function scheduleRefresh() {
     clearInterval(refresh);
     refresh = setInterval(() => {
-      // the Chat tab refreshes its own thread (live.js); reloading the panel would wipe what you are typing
-      if (currentName && !document.hidden && currentTab !== "chat") load(currentName);
+      // the Chat tab refreshes its own thread (live.js); reloading the panel would wipe what you are typing.
+      // "Work & why" keeps its filters and open companies, so it is not reloaded either.
+      if (currentName && !document.hidden && currentTab !== "chat" && currentTab !== "trail") load(currentName);
     }, PANEL_REFRESH_MS);
   }
 

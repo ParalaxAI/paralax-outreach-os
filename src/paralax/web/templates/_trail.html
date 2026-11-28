@@ -1,0 +1,41 @@
+{# Agent trail macros (owner, 29 Nov 2026): what an agent did and why. Only stored, re-resolved causes are shown;
+   nothing here invents a reason. CSP 'self': no inline styles or scripts. #}
+
+{% macro cause_list(causes) %}
+  {% if causes %}
+  <ul class="tr-causes">
+    {% for c in causes %}
+    <li class="tr-cause tr-c-{{ c.type }}">{% if c.href %}<a href="{{ c.href }}" rel="noopener noreferrer"{% if c.href.startswith('http') %} target="_blank"{% endif %}>{{ c.text }}</a>{% else %}{{ c.text }}{% endif %}{% if c.note %} <span class="tr-note">{{ c.note }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="tr-none">No reason recorded</p>
+  {% endif %}
+{% endmacro %}
+
+{% macro attempts_list(attempts, first_name) %}
+  {% for a in attempts %}
+  <div class="tr-attempt{% if a.failed %} is-failed{% endif %}">
+    <p class="tr-attempt-head">{{ fmt_time(a.at) }}{% if a.attempt > 1 %} · attempt {{ a.attempt }}{% endif %}{% if a.failed %} · <span class="bad">stopped with a problem</span>{% endif %}</p>
+    {% if a.steps %}
+    <ol class="tr-steps">
+      {% for s in a.steps %}
+      <li class="tr-step tr-{{ s.outcome }}">
+        <p class="tr-what">{% if s.url %}{{ s.what.split(' ', 1)[0] }} <a href="{{ s.url }}" target="_blank" rel="noopener noreferrer" dir="auto">{{ s.url | truncate(90, true) }}</a>{% else %}<span dir="auto">{{ s.what }}</span>{% endif %}{% if s.outcome == 'failed' %} <span class="bad small">failed{% if s.detail %}: {{ s.detail }}{% endif %}</span>{% elif s.detail %} <span class="op-meta">{{ s.detail }}</span>{% endif %}</p>
+        <div class="tr-why"><span class="tr-why-label">why</span>{{ cause_list(s.causes) }}</div>
+        {% if s.notes_given %}
+        <p class="tr-given">Instructions given to the AI: {% for n in s.notes_given %}“{{ n.text }}”{% if n.withdrawn %} <span class="tr-note">(withdrawn)</span>{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</p>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+    {% for o in a.outputs %}
+    <div class="tr-output">
+      <p class="tr-output-head">→ Produced {{ o.what }}{% if o.intent %} <span class="op-meta">· intent: {{ o.intent }}</span>{% endif %}</p>
+      {% if o.based_on %}<div class="tr-why"><span class="tr-why-label">based on</span>{{ cause_list(o.based_on) }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+{% endmacro %}

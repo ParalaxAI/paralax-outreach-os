@@ -412,6 +412,8 @@ class Aspect(BaseModel):
 
 class AspectExtraction(BaseModel):
     aspects: list[Aspect] = Field(default_factory=list)
+    # The AI's own one-line reason for its coding, shown quoted in the agent trail (owner, 29 Nov 2026).
+    why: str = Field(default="", description="one short sentence: what stood out across these reviews")
 
 
 ASPECT_RULES = """You code Google reviews of one business against a FIXED codebook (aspect-based sentiment).

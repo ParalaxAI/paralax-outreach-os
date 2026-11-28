@@ -57,8 +57,17 @@ from paralax.agents.registry import register_agent
 from paralax.domain.contacts import contact_verification, is_role_address
 from paralax.domain.normalize import normalize_domain, normalize_email, normalize_phone
 from paralax.orchestrator.errors import Permanent
+from paralax.services import trail
 
 AGENT = "market_mapper"
+# Agent trail: the playbook rule behind each kind of rejected listing (owner, 29 Nov 2026).
+REJECT_RULES = {
+    "closed": "MM-020",
+    "outside_geography": "MM-010",
+    "do_not_target": "MM-010",
+    "irrelevant_to_brief": "MM-010",
+    "platform_only": "MM-029",
+}
 MAP_SOURCE_NAMES = {"osm": "OpenStreetMap", "google": "Google Maps", "fake": "the map"}
 SPEND_KEY = "places.propose_if_projected_spend_usd_over"
 ENRICH_SITES_AT_ONCE = 6  # different companies' sites read in parallel (each site keeps its own pacing gap)
@@ -1408,12 +1417,14 @@ class MarketMapper:
             return r.result(out)
         type_map = ctx.defaults.get("places.type_map") or {}
         override = None
+        query_cause = trail.setting(f"places.type_map.{chosen['id']}", None)
         if chosen["id"] not in type_map:
             prior = ctx.prior_decision(
                 f"places.type_map.{chosen['id']}", scope_ref={"campaign_id": campaign_id}
             )
             if prior is not None and prior.status == "approved" and isinstance(prior.proposed_value, Mapping):
                 override = prior.proposed_value
+                query_cause = trail.decision(prior.id, "approved")
             else:
                 r.propose_query_map(chosen, campaign_id=campaign_id)
                 out.update({"decision": "waiting_for_approval", "companies": [], "rejected": []})
@@ -1461,8 +1472,15 @@ class MarketMapper:
             )
             return r.result(out)
         # C2. listing platforms first (MM-041): many companies in one place, cheaply; then the map sweep
-        platform_hits, out["platforms"] = r.run_platforms(campaign, chosen, wanted, campaign_id=campaign_id)
-        hits, tiling = r.sweep(places, queries, areas, budget)
+        from paralax.services.campaign_options import LISTING_SCRAPING_KEY, listing_scraping
+
+        t = ctx.trail
+        with t.because(trail.rule("MM-041"), trail.option(LISTING_SCRAPING_KEY, listing_scraping(campaign))):
+            platform_hits, out["platforms"] = r.run_platforms(
+                campaign, chosen, wanted, campaign_id=campaign_id
+            )
+        with t.because(trail.rule("MM-012"), trail.rule("MM-014"), query_cause):
+            hits, tiling = r.sweep(places, queries, areas, budget)
         out["tiling"] = tiling
         listings = [
             listing_from_platform(r.cfg, li, query=spec["query"], industry_id=chosen["id"], area=loc)
@@ -1532,7 +1550,23 @@ class MarketMapper:
             "new": len(out["companies"]),
             "exhausted": not out["companies"],
         }
-        out["enrichment"] = r.enrich(out["companies"])
+        for rj in out["rejected"]:
+            name = str(rj.get("name") or "a listing")
+            rule_id = REJECT_RULES.get(str(rj.get("reason") or ""), "MM-010")
+            t.skip(
+                name, trail.rule(rule_id), detail=str(rj.get("reason") or "").replace("_", " "), label=name
+            )
+        with t.because(trail.rule("MM-041"), trail.rule("MM-029")):
+            out["enrichment"] = r.enrich(out["companies"])
+        kind_words = str(chosen.get("name") or chosen["id"]).lower()
+        for row in out["companies"]:
+            if row.get("ref"):
+                t.output(
+                    "company",
+                    f"ref:{row['ref']}",
+                    intent=f"list every {kind_words} in the brief's area",
+                    based_on=[trail.rule("MM-028"), query_cause],
+                )
         if inp.get("coverage_sample"):
             out["coverage"] = r.coverage_sample(inp["coverage_sample"], out["companies"])
         else:
