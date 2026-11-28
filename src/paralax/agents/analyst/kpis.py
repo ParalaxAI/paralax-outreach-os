@@ -459,6 +459,12 @@ def operator_cards(session: Session, f: Facts, d: Any) -> list[dict[str, Any]]:
     signals = list(session.scalars(select(Event).where(Event.type == "account.signal")))
     bans = [e for e in signals if (e.payload or {}).get("kind") in ("banned", "suspended")]
     complaints = [e for e in signals if (e.payload or {}).get("kind") == "complaint"]
+    # the email complaint RATE is this campaign's email complaints over this campaign's email sends; the
+    # count of every complaint (any channel, any campaign) still shows on the health signals
+    email_accounts = set(session.scalars(select(SendingAccount.id).where(SendingAccount.channel == "email")))
+    email_complaints = [
+        e for e in complaints if e.campaign_id == f.campaign_id and e.entity_id in email_accounts
+    ]
     accounts = len(session.scalars(select(SendingAccount.id)).all())
     bans_card = en.count_card(
         "channel_operator__bans",
@@ -505,14 +511,14 @@ def operator_cards(session: Session, f: Facts, d: Any) -> list[dict[str, Any]]:
         bounce["status"] = "fail" if len(bounces) >= 3 else "insufficient_data"
     complaint = en.proportion_card(
         "channel_operator__complaint_rate",
-        len(complaints),
+        len(email_complaints),
         n_email,
         target=_target(d, "channel_operator__complaint_rate"),
         d=d,
         direction="down",
         agent="channel_operator",
         unit="message",
-        event_ids=_ids(e.id for e in complaints),
+        event_ids=_ids(e.id for e in email_complaints),
         label="Spam complaint rate",
     )
     if n_email < 1000:  # CO-031: a complaint rate only at 1,000+ sends; counts are shown and alerted at once

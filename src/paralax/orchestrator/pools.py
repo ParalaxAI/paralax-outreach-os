@@ -97,6 +97,10 @@ def headroom(session: Session, account: SendingAccount, now: datetime, *, new_ch
 
     if is_never_send(account.address):
         return 0  # PARALAX_NEVER_SEND_FROM (e.g. the DubiCars number): never sends for Paralax
+    from paralax.domain.never_send import is_test_sender_on_server
+
+    if is_test_sender_on_server(account.provider):
+        return 0  # a fake/seed account on the server reaches no one: never picked
     if account.channel == "email":
         from paralax.domain.never_send import is_never_send_email
         from paralax.services.email_inboxes import warming_until

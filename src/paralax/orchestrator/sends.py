@@ -25,6 +25,7 @@ from paralax.core.clock import Clock
 from paralax.db.events import record_event, transition_lead
 from paralax.db.models import CampaignCompany, Company, ContactPoint, Lead, Message, SendingAccount
 from paralax.domain.lead_states import LeadState
+from paralax.orchestrator import sandbox
 from paralax.orchestrator.chat_sends import (
     CHAT_CHANNELS,
     after_confirmed_send,
@@ -62,12 +63,14 @@ def _sender_for(account: SendingAccount) -> EmailSender:
 
 def _next_allowed(pack: Any, start: datetime, *, is_reply: bool = False) -> datetime | None:
     t = start
+    # the gate's own rule (with the Friday cut-off) when the pack has one
+    check = getattr(pack, "send_allowed_now", None) or pack.allowed_now
     for _ in range(4 * 24 * 8):  # look ahead up to 8 days in 15-minute steps
         t = t + timedelta(minutes=15)
         try:
-            ok = pack.allowed_now(t, is_reply=is_reply)
+            ok = check(t, is_reply=is_reply)
         except TypeError:  # a pack without a reply window
-            ok = pack.allowed_now(t)
+            ok = check(t)
         if ok:
             return t
     return None
@@ -318,6 +321,8 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
                 return {"rescheduled_to": nxt.isoformat(), "reason": "outside allowed hours"}
         return {"blocked": blocks}
 
+    redirected: dict[str, str | None] = {"to": None}
+
     def send_fn(mid: str, key: str) -> dict[str, Any]:
         _last_second_recheck(factory, mid, ctx.clock)
         with factory() as s:
@@ -354,18 +359,21 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
                     .order_by(Message.sent_at)
                 )
             ]
+            # Testing mode: every gate ran on the real recipient; the email itself goes to the owner only.
+            test_to = sandbox.active_email(s)
+            redirected["to"] = test_to
             email = OutboundEmail(
                 message_id=mid,
                 idempotency_key=key,
                 from_address=account.address,
                 from_name=account.display_name,
-                to_address=cp.value_normalized,
-                subject=msg.subject,
+                to_address=test_to or cp.value_normalized,
+                subject=(sandbox.prefix_for(s, msg) + (msg.subject or "")) if test_to else msg.subject,
                 body_text=msg.body,
                 in_reply_to=earlier[-1] if earlier else None,
                 references=tuple(earlier),
                 sending_account_id=account.id,
-                unsubscribe_url=unsubscribe_url(ctx.settings, mid),
+                unsubscribe_url=None if test_to else unsubscribe_url(ctx.settings, mid),
             )
             sender = _sender_for(account)
         return sender.send(email)
@@ -380,6 +388,19 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
     if msg.channel in CHAT_CHANNELS:
         after_confirmed_send(
             ctx.session, msg, dict(attempt.provider_response or {}), clock=ctx.clock, job_id=job.id
+        )
+    elif redirected["to"]:
+        # the owner's test inbox, not the company's: counted for the daily cap and skipped by every KPI
+        record_event(
+            ctx.session,
+            entity_type="message",
+            entity_id=msg.id,
+            type=sandbox.EVENT,
+            actor_type="system",
+            actor_id=sandbox.EMAIL_ACTOR,
+            payload={"lead_id": msg.lead_id, "channel": "email"},
+            job_id=job.id,
+            clock=ctx.clock,
         )
     lead = ctx.session.get_one(Lead, msg.lead_id)
     if lead.state in (LeadState.NEW.value, LeadState.COLD.value):

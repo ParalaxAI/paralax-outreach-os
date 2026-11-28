@@ -79,3 +79,24 @@ def is_never_send_email(address: str | None) -> bool:
     if not domain:
         return False
     return any(domain == d or domain.endswith(f".{d}") for d in never_send_email_domains())
+
+
+# ---- test senders on the server --------------------------------------------------------------------------
+
+TEST_PROVIDERS = frozenset({"fake", "seed"})
+TEST_SENDER_REASON = "health:test_sender_on_server"
+
+
+def _env() -> str:
+    if "PARALAX_ENV" in os.environ:
+        return os.environ["PARALAX_ENV"]
+    from paralax.core.config import get_settings
+
+    return get_settings().paralax_env or ""
+
+
+def is_test_sender_on_server(provider: str | None) -> bool:
+    """True for a fake or seed sending account on the production server (PARALAX_ENV=prod). Such an account
+    reaches no real person (fake records the call, seed writes a file), yet the lead would still show as
+    contacted, so on the server it never gets capacity and its sends are blocked (owner, 28 Nov 2026)."""
+    return (provider or "") in TEST_PROVIDERS and _env() == "prod"

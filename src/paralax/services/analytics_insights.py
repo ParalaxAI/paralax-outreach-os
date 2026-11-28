@@ -32,7 +32,7 @@ from typing import Any
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from paralax.db.models import AdapterCall, CampaignCompany, Company, Event, Finding, Industry, Job, Message
+from paralax.db.models import AdapterCall, CampaignCompany, Company, Event, Finding, Industry, Job
 from paralax.domain.lead_states import LeadState
 from paralax.llm.client import CAPABILITY as LLM_CAPABILITY
 from paralax.services.analytics import CHANNEL_WORDS, _Facts, pct
@@ -240,12 +240,11 @@ def response_speed(db: Session, f: _Facts) -> dict[str, Any] | None:
         else:  # they wrote before our first message: find their first message after it
             recheck.append(lid)
     if recheck:
-        for lid, received, created in db.execute(
-            select(Message.lead_id, Message.received_at, Message.created_at).where(
-                Message.direction == "in", Message.lead_id.in_(recheck)
-            )
-        ):
-            at = received or created
+        from paralax.services.traffic import real_replies
+
+        for m in real_replies(db, recheck):  # auto-replies and test traffic never count
+            at = m.received_at or m.created_at
+            lid = m.lead_id
             if at >= f.first_out[lid][0] and (lid not in first_after or at < first_after[lid]):
                 first_after[lid] = at
     hours = [(at - f.first_out[lid][0]).total_seconds() / 3600 for lid, at in first_after.items()]

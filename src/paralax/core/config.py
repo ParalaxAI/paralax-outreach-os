@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     email_never_send_domains: str = "paralaxai.com,paralaxai.tech"
     # The owner's own phone: the ONLY recipient of `paralax whatsapp-test` (orchestrator/owner_test.py).
     owner_test_whatsapp: str = ""
+    # The owner's own email address: in testing mode every gated email goes ONLY here, marked
+    # [TEST, not sent to ...] (orchestrator/sandbox.py). Empty: emails stay blocked while testing mode is on.
+    owner_test_email: str = ""
     # PDPL storage limitation (Day 5, services/retention.py): leads who never replied have their personal data
     # erased this many months after their last contact. Suppression hashes are always kept.
     retention_months: int = 6

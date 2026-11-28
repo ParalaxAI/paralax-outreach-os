@@ -47,7 +47,8 @@ EMAIL_READINESS: list[dict[str, str]] = [
         "needs": "A new inbox warms 14-21 days and passes a placement test first",
         "status": PARTLY,
         "detail": "A connected inbox sends nothing before its warm-up date (default 14 days), then ramps "
-        "from 5 a day by approved steps. There is no placement test.",
+        "from 5 a day by approved steps. In testing mode emails go only to OWNER_TEST_EMAIL. There is no "
+        "placement test in Paralax (use the warm-up service's).",
     },
     {
         "rule": "CO-025",
@@ -80,7 +81,8 @@ EMAIL_READINESS: list[dict[str, str]] = [
         "rule": "CO-029",
         "needs": "Classify every bounce; suppress hard bounces at once",
         "status": BUILT,
-        "detail": "A bounce marks the contact failed, records a hard bounce and counts against the account.",
+        "detail": "A permanent (5.x.x) bounce marks the contact failed and records a hard bounce; a "
+        "temporary (4.x.x) one does not. Both count against the account and show on Analytics.",
     },
     {
         "rule": "CO-030",

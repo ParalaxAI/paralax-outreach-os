@@ -54,9 +54,9 @@ def channel_results(session: Session, campaign_id: str) -> dict[str, Any]:
         contacted.setdefault(m.channel, set()).add(m.lead_id)
     replied: dict[str, set[str]] = {}
     if lead_ids:
-        for m in session.scalars(
-            select(Message).where(Message.lead_id.in_(lead_ids), Message.direction == "in")
-        ):
+        from paralax.services.traffic import real_replies
+
+        for m in real_replies(session, lead_ids):  # no auto-replies, no owner answers to test messages
             if m.lead_id in contacted.get(m.channel, set()):
                 replied.setdefault(m.channel, set()).add(m.lead_id)
     meetings = meetings_by_channel(session, campaign_id)

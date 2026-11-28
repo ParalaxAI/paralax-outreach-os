@@ -59,14 +59,55 @@ def active_number(session: Session) -> str | None:
     return owner_number() if is_held(session) else None
 
 
-def redirected_today(session: Session, now: datetime) -> int:
+def redirected_today(session: Session, now: datetime, *, actor_id: str = "sandbox") -> int:
+    """Redirected messages today (Dubai day), per channel: WhatsApp redirects are recorded by "sandbox",
+    email redirects by ``EMAIL_ACTOR``; each channel has its own ``MAX_PER_DAY``."""
     from paralax.db.models import Event
 
     start = now.astimezone(DUBAI).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
     return int(
-        session.scalar(select(func.count(Event.id)).where(Event.type == EVENT, Event.occurred_at >= start))
+        session.scalar(
+            select(func.count(Event.id)).where(
+                Event.type == EVENT, Event.actor_id == actor_id, Event.occurred_at >= start
+            )
+        )
         or 0
     )
+
+
+# ------------------------------------------------------------------------------------------- email
+# Same rules for email (owner, 28 Nov 2026): while the go-live hold is on AND ``OWNER_TEST_EMAIL`` is set, a
+# gated email goes ONLY to that address, its subject starting "[TEST, not sent to <company>]". Every gate ran
+# on the real recipient. No one-click unsubscribe link is sent (pressing it would suppress the real person).
+# The redirect is recorded as ``EVENT`` by ``EMAIL_ACTOR``, so KPIs skip it like a WhatsApp test send; the
+# owner's reply to a test email takes the normal reply path and is marked ``sandbox_owner_reply``.
+
+EMAIL_ACTOR = "sandbox_email"
+# tests set this; .env is never read under PARALAX_ENV=test
+_TEST_EMAIL: dict[str, str | None] = {"value": None}
+
+
+def set_test_email(address: str | None) -> None:
+    _TEST_EMAIL["value"] = address
+
+
+def owner_email() -> str | None:
+    """The owner's test email address (lower case) or None."""
+    if os.environ.get("PARALAX_ENV", "") == "test":
+        raw = _TEST_EMAIL["value"]
+    else:
+        from paralax.core.config import get_settings
+
+        raw = getattr(get_settings(), "owner_test_email", "") or None
+    addr = (raw or "").strip().lower()
+    return addr if addr.count("@") == 1 and "." in addr.split("@")[1] else None
+
+
+def active_email(session: Session) -> str | None:
+    """The address emails are redirected to right now, or None (not in testing mode, or no test address)."""
+    from paralax.services.ops import is_held
+
+    return owner_email() if is_held(session) else None
 
 
 def prefix_for(session: Session, msg: Any) -> str:

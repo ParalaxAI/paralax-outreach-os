@@ -147,6 +147,7 @@ GATE_REASON_TEXT = {
     "content:spam": "mail filters would read this as spam",
     "compliance:sender_name_missing": "the email is not signed by the person whose inbox sends it",
     "health:never_send_from_this_domain": "cold email never goes out from the company's main domain",
+    "health:test_sender_on_server": "a test sending account (fake or seed) never sends on the server",
     "health:email_warming_up_until": "the inbox is still warming up; cold email starts on",
     "target:contact_point_missing": "no recipient address chosen yet",
     "target:contact_point_unverified": "the recipient address is not verified",

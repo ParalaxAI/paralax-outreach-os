@@ -49,7 +49,7 @@
   {% set q = ('?campaign=' ~ campaign.id) if campaign else '' %}
   <a class="an-tile an-open" href="/analytics/companies{{ q }}"><span class="k">Companies discovered</span><span class="v">{{ h.discovered }}</span><span class="n an-see">See the list</span></a>
   <a class="an-tile an-open" href="/analytics/reached{{ q }}"><span class="k">People reached out to</span><span class="v">{{ h.reached }}</span><span class="n">of {{ h.people }} found</span><span class="n an-see">See who</span></a>
-  <div class="an-tile"><span class="k">Reply rate</span><span class="v">{{ rate(h.reply_rate) }}</span><span class="n">{{ h.replied }} replied</span></div>
+  <div class="an-tile"><span class="k">Reply rate</span><span class="v">{{ rate(h.reply_rate) }}</span><span class="n">{{ h.replied }} replied · auto-replies not counted</span>{% if h.bounced or h.opted_out %}<span class="n">{{ h.bounced }} bounced · {{ h.opted_out }} opted out</span>{% endif %}</div>
   <a class="an-tile an-open" href="/analytics/meetings{{ q }}"><span class="k">Meetings booked</span><span class="v">{{ h.meetings }}</span><span class="n">{{ h.won }} client{{ '' if h.won == 1 else 's' }} won</span><span class="n an-see">See who</span></a>
   <div class="an-tile"><span class="k">Conversion</span><span class="v">{{ rate(h.meeting_rate) }}</span><span class="n">reached out → meeting</span></div>
 </section>
@@ -90,8 +90,8 @@
     <h2 id="an-ch-h">By channel of the first message</h2>
     {% if channels %}
     <table class="compact an-table">
-      <thead><tr><th>Channel</th><th class="num">Reached out</th><th class="num">Replied</th><th class="num">Reply rate</th></tr></thead>
-      <tbody>{% for c in channels %}<tr><td>{{ c.channel }}</td><td class="num">{{ c.reached }}</td><td class="num">{{ c.replied }}</td><td class="num">{{ rate(c.rate) }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th>Channel</th><th class="num">Reached out</th><th class="num">Replied</th><th class="num">Reply rate</th><th class="num">Bounced</th><th class="num">Opted out</th></tr></thead>
+      <tbody>{% for c in channels %}<tr><td>{{ c.channel }}</td><td class="num">{{ c.reached }}</td><td class="num">{{ c.replied }}</td><td class="num">{{ rate(c.rate) }}</td><td class="num">{{ c.bounced }}</td><td class="num">{{ c.opted_out }}</td></tr>{% endfor %}</tbody>
     </table>
     {% else %}<p class="muted">No first messages sent yet.</p>{% endif %}
   </section>

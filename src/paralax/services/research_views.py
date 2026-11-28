@@ -430,18 +430,27 @@ def pipeline(db: Session, campaign: Campaign) -> list[Step]:
     waiting = out_status["in_sample"] + out_status["checked"] + out_status["draft"]
     blocked = out_status["blocked"]
 
-    inbound = db.execute(
-        select(Message.id, Message.lead_id)
-        .join(Lead, Lead.id == Message.lead_id)
-        .where(Lead.campaign_id == cid, Message.direction == "in")
-    ).all()
+    from paralax.services.traffic import real_replies
+
+    campaign_lead_ids = list(db.scalars(select(Lead.id).where(Lead.campaign_id == cid)))
+    inbound = [(m.id, m.lead_id) for m in real_replies(db, campaign_lead_ids)]  # no auto-replies, no tests
     replied = len({lead_id for _, lead_id in inbound})
     inbound_lead = {mid: lead_id for mid, lead_id in inbound}
+    out_lead = {
+        mid: lead_id
+        for mid, lead_id in db.execute(
+            select(Message.id, Message.lead_id)
+            .join(Lead, Lead.id == Message.lead_id)
+            .where(Lead.campaign_id == cid, Message.direction == "out")
+        )
+    }
     stop_leads: set[str] = set()
     for (source,) in db.execute(select(Suppression.source).where(Suppression.reason.in_(STOP_REASONS))):
         src = source or ""
         if src.startswith("inbound:") and src[len("inbound:") :] in inbound_lead:
             stop_leads.add(inbound_lead[src[len("inbound:") :]])
+        elif src.startswith("unsubscribe:") and src[len("unsubscribe:") :] in out_lead:
+            stop_leads.add(out_lead[src[len("unsubscribe:") :]])  # pressed unsubscribe in an email
     dnc = int(
         db.scalar(select(func.count(Lead.id)).where(Lead.campaign_id == cid, Lead.state == "do_not_contact"))
         or 0
@@ -479,13 +488,19 @@ def pipeline(db: Session, campaign: Campaign) -> list[Step]:
         Step(
             "sent", "Sent", sent, leads_href, "Messages handed to the provider (sent, delivered or bounced)."
         ),
-        Step("replied", "Replied", replied, leads_href, "Leads with at least one inbound reply."),
+        Step(
+            "replied",
+            "Replied",
+            replied,
+            leads_href,
+            "Leads with at least one inbound reply (out-of-office auto-replies are not counted).",
+        ),
         Step(
             "stop",
             "STOP",
             len(stop_leads),
             "/suppression",
-            "Leads whose reply was an opt-out (added to do-not-contact)."
+            "Leads who asked to stop in a reply or pressed unsubscribe in an email (added to do-not-contact)."
             + (f" {dnc} lead(s) of this campaign are now do-not-contact." if dnc else ""),
         ),
     ]

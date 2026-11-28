@@ -196,14 +196,10 @@ def own_data(session: Session, campaign_id: str, d: Any) -> tuple[list[str], str
         )
         if sends < every:
             continue
-        replies = int(
-            session.scalar(
-                select(func.count(func.distinct(Message.lead_id)))
-                .join(Lead, Lead.id == Message.lead_id)
-                .where(Lead.campaign_id == campaign_id, Message.channel == ch, Message.direction == "in")
-            )
-            or 0
-        )
+        from paralax.services.traffic import real_replies
+
+        campaign_leads = list(session.scalars(select(Lead.id).where(Lead.campaign_id == campaign_id)))
+        replies = len({m.lead_id for m in real_replies(session, campaign_leads) if m.channel == ch})
         stats[ch] = (min(replies, sends), sends)
     if len(stats) < 2:
         return [], ""

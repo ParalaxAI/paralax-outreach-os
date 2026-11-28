@@ -17,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.agents.channel_strategist.engine import kpi_status
-from paralax.db.models import Lead, Message, Sequence
+from paralax.db.models import Lead, Sequence
 
 BOOKED = ("meeting_booked", "won")
 
@@ -25,12 +25,10 @@ BOOKED = ("meeting_booked", "won")
 def meetings_by_channel(session: Session, campaign_id: str) -> dict[str, int]:
     out: dict[str, int] = {}
     for lead in session.scalars(select(Lead).where(Lead.campaign_id == campaign_id, Lead.state.in_(BOOKED))):
-        first_in = session.scalars(
-            select(Message)
-            .where(Message.lead_id == lead.id, Message.direction == "in")
-            .order_by(Message.received_at, Message.created_at)
-            .limit(1)
-        ).first()
+        from paralax.services.traffic import real_replies
+
+        replies = sorted(real_replies(session, [lead.id]), key=lambda m: m.received_at or m.created_at)
+        first_in = replies[0] if replies else None  # an out-of-office is not where the meeting came from
         ch = first_in.channel if first_in is not None else "unattributed"
         out[ch] = out.get(ch, 0) + 1
     return out

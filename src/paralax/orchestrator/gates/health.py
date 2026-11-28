@@ -59,12 +59,18 @@ def sent_count(
 
 
 def _hold_reason(ctx: SendContext) -> str:
-    """The go-live hold blocks a message, except a WhatsApp one that the testing-mode sandbox redirects to the
-    owner's own number (``orchestrator.sandbox``); that one passes, up to the daily cap."""
+    """The go-live hold blocks a message, except a WhatsApp or email one that the testing-mode sandbox
+    redirects to the owner's own number or address (``orchestrator.sandbox``); that one passes, up to the
+    daily cap per channel."""
     from paralax.orchestrator import sandbox
 
     if ctx.message.channel == "whatsapp" and ctx.session is not None and sandbox.active_number(ctx.session):
         if sandbox.redirected_today(ctx.session, ctx.now) >= sandbox.MAX_PER_DAY:
+            return "health:sandbox_daily_cap"
+        return ""
+    if ctx.message.channel == "email" and ctx.session is not None and sandbox.active_email(ctx.session):
+        today = sandbox.redirected_today(ctx.session, ctx.now, actor_id=sandbox.EMAIL_ACTOR)
+        if today >= sandbox.MAX_PER_DAY:
             return "health:sandbox_daily_cap"
         return ""
     return "health:go_live_hold"
@@ -143,6 +149,10 @@ def check(ctx: SendContext) -> list[GateBlock]:
 
     if is_never_send(sa.address):
         r.append(GATE_REASON)  # PARALAX_NEVER_SEND_FROM, e.g. the DubiCars number (locked rule)
+    from paralax.domain.never_send import TEST_SENDER_REASON, is_test_sender_on_server
+
+    if is_test_sender_on_server(sa.provider):
+        r.append(TEST_SENDER_REASON)  # a fake/seed account on the server: the lead would look contacted
     if sa.channel == "email":
         from paralax.domain.never_send import EMAIL_GATE_REASON, is_never_send_email
         from paralax.services.email_inboxes import warming_until

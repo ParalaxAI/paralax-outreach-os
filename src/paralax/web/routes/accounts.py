@@ -38,7 +38,11 @@ STATUS_WORDS = {
 }
 # health keys we can put in plain words; anything else stays behind "Details"
 HEALTH_WORDS = {
-    "bounces": lambda v: f"{v} bounced email{'s' if v != 1 else ''}",
+    "bounces": lambda v: f"{v} bounced email{'s' if v != 1 else ''} in total",
+    "inbox_poll_failures": lambda v: (
+        f"Replies could not be read ({v} tr{'ies' if v != 1 else 'y'} in a row): check the password setting "
+        "and run Test sign-in"
+    ),
     "complaints": lambda v: f"{v} spam complaint{'s' if v != 1 else ''}",
     "foreign_snapshot_count": lambda v: f"{v} existing chat{'s' if v != 1 else ''} left alone (not ours)",
 }
@@ -82,7 +86,7 @@ def _health_notes(health: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
     notes: list[str] = []
     other: dict[str, Any] = {}
     for key, val in (health or {}).items():
-        if key in ("reason", "ban_reason"):
+        if key in ("reason", "ban_reason", "inbox_poll_error", "inbox_poll_failed_at"):
             continue
         if key in ("notes", "warnings", "issues"):
             items = val if isinstance(val, list) else [val]
@@ -93,6 +97,37 @@ def _health_notes(health: dict[str, Any]) -> tuple[list[str], dict[str, Any]]:
         else:
             other[key] = val
     return notes, other
+
+
+def _bounce_note(db: Session, acc: SendingAccount, now: datetime) -> str:
+    """The bounce rate the account's health rules act on (CO-030: throttle at 2%, pause at 5%), over the
+    same window. Empty when nothing was sent in it."""
+    from datetime import timedelta
+
+    from sqlalchemy import func, select
+
+    from paralax.db.models import Message
+    from paralax.orchestrator.account_health import _sent_count, setting
+
+    days = int(setting("measurement.bounce_window_days"))
+    since = now - timedelta(days=days)
+    sent = _sent_count(db, acc.id, since)
+    bounced = int(
+        db.scalar(
+            select(func.count(Message.id)).where(
+                Message.sending_account_id == acc.id,
+                Message.direction == "out",
+                Message.status == "bounced",
+                Message.sent_at >= since,
+            )
+        )
+        or 0
+    )
+    if not (sent or bounced):
+        return ""
+    slow, pause = float(setting("email.throttle.bounce_rate")), float(setting("email.pause.bounce_rate"))
+    rate = f" ({bounced / sent:.1%}; slows at {slow:.0%}, pauses at {pause:.0%})" if sent else ""
+    return f"Last {days} days: {bounced} bounced, {sent} sent{rate}"
 
 
 def _row(db: Session, acc: SendingAccount, now: datetime) -> AccountRow:
@@ -129,6 +164,10 @@ def _row(db: Session, acc: SendingAccount, now: datetime) -> AccountRow:
         row.inmail = lb.inmail_credits(acc)
     else:
         row.used = sent_today(db, acc, now)
+        if acc.channel == "email":
+            rate = _bounce_note(db, acc, now)
+            if rate:
+                row.notes.insert(0, rate)
         if acc.channel == "whatsapp":
             roles = (acc.config or {}).get("roles")
             if isinstance(roles, list | tuple) and roles and "send" not in roles:

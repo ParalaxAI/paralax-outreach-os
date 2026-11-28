@@ -136,3 +136,44 @@ def test_main_domain_and_warming_inboxes_get_no_capacity(w):
     w.account.config = {}
     w.account.address = "ronit@paralaxai.com"
     assert headroom(w.session, w.account, w.now) == 0
+
+
+@pytest.mark.parametrize("provider", ["fake", "seed"])
+def test_test_sender_never_sends_on_the_server(w, monkeypatch, provider):
+    from paralax.orchestrator.pools import headroom
+
+    w.account.provider = provider
+    monkeypatch.setenv("PARALAX_ENV", "prod")
+    assert_blocked(w.run(), "health", "health:test_sender_on_server")
+    assert headroom(w.session, w.account, w.now) == 0
+
+
+def test_test_sender_still_works_off_the_server(w):
+    w.account.provider = "fake"
+    assert_passes(w.run())
+
+
+def test_friday_afternoon_first_email_is_blocked(w):
+    from datetime import UTC, datetime
+
+    w.clock.set(datetime(2026, 11, 13, 8, 0, tzinfo=UTC))  # Friday 12:00 Dubai
+    assert_blocked(w.run(), "compliance", "compliance:outside_allowed_hours")
+
+
+def test_friday_morning_first_email_passes(w):
+    from datetime import UTC, datetime
+
+    w.clock.set(datetime(2026, 11, 13, 7, 0, tzinfo=UTC))  # Friday 11:00 Dubai
+    assert_passes(w.run())
+
+
+def test_friday_cut_off_reschedules_to_monday() -> None:
+    from datetime import UTC, datetime
+
+    from paralax.compliance.uae import UAEPack
+    from paralax.orchestrator.sends import _next_allowed
+
+    nxt = _next_allowed(UAEPack(), datetime(2026, 11, 13, 8, 0, tzinfo=UTC))  # Friday 12:00 Dubai
+    assert nxt is not None and nxt.astimezone(UAEPack()._tz).weekday() == 0  # Monday
+    reply = _next_allowed(UAEPack(), datetime(2026, 11, 13, 8, 0, tzinfo=UTC), is_reply=True)
+    assert reply is not None and reply.astimezone(UAEPack()._tz).weekday() == 4  # replies keep Friday

@@ -39,15 +39,13 @@ def first_message_reply_rate(
             first_by_lead[m.lead_id] = m
     if not first_by_lead:
         return {}
+    from paralax.services.traffic import real_replies
+
     inbound: dict[str, list[datetime]] = defaultdict(list)
-    for lead_id, at, created in session.execute(
-        select(Message.lead_id, Message.received_at, Message.created_at).where(
-            Message.direction == "in", Message.lead_id.in_(list(first_by_lead))
-        )
-    ).all():
-        stamp = at or created
+    for r in real_replies(session, list(first_by_lead)):  # auto-replies and test answers are not replies
+        stamp = r.received_at or r.created_at
         if stamp is not None:
-            inbound[lead_id].append(stamp)
+            inbound[r.lead_id].append(stamp)
 
     def _naive(d: datetime) -> datetime:
         return d.replace(tzinfo=None)

@@ -18,7 +18,7 @@ stage, cost, agent work) are in ``services.analytics_insights``, built from the 
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person
 from paralax.db.models.campaigns import ARCHIVED, listed_campaigns
+from paralax.services import traffic
 
 SENT = ("sent", "delivered")
 INTERESTED = ("warm", "meeting_booked", "proposal_sent", "won")
@@ -45,8 +46,10 @@ class _Facts:
     ccs: list[CampaignCompany]
     leads: list[Lead]
     first_out: dict[str, tuple[datetime, str]]  # lead id -> (first sent at, channel)
-    first_in: dict[str, datetime]  # lead id -> first reply at
+    first_in: dict[str, datetime]  # lead id -> first reply at (real replies: no auto-replies, no tests)
     reachable: set[str]  # lead ids with a verified contact
+    bounced: dict[str, str] = field(default_factory=dict)  # lead id -> channel; bounced and never delivered
+    opted_out: set[str] = field(default_factory=set)  # lead ids who asked to stop or unsubscribed
 
 
 def _facts(db: Session, campaign_id: str | None) -> _Facts:
@@ -65,23 +68,38 @@ def _facts(db: Session, campaign_id: str | None) -> _Facts:
 
     first_out: dict[str, tuple[datetime, str]] = {}
     first_in: dict[str, datetime] = {}
+    bounced: dict[str, str] = {}
+    opted_out: set[str] = set()
     if lead_ids:
-        for lead_id, channel, sent_at, created in db.execute(
-            select(Message.lead_id, Message.channel, Message.sent_at, Message.created_at).where(
-                Message.direction == "out", Message.status.in_(SENT), Message.lead_id.in_(lead_ids)
+        test_ids = traffic.test_message_ids(db)  # testing-mode sends to the owner are not outreach
+        for mid, lead_id, channel, status, sent_at, created in db.execute(
+            select(
+                Message.id,
+                Message.lead_id,
+                Message.channel,
+                Message.status,
+                Message.sent_at,
+                Message.created_at,
+            ).where(
+                Message.direction == "out",
+                Message.status.in_((*SENT, "bounced")),
+                Message.lead_id.in_(lead_ids),
             )
         ):
+            if mid in test_ids:
+                continue
+            if status == "bounced":
+                bounced.setdefault(lead_id, channel)
+                continue
             at = sent_at or created
             if lead_id not in first_out or at < first_out[lead_id][0]:
                 first_out[lead_id] = (at, channel)
-        for lead_id, received, created in db.execute(
-            select(Message.lead_id, Message.received_at, Message.created_at).where(
-                Message.direction == "in", Message.lead_id.in_(lead_ids)
-            )
-        ):
-            at = received or created
-            if lead_id not in first_in or at < first_in[lead_id]:
-                first_in[lead_id] = at
+        for m in traffic.real_replies(db, lead_ids):
+            at = m.received_at or m.created_at
+            if m.lead_id not in first_in or at < first_in[m.lead_id]:
+                first_in[m.lead_id] = at
+        bounced = {lid: ch for lid, ch in bounced.items() if lid not in first_out}
+        opted_out = traffic.opted_out_leads(db, lead_ids)
 
     # reachable: the person has a verified contact, or (company-level contacts like info@) the company has one
     person_ids = {lead.person_id for lead in leads}
@@ -114,7 +132,7 @@ def _facts(db: Session, campaign_id: str | None) -> _Facts:
             and company_of_cc.get(lead.campaign_company_id) in verified_companies
         )
     }
-    return _Facts(ccs, leads, first_out, first_in, reachable)
+    return _Facts(ccs, leads, first_out, first_in, reachable, bounced, opted_out)
 
 
 def _stages(rows: list[tuple[str, str, int]]) -> list[dict[str, Any]]:
@@ -188,6 +206,9 @@ def summary(db: Session, campaign_id: str | None = None) -> dict[str, Any]:
             "won": won,
             "reply_rate": pct(len(replied & reached), n_reached),
             "meeting_rate": pct(meetings, n_reached),
+            "bounced": len(f.bounced),
+            "bounce_rate": pct(len(f.bounced), n_reached + len(f.bounced)),
+            "opted_out": len(f.opted_out & reached),
         },
         "_facts": f,
     }
@@ -311,14 +332,18 @@ def page(
     # by first-message channel
     reached_by: Counter[str] = Counter(ch for _at, ch in f.first_out.values())
     replied_by: Counter[str] = Counter(f.first_out[lid][1] for lid in f.first_in if lid in f.first_out)
+    bounced_by: Counter[str] = Counter(f.bounced.values())
+    opted_by: Counter[str] = Counter(f.first_out[lid][1] for lid in f.opted_out if lid in f.first_out)
     channels = [
         {
             "channel": CHANNEL_WORDS.get(ch, ch.capitalize()),
-            "reached": n,
+            "reached": reached_by.get(ch, 0),
             "replied": replied_by.get(ch, 0),
-            "rate": pct(replied_by.get(ch, 0), n),
+            "rate": pct(replied_by.get(ch, 0), reached_by.get(ch, 0)),
+            "bounced": bounced_by.get(ch, 0),
+            "opted_out": opted_by.get(ch, 0),
         }
-        for ch, n in reached_by.most_common()
+        for ch in sorted(set(reached_by) | set(bounced_by), key=lambda c: -reached_by.get(c, 0))
     ]
 
     # the last 8 weeks (Monday to Sunday, in the dashboard's time zone)

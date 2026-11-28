@@ -186,7 +186,7 @@
             <label class="toggle"><input type="checkbox" name="channels" value="{{ key }}" {% if key in v.channels %}checked{% endif %}> {{ label }}</label>
             {% endfor %}
           </div>
-          <p class="hint">Only ticked channels are ever used. Email is on to start; WhatsApp and LinkedIn arrive with Day 3.</p>
+          <p class="hint">Only ticked channels are ever used. Email needs a connected inbox on Accounts; WhatsApp needs a connected number.</p>
           {{ field_error(errors.channels) }}
         </div>
         <div class="field {% if errors.languages %}has-error{% endif %}">

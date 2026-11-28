@@ -66,6 +66,10 @@ UAE_RULES: dict[str, Any] = {
     # A2 (provisional): Monday-Friday 09:00-18:00 local. CR 56/2024 (MoET): "between 9 am to 6 pm";
     # TDRA UEC v1.1: no marketing SMS 21:00-07:00. Weekdays only: G6 etiquette (stricter than the law).
     "allowed_hours": {"weekdays": [0, 1, 2, 3, 4], "start": "09:00", "end": "18:00"},
+    # Locked (CLAUDE.md, owner decision G6): first messages and follow-ups on a Friday go out before 11:30
+    # only (Friday is a half day). The send planner already plans WhatsApp that way; this makes the gate
+    # enforce it on every channel, so a retry or reschedule never lands on a Friday afternoon.
+    "friday_end": "11:30",
     # Owner decision G8 (10 Nov 2026), narrowed the same day (no messages of any kind on Saturday or Sunday):
     # replies to people who messaged US first may go out Monday-Friday (Friday included) 09:00-21:00 Dubai
     # time (TDRA SMS policy bars 21:00-07:00). A weekend reply waits for Monday 09:00 and goes out oldest
@@ -148,6 +152,19 @@ class UAEPack(CompliancePack):
             return False
         return _hhmm(ah["start"]) <= local.time().replace(tzinfo=None) < _hhmm(ah["end"])
 
+    def send_allowed_now(self, dt_utc: datetime, *, is_reply: bool = False) -> bool:
+        """What the send gate enforces: ``allowed_now`` plus the locked Friday rule for first messages and
+        follow-ups (before ``friday_end`` only). Replies keep the reply window."""
+        if not self.allowed_now(dt_utc, is_reply=is_reply):
+            return False
+        from paralax.orchestrator import sandbox
+
+        friday_end = self.rules.get("friday_end")
+        if is_reply or not friday_end or sandbox.DEMO_ANYTIME:
+            return True
+        local = dt_utc.astimezone(self._tz)
+        return not (local.weekday() == 4 and local.time().replace(tzinfo=None) >= _hhmm(friday_end))
+
     # ---- opt-out -----------------------------------------------------------------------------------
     def opt_out_line(self, language: str) -> str:
         lines = self.rules["opt_out"]["lines"]
@@ -189,7 +206,7 @@ class UAEPack(CompliancePack):
                     out.append("compliance:opt_out_not_text_only")
 
         # allowed hours
-        if not self.allowed_now(ctx.now, is_reply=bool(getattr(ctx, "is_reply", False))):
+        if not self.send_allowed_now(ctx.now, is_reply=bool(getattr(ctx, "is_reply", False))):
             out.append("compliance:outside_allowed_hours")
 
         # sender identification

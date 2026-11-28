@@ -20,6 +20,7 @@ threads and contact points first; chats on a shared provider account are never a
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC
 from typing import Any
 
@@ -50,6 +51,21 @@ def _detect_opt_out(text: str, country: str | None) -> bool:
     from paralax.compliance.uae import UAEPack  # conservative default detector (English + Arabic)
 
     return bool(UAEPack().detect_opt_out(text))
+
+
+_REPLY_PREFIX = re.compile(r"^\s*(?:re|fw|fwd|aw|sv|antw|tr)\s*:", re.IGNORECASE)
+
+
+def _subject_opt_out(message: Message, country: str | None) -> bool:
+    """An email whose SUBJECT is the opt-out: the List-Unsubscribe mailto sends subject "unsubscribe" with an
+    empty or automatic body (Gmail: "This message was automatically generated"). Only a subject that is not
+    a reply ("Re: ...") is read, so a reply to our own subject line is never mistaken for one."""
+    if message.channel != "email":
+        return False
+    subject = (message.subject or "").strip()
+    if not subject or _REPLY_PREFIX.match(subject):
+        return False
+    return _detect_opt_out(subject, country)
 
 
 def _aware(dt: Any) -> Any:
@@ -153,7 +169,7 @@ def process_inbound(
     company = session.get_one(Company, cc.company_id)
     intake = dict((message.gate_results or {}).get("inbound") or {})
 
-    opt_out = _detect_opt_out(message.body, company.country)
+    opt_out = _detect_opt_out(message.body, company.country) or _subject_opt_out(message, company.country)
     auto, auto_why = (
         (False, []) if opt_out else detect_auto_reply(session, lead, message, auto_submitted=auto_submitted)
     )
