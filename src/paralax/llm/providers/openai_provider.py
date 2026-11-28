@@ -43,11 +43,16 @@ class OpenAIProvider:
         tier: str,
         timeout_s: float,
         max_tokens: int,
+        cache_key: str = "",
     ) -> ProviderResponse:
         import openai
 
         schema, strict_ok = strict_schema(json_schema)
         client = self._factory(self._key, timeout_s)
+        extra: dict[str, Any] = {}
+        if cache_key:
+            # Routes calls sharing a prompt prefix (the agent's playbook) to one cache; never personal data.
+            extra["prompt_cache_key"] = cache_key[:64]
         try:
             resp = client.responses.create(
                 model=model,
@@ -62,6 +67,7 @@ class OpenAIProvider:
                         "strict": bool(self._strict and strict_ok),
                     }
                 },
+                **extra,
             )
         except openai.APITimeoutError:
             raise ProviderError(self.name, "timeout") from None
@@ -87,10 +93,12 @@ class OpenAIProvider:
         if not text.strip():
             raise ProviderError(self.name, "empty", "no text in response")
         usage = getattr(resp, "usage", None)
+        details = getattr(usage, "input_tokens_details", None)
         return ProviderResponse(
             text=text,
             input_tokens=int(getattr(usage, "input_tokens", 0) or 0),
             output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
             model=model,
             provider=self.name,
+            cached_input_tokens=int(getattr(details, "cached_tokens", 0) or 0),
         )

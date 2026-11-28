@@ -67,12 +67,13 @@ def _rows(db: Session, since: datetime | None = None, desk: str | None = None) -
         AdapterCall.ok,
         AdapterCall.units,
         AdapterCall.cost_usd,
+        AdapterCall.cached_units,
         Job.kind,
     ).outerjoin(Job, Job.id == AdapterCall.job_id)
     if since is not None:
         q = q.where(AdapterCall.started_at >= since)
     out = []
-    for cap, impl, cid, at, ok, units, cost, kind in db.execute(q):
+    for cap, impl, cid, at, ok, units, cost, cached, kind in db.execute(q):
         d = (office.desk_for_job(kind) if kind else None) or OTHER
         if desk is not None and d != desk:
             continue
@@ -85,6 +86,7 @@ def _rows(db: Session, since: datetime | None = None, desk: str | None = None) -
                 "ok": bool(ok),
                 "units": float(units or 0.0),
                 "cost": float(cost or 0.0),
+                "cached": float(cached or 0.0),
                 "desk": d,
             }
         )
@@ -206,6 +208,7 @@ def page(db: Session, now: datetime, *, tz: str = "Asia/Kolkata") -> dict[str, A
         "data_month": total_month - ai_month,
         "calls_month": len(month),
         "tokens_month": sum(r["units"] for r in month if r["capability"] == LLM_CAPABILITY),
+        "cached_month": sum(r["cached"] for r in month if r["capability"] == LLM_CAPABILITY),
         "total_all": sum(r["cost"] for r in every),
         "desks": desks,
         "services": services,

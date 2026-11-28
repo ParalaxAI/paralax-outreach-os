@@ -40,6 +40,7 @@ class GeminiProvider:
         tier: str,
         timeout_s: float,
         max_tokens: int,
+        cache_key: str = "",
     ) -> ProviderResponse:
         body = {
             "systemInstruction": {"parts": [{"text": system}]},
@@ -81,4 +82,5 @@ class GeminiProvider:
             output_tokens=out_tokens,
             model=model,
             provider=self.name,
+            cached_input_tokens=int(usage.get("cachedContentTokenCount") or 0),
         )

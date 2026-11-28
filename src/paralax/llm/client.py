@@ -187,8 +187,9 @@ class LLMClient:
                 for obj in session.new:
                     if isinstance(obj, AdapterCall) and id(obj) not in before:
                         obj.units = float(resp.input_tokens + resp.output_tokens)
+                        obj.cached_units = float(resp.cached_input_tokens)
                         obj.cost_usd = self.llm_settings.cost_usd(
-                            model, resp.input_tokens, resp.output_tokens
+                            model, resp.input_tokens, resp.output_tokens, resp.cached_input_tokens
                         )
 
     # ------------------------------------------------------------------ main entry
@@ -207,6 +208,8 @@ class LLMClient:
     ) -> M:
         json_schema = schema.model_json_schema()
         schema_name = re.sub(r"[^A-Za-z0-9_-]", "_", schema.__name__)
+        # One cache key per task: calls of the same task share the playbook prefix, so they hit the cache.
+        cache_key = f"paralax:{task}"[:64]
         tokens = int(max_tokens or self.llm_settings.llm_default_max_tokens)
         if timeout_s is None:
             timeout_s = float(self.llm_settings.llm_min_timeout_s)
@@ -234,6 +237,7 @@ class LLMClient:
                             tier=model_tier,
                             timeout_s=timeout_s,
                             max_tokens=tokens,
+                            cache_key=cache_key,
                         ),
                     )
                 except ProviderError as exc:

@@ -77,4 +77,6 @@ class AdapterCall(IdMixin, Base):
     ok: Mapped[bool] = mapped_column(Boolean, default=True)
     error_class: Mapped[str] = mapped_column(String(64), default="")
     units: Mapped[float] = mapped_column(Float, default=0.0)
+    # AI calls: input tokens the provider read from its prompt cache (part of units, billed at a lower rate)
+    cached_units: Mapped[float] = mapped_column(Float, default=0.0, server_default="0")
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)

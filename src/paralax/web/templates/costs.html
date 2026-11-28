@@ -8,7 +8,7 @@
 {% set b = budget %}
 <section class="an-tiles" aria-label="This month">
   <div class="an-tile"><span class="k">Spent this month</span><span class="v">{{ total_month | usd }}</span><span class="n">{{ calls_month }} paid calls</span></div>
-  <div class="an-tile"><span class="k">AI models</span><span class="v">{{ ai_month | usd }}</span><span class="n">{{ tokens_month | tokens }} tokens</span></div>
+  <div class="an-tile"><span class="k">AI models</span><span class="v">{{ ai_month | usd }}</span><span class="n">{{ tokens_month | tokens }} tokens{% if cached_month %} · {{ (100 * cached_month / tokens_month) | round | int }}% read from cache{% endif %}</span></div>
   <div class="an-tile"><span class="k">Data services</span><span class="v">{{ data_month | usd }}</span><span class="n">search, reviews, verification…</span></div>
   <div class="an-tile"><span class="k">Month-end forecast (AI)</span><span class="v">{{ b.projected | usd }}</span><span class="n">at the current pace</span></div>
   <div class="an-tile"><span class="k">All time</span><span class="v">{{ total_all | usd }}</span></div>
@@ -84,7 +84,7 @@
   <summary><h2>How costs are counted</h2></summary>
   <ul>
     <li>Every paid call is recorded as it happens: AI calls with their tokens, data services with their units.</li>
-    <li>AI cost is estimated from each model's price per million tokens (input and output); the provider's invoice is the final word.</li>
+    <li>AI cost is estimated from each model's price per million tokens (input and output); the provider's invoice is the final word. Input the provider read from its prompt cache (the agent's playbook, repeated on every call) is counted at the provider's lower cached price.</li>
     <li>A call made while an employee works on a job counts for that employee. Calls outside any job (tests, manual runs) count as "Tests and other".</li>
   </ul>
 </details>

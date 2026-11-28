@@ -47,6 +47,7 @@ class CompatProvider:
         tier: str,
         timeout_s: float,
         max_tokens: int,
+        cache_key: str = "",
     ) -> ProviderResponse:
         if self._mode == "schema":
             schema, strict_ok = strict_schema(json_schema)

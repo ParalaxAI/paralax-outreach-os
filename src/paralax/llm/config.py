@@ -6,7 +6,8 @@ Everything is overridable from the environment / .env (pydantic-settings, case-i
     LLM_JUDGE_CHAIN=anthropic,openai,gemini    eval judge chain (a different provider first on purpose)
     LLM_MODEL_STRONG_OPENAI=gpt-5.4            one variable per tier x provider
     LLM_MODEL_FAST_GEMINI=gemini-3.5-flash
-    LLM_PRICES='{"gpt-5.4": [1.25, 10.0]}'    USD per 1M tokens (input, output); merged over the table below
+    LLM_PRICES='{"gpt-5.4": [1.25, 10.0]}'    USD per 1M tokens (input, output[, cached input]); merged
+                                               over the tables below
     LLM_MONTHLY_BUDGET_USD=50                  0 disables the cap
     LLM_BUDGET_WARN_RATIO=0.8
 
@@ -36,6 +37,13 @@ DEFAULT_PRICES: dict[str, tuple[float, float]] = {
 }
 # Unknown model: assume a strong-tier price so the budget errs on the safe side.
 FALLBACK_PRICE: tuple[float, float] = (5.0, 25.0)
+# USD per 1M input tokens read from the provider's prompt cache (estimate: OpenAI bills cached input of its
+# GPT-5 models at a tenth of the input price; re-check the price page). A model not listed here is charged
+# its full input price for cached tokens too, so the estimate never comes out low.
+DEFAULT_CACHED_INPUT_PRICES: dict[str, float] = {
+    "gpt-5.4": 0.125,
+    "gpt-5.4-mini": 0.025,
+}
 
 
 class LLMSettings(BaseSettings):
@@ -84,9 +92,23 @@ class LLMSettings(BaseSettings):
                 table[k] = (float(v[0]), float(v[1]))
         return table.get(model, FALLBACK_PRICE)
 
-    def cost_usd(self, model: str, input_tokens: int, output_tokens: int) -> float:
+    def cached_input_price(self, model: str) -> float:
+        """USD per 1M cached input tokens: a 3rd value in LLM_PRICES, else the table, else the input price."""
+        if self.llm_prices.strip():
+            v = json.loads(self.llm_prices).get(model)
+            if v is not None and len(v) >= 3:
+                return float(v[2])
+        if model in DEFAULT_CACHED_INPUT_PRICES:
+            return DEFAULT_CACHED_INPUT_PRICES[model]
+        return self.price(model)[0]
+
+    def cost_usd(
+        self, model: str, input_tokens: int, output_tokens: int, cached_input_tokens: int = 0
+    ) -> float:
         p_in, p_out = self.price(model)
-        return (input_tokens * p_in + output_tokens * p_out) / 1_000_000
+        cached = max(0, min(int(cached_input_tokens), int(input_tokens)))
+        p_cached = self.cached_input_price(model) if cached else 0.0
+        return ((input_tokens - cached) * p_in + cached * p_cached + output_tokens * p_out) / 1_000_000
 
     def config_hash(self, which: str = "generation") -> str:
         """Identifies the model configuration an eval ran against (chain order + every tier's model)."""

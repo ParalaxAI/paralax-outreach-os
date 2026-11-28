@@ -23,6 +23,8 @@ class ProviderResponse:
     output_tokens: int
     model: str
     provider: str
+    # Input tokens the provider read from its prompt cache (part of ``input_tokens``, billed at a lower rate).
+    cached_input_tokens: int = 0
 
 
 class Provider(Protocol):
@@ -41,6 +43,7 @@ class Provider(Protocol):
         tier: str,
         timeout_s: float,
         max_tokens: int,
+        cache_key: str = "",
     ) -> ProviderResponse: ...
 
 

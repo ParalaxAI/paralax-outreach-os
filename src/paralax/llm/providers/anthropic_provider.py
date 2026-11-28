@@ -52,6 +52,7 @@ class AnthropicProvider:
         tier: str,
         timeout_s: float,
         max_tokens: int,
+        cache_key: str = "",
     ) -> ProviderResponse:
         schema, _ = strict_schema(json_schema)
         headers = {
