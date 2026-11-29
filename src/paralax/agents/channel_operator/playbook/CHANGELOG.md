@@ -1,5 +1,10 @@
 # Channel Operators playbook changelog
 
+## v1.4 · 29 Nov 2026 · owner decision: email at the weekend, campaign weekly email number
+
+- CO-006 windows: email may go out Saturday and Sunday 09:00-18:00 Dubai time too (owner decision 29 Nov 2026, replacing G6/G8's weekend ban for email only). WhatsApp and LinkedIn stay Monday-Friday. Enforced in the UAE pack (`weekend_channels`), the send planner and send gate 8.
+- Email volume per campaign: the brief's "Emails a week" sets the campaign's daily email number (weekly / 7, rounded up); new inboxes no longer ask for a start and target, they sit at the 50-a-day ceiling and the campaign number decides how many actually go out (`orchestrator/pools.py`).
+
 ## v1.3 · 9 Nov 2026 · owner decisions G1–G2
 
 - CO-057: the one Sales Navigator account may be the founder's own and may read within the cap and budget (G1); a search engine's preview of a profile is not a read (G2). (docs/decisions/2026-11-09-owner-decisions.md, part 4.)

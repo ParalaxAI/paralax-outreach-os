@@ -248,8 +248,8 @@ def build_parser() -> argparse.ArgumentParser:
     ai.add_argument("--security", default="", help="ssl or starttls (custom only)")
     ai.add_argument("--imap-host", default="", help="IMAP host (custom only)")
     ai.add_argument("--imap-port", default="", help="IMAP port (custom only)")
-    ai.add_argument("--start-per-day", default="5")
-    ai.add_argument("--max-per-day", default="20")
+    ai.add_argument("--start-per-day", default="")  # empty = the 50-a-day inbox ceiling
+    ai.add_argument("--max-per-day", default="")
     ai.add_argument("--cold-sends-from", default="", help="YYYY-MM-DD; default 14 days from today")
     ai.set_defaults(func=_cmd_add_email_inbox)
     ic = sub.add_parser(

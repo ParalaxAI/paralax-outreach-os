@@ -113,7 +113,7 @@ These rules are enforced in code, and the guardrail tests lock them:
 - Evidence only: every claim cites a stored finding.
 - Do-not-contact applies on every channel immediately.
 - Agents never negotiate, pay, book or visit, and they say they are automated if asked.
-- No messages at all on Saturday or Sunday. First messages go Mon–Fri 09:00–18:00 Dubai time (Friday before 11:30), and replies 09:00–21:00. STOP is honoured at any hour.
+- No WhatsApp or LinkedIn messages on Saturday or Sunday. Email may also go out at the weekend, 09:00–18:00 Dubai time (owner decision 29 Nov 2026). First messages go Mon–Fri 09:00–18:00 Dubai time (Friday before 11:30), and replies 09:00–21:00. STOP is honoured at any hour.
 - WhatsApp: at most 1 message a day and 2 a week per recipient.
 - No time promises ("today") in automated drafts.
 - Never send from numbers in `PARALAX_NEVER_SEND_FROM`.

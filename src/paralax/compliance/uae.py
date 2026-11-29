@@ -76,6 +76,10 @@ UAE_RULES: dict[str, Any] = {
     # first, paced per number (send_planner.before_send). First messages and follow-ups keep allowed_hours.
     # STOP is processed at intake at any hour (it is not a send).
     "reply_hours": {"weekdays": [0, 1, 2, 3, 4], "start": "09:00", "end": "21:00"},
+    # Owner decision 29 Nov 2026 (replaces G6/G8's weekend ban for EMAIL only): email may also go out on
+    # Saturday and Sunday, same hours. WhatsApp and LinkedIn stay Monday-Friday. Resolution 56/2024 sets
+    # hours, not days (one commentary reads "on weekdays": open question Q3, risk accepted by the owner).
+    "weekend_channels": ["email"],
     # Owner decision 10 Nov 2026: per-recipient WhatsApp frequency cap (Gate 8). First messages and follow-ups
     # to the same number count; replies to someone who wrote to us don't count and aren't capped.
     "whatsapp_recipient_cap": {"per_day": 1, "per_rolling_week": 2},
@@ -137,7 +141,11 @@ class UAEPack(CompliancePack):
         self._tz = ZoneInfo(self.rules["timezone"])
 
     # ---- hours -------------------------------------------------------------------------------------
-    def allowed_now(self, dt_utc: datetime, *, is_reply: bool = False) -> bool:
+    def weekend_allowed(self, channel: str) -> bool:
+        """Owner decision 29 Nov 2026: may this channel send on Saturday and Sunday (email only)?"""
+        return (channel or "").lower() in {str(c).lower() for c in self.rules.get("weekend_channels") or []}
+
+    def allowed_now(self, dt_utc: datetime, *, is_reply: bool = False, channel: str = "") -> bool:
         if dt_utc is None or dt_utc.tzinfo is None:
             return False
         from paralax.orchestrator import sandbox
@@ -148,14 +156,17 @@ class UAEPack(CompliancePack):
             return True
         local = dt_utc.astimezone(self._tz)
         ah = (self.rules.get("reply_hours") if is_reply else None) or self.rules["allowed_hours"]
-        if local.weekday() not in ah["weekdays"]:
+        days = set(ah["weekdays"])
+        if self.weekend_allowed(channel):
+            days |= {5, 6}
+        if local.weekday() not in days:
             return False
         return _hhmm(ah["start"]) <= local.time().replace(tzinfo=None) < _hhmm(ah["end"])
 
-    def send_allowed_now(self, dt_utc: datetime, *, is_reply: bool = False) -> bool:
+    def send_allowed_now(self, dt_utc: datetime, *, is_reply: bool = False, channel: str = "") -> bool:
         """What the send gate enforces: ``allowed_now`` plus the locked Friday rule for first messages and
         follow-ups (before ``friday_end`` only). Replies keep the reply window."""
-        if not self.allowed_now(dt_utc, is_reply=is_reply):
+        if not self.allowed_now(dt_utc, is_reply=is_reply, channel=channel):
             return False
         from paralax.orchestrator import sandbox
 
@@ -206,7 +217,8 @@ class UAEPack(CompliancePack):
                     out.append("compliance:opt_out_not_text_only")
 
         # allowed hours
-        if not self.send_allowed_now(ctx.now, is_reply=bool(getattr(ctx, "is_reply", False))):
+        is_reply = bool(getattr(ctx, "is_reply", False))
+        if not self.send_allowed_now(ctx.now, is_reply=is_reply, channel=channel):
             out.append("compliance:outside_allowed_hours")
 
         # sender identification

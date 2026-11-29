@@ -32,6 +32,8 @@ DEFAULT_LANGUAGES = ("en",)
 MAX_GOAL = 100_000
 RESEARCH_GUIDANCE_MAX = 1500  # same limit as services.campaigns.RESEARCH_GUIDANCE_MAX
 GOOD_TARGET_MAX = 1000  # same limit as services.ranking_criteria.GOOD_TARGET_MAX
+# "Emails a week" (owner, 29 Nov 2026): asked only when Email is ticked; sets the campaign's daily emails
+EMAILS_PER_WEEK_MAX = 5000
 
 
 @dataclass
@@ -180,6 +182,29 @@ def check_brief(form: Any, *, today: date) -> FormResult:
     v["channels"] = chans
     if not chans:
         r.errors["channels"] = "Tick at least one channel. Without one, nothing can be sent."
+    # "Emails a week" (owner, 29 Nov 2026): asked only when Email is ticked; it sets how many emails the
+    # campaign sends a day (weekly / 7: email also goes out at the weekend).
+    # The dashboard always posts the field (a blank box is an error); a form without it (older clients,
+    # scripts) sets no weekly number, so nothing caps the campaign's email.
+    raw_epw = _get(form, "emails_per_week")
+    v["emails_per_week"] = raw_epw
+    if "email" in chans and "emails_per_week" in form:
+        try:
+            epw = int(raw_epw.replace(",", ""))
+        except ValueError:
+            epw = 0
+        if not raw_epw:
+            r.errors["emails_per_week"] = (
+                "Enter how many emails a week this campaign should send, for example 200."
+            )
+        elif not 1 <= epw <= EMAILS_PER_WEEK_MAX:
+            r.errors["emails_per_week"] = (
+                f"Enter a whole number between 1 and {EMAILS_PER_WEEK_MAX}, for example 200."
+            )
+        else:
+            v["emails_per_week"] = epw
+    else:
+        v["emails_per_week"] = ""
     langs = [x for x in _getlist(form, "languages") if x in dict(LANGUAGES)]
     v["languages"] = langs
     if not langs:

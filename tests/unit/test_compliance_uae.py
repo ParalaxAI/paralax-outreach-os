@@ -310,9 +310,32 @@ def test_linkedin_invite_limits():
 
 
 def test_outside_hours_reason():
+    # Saturday 12:00 Dubai: WhatsApp stays weekday-only (owner decision 29 Nov 2026 opened weekends to email)
     assert "compliance:outside_allowed_hours" in PACK.check_outbound(
-        octx(now=datetime(2026, 11, 14, 8, 0, tzinfo=UTC))
+        octx(
+            message=wa_msg(),
+            contact_point=NS(publicly_listed=True, channel="whatsapp"),
+            now=datetime(2026, 11, 14, 8, 0, tzinfo=UTC),
+        )
     )
+    # Saturday 05:00 Dubai: email at the weekend still keeps 09:00-18:00
+    assert "compliance:outside_allowed_hours" in PACK.check_outbound(
+        octx(now=datetime(2026, 11, 14, 1, 0, tzinfo=UTC))
+    )
+
+
+def test_email_may_go_out_at_the_weekend_other_channels_may_not() -> None:
+    """Owner decision 29 Nov 2026: email also goes out Saturday and Sunday 09:00-18:00 Dubai; WhatsApp and
+    LinkedIn keep the weekend ban."""
+    sat_noon = datetime(2026, 11, 14, 8, 0, tzinfo=UTC)
+    sun_noon = datetime(2026, 11, 15, 8, 0, tzinfo=UTC)
+    for t in (sat_noon, sun_noon):
+        assert PACK.allowed_now(t, channel="email")
+        assert PACK.allowed_now(t, channel="email", is_reply=True)
+        assert not PACK.allowed_now(t, channel="whatsapp")
+        assert not PACK.allowed_now(t, channel="linkedin")
+        assert not PACK.allowed_now(t)  # no channel named: the weekday rule
+        assert "compliance:outside_allowed_hours" not in PACK.check_outbound(octx(now=t))
 
 
 def test_reply_window_weekdays_until_21_first_messages_unchanged() -> None:

@@ -257,8 +257,8 @@ async def email_inbox_add(
     db.commit()
     flash(
         request,
-        f"{acc.address} connected. It sends nothing before {form.values['cold_sends_from']:%d %b %Y}, then "
-        f"starts at {acc.current_daily_volume} a day.",
+        f"{acc.address} connected. It sends nothing before {form.values['cold_sends_from']:%d %b %Y}; after "
+        f"that each campaign's \"Emails a week\" decides, at most {acc.current_daily_volume} a day.",
         "info",
     )
     return redirect("/accounts#email-inboxes")

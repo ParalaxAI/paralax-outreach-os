@@ -10,8 +10,10 @@ password, which needs 2-Step Verification on the account).
 New inboxes start slow and hold until warm-up is done (CO-024, CO-025):
 - ``cold_sends_from`` (in ``config``): no email at all leaves the inbox before this date. Warm-up (a separate
   service, e.g. Mailpool's add-on) runs on its own meanwhile. Default: 14 days after the inbox is added.
-- the daily volume starts at 5 and rises only by approved ramp steps (``account_health``) up to the inbox's
-  target (default 20), which is also its hard daily cap.
+- the inbox itself sits at the 50-a-day ceiling (its hard daily cap); how many emails actually go out is the
+  campaign's "Emails a week" (weekly / 7, ``orchestrator.pools.campaign_email_room``; owner, 29 Nov 2026,
+  which
+  replaced the start-at-5 ramp). The domain's cap grows with its inboxes (50 each).
 """
 
 from __future__ import annotations
@@ -56,8 +58,12 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
     "custom": {"label": "Other (enter the mail servers)", "provider": "own_smtp"},
 }
-DEFAULT_START = 5  # CO-025: even a pre-warmed inbox starts at 5 a day
-DEFAULT_TARGET = 20  # about 20 cold emails a day per inbox after warm-up (owner, 27 Nov 2026)
+INBOX_CEILING = 50  # the most one inbox ever sends in a day (owner, 29 Nov 2026)
+# Owner, 29 Nov 2026: the inbox form no longer asks for volumes; the campaign's "Emails a week" decides,
+# inside
+# the ceiling. The CLI may still set lower numbers.
+DEFAULT_START = INBOX_CEILING
+DEFAULT_TARGET = INBOX_CEILING
 DEFAULT_WARMUP_DAYS = 14  # CO-024: 14-21 days; Mailpool warm-up set to 14 (27 Nov 2026)
 POOL_NAME = "Email inboxes"
 _ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")
@@ -155,10 +161,10 @@ def check_form(form: Mapping[str, Any], *, today: date) -> InboxForm:
     start = _int(form.get("start_per_day"), DEFAULT_START)
     target = _int(form.get("max_per_day"), DEFAULT_TARGET)
     v["start_per_day"], v["max_per_day"] = start, target
-    if start is None or not 1 <= start <= 50:
-        e["start_per_day"] = "Start between 1 and 50 a day (5 is the rule for a new inbox)."
-    if target is None or not 1 <= target <= 50:
-        e["max_per_day"] = "Keep an inbox at 50 a day or fewer (20 is the plan)."
+    if start is None or not 1 <= start <= INBOX_CEILING:
+        e["start_per_day"] = f"Start between 1 and {INBOX_CEILING} a day."
+    if target is None or not 1 <= target <= INBOX_CEILING:
+        e["max_per_day"] = f"Keep an inbox at {INBOX_CEILING} a day or fewer."
     elif start is not None and target < start:
         e["max_per_day"] = "The most per day can't be lower than the starting number."
     raw_from = str(form.get("cold_sends_from") or "").strip()
@@ -230,6 +236,19 @@ def add_inbox(session: Session, form: InboxForm, *, clock: Clock, user_id: str =
     )
     session.add(acc)
     session.flush()
+    # the domain's daily cap grows with its inboxes (owner, 29 Nov 2026): never lower than its inboxes' sum
+    inbox_sum = int(
+        sum(
+            a.default_daily_volume
+            for a in session.scalars(
+                select(SendingAccount).where(
+                    SendingAccount.channel == "email", SendingAccount.domain_id == dom.id
+                )
+            )
+        )
+    )
+    dom.default_daily_volume = max(int(dom.default_daily_volume or 0), inbox_sum)
+    dom.current_daily_volume = max(int(dom.current_daily_volume or 0), inbox_sum)
     record_event(
         session,
         entity_type="sending_account",

@@ -120,9 +120,19 @@
     if (company) company.addEventListener("input", fill);
   }
 
+  /* A field shown only while a channel is ticked (e.g. "Emails a week" with Email). */
+  function shownWithChannel(field) {
+    var box = document.querySelector('input[name="channels"][value="' + field.dataset.shownWith + '"]');
+    if (!box) return;
+    function sync() { field.hidden = !box.checked; }
+    box.addEventListener("change", sync);
+    sync();
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("select.country-select").forEach(countryPicker);
     document.querySelectorAll("select[data-custom]").forEach(customToggle);
+    document.querySelectorAll("[data-shown-with]").forEach(shownWithChannel);
     signatureAutofill();
   });
 })();

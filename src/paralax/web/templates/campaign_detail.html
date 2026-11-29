@@ -188,6 +188,12 @@
           </div>
           <p class="hint">Only ticked channels are ever used. Email needs a connected inbox on Accounts; WhatsApp needs a connected number.</p>
           {{ field_error(errors.channels) }}
+          <div class="field {% if errors.emails_per_week %}has-error{% endif %}" id="emails-per-week" data-shown-with="email">
+            <label for="f-emails_per_week">Emails a week</label>
+            <input type="number" inputmode="numeric" id="f-emails_per_week" name="emails_per_week" min="1" max="5000" value="{{ v.emails_per_week }}" aria-describedby="h-emails_per_week">
+            <p class="hint" id="h-emails_per_week">How many emails this campaign sends in a week, first messages and follow-ups together. Email goes out every day, weekends included, so 200 a week is about 29 a day. Each inbox sends at most 50 a day. Only needed when Email is ticked.</p>
+            {{ field_error(errors.emails_per_week) }}
+          </div>
         </div>
         <div class="field {% if errors.languages %}has-error{% endif %}">
           <span class="label" id="l-languages">Languages</span>

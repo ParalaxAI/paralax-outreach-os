@@ -102,8 +102,16 @@ def normalize_limits(raw: dict[str, Any] | None) -> dict[str, Any]:
         dnt = dnt.splitlines()
     # "What makes a good target?" (QL-039): kept only when given, so older briefs keep their shape and hash
     good = str(raw.get("good_target") or "").strip()[:1000]
+    # "Emails a week" (owner, 29 Nov 2026): kept only when given and Email is allowed (older briefs keep
+    # their shape and hash)
+    try:
+        epw = int(str(raw.get("emails_per_week") or "").replace(",", "").strip() or 0)
+    except ValueError:
+        epw = 0
+    chans = {str(c).strip().lower() for c in (raw.get("channels_allowed") or raw.get("channels") or [])}
     return {
         **({"good_target": good} if good else {}),
+        **({"emails_per_week": epw} if epw > 0 and "email" in chans else {}),
         "budget": budget,
         "channels_allowed": sorted(
             {

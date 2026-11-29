@@ -239,6 +239,7 @@ Inputs the agent reads: account and pool health records (sends, bounces by class
 - Check: deterministic (H25_ramp_start).
 - Example: 10 pre-warmed inboxes arrive Monday → Monday plan 50 sends in total, not 250.
 - Default or locked: default
+- Owner override (29 Nov 2026): the campaign brief's "Emails a week" decides the daily email number from the first sending day (weekly / 7), inside the 50-a-day ceiling per inbox; no ramp from 5. The owner accepted the deliverability risk this rule warns about.
 
 ### CO-026 · Starting volumes: 25 per domain, 30 per inbox, never above the provider's recommendation
 - Rule: An account's daily cap is the minimum of: the domain default (25 cold sends per domain per day, shared by its 2–3 inboxes), the inbox default (30 per inbox per day), the vendor's recommended per-mailbox maximum for that product (Instantly pre-warmed 25, Maildoso 15, Mailforge/Infraforge 30), any approved raise, and the platform limit. With 2–3 inboxes per domain the domain default binds (about 8–13 per inbox).

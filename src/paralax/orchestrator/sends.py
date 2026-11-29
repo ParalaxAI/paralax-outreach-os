@@ -163,6 +163,39 @@ def _first_touch_on_unusable_account(msg: Message, account: SendingAccount | Non
     )
 
 
+def _campaign_email_cap(factory: sessionmaker[Session], message_id: str, clock: Clock) -> datetime | None:
+    """When the message's campaign has sent today's emails ("Emails a week" / 7), the time to try again
+    (tomorrow 09:00 in the campaign's time zone); None = it may go now. Only first messages and follow-ups
+    count against it: a lead who wrote to us gets the reply without waiting."""
+    from zoneinfo import ZoneInfo
+
+    from paralax.db.models import Campaign
+    from paralax.orchestrator.pools import campaign_email_room
+
+    with factory() as s:
+        msg = s.get(Message, message_id)
+        if msg is None or msg.channel != "email" or msg.status in ("sent", "delivered", "sending"):
+            return None
+        wrote_to_us = s.scalars(
+            select(Message.id).where(Message.lead_id == msg.lead_id, Message.direction == "in").limit(1)
+        ).first()
+        if wrote_to_us is not None:
+            return None
+        now = clock.now()
+        room = campaign_email_room(s, msg.lead_id, now)
+        if room is None or room > 0:
+            return None
+        lead = s.get(Lead, msg.lead_id)
+        campaign = s.get(Campaign, lead.campaign_id) if lead is not None else None
+        try:
+            tz = ZoneInfo((campaign.timezone if campaign is not None else "") or "Asia/Dubai")
+        except Exception:  # noqa: BLE001 - a bad zone falls back to Dubai
+            tz = ZoneInfo("Asia/Dubai")
+        local = now.astimezone(tz)
+        nxt = (local + timedelta(days=1)).replace(hour=9, minute=0, second=0, microsecond=0)
+        return nxt.astimezone(now.tzinfo)
+
+
 def _assign_account(factory: sessionmaker[Session], message_id: str, clock: Clock) -> bool:
     """Give the message a sending account from the pool (if it has none). False = no capacity right now."""
     from paralax.orchestrator.pools import choose_account
@@ -253,6 +286,23 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
     if factory is None:
         raise Permanent("message.send needs a session factory (outbox commits on its own)")
     message_id = job.payload["message_id"]
+
+    # The campaign's "Emails a week" (owner, 29 Nov 2026): once today's share is sent, the rest wait for
+    # tomorrow 09:00 (nothing is dropped). Replies to someone who wrote to us never wait.
+    capped_until = _campaign_email_cap(factory, message_id, ctx.clock)
+    if capped_until is not None:
+        enqueue(
+            ctx.session,
+            kind="message.send",
+            payload={"message_id": message_id},
+            idempotency_key=f"message.send:{message_id}:campaign_cap:{capped_until.isoformat()}",
+            run_after=capped_until,
+            lead_id=job.lead_id,
+            campaign_id=job.campaign_id,
+            company_id=job.company_id,
+            clock=ctx.clock,
+        )
+        return {"campaign_email_cap": True, "retry_at": capped_until.isoformat()}
 
     # Channel Operator step: pick the sending account from the pool if the message has none yet.
     if not _assign_account(factory, message_id, ctx.clock):

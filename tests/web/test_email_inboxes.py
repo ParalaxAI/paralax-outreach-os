@@ -42,11 +42,14 @@ def test_admin_connects_a_google_workspace_inbox(admin_client, factory, clock, d
         assert acc.secret_ref == "INBOX_ALI_PASSWORD"  # noqa: S105 - the env var's name, stored by design
         assert acc.config["host"] == "smtp.gmail.com" and acc.config["port"] == 465
         assert acc.config["imap_host"] == "imap.gmail.com"
-        assert (acc.current_daily_volume, acc.default_daily_volume) == (5, 20)
-        assert acc.platform_limit == {"daily": 20}
+        # owner, 29 Nov 2026: no volume questions on the inbox; it sits at the 50-a-day ceiling and the
+        # campaign's "Emails a week" decides how many go out
+        assert (acc.current_daily_volume, acc.default_daily_volume) == (50, 50)
+        assert acc.platform_limit == {"daily": 50}
         assert acc.config["cold_sends_from"] == (clock.now().date() + timedelta(days=14)).isoformat()
         dom = s.get(SendingDomain, acc.domain_id)
         assert dom is not None and dom.domain == "paralax.si"
+        assert dom.current_daily_volume >= 50  # the domain's cap grows with its inboxes
         assert dom.spf_ok and dom.dkim_ok and dom.dmarc_ok
         assert s.scalars(select(Event).where(Event.type == "account.connected")).one()
         assert "password" not in str(acc.config).lower()

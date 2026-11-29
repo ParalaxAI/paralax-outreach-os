@@ -133,6 +133,58 @@ def headroom(session: Session, account: SendingAccount, now: datetime, *, new_ch
     return room
 
 
+def campaign_email_daily_target(session: Session, campaign_id: str) -> int | None:
+    """The campaign's emails a day from its approved brief's "Emails a week" (owner, 29 Nov 2026): weekly / 7,
+    rounded up (email also goes out at the weekend). None when the brief sets no number."""
+    from paralax.db.models import Brief, Campaign
+
+    campaign = session.get(Campaign, campaign_id)
+    if campaign is None or not campaign.approved_brief_id:
+        return None
+    brief = session.get(Brief, campaign.approved_brief_id)
+    try:
+        weekly = int((brief.limits or {}).get("emails_per_week") or 0) if brief is not None else 0
+    except (TypeError, ValueError):
+        weekly = 0
+    return -(-weekly // 7) if weekly > 0 else None
+
+
+def campaign_emails_today(session: Session, campaign_id: str, now: datetime, tz: str) -> int:
+    from paralax.db.models import Lead
+
+    start, end = _day_window(now, tz)
+    return int(
+        session.scalar(
+            select(func.count(Message.id))
+            .join(Lead, Lead.id == Message.lead_id)
+            .where(
+                Lead.campaign_id == campaign_id,
+                Message.channel == "email",
+                Message.direction == "out",
+                Message.status.in_(SENT),
+                Message.sent_at >= start,
+                Message.sent_at < end,
+            )
+        )
+        or 0
+    )
+
+
+def campaign_email_room(session: Session, lead_id: str, now: datetime) -> int | None:
+    """Emails the lead's campaign may still send today under its "Emails a week" number; None = no number."""
+    from paralax.db.models import Campaign, Lead
+
+    lead = session.get(Lead, lead_id)
+    if lead is None:
+        return None
+    target = campaign_email_daily_target(session, lead.campaign_id)
+    if target is None:
+        return None
+    campaign = session.get(Campaign, lead.campaign_id)
+    tz = (campaign.timezone if campaign is not None else "") or "Asia/Dubai"
+    return max(0, target - campaign_emails_today(session, lead.campaign_id, now, tz))
+
+
 def choose_account(
     session: Session, *, channel: str, lead_id: str, now: datetime, new_chat: bool = False
 ) -> Choice | None:

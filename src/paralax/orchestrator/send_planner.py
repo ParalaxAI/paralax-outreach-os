@@ -89,7 +89,8 @@ _FALLBACK_WINDOWS: dict[str, list[dict[str, Any]]] = {
 # Owner decision G6 (10 Nov 2026), on top of the law (Cabinet Resolution 56/2024: 09:00-18:00, no day limit):
 # the UAE weekend is Saturday-Sunday and Friday is a half day (federal work ends 12:00, prayer 13:15), so
 # planned sends never fall on Saturday or Sunday, and on Friday only before 11:30, whatever a campaign's
-# own windows say. Recipient's local time.
+# own windows say. Recipient's local time. Owner decision 29 Nov 2026: EMAIL may go out on Saturday and
+# Sunday too (the pack's ``weekend_channels``); WhatsApp and LinkedIn keep the weekend ban.
 WEEKEND_DAYS = frozenset({5, 6})
 FRIDAY = 4
 FRIDAY_LAST = time(11, 30)
@@ -166,18 +167,27 @@ def _in(local: datetime, wins: list[dict[str, Any]]) -> bool:
 Allowed = Callable[[datetime], bool]
 
 
-def allowed_predicate(pack: Any, windows: list[dict[str, Any]], avoid: list[dict[str, Any]]) -> Allowed:
+def _weekend_ok(pack: Any, channel: str) -> bool:
+    """Owner decision 29 Nov 2026: email may go out on Saturday and Sunday (the pack says which channels)."""
+    fn = getattr(pack, "weekend_allowed", None)
+    return bool(channel) and callable(fn) and bool(fn(channel))
+
+
+def allowed_predicate(
+    pack: Any, windows: list[dict[str, Any]], avoid: list[dict[str, Any]], channel: str = ""
+) -> Allowed:
     tz = ZoneInfo(str((getattr(pack, "rules", {}) or {}).get("timezone") or "Asia/Dubai"))
+    weekend_ok = _weekend_ok(pack, channel)
 
     def ok(t: datetime) -> bool:
         from paralax.orchestrator import sandbox
 
         if sandbox.DEMO_ANYTIME:
             return True
-        if not pack.allowed_now(t):
+        if not (pack.allowed_now(t, channel=channel) if channel else pack.allowed_now(t)):
             return False
         local = t.astimezone(tz)
-        if local.weekday() in WEEKEND_DAYS:
+        if local.weekday() in WEEKEND_DAYS and not weekend_ok:
             return False
         if local.weekday() == FRIDAY and local.time().replace(tzinfo=None) >= FRIDAY_LAST:
             return False
@@ -488,7 +498,7 @@ def plan_sends(
             key = (pack.country, campaign.id if campaign is not None else None)
             if key not in preds:
                 win, avoid = windows_for(campaign, channel)
-                preds[key] = allowed_predicate(pack, win, avoid)
+                preds[key] = allowed_predicate(pack, win, avoid, channel)
             new_chat = bool(msg.is_first_touch)
 
             plan = None
@@ -763,7 +773,7 @@ def _reply_backlog_hold(
     if written is None:
         return None
     pack = _recipient_pack(session, msg)
-    if pack is None or pack.allowed_now(written, is_reply=True):
+    if pack is None or pack.allowed_now(written, is_reply=True, channel=msg.channel or ""):
         return None  # not a backlog reply
     lo, hi = (float(x) for x in p["follow_up_gap_seconds"])
     lo = max(lo, float(p["min_any_gap_seconds"]))

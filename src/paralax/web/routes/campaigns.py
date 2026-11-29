@@ -139,6 +139,7 @@ def _brief_form_values(campaign: Campaign, brief: Brief | None) -> dict:
             "budget": "",
             "do_not_target": "",
             "good_target": "",
+            "emails_per_week": "",
             "research_guidance": "",
         }
     lim = brief.limits or {}
@@ -164,6 +165,7 @@ def _brief_form_values(campaign: Campaign, brief: Brief | None) -> dict:
         "budget": "" if lim.get("budget") in (None, "") else str(lim.get("budget")),
         "do_not_target": "\n".join(lim.get("do_not_target") or []),
         "good_target": str(lim.get("good_target") or ""),
+        "emails_per_week": str(lim.get("emails_per_week") or ""),
         "research_guidance": brief.research_guidance or "",
     }
 
@@ -540,6 +542,7 @@ async def campaign_brief(
                 "languages": v["languages"],
                 "do_not_target": v["do_not_target"],
                 "good_target": v["good_target"],
+                "emails_per_week": v["emails_per_week"],
             },
             user_id=user.id,
             clock=clock,
