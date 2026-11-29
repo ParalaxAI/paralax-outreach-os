@@ -296,6 +296,8 @@ class _Output:
     based_on: list[Cause | tuple[str, str]]
     at: datetime
     person_id: str | None = None
+    company_id: str | None = None
+    lead_id: str | None = None
 
 
 class TrailRecorder:
@@ -415,11 +417,23 @@ class TrailRecorder:
         intent: str,
         based_on: Sequence[Cause | tuple[str, str]] = (),
         person_id: str | None = None,
+        company_id: str | None = None,
+        lead_id: str | None = None,
     ) -> None:
+        """``company_id`` / ``lead_id``: the output's own, when one job covers several (campaign-level)."""
         if not self.enabled:
             return
         self.outputs.append(
-            _Output(output_type[:24], str(ref_or_id), intent[:500], list(based_on), self._now(), person_id)
+            _Output(
+                output_type[:24],
+                str(ref_or_id),
+                intent[:500],
+                list(based_on),
+                self._now(),
+                person_id,
+                company_id,
+                lead_id,
+            )
         )
 
 
@@ -563,7 +577,9 @@ def _write_rows(session: Session, rec: TrailRecorder, ref_map: Mapping[str, str]
                 basis.append({"type": b[0], "ref": str(b[1])})
                 continue
             c = Cause(b.type, _resolve(b.ref, ref_map), b.quote, b.value) if b.type == "finding" else b
-            if validate(session, c, _scope(rec, o.at)):
+            scope = _scope(rec, o.at)
+            scope.company_id = o.company_id or scope.company_id
+            if validate(session, c, scope):
                 basis.append(c.as_dict())
             else:
                 dropped += 1
@@ -573,8 +589,8 @@ def _write_rows(session: Session, rec: TrailRecorder, ref_map: Mapping[str, str]
                 job_id=rec.job_id or "",
                 agent=rec.agent,
                 campaign_id=rec.campaign_id,
-                company_id=rec.company_id,
-                lead_id=rec.lead_id,
+                company_id=o.company_id or rec.company_id,
+                lead_id=o.lead_id or rec.lead_id,
                 person_id=o.person_id,
                 attempt=rec.attempt,
                 at=o.at,

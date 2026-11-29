@@ -234,6 +234,21 @@ class _CampaignBuild:
                     "data_as_of": max(data_dates).astimezone(UTC).date().isoformat() if data_dates else None,
                 }
         ready = [c for c in out_companies if c["status"] == "ready"]
+        from paralax.services import trail
+
+        for c in out_companies:  # agent trail: each page and the fact its headline is built on
+            if not c.get("page"):
+                continue
+            basis = [trail.rule("RB-001"), trail.rule("RB-002"), trail.rule("RB-003")]
+            if c.get("headline_finding_id"):
+                basis.insert(0, trail.finding(str(c["headline_finding_id"])))
+            self.ctx.trail.output(
+                "report",
+                f"ref:{c['campaign_company_id']}",
+                intent="a one-page comparison with similar companies, from stored facts only",
+                based_on=basis,
+                company_id=c.get("company_id"),
+            )
         result = AgentResult(
             output={
                 "agent": AGENT_NAME,

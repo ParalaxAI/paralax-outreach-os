@@ -62,6 +62,10 @@ class ExtractedPerson(BaseModel):
 
 class PeopleOnPage(BaseModel):
     people: list[ExtractedPerson] = Field(default_factory=list)
+    # The AI's own one-line reason, shown quoted in the agent trail (owner, 29 Nov 2026).
+    why: str = Field(
+        "", description="one short sentence: why these people matter for the problem, or none found"
+    )
 
 
 def identity_hash(company_id: str, name_key: str) -> str:

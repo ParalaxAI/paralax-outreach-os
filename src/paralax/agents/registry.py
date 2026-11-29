@@ -15,7 +15,7 @@ registers the agent AND a job handler for kind ``agent.market_mapper``. The hand
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from paralax.agents.base import (
@@ -146,6 +146,22 @@ def _steered(llm: Any, session: Any, job: Any, agent_name: str, rec: Any, trail_
     return SteeredLLM(
         llm, notes, on_task, note_ids=[n.id for n in active], trail=trail_rec if tracing else None
     )
+
+
+def _trail_refs(pipe: Mapping[str, Any]) -> dict[str, str]:
+    """An agent's own output refs -> the rows its after-run hook wrote (agent trail)."""
+    persisted = pipe.get("persisted") if isinstance(pipe.get("persisted"), Mapping) else {}
+    refs = {
+        str(k): str(v)
+        for src in (persisted.get("trail_refs") or {}, pipe.get("trail_refs") or {})
+        for k, v in src.items()
+        if v
+    }
+    if persisted.get("message_id"):  # the Copywriter's draft
+        refs.setdefault("message", str(persisted["message_id"]))
+    if pipe.get("reply_message_id"):  # the Conversation Manager's reply
+        refs.setdefault("reply", str(pipe["reply_message_id"]))
+    return refs
 
 
 def _start_words(agent_name: str) -> str:
@@ -291,7 +307,7 @@ def agent_job_handler(
         hook = _AFTER_HOOKS.get(agent_name)
         if hook is not None and not (result.wait_for_decisions and pending):
             out["pipeline"] = hook(jctx, job, result, applied) or {}
-        refs = (out.get("pipeline") or {}).get("trail_refs") or {}
+        refs = _trail_refs(out.get("pipeline") or {})
         out["trail"] = trail.write(session, trail_rec, ref_map=refs)
         return out
 

@@ -20,6 +20,10 @@
     {{ csrf_field }}
     <input type="hidden" name="agent" value="{{ chat.agent }}">
     <input type="hidden" name="campaign" value="{{ chat.campaign_id }}" data-chat-campaign-field>
+    {% if chat.about %}
+    <input type="hidden" name="about_company" value="{{ chat.about.id }}">
+    <p class="chat-about">About <strong dir="auto">{{ chat.about.name }}</strong>: {{ chat.speaker }} sees what it did there and why. <a href="/?agent={{ chat.agent }}&amp;tab=chat" aria-label="Stop talking about {{ chat.about.name }}">✕</a></p>
+    {% endif %}
     <label class="chat-sr" for="{{ cid }}-body">Message to {{ chat.speaker }}</label>
     <textarea id="{{ cid }}-body" name="body" rows="2" maxlength="4000" required
       placeholder="{% if chat.agent %}Message {{ chat.speaker }}…{% else %}Message the team…{% endif %}"></textarea>

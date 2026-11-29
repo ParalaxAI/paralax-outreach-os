@@ -34,6 +34,7 @@ from paralax.agents.buyer_mapper import checks as _checks  # noqa: F401  (regist
 from paralax.agents.buyer_mapper import engine as E
 from paralax.agents.registry import register_agent
 from paralax.orchestrator.errors import Permanent
+from paralax.services import trail
 
 AGENT = "buyer_mapper"
 
@@ -229,7 +230,8 @@ class BuyerMapper:
             linkedin_switch=bool(campaign["options"].get("linkedin_profile_reading")),
             dnc_names=list(campaign.get("do_not_contact") or []),
         )
-        coll = research.collect(ctx, cc=cc, company=co, campaign=campaign, inp=inp, env=env)
+        with ctx.trail.because(trail.rule("BM-015"), trail.rule("BM-017")):
+            coll = research.collect(ctx, cc=cc, company=co, campaign=campaign, inp=inp, env=env)
         env.is_suppressed = coll.suppressed
         if env.linkedin_switch:
             self._bind_li(ctx, env, coll)
@@ -240,6 +242,14 @@ class BuyerMapper:
         out["notes"] = coll.notes
         out["linkedin_followup"] = sorted(set(env.read_later))
         out["campaign_options_unchanged"] = True
+        for row in out.get("people") or []:
+            if row.get("person_id"):
+                ctx.trail.output(
+                    "person",
+                    f"ref:{row['person_id']}",
+                    intent="name everyone relevant to the problem, with their buying role and wave",
+                    based_on=[trail.rule("BM-004"), trail.rule("BM-012")],
+                )
         return AgentResult(output=_jsonable(out), logged_decisions=_logged(out, company_id=co.id))
 
     @staticmethod
@@ -266,16 +276,21 @@ class BuyerMapper:
             def read(o: E.Obs, s: E.Src) -> Any:
                 from paralax.orchestrator.linkedin_budget import ProfileReadRefused
 
+                why = (trail.option("linkedin_profile_reading", True), trail.rule("BM-016"))
                 try:
-                    if isinstance(reader, BudgetedProfileReader):
-                        return reader.read_profile(
-                            s.url, agent=AGENT, lead_id=o.lead_id or "", sn_gap=E.SN_GAP, job_id=ctx.job_id
-                        )
-                    return reader.read_profile("", s.url)
+                    with ctx.trail.because(*why):
+                        return _read(o, s)
                 except ProfileReadRefused as exc:
                     if exc.reason in ("daily_read_cap_reached", "daily_activity_budget_reached"):
                         raise E.ReadDeferred(exc.reason) from exc
                     raise E.ReadRefused(exc.reason) from exc
+
+            def _read(o: E.Obs, s: E.Src) -> Any:
+                if isinstance(reader, BudgetedProfileReader):
+                    return reader.read_profile(
+                        s.url, agent=AGENT, lead_id=o.lead_id or "", sn_gap=E.SN_GAP, job_id=ctx.job_id
+                    )
+                return reader.read_profile("", s.url)
 
             return read
 
@@ -292,7 +307,7 @@ class BuyerMapper:
                     campaign_id=ctx.campaign_id,
                     clock=ctx.clock,
                 )
-                env.readers.append(("apify", wrap(fb)))
+                env.readers.append(("apify", wrap(trail.traced(fb, "linkedin_profile", ctx.trail))))
             except AdapterNotConfigured:
                 pass  # no approved Apify fallback: a full cap means wait (BM-016)
         env.read_block = lambda o: None if o.lead_id else "no lead yet: read after the handover"

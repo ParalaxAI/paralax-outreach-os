@@ -42,6 +42,7 @@ from paralax.agents.contact_finder.inline import run_scenario
 from paralax.agents.contact_finder.rules import Source, as_dt, classify_source_string, data_regime
 from paralax.agents.registry import register_agent
 from paralax.orchestrator.errors import Permanent
+from paralax.services import trail
 
 AGENT = "contact_finder"
 COMPANY_PLAN = ["whatsapp", "email", "phone"]  # WhatsApp first (owner, 10 Nov 2026); phone = record only
@@ -63,6 +64,33 @@ def _version(ctx: AgentContext) -> dict[str, str]:
         "playbook": kb.version.lstrip("v") if kb else str(ctx.defaults.get("playbook_version")),
         "defaults_sha256": defaults_sha256(ctx),
     }
+
+
+# Agent trail (owner, 29 Nov 2026): the rule behind each kind of detail the Finder left out.
+SKIP_RULES = {
+    "skipped_unplanned_channel": ("CF-003", "not on this person's channel plan"),
+    "suppressed": ("CF-045", "on the do-not-contact list"),
+    "forbidden_source": ("CF-006", "its source is not lawful, public or contracted"),
+    "no_source": ("CF-004", "it has no source"),
+    "skipped_channel_already_verified": ("CF-037", "this channel is already verified"),
+    "dropped_invalid_email": ("CF-008", "not a valid email address"),
+    "pattern_skipped_catch_all": ("CF-012", "a guessed address on a catch-all domain"),
+    "dropped_invalid_number": ("CF-019", "not a valid number"),
+    "not_whatsapp_candidate": ("CF-020", "not a mobile number"),
+    "linkedin_not_read": ("CF-030", "LinkedIn reading is not available"),
+}
+
+
+def _trail_skips(ctx: AgentContext, run_log: list[dict[str, Any]]) -> None:
+    from paralax.services import trail
+
+    for x in run_log or []:
+        rule_and_words = SKIP_RULES.get(str(x.get("action") or ""))
+        if rule_and_words is None:
+            continue
+        rule_id, words = rule_and_words
+        channel = str(x.get("channel") or "")
+        ctx.trail.skip(f"a {channel + ' ' if channel else ''}detail: {words}", trail.rule(rule_id))
 
 
 def _jsonable(v: Any) -> Any:
@@ -253,11 +281,19 @@ class ContactFinder:
             env.li_readers, env.li_block = ([], "")
             if any(c.channel == "linkedin" for c in cands):
                 self._bind_li(ctx, env, pi)
-            finder.run_person(pi, cands)
+            with ctx.trail.because(trail.rule("CF-003"), trail.rule("CF-001")):
+                finder.run_person(pi, cands)
+        _trail_skips(ctx, env.run_log)
         out = {**base, "decision": "found", "contact_points": {}}
         for r in finder.records:
             key = r["id"]
             out["contact_points"][key] = r
+            ctx.trail.output(
+                "contact_point",
+                f"ref:{key}",
+                intent=f"a checked {r.get('channel') or ''} detail to reach this person".replace("  ", " "),
+                based_on=[trail.rule("CF-001"), trail.rule("CF-004"), trail.rule("CF-044")],
+            )
         out.update(summarise(finder, people))
         out.update(
             {
@@ -357,7 +393,7 @@ class ContactFinder:
                     campaign_id=ctx.campaign_id,
                     clock=ctx.clock,
                 )
-                env.li_readers.append(("apify", wrap(fallback)))
+                env.li_readers.append(("apify", wrap(trail.traced(fallback, "linkedin_profile", ctx.trail))))
             except AdapterNotConfigured:
                 pass  # no approved Apify fallback decision: wait for the cap instead (CF-030)
 

@@ -36,3 +36,8 @@
   .tr-why { grid-template-columns: 1fr; gap: 0.1rem; }
   .tr-given { margin-left: 0; }
 }
+
+/* "Tell <agent> something about this": the chat says which company the message is about */
+.chat-form:has(.chat-about) { flex-wrap: wrap; }
+.chat-about { flex: 1 0 100%; margin: 0; font-size: 0.85rem; color: var(--muted); }
+.chat-about a { margin-left: 0.3rem; text-decoration: none; }

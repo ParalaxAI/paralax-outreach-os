@@ -81,7 +81,14 @@ def persist(
     from paralax.domain.suppression import is_suppressed
 
     out = result.output if isinstance(result, AgentResult) else result
-    ret: dict[str, Any] = {"contact_point_ids": [], "created": 0, "updated": 0, "verified": 0, "refused": []}
+    ret: dict[str, Any] = {
+        "contact_point_ids": [],
+        "created": 0,
+        "updated": 0,
+        "verified": 0,
+        "refused": [],
+        "trail_refs": {},  # the agent's record id -> ContactPoint id (agent trail)
+    }
     cc_id = out.get("campaign_company_id")
     if not cc_id or out.get("decision") != "found":
         return ret
@@ -144,6 +151,7 @@ def persist(
         cp.details = details
         session.flush()
         ret["contact_point_ids"].append(cp.id)
+        ret["trail_refs"][str(rid)] = cp.id
         ret["verified"] += verification == "verified"
     for x in out.get("run_log") or []:
         if x.get("action") == "vendor_reveal":  # CF-037: remembered so the same reveal is never bought twice

@@ -153,6 +153,28 @@ def erase_contact_point(
     return True
 
 
+def _erase_trail(session: Session, people: set[str]) -> int:
+    """The agent trail keeps nothing about an erased person: their steps and outputs (and those of their
+    leads) are deleted. The company-level steps of the same jobs stay; they never name the person (spec §9.4).
+    The retention job erases through ``erase`` too, so it removes the same rows."""
+    from sqlalchemy import delete, or_
+
+    from paralax.db.models import TrailOutput, TrailStep
+
+    if not people:
+        return 0
+    lead_ids = set(session.scalars(select(Lead.id).where(Lead.person_id.in_(people))))
+    n = 0
+    for model in (TrailStep, TrailOutput):
+        conds = [model.person_id.in_(people)]
+        if lead_ids:
+            conds.append(model.lead_id.in_(lead_ids))
+        if model is TrailOutput:
+            conds.append(TrailOutput.output_id.in_(people | lead_ids))
+        n += session.execute(delete(model).where(or_(*conds))).rowcount or 0
+    return n
+
+
 def erase(
     session: Session,
     *,
@@ -226,6 +248,8 @@ def erase(
         for cp in session.scalars(select(ContactPoint).where(ContactPoint.person_id == pid)):
             if cp.id not in keep_contact_point_ids:
                 _suppress_cp(session, cp, reason=reason, source=source, created_by=requested_by, clock=clock)
+
+    _erase_trail(session, people)
 
     label = ",".join(f"{k}:{hash_value(k, v)[:12]}" for k, v in identifiers) or "person"
     req = ErasureRequest(subject=label, requested_at=now, tables_scrubbed=[])

@@ -28,6 +28,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from paralax.agents import conditions
 from paralax.agents.base import AgentContext, AgentResult, LoggedDecision, ProposedDecision
 from paralax.agents.qualifier import checks as _checks  # noqa: F401  (registers the hard checks)
 from paralax.agents.qualifier import fit as fit_mod
@@ -37,6 +38,7 @@ from paralax.agents.qualifier.signals import SourceEnv, signal_sources
 from paralax.agents.registry import register_agent
 from paralax.llm.errors import LLMUnavailable
 from paralax.orchestrator.errors import Permanent
+from paralax.services import trail
 
 AGENT = "qualifier"
 MAX_PAGE_CHARS = 6000  # prompt-size guard per page (technical, not a scoring tunable)
@@ -53,6 +55,9 @@ METHODS = {
     "funding": "news",
 }
 SCORE_KEYS = ("size", "hard_intent", "soft_intent")
+SOURCE_READ = conditions.register(
+    "ql.source", "the Qualifier gathers its size and intent evidence from the {source}"
+)
 
 
 # ----------------------------------------------------------------------------------------- LLM schemas
@@ -116,6 +121,10 @@ class SiteExtraction(BaseModel):
     size_signals: list[ExtractedSize] = Field(default_factory=list)
     job_posts: list[ExtractedJob] = Field(default_factory=list)
     observations: list[ExtractedObservation] = Field(default_factory=list)
+    # The AI's own one-line reason, shown quoted in the agent trail (owner, 29 Nov 2026).
+    why: str = Field(
+        default="", description="one short sentence: what on these pages matters most for size or intent"
+    )
 
 
 # ----------------------------------------------------------------------------------------- helpers
@@ -789,7 +798,10 @@ class Qualifier:
         pages: list[dict[str, Any]] = []
         sources = []
         for src in signal_sources():
-            got = src.collect(env)
+            with ctx.trail.because(
+                trail.rule("QL-009"), trail.condition(SOURCE_READ, source=src.name.replace("_", " "))
+            ):
+                got = src.collect(env)
             signals += got.signals
             pages += got.pages
             sources.append(
@@ -841,6 +853,12 @@ class Qualifier:
                 extra_out["ranking_criteria_draft"] = draft
         if not res.get("excluded"):
             rank([res], r.cfg)  # provisional; persist ranks across the campaign
+        ctx.trail.output(
+            "score",
+            cc.id,
+            intent="judge size and buying intent from public evidence, then rank by the campaign's criteria",
+            based_on=[trail.rule(x) for x in ("QL-004", "QL-022", "QL-023", "QL-039")],
+        )
         out = {
             **base_out,
             **res,

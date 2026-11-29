@@ -597,6 +597,18 @@ class Copywriter:
             "self_check": {"passed": True, "attempts": attempts, "first_failures": first_failures},
             "information": self._info(brief),
         }
+        from paralax.services import trail
+
+        basis = [trail.finding(str(c["finding_id"])) for c in msg.get("claims") or [] if c.get("finding_id")]
+        angle = msg.get("angle_key") or msg.get("angle") or "none"
+        basis += [trail.rule(r) for r in rule_ids]
+        ctx.trail.output(
+            "message",
+            "ref:message",
+            intent=f"{brief.step} on {brief.channel}: angle {angle}",
+            based_on=basis,
+            lead_id=brief.lead_id,
+        )
         return AgentResult(
             output=output,
             proposed_decisions=plan.proposals,

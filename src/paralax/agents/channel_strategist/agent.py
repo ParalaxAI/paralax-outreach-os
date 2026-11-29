@@ -337,13 +337,29 @@ class ChannelStrategist:
             )
             for p in plans
         ]
+        from paralax.services import trail
+
+        for p in plans:
+            ctx.trail.output(
+                "sequence",
+                f"ref:{p['lead_id']}",
+                intent="choose this person's channels and their order",
+                based_on=[trail.rule(r) for r in sorted({r["rule_id"] for r in p["reasons"]})],
+                company_id=p.get("company_id"),
+                lead_id=p["lead_id"],
+            )
         return AgentResult(output={"mode": "live", "plans": plans}, logged_decisions=logged)
 
 
 def _after(jctx: Any, job: Any, result: AgentResult, applied: dict[str, Any]) -> dict[str, Any]:
     from paralax.agents.channel_strategist.persist import persist
 
-    return persist(jctx.session, result.output, clock=jctx.clock)
+    res = persist(jctx.session, result.output, clock=jctx.clock)
+    plans = (result.output or {}).get("plans") or []
+    res["trail_refs"] = {
+        str(p["lead_id"]): sid for p, sid in zip(plans, res.get("sequence_ids") or [], strict=False)
+    }
+    return res
 
 
 register_after_hook(AGENT, _after)

@@ -147,3 +147,14 @@ def test_company_page_shows_every_agents_trail(admin_client, factory, clock) -> 
     page = admin_client.get(f"/campaigns/{w['camp']}/research/{w['cc']}").text
     assert "How the agents worked on this company" in page
     assert "booking.com/hotel/atlantis" in page and "guest reviews mention reply speed" in page
+
+
+def test_tell_the_agent_opens_the_chat_about_that_company(admin_client, factory, clock) -> None:
+    w = _world(factory, clock)
+    page = admin_client.get(
+        f"/office/agent/{AGENT}?tab=chat&campaign={w['camp']}&chat_company={w['co']}"
+    ).text
+    assert f'name="about_company" value="{w["co"]}"' in page
+    assert 'About <strong dir="auto">Atlantis The Palm</strong>' in page
+    trail_page = admin_client.get(f"/office/agent/{AGENT}?tab=trail&campaign={w['camp']}").text
+    assert f"chat_company={w['co']}" in trail_page

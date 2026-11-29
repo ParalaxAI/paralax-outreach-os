@@ -91,6 +91,7 @@ def persist(
     campaign_id = campaign_id or output.get("campaign_id")
     out: dict[str, Any] = {
         "report_ids": [],
+        "trail_refs": {},  # campaign company id -> Report id (agent trail)
         "created": 0,
         "unchanged": 0,
         "versions": {},
@@ -110,6 +111,7 @@ def persist(
             if m and m.group(1) == h:
                 out["unchanged"] += 1
                 out["report_ids"].append(prev.id)
+                out["trail_refs"][str(cc_id)] = prev.id
                 out["versions"][cc_id] = prev.version
                 continue
         version = (prev.version + 1) if prev is not None else 1
@@ -134,6 +136,7 @@ def persist(
         session.flush()
         out["created"] += 1
         out["report_ids"].append(row.id)
+        out["trail_refs"][str(cc_id)] = row.id
         out["versions"][cc_id] = version
         out["blob_keys"].append(key)
         record_event(

@@ -150,6 +150,7 @@ def persist(
 
     out = result.output if isinstance(result, AgentResult) else result
     ret: dict[str, Any] = {
+        "trail_refs": {},  # the agent's person ref -> Person id (agent trail)
         "person_ids": [],
         "lead_ids": [],
         "created_people": 0,
@@ -243,6 +244,7 @@ def persist(
         person.card = card
         session.flush()
         ret["person_ids"].append(person.id)
+        ret["trail_refs"][pid] = person.id
         ret["created_people"] += created
         ret["updated"] += not created
         record_event(

@@ -53,7 +53,7 @@ async def home(request: Request, db: Session = Depends(get_db), user: User = Dep
     tab = request.query_params.get("tab", "overview")
     panel = office.agent_dashboard(db, agent, now, tab=tab) if agent else None
     if panel is not None and panel["tab"] == "chat":
-        _add_chat(db, panel, campaign, now)
+        _add_chat(db, panel, campaign, now, about=request.query_params.get("chat_company", ""))
     if panel is not None and panel["tab"] == "trail":
         q = request.query_params
         _add_trail(db, panel, q.get("campaign", ""), q.get("q", ""), q.get("page", "1"))
@@ -92,6 +92,7 @@ async def office_agent_panel(
     campaign: str = "",
     q: str = "",
     page: str = "1",
+    chat_company: str = "",
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
@@ -102,7 +103,7 @@ async def office_agent_panel(
     if panel is None:
         raise HTTPException(status_code=404, detail="No such employee.")
     if panel["tab"] == "chat":
-        _add_chat(db, panel, campaign or chat_views.default_campaign_id(db), now)
+        _add_chat(db, panel, campaign or chat_views.default_campaign_id(db), now, about=chat_company)
     if panel["tab"] == "trail":
         _add_trail(db, panel, campaign, q, page)
     return render(request, db, "office_panel.html", {"panel": panel, "fragment": True})
@@ -124,9 +125,16 @@ def _add_trail(db: Session, panel: dict, campaign_id: str, query: str, page: str
     panel["live"] = chat_views.activity_view(db, agent=panel["name"], campaign_id=cid, limit=5)
 
 
-def _add_chat(db: Session, panel: dict, campaign_id: str, now) -> None:  # noqa: ANN001
-    """The agent's chat and its own live lines, for the panel's Chat tab."""
+def _add_chat(db: Session, panel: dict, campaign_id: str, now, about: str = "") -> None:  # noqa: ANN001
+    """The agent's chat and its own live lines, for the panel's Chat tab. ``about``: a company id from "Tell
+    <agent> something about this" (agent trail); the message box says which company it is about."""
     panel["chat"] = chat_views.chat_box(db, panel["name"], campaign_id or None, now)
+    if about:
+        from paralax.db.models import Company
+
+        co = db.get(Company, about)
+        if co is not None:
+            panel["chat"]["about"] = {"id": co.id, "name": co.name}
     panel["live"] = chat_views.activity_view(db, agent=panel["name"], campaign_id=campaign_id, limit=12)
 
 

@@ -493,6 +493,7 @@ def _after_report_builder(jctx: Any, job: Job, result: Any, applied: dict[str, A
 
     s, clock, campaign_id = jctx.session, jctx.clock, job.campaign_id
     out = _persist("report_builder")(s, result, campaign_id=campaign_id, clock=clock) or {}
+    out.setdefault("trail_refs", {})
     from paralax.services.company_summary import queue_summaries  # the company summary before drafting
 
     out["summaries_queued"] = queue_summaries(s, campaign_id, out.get("versions") or {}, clock)
@@ -682,7 +683,11 @@ def _after_contact_finder(jctx: Any, job: Job, result: Any, applied: dict[str, A
             company_id=out.get("company_id"),
         )
         follow.append("email_unknown_recheck")
-    return {"persisted": persisted, "follow_up": follow}
+    return {
+        "persisted": persisted,
+        "follow_up": follow,
+        "trail_refs": dict(persisted.get("trail_refs") or {}),
+    }
 
 
 BM_REFUSALS = frozenset({"not_on_approved_target_list", "company_suppressed"})
@@ -698,6 +703,7 @@ def _after_buyer_mapper(jctx: Any, job: Job, result: Any, applied: dict[str, Any
     s, clock = jctx.session, jctx.clock
     out = result.output if hasattr(result, "output") else dict(result or {})
     res = dict(bm.after_hook(jctx, job, result, applied) or {})
+    res["trail_refs"] = dict((res.get("persisted") or {}).get("trail_refs") or {})
     cc_id = out.get("campaign_company_id") or (job.payload.get("input") or {}).get("campaign_company_id")
     decision = str(out.get("decision") or "")
     if not cc_id or decision in BM_REFUSALS:

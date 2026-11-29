@@ -113,6 +113,7 @@ async def chat_send(
             body=str(form.get("body", "")),
             user_id=user.id,
             clock=request.app.state.clock,
+            about_company_id=str(form.get("about_company", "")).strip() or None,
         )
     except agent_chat.ChatError as exc:
         return await _done(request, db, agent, cid, error=str(exc))

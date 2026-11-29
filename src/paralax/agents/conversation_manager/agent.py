@@ -491,6 +491,30 @@ class ConversationManager:
             lead_id=record.get("lead_id"),
             rule_ids=list(d.rules),
         )
+        from paralax.services import trail
+
+        rules = [trail.rule(r) for r in d.rules]
+        if record.get("message_id"):
+            ctx.trail.output(
+                "classification",
+                str(record["message_id"]),
+                intent=f"understand the reply: {d.label}",
+                based_on=rules,
+                lead_id=record.get("lead_id"),
+            )
+        if reply.get("body"):
+            claims = [
+                trail.finding(str(c.get("ref")))
+                for c in reply.get("claims") or []
+                if c.get("source") == "findings" and c.get("ref")
+            ]
+            ctx.trail.output(
+                "reply",
+                "ref:reply",
+                intent=f"answer it ({reply.get('kind') or 'reply'})",
+                based_on=[*claims, *rules],
+                lead_id=record.get("lead_id"),
+            )
         return AgentResult(output=output, logged_decisions=[logged], human_tasks=tasks)
 
 

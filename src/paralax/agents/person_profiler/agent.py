@@ -51,6 +51,7 @@ from paralax.agents.person_profiler.inline import run_inline, to_src
 from paralax.agents.person_profiler.rules import CARD_FIELDS, Src, as_date, clip15, dget, profile_sources
 from paralax.agents.registry import register_agent
 from paralax.orchestrator.errors import Permanent
+from paralax.services import trail
 
 SN_GAP = (
     "role start date, recent posts and own texts for the person card are not in Sales Navigator data (PP-002)"
@@ -329,6 +330,19 @@ class PersonProfiler:
             for pid, c in cards.items()
             if c.get("decision") == "escalate"
         ]
+        for pid, c in cards.items():
+            basis: list[Any] = [trail.rule(x) for x in ("PP-005", "PP-020", "PP-025")]
+            for h in c.get("hooks") or []:
+                src = str(h.get("source") or "")
+                if src[:2] in ("F:", "S:"):
+                    basis.append(trail.finding(src[2:]))
+            ctx.trail.output(
+                "person_card",
+                pid,
+                intent="what to say to this person, from public facts only",
+                based_on=basis,
+                person_id=pid,
+            )
         return AgentResult(
             output=_jsonable(out), logged_decisions=_decisions(out, company_id=co.id), human_tasks=human
         )
@@ -502,7 +516,7 @@ class PersonProfiler:
                     campaign_id=ctx.campaign_id,
                     clock=ctx.clock,
                 )
-                readers.append(("apify", fallback))
+                readers.append(("apify", trail.traced(fallback, "linkedin_profile", ctx.trail)))
             except AdapterNotConfigured:
                 pass  # no approved Apify decision: wait for the cap instead
         for name, reader in readers:
@@ -515,12 +529,13 @@ class PersonProfiler:
                 rules=["PP-002"],
             )
             try:
-                if isinstance(reader, BudgetedProfileReader):
-                    got = reader.read_profile(
-                        person.profile_url, agent=AGENT, lead_id=lead.id, sn_gap=SN_GAP, job_id=ctx.job_id
-                    )
-                else:
-                    got = reader.read_profile("", person.profile_url)
+                with ctx.trail.because(trail.option("linkedin_profile_reading", True), trail.rule("PP-002")):
+                    if isinstance(reader, BudgetedProfileReader):
+                        got = reader.read_profile(
+                            person.profile_url, agent=AGENT, lead_id=lead.id, sn_gap=SN_GAP, job_id=ctx.job_id
+                        )
+                    else:
+                        got = reader.read_profile("", person.profile_url)
             except ProfileReadRefused as exc:
                 env.log(
                     "linkedin_read_refused", person=person.id, via=name, reason=exc.reason, rules=["PP-002"]

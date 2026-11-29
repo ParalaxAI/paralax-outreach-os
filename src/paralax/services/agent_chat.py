@@ -101,8 +101,11 @@ def post_owner_message(
     body: str,
     user_id: str | None,
     clock: Clock,
+    about_company_id: str | None = None,
 ) -> ChatMessage:
-    """Store the owner's message and queue the reply."""
+    """Store the owner's message and queue the reply. ``about_company_id`` (from "Tell <agent> something
+    about this" on the agent trail): the message is about that company; its name is written into the message
+    and the reply sees what the agent did there and why."""
     from paralax.orchestrator.queue import enqueue
 
     agent = (agent or "").strip()
@@ -113,6 +116,9 @@ def post_owner_message(
         raise ChatError("Write a message first.")
     if campaign_id and session.get(Campaign, campaign_id) is None:
         raise ChatError("No such campaign.")
+    about = _about_company(session, campaign_id, about_company_id) if about_company_id else None
+    if about is not None:
+        text = f"About {about.name}: {text}"
     now = clock.now()
     msg = ChatMessage(
         campaign_id=campaign_id or None,
@@ -129,7 +135,7 @@ def post_owner_message(
     enqueue(
         session,
         kind="chat.reply",
-        payload={"message_id": msg.id},
+        payload={"message_id": msg.id, **({"about_company_id": about.id} if about is not None else {})},
         idempotency_key=f"chat.reply:{msg.id}",
         priority=REPLY_PRIORITY,
         campaign_id=campaign_id or None,
@@ -337,7 +343,43 @@ def _recent_events(session: Session, agent: str, campaign_id: str | None) -> lis
     ]
 
 
-def reply_context(session: Session, msg: ChatMessage) -> dict[str, Any]:
+def _about_company(session: Session, campaign_id: str | None, company_id: str) -> Any:
+    """The company a message is about; it must be in the chosen campaign (or in some campaign)."""
+    from paralax.db.models import Company
+
+    co = session.get(Company, company_id)
+    if co is None:
+        raise ChatError("No such company.")
+    q = select(CampaignCompany.id).where(CampaignCompany.company_id == co.id)
+    if campaign_id:
+        q = q.where(CampaignCompany.campaign_id == campaign_id)
+    if session.scalar(q.limit(1)) is None:
+        raise ChatError("That company is not in this campaign.")
+    return co
+
+
+def _about_facts(session: Session, agent: str, company_id: str) -> dict[str, Any]:
+    """What this agent did at the company and why, from the agent trail only (stored, proven causes)."""
+    from paralax.db.models import Company
+    from paralax.services.trail_view import company_trail
+
+    co = session.get(Company, company_id)
+    steps: list[str] = []
+    for a in company_trail(session, company_id):
+        if agent and a["agent"] != agent:
+            continue
+        for att in a["attempts"][:2]:
+            for st in att["steps"][:15]:
+                why = "; ".join(c["text"] for c in st["causes"]) or "no reason recorded"
+                steps.append(f"{a['first_name']}: {st['what']} ({st['outcome']}) - why: {why}")
+    return {
+        "company": co.name if co else "",
+        "website": co.website if co else "",
+        "what_you_did_there": steps[:30],
+    }
+
+
+def reply_context(session: Session, msg: ChatMessage, about_company_id: str | None = None) -> dict[str, Any]:
     agent, cid = msg.agent, msg.campaign_id
     history = [
         {"from": "owner" if m.author == "owner" else speaker(agent), "text": m.body[:800]}
@@ -363,6 +405,8 @@ def reply_context(session: Session, msg: ChatMessage) -> dict[str, Any]:
         "earlier_in_this_chat": history,
         "owner_message": msg.body,
     }
+    if about_company_id:
+        ctx["the_owner_is_asking_about"] = _about_facts(session, agent, about_company_id)
     if not agent:
         ctx["team"] = [
             {"agent": a, "name": first_name(a), "role": role(a), "does": WORK_WORDS[a][1]} for a in agents()
@@ -444,7 +488,9 @@ FALLBACK = (
 )
 
 
-def answer(session: Session, msg: ChatMessage, *, llm: Any, clock: Clock) -> dict[str, Any]:
+def answer(
+    session: Session, msg: ChatMessage, *, llm: Any, clock: Clock, about_company_id: str | None = None
+) -> dict[str, Any]:
     """Write the reply to an owner's message (the ``chat.reply`` job). Idempotent per message."""
     if msg.author != "owner" or msg.status != "waiting":
         return {"skipped": True}
@@ -453,7 +499,7 @@ def answer(session: Session, msg: ChatMessage, *, llm: Any, clock: Clock) -> dic
         out = llm.complete_json(
             "chat.reply",
             system=_system_for(agent),
-            user=json.dumps(reply_context(session, msg), ensure_ascii=False, default=str),
+            user=json.dumps(reply_context(session, msg, about_company_id), ensure_ascii=False, default=str),
             schema=ChatReply,
             model_tier="fast",
         )

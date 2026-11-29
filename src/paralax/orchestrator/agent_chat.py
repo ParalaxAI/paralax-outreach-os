@@ -33,4 +33,5 @@ def chat_reply(ctx: JobContext, job: Job) -> dict[str, Any]:
     msg = ctx.session.get(ChatMessage, str((job.payload or {}).get("message_id", "")))
     if msg is None:
         return {"skipped": "message gone"}
-    return answer(ctx.session, msg, llm=_llm(ctx, job), clock=ctx.clock)
+    about = (job.payload or {}).get("about_company_id") or None
+    return answer(ctx.session, msg, llm=_llm(ctx, job), clock=ctx.clock, about_company_id=about)
