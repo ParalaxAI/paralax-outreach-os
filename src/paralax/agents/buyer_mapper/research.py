@@ -181,6 +181,21 @@ def _grounded(text: str, page: str) -> bool:
     return bool(t) and t in page
 
 
+def _owner_pages(ctx: Any, company: Any, get: Any) -> list[Any]:
+    """Pages the owner told us to read for this company (chat steering), with the instruction as the cause."""
+    from paralax.services import steering, trail
+
+    if ctx.session is None:
+        return []
+    out = []
+    for url, note_id in steering.extra_urls(ctx.session, ctx.campaign_id, company.id):
+        with ctx.trail.because(trail.note(note_id)):
+            page = get(url)
+        if page is not None:
+            out.append(page)
+    return out
+
+
 def _website(ctx: Any, company: Any, campaign: Mapping[str, Any], env: E.Env, out: Collected) -> None:
     from paralax.adapters.capabilities.web_fetch import RobotsDisallowed, extract_links
 
@@ -227,6 +242,7 @@ def _website(ctx: Any, company: Any, campaign: Mapping[str, Any], env: E.Env, ou
         p = get(url)
         if p is not None:
             pages.append(p)
+    pages += _owner_pages(ctx, company, get)
     _extract(
         ctx, company, campaign, env, out, pages, src_type="company_website", prefix="web", label="website"
     )

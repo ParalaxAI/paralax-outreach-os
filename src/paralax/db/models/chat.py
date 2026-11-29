@@ -49,6 +49,10 @@ class OwnerNote(IdMixin, TimestampMixin, Base):
     created_by: Mapped[str | None] = mapped_column(String(36), default=None)
     source_message_id: Mapped[str | None] = mapped_column(String(36), default=None)
     withdrawn_at: Mapped[datetime | None] = mapped_column(default=None)
+    # Chat steering (owner, 30 Nov 2026): "guidance" goes to the AI; the other kinds are rules the code
+    # enforces (services/steering.py RULE_KINDS) with their parameters (a host, a URL, a company, a method).
+    kind: Mapped[str] = mapped_column(String(24), default="guidance", server_default="guidance")
+    params: Mapped[dict[str, Any]] = mapped_column(default=dict)
 
 
 class AgentPause(IdMixin, TimestampMixin, Base):

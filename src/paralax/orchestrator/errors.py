@@ -31,3 +31,11 @@ class OutcomeUnknown(Exception):
 
     The outbox marks the attempt ``unknown``; it is reconciled against the provider and never resent blindly.
     """
+
+
+class InstructionsChanged(BaseException):  # noqa: N818
+    """The owner gave this agent a new instruction while the job ran (chat steering): the job goes back to the
+    queue at once, without using up an attempt, and restarts under the new instruction.
+
+    A ``BaseException`` on purpose (like ``KeyboardInterrupt``): agents catch ``Exception`` around page reads
+    and AI calls to carry on after one failure; this one must stop the job, not be taken as a bad page."""

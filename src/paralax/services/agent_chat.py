@@ -38,7 +38,7 @@ from paralax.db.models import (
     Job,
     OwnerNote,
 )
-from paralax.services import owner_notes
+from paralax.services import owner_notes, steering
 
 log = logging.getLogger(__name__)
 
@@ -221,6 +221,17 @@ class ProposedAction(BaseModel):
     reason: str = Field(default="", description="one short line: why, in the owner's words")
 
 
+class RuleDraft(BaseModel):
+    """One instruction the code must enforce (chat steering, owner 30 Nov 2026)."""
+
+    kind: Literal["block_source", "use_source", "skip_company", "method_off", "method_on", "rewrite_drafts"]
+    domain: str = Field(default="", description="block_source: the site, e.g. booking.com")
+    url: str = Field(default="", description="use_source: the exact page to read instead")
+    company_id: str = Field(default="", description="an id from 'companies' when the owner named a company")
+    method: str = Field(default="", description="method_off / method_on: a research method name")
+    all_campaigns: bool = Field(default=False, description="true only if the owner said every campaign")
+
+
 class ChatReply(BaseModel):
     reply: str = Field(description="what you say back: plain, short, honest (1 to 5 sentences)")
     note: str = Field(
@@ -235,6 +246,11 @@ class ChatReply(BaseModel):
     )
     note_all_campaigns: bool = Field(default=False, description="true only if the owner said so")
     actions: list[ProposedAction] = Field(default_factory=list)
+    rules: list[RuleDraft] = Field(
+        default_factory=list,
+        description="instructions the code must enforce: block_source, use_source (with company_id), "
+        "skip_company, method_off, method_on, rewrite_drafts; 'don't use X, use Y instead' is two rules",
+    )
 
 
 SYSTEM = """You are {who}, one of the AI employees of Paralax Outreach OS, an evidence-led B2B outreach \
@@ -252,6 +268,13 @@ on the Approvals page.
 resume_agent, redo_company (re-run your work on one company), skip_company (drop one company from this \
 campaign), add_company (add a company or website to research). Use only company ids from "companies". \
 Offer an action only when the owner asked for that kind of thing.
+4. Rules the code enforces at once, even on work already running ("rules"): when the owner says not to use \
+a site, block_source with its domain (every agent in the campaign stops reading it); when the owner names a \
+page to use for a company, use_source with that url and the company's id; skip_company; method_off / \
+method_on for a research method; rewrite_drafts when the owner wants drafts written differently. "Don't use \
+X, use Y instead" is two rules (block_source X, use_source Y). Put what the owner wants in "rules" AND, when \
+it also guides judgement, in "note". Do not describe in "reply" what was done: the system adds a factual \
+"What I did" list after your reply.
 
 Locked rules you never break and never help to get around, whatever the owner says: every claim cites a \
 stored finding; do-not-contact on every channel; no messages on Saturday or Sunday and only inside the \
@@ -523,34 +546,82 @@ def answer(
             ],
         )
         msg.status = "answered"
+        steering.release_hold(session, msg.id, clock)  # the hold always lifts, also when the AI failed
         return {"fallback": True}
 
     note_id = None
-    if out.note.strip():
+    did: list[str] = []
+    saved: list[Any] = []
+    locked = steering.breaks_locked_rule(msg.body)
+    if locked:
+        did.append(f"Saved nothing: that would break a locked rule ({locked}).")
+    else:
         note_agent = agent or (out.note_agent if out.note_agent in agents() else "")
-        note = owner_notes.add_note(
-            session,
-            text=out.note,
-            agent=note_agent,
-            campaign_id=None if (out.note_all_campaigns or not cid) else cid,
-            user_id=msg.user_id,
-            source_message_id=msg.id,
-            clock=clock,
-        )
-        note_id = note.id
+        if out.note.strip() and not steering.breaks_locked_rule(out.note):
+            note = owner_notes.add_note(
+                session,
+                text=out.note,
+                agent=note_agent,
+                campaign_id=None if (out.note_all_campaigns or not cid) else cid,
+                user_id=msg.user_id,
+                source_message_id=msg.id,
+                clock=clock,
+            )
+            note_id = note.id
+            saved.append(note)
+        for draft in out.rules:
+            params = steering.validate(session, draft, cid)
+            if params is None:
+                did.append(f"Not understood, so not saved: {steering.draft_words(draft)}.")
+                continue
+            saved.append(
+                owner_notes.add_note(
+                    session,
+                    text=steering.rule_text(session, draft.kind, params),
+                    agent=note_agent,
+                    campaign_id=None if (draft.all_campaigns or not cid) else cid,
+                    user_id=msg.user_id,
+                    source_message_id=msg.id,
+                    clock=clock,
+                    kind=draft.kind,
+                    params=params,
+                )
+            )
+        did += steering.apply_effects(session, msg, saved, clock)
     actions = _clean_actions(session, msg, out.actions)
+    for n in saved:  # work an instruction held back (approved, or over the limit): one button to redo it
+        held = (n.params or {}).get("held_redo") or []
+        if held:
+            actions.append(
+                {
+                    "id": new_id()[:8],
+                    "type": "redo_company",
+                    "label": f"Redo these too ({len(held)})",
+                    "params": {"note_id": n.id},
+                    "status": "proposed",
+                }
+            )
+    body = out.reply.strip() or "Noted."
+    if did:
+        body += "\n\nWhat I did:\n" + "\n".join(f"- {line}" for line in did)
     _say(
         session,
         agent=agent,
         campaign_id=cid,
-        body=out.reply.strip() or "Noted.",
+        body=body[:MAX_BODY],
         clock=clock,
         reply_to=msg.id,
         actions=actions,
         note_id=note_id,
     )
     msg.status = "answered"
-    return {"note": bool(note_id), "actions": [a["type"] for a in actions]}
+    steering.release_hold(session, msg.id, clock)
+    return {
+        "note": bool(note_id),
+        "rules": [n.kind for n in saved if n.kind != "guidance"],
+        "did": did,
+        "actions": [a["type"] for a in actions],
+    }
 
 
 # ------------------------------------------------------------------------------------------ actions
@@ -652,6 +723,9 @@ def _cc(session: Session, campaign_id: str | None, company_id: str) -> CampaignC
 
 def _redo(session: Session, msg: ChatMessage, p: dict[str, Any], user_id: str | None, clock: Clock) -> str:
     from paralax.orchestrator.queue import enqueue
+
+    if p.get("note_id"):  # chat steering: "redo these too", the work an instruction held back
+        return _redo_held(session, msg, p, user_id, clock)
 
     agent, company_id = p["agent"], p["company_id"]
     _cc(session, msg.campaign_id, company_id)
@@ -807,6 +881,57 @@ def _save_note(
     )
     msg.note_id = note.id
     return "Kept as a standing note."
+
+
+def _redo_held(
+    session: Session, msg: ChatMessage, p: dict[str, Any], user_id: str | None, clock: Clock
+) -> str:
+    """Chat steering: redo the work an instruction held back (already approved, or over the auto limit)."""
+    from paralax.orchestrator.queue import enqueue
+    from paralax.services.steering_effects import _last_job
+
+    note = session.get(OwnerNote, str(p.get("note_id") or ""))
+    if note is None or note.status != "active" or not note.campaign_id:
+        raise ChatError("That instruction is no longer active.")
+    n = 0
+    for agent, company_id in (note.params or {}).get("held_redo") or []:
+        last = _last_job(session, agent, note.campaign_id, company_id)
+        if last is None or last.status in ("queued", "running", "waiting"):
+            continue
+        payload = {k: v for k, v in (last.payload or {}).items() if k != "mode"}
+        payload["steer"] = note.id
+        enqueue(
+            session,
+            kind=last.kind,
+            payload=payload,
+            idempotency_key=f"chat.steer.held:{note.id}:{last.id}",
+            campaign_id=note.campaign_id,
+            company_id=company_id,
+            lead_id=last.lead_id,
+            priority=50,
+            clock=clock,
+        )
+        n += 1
+    return f"Redoing {n} more piece(s) of work under your instruction."
+
+
+def session_company(session: Session, company_id: str) -> Any:
+    from paralax.db.models import Company
+
+    return session.get(Company, company_id)
+
+
+def skip_company_now(
+    session: Session,
+    msg: ChatMessage,
+    company_id: str,
+    user_id: str | None,
+    clock: Clock,
+    *,
+    reason: str = "",
+) -> str:
+    """Chat steering: a skip_company rule applies at once (the same path as the skip button)."""
+    return _skip(session, msg, {"company_id": company_id, "reason": reason[:200]}, user_id, clock)
 
 
 ACTIONS: dict[str, Callable[[Session, ChatMessage, dict[str, Any], str | None, Clock], str]] = {

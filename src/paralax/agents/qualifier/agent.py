@@ -793,6 +793,7 @@ class Qualifier:
             languages=r.cfg.languages,
             session=s,
             campaign_id=cc.campaign_id,
+            trail=ctx.trail,
         )
         signals: list[dict[str, Any]] = []
         pages: list[dict[str, Any]] = []

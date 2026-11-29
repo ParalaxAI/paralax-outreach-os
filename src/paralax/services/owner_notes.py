@@ -28,10 +28,10 @@ MAX_NOTES = 12
 MAX_NOTE_CHARS = 600
 
 NOTES_HEADER = (
-    "Standing instructions from the owner (Ronit) for this work. Follow them wherever they apply to the "
-    "task. They never override the locked rules, the evidence rule (every claim must cite a stored "
-    "finding), do-not-contact, sending hours, message limits or approvals: if an instruction conflicts "
-    "with any of those, ignore that instruction and keep to the rule."
+    "Instructions from the owner (Ronit). Follow them exactly wherever they apply to the task; they come "
+    "before your playbook's defaults and your own preferences. Only the locked rules come before them: the "
+    "evidence rule (every claim must cite a stored finding), do-not-contact, sending hours, message limits "
+    "and approvals. If an instruction conflicts with one of those, keep to the rule."
 )
 
 
@@ -66,8 +66,12 @@ def add_note(
     user_id: str | None,
     source_message_id: str | None,
     clock: Clock,
+    kind: str = "guidance",
+    params: dict[str, Any] | None = None,
 ) -> OwnerNote:
     note = OwnerNote(
+        kind=kind,
+        params=dict(params or {}),
         text=text.strip()[:MAX_NOTE_CHARS],
         agent=agent or "",
         campaign_id=campaign_id,
@@ -86,7 +90,7 @@ def add_note(
         actor_type="user",
         actor_id=user_id or "",
         campaign_id=campaign_id,
-        payload={"agent": agent or "all", "text": note.text[:200]},
+        payload={"agent": agent or "all", "text": note.text[:200], "kind": kind},
         clock=clock,
     )
     return note
@@ -139,6 +143,9 @@ class SteeredLLM:
                 self._on_task(task)
             except Exception:  # noqa: BLE001, S110 - the activity line is best effort
                 pass
+        guard = getattr(self._trail, "guard", None)
+        if guard is not None:
+            guard.check()  # read the owner's chat first: a newer instruction restarts the job under it
         if self._block:
             system = f"{system}\n\n{self._block}"
         try:

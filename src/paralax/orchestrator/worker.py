@@ -20,7 +20,7 @@ from paralax.core.clock import Clock, SystemClock
 from paralax.core.config import Settings, get_settings
 from paralax.db.models import Job
 from paralax.orchestrator import queue
-from paralax.orchestrator.errors import Permanent
+from paralax.orchestrator.errors import InstructionsChanged, Permanent
 from paralax.orchestrator.handlers import JobContext, get_handler
 from paralax.orchestrator.heartbeat import beat, process_name
 
@@ -139,7 +139,7 @@ class Worker:
                     queue.complete(s, j, result, clock=self.clock)
                 s.commit()
                 log.info("job %s (%s) -> %s", j.id, j.kind, j.status)
-            except Exception as exc:
+            except (Exception, InstructionsChanged) as exc:
                 s.rollback()
                 error = exc
 

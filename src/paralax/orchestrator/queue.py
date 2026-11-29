@@ -25,7 +25,7 @@ from paralax.core.clock import Clock, SystemClock
 from paralax.core.logging import redact
 from paralax.db.events import record_event
 from paralax.db.models import Job, SendingAccount
-from paralax.orchestrator.errors import ChannelProblem, Permanent
+from paralax.orchestrator.errors import ChannelProblem, InstructionsChanged, Permanent
 
 log = logging.getLogger(__name__)
 
@@ -243,7 +243,11 @@ def fail(
     j.lease_owner = None
     j.lease_expires_at = None
 
-    if isinstance(error, ChannelProblem):
+    if isinstance(error, InstructionsChanged):  # chat steering: restart now under the new instruction
+        j.status = "queued"
+        j.attempts = max(0, j.attempts - 1)
+        j.run_after = now
+    elif isinstance(error, ChannelProblem):
         j.status = "queued"
         j.attempts = max(0, j.attempts - 1)
         j.run_after = now + CHANNEL_PROBLEM_DELAY

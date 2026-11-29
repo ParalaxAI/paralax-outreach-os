@@ -456,7 +456,7 @@ class _CampaignRun:
             if sc.refused:
                 refusals.append(sc.as_dict())
         self._load_plan()
-        for m in self._choose_methods():
+        for m in self._steer_methods(self._choose_methods()):
             with self.ctx.trail.because(*self._method_causes(m)):
                 if self.plan_row is not None:
                     self._run_method(m)
@@ -490,10 +490,40 @@ class _CampaignRun:
 
     # ---------------------------------------------------------------- agent trail (owner, 29 Nov 2026)
 
+    def _steer_methods(self, chosen: list[str]) -> list[str]:
+        """The owner's chat instructions about methods (chat steering): a method switched off is dropped; one
+        switched on runs when it is on the approved menu (any other still needs its Gate 4 decision,
+        PR-045)."""
+        from paralax.services import steering, trail
+
+        off, on = steering.methods(self.s, self.campaign.id)
+        self.steer_on = {}
+        kept = []
+        for m in chosen:
+            if m in off:
+                self.ctx.trail.skip(f"method: {m.replace('_', ' ')}", trail.note(off[m]))
+                self.methods_out["skipped"].append({"method": m, "reason": "switched off by the owner"})
+                continue
+            kept.append(m)
+        menu = self.ctx.defaults.get("methods.approved") or []
+        for m, note_id in on.items():
+            if m in kept or m in off:
+                continue
+            if (
+                classify_method(m, menu).status in ("approved_default", "needs_decision")
+                and m in WEEK1_METHODS
+            ):
+                kept.append(m)
+                self.steer_on[m] = note_id
+        return kept
+
     def _method_causes(self, m: str) -> list[Any]:
         """Why this method ran: the approved plan entry, else the approving decision or setting, else the
         moment rules (PR-001/PR-003) that pick a method for the moment."""
         from paralax.services import trail
+
+        if m in getattr(self, "steer_on", {}):
+            return [trail.note(self.steer_on[m])]
 
         if self.plan_row is not None:
             if m in {canonical_method(str(x)) for x in (self.plan_row.methods or [])}:
@@ -890,7 +920,25 @@ class _CampaignRun:
                 self.pages = fetch_pages(
                     fetcher, self.company.website, cfg.get("pages") or ["/"], now=self.now
                 )
+            self.pages += self._owner_pages(fetcher)
         return self.pages
+
+    def _owner_pages(self, fetcher: Any) -> list[PageCheck]:
+        """Pages the owner told us to read for this company (chat steering), each with the instruction as
+        its cause in the agent trail."""
+        from urllib.parse import urlsplit
+
+        from paralax.services import steering, trail
+
+        if fetcher is None or self.s is None:
+            return []
+        out: list[PageCheck] = []
+        for url, note_id in steering.extra_urls(self.s, self.campaign.id, self.company.id):
+            parts = urlsplit(url)
+            path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+            with self.ctx.trail.because(trail.note(note_id)):
+                out += fetch_pages(fetcher, url, [path], now=self.now)
+        return out
 
     def _page_ev(self, page: PageCheck) -> dict[str, Any]:
         sha = self.result.add_snapshot(page.html, kind="page", evidence_type="page_snapshot")

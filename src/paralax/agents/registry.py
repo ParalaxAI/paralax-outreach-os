@@ -28,7 +28,7 @@ from paralax.agents.base import (
 )
 from paralax.agents.defaults import POLICY_SCOPE_KEYS, effective_defaults
 from paralax.agents.knowledge import KnowledgeBase, KnowledgeBaseNotFound, register_version
-from paralax.orchestrator.errors import Permanent
+from paralax.orchestrator.errors import InstructionsChanged, Permanent
 
 AgentFactory = Callable[[], Agent]
 LLMFactory = Callable[[Any, Any], Any]  # (job_ctx, job) -> LLM
@@ -222,6 +222,11 @@ def agent_job_handler(
             paused = _parked_for_pause(session, job, agent_name)
             if paused is not None:
                 return paused
+            from paralax.services import steering
+
+            held = steering.park_if_pending(session, job, agent_name)  # read the owner's chat first
+            if held is not None:
+                return held
         try:
             kb = KnowledgeBase.load(agent_name, kb_root)
         except KnowledgeBaseNotFound as exc:
@@ -241,6 +246,10 @@ def agent_job_handler(
             attempt=max(1, int(job.attempts or 1)),
             enabled=mode == "live",
         )
+        if mode == "live":
+            from paralax.services import steering
+
+            trail_rec.guard = steering.Guard(session, agent_name, job.campaign_id, started_at=clock.now())
         llm = _steered((llm_factory or _default_llm)(jctx, job), session, job, agent_name, rec, trail_rec)
 
         if mode != "dry_run" and not is_qualified(session, agent_name, llm.model_config_hash()):
@@ -284,8 +293,14 @@ def agent_job_handler(
         rec.line("start", _start_words(agent_name) + (" (test run)" if mode == "dry_run" else ""))
         try:
             result = agent.run(ctx, inp)
-        except Exception as exc:
-            rec.line("error", f"Stopped with a problem ({type(exc).__name__}); it will be retried or flagged")
+        except (Exception, InstructionsChanged) as exc:
+            if isinstance(exc, InstructionsChanged):
+                rec.line("stop", "Stopped to follow your new instruction; starting again")
+                trail_rec.fail_last("stopped: new instruction from you")
+            else:
+                rec.line(
+                    "error", f"Stopped with a problem ({type(exc).__name__}); it will be retried or flagged"
+                )
             # the worker writes this attempt's trail in its failure transaction (services.trail.write_failed)
             try:
                 exc.paralax_trail = trail_rec  # type: ignore[attr-defined]
@@ -306,7 +321,13 @@ def agent_job_handler(
         out = {"mode": "live", "output": result.output, "playbook_version": pv.version, **applied}
         hook = _AFTER_HOOKS.get(agent_name)
         if hook is not None and not (result.wait_for_decisions and pending):
-            out["pipeline"] = hook(jctx, job, result, applied) or {}
+            from paralax.services.steering import STEER
+
+            token = STEER.set(str(payload.get("steer") or ""))  # a redo under an instruction flows on
+            try:
+                out["pipeline"] = hook(jctx, job, result, applied) or {}
+            finally:
+                STEER.reset(token)
         refs = _trail_refs(out.get("pipeline") or {})
         out["trail"] = trail.write(session, trail_rec, ref_map=refs)
         return out

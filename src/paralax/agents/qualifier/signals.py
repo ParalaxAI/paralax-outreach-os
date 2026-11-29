@@ -59,6 +59,7 @@ class SourceEnv:
     languages: tuple[str, ...]
     session: Any = None  # the job's DB session, for sources that read what other agents stored
     campaign_id: str | None = None
+    trail: Any = None  # services.trail.TrailRecorder (chat steering: pages the owner told us to read)
 
 
 @dataclass
@@ -102,6 +103,25 @@ def _fetch(env: SourceEnv, fetcher: Any, url: str) -> Any | None:
         return None
     env.run_log.append({"capability": "web_fetch", "action": "fetch", "url": url, "status": page.status})
     return page if page.status < 400 else None
+
+
+def _owner_pages(env: SourceEnv, fetcher: Any) -> list[dict[str, Any]]:
+    """Pages the owner told us to read for this company (chat steering), with the instruction as the cause."""
+    from contextlib import nullcontext
+
+    from paralax.services import steering, trail
+
+    cid = env.company.get("id")
+    if env.session is None or not cid:
+        return []
+    out = []
+    for url, note_id in steering.extra_urls(env.session, env.campaign_id, str(cid)):
+        ctx = env.trail.because(trail.note(note_id)) if env.trail is not None else nullcontext()
+        with ctx:
+            page = _fetch(env, fetcher, url)
+        if page is not None:
+            out.append({"kind": "owner", "url": page.final_url or url, "text": page.text})
+    return out
 
 
 class SuppliedSignals:
@@ -158,6 +178,7 @@ class CompanyWebsite:
             out.notes.append("home page not readable")
             return out
         out.pages.append({"kind": "home", "url": home.final_url or site, "text": home.text})
+        out.pages += _owner_pages(env, fetcher)
         env.run_log.append(
             {
                 "capability": "web_fetch",

@@ -107,11 +107,14 @@ def _agent_job(
     run_after: Any = None,
     **ids: Any,
 ) -> Job:
+    from paralax.services.steering import STEER
+
+    steer = STEER.get()  # a redo under an owner instruction: the next step runs again, under a fresh key
     return enqueue(
         session,
         kind=f"agent.{agent}",
-        payload={"input": inp},
-        idempotency_key=f"agent.{agent}:{key}",
+        payload={"input": inp, **({"steer": steer} if steer else {})},
+        idempotency_key=f"agent.{agent}:{key}" + (f":steer:{steer}" if steer else ""),
         run_after=run_after,
         clock=clock,
         **ids,

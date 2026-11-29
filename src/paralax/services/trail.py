@@ -161,7 +161,11 @@ def _note_ok(session: Session, ref: str, scope: Scope) -> bool:
     from paralax.db.models import OwnerNote
 
     n = session.get(OwnerNote, ref) if ref else None
-    if n is None or n.agent not in ("", scope.agent) or n.campaign_id not in (None, scope.campaign_id):
+    # a blocked site binds every agent of the campaign, whichever agent the owner said it to (chat steering)
+    every_agent = getattr(n, "kind", "") == "block_source"
+    if n is None or (n.agent not in ("", scope.agent) and not every_agent):
+        return False
+    if n.campaign_id not in (None, scope.campaign_id):
         return False
     at = _aware(scope.at)
     created = _aware(n.created_at)
@@ -321,6 +325,7 @@ class TrailRecorder:
         self.campaign_id, self.job_id = campaign_id, job_id
         self.company_id, self.lead_id = company_id, lead_id
         self.playbook_version_id, self.attempt, self.defaults = playbook_version_id, attempt, defaults
+        self.guard: Any = None  # services.steering.Guard on live jobs: a new owner instruction stops the job
         self.steps: list[_Step] = []
         self.outputs: list[_Output] = []
         self._stack: list[tuple[Cause, ...]] = []
@@ -467,6 +472,9 @@ class _Traced:
             except Exception:  # noqa: BLE001 - describing a call must never break it
                 action, text, url = "lookup", f"{cap}.{name}", ""
             target = _MASK_TARGET.get((cap, name)) or url or text
+            if rec.guard is not None:
+                rec.guard.check()  # read the owner's chat first: a new instruction restarts the job
+                _refuse_blocked(rec, cap, name, args, kwargs, url, target)
             seq = rec.step(action, target)
             try:
                 return attr(*args, **kwargs)
@@ -503,6 +511,43 @@ class TrailAdapters(Mapping[str, Any]):
 
     def __len__(self) -> int:
         return len(self._inner)
+
+
+# Capabilities whose calls name no URL: the site they read (chat steering: "don't use Google Maps").
+CAPABILITY_HOSTS = {"places": "google.com", "reviews": "google.com"}
+
+
+def _refuse_blocked(
+    rec: TrailRecorder,
+    cap: str,
+    name: str,
+    args: tuple[Any, ...],
+    kwargs: dict[str, Any],
+    url: str,
+    target: str,
+) -> None:
+    """The owner blocked this site (chat steering): record the skip with the instruction as its cause and
+    refuse the call (``SourceBlocked``; agents treat it as a page they could not read)."""
+    from paralax.services import steering
+
+    guard = rec.guard
+    if guard is None or not getattr(guard, "blocked", None):
+        return
+    candidates = [url] if url else []
+    platform = kwargs.get("platform") or (
+        args[0] if cap == "listings" and args and isinstance(args[0], str) else ""
+    )
+    if platform:
+        candidates.append(str(platform))
+    if cap in CAPABILITY_HOSTS:
+        candidates.append(CAPABILITY_HOSTS[cap])
+    if cap == "web_search":
+        candidates.append(str(getattr(rec, "search_host", "") or "search engine"))
+    for c in candidates:
+        note_id = guard.blocked_by(c)  # in memory: safe from an agent's worker threads
+        if note_id:
+            rec.skip(target, note(note_id), detail="you blocked this site")
+            raise steering.SourceBlocked(f"{steering.host_of(c)} is blocked by the owner")
 
 
 def traced(impl: Any, capability: str, rec: TrailRecorder) -> Any:
