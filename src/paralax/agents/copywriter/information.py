@@ -253,6 +253,10 @@ class CopyBrief:
     personalisation: dict[str, Any] = field(default_factory=dict)
     # CW-065: the sentence that says the mystery-shop enquiry this company saw disclosed was ours (or None)
     disclosure: str | None = None
+    # CW-067 (owner, 30 Nov 2026): what this reader cares about and the words they use (finance, tech, ...)
+    lens: dict[str, Any] = field(default_factory=dict)
+    # CW-066: message shapes colleagues at this company already got (two people never get the same shape)
+    structures_used: list[str] = field(default_factory=list)
 
     # ------------------------------------------------------------------ helpers
 
@@ -642,6 +646,24 @@ def detect_language(raw: Mapping[str, Any], thread: Sequence[ThreadItem], defaul
 # ---------------------------------------------------------------------------------------------- the skill
 
 
+def role_lens(
+    defaults: EffectiveDefaults, title: str, *, is_company_contact: bool, role: str
+) -> dict[str, Any]:
+    """CW-067: the reader's lens from their title (first lens whose title term matches, in defaults order);
+    the owner lens for a signer; none for a company inbox (the team, not one person)."""
+    lenses = defaults.get("role_lenses") or {}
+    if is_company_contact or not isinstance(lenses, Mapping):
+        return {}
+    low = f" {title.casefold()} "
+    for key, lens in lenses.items():
+        terms = [str(t).casefold() for t in (lens or {}).get("title_terms") or []]
+        if any(re.search(rf"(?<![a-z]){re.escape(t)}(?![a-z])", low) for t in terms):
+            return {"key": key, **{k: v for k, v in dict(lens).items() if k != "title_terms"}}
+    if role == "signer" and "owner" in lenses:
+        return {"key": "owner", **{k: v for k, v in dict(lenses["owner"]).items() if k != "title_terms"}}
+    return {}
+
+
 def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: datetime) -> CopyBrief:
     """Choose this person's facts. Never invents a value: anything missing is recorded in ``cut_lines``."""
     step = str(raw.get("step") or "jab1").lower()
@@ -710,6 +732,13 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
         cut_lines=cut,
         variant_id=str(raw.get("variant_id") or ""),
         batch_id=str(raw["batch_id"]) if raw.get("batch_id") else None,
+        lens=role_lens(
+            defaults,
+            str(person.get("title") or ""),
+            is_company_contact=bool(person.get("is_company_contact")),
+            role=role,
+        ),
+        structures_used=[str(x) for x in raw.get("other_structures_same_company") or [] if x],
     )
     brief.rule_ids += ["CW-001"]
 

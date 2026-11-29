@@ -2,6 +2,12 @@
 
 Every change gets a version, a date, what changed, and the result or evidence that triggered it. A released version is never edited in place; add a new version. Changes happen one variable at a time and only on a trigger (a 200-send checkpoint, a health event, a KPI status change, a handover rejection by Agent 7, a legal or policy change), never on a calendar (PROJECT_CONTEXT #12).
 
+## v1.4 · 30 Nov 2026 · forms and live chat follow the Copywriter's CW-008 v1.6
+
+**Trigger.** Owner decision 30 Nov 2026 (P1 of the Copywriter research note): the channel table still said "ask for a hand-off" on forms and live chat, which the Copywriter's CW-008 stopped on 14 Nov.
+
+- The channel table's forms-and-live-chat row now says: give the research and tease the result; ask for the right person only in a later message. No other rule, default, test case or threshold changed.
+
 ## v1.3 · 10 Nov 2026 · owner decisions L3, L5, L8 applied in the plan
 
 **Trigger.** Owner decisions, part 7 (docs/decisions/2026-11-09-owner-decisions.md): L3 (Q3), L5 (Q5), L8.

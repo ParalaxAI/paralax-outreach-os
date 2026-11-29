@@ -1,5 +1,18 @@
 # Copywriter playbook changelog
 
+## v1.7 · 30 Nov 2026 · shape, reader and sounding like a person (owner, 30 Nov)
+
+Trigger: the owner judged the approval-stage samples as saying nothing interesting and sounding robotic; research note `docs/research/2026-11-29-copywriter-messaging-structures.md`. Applied: P1, P3, P5, P7, P8, P9 (P2, P4, P10 stay A/B tests for later; P6 not applied).
+
+- **CW-066 (new).** The SOP shape stays the default; the writer may use another shape from `structures.<channel>` when the reader or the channel calls for it, with its reason recorded. Colleagues never get the same shape.
+- **CW-067 (new).** Role lenses (`role_lenses`): finance, tech/IT, operations, sales, marketing, owner. Same facts, the reader's terms.
+- **CW-068 (new, P3 + P5).** One observation and what it means in every first message; "the only option we found" told neutrally, never as a deficit (the Person Profiler now passes it on).
+- **CW-069 (new, P8).** Structural robotic checks: audit-voice phrases, jargon, double asks, repeated words.
+- **CW-020 reworded (P7).** Inclusion goes with the proof action, never as a stand-alone passive sentence.
+- **CW-054 reworded (P9).** A LinkedIn note gives one specific reason to connect.
+- **Examples (P1, P9).** good-08 no longer asks the inbox to pass the message on (it gives the research and teases the result, as CW-008 says); good-06 gives a reason to connect.
+- **Test case cw-009 (P1, owner approved 30 Nov 2026).** Only its header comment changed ("ask for a forward" → the CW-008 v1.6 behaviour); its checks are unchanged.
+
 ## v1.6 · 14 Nov 2026 · company contacts get a real first message (owner, 14 Nov)
 
 - **CW-008 rewritten (default).** A company-level contact (info@, a general WhatsApp line, a form) now gets the same kind of first message as anyone: what we measured, among how many peers, the company included, the result teased, one easy question. It no longer asks the reader to pass the message on or to name the right person or give another number. Finding contacts is the outreach system's job; the right person is asked for only in a later message, when there is no reply or the reply says this is the wrong department, and people in the wrong department usually name the right one themselves.

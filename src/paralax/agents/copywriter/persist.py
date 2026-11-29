@@ -116,6 +116,8 @@ def persist(
         # CW-061..CW-063: the wave, the role angle and why the message is (not) personal (sample details)
         "wave": msg.get("wave"),
         "angle_key": msg.get("angle_key"),
+        "structure": msg.get("structure") or "sop",  # CW-066
+        "lens": msg.get("lens"),  # CW-067
         "personalisation": msg.get("personalisation") or {},
         "quality": msg.get("quality") or {},
     }

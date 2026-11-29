@@ -37,6 +37,20 @@ _TIME_GREETING = re.compile(r"\bgood\s+(morning|afternoon|evening)\b", re.IGNORE
 _ARABIC_INDIC = re.compile("[٠-٩۰-۹]")
 _EMPTY_MARKERS = re.compile(r"(?<!\w)(?:n/a|\[name\]|\[company\])(?!\w)|\s,\s|,\s*,", re.IGNORECASE)
 _URL = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+# CW-069 (P8): two asks joined in the closing sentence ("... and should I send it?")
+_DOUBLE_ASK = re.compile(
+    r"\b(?:and|or)\s+(?:should|could|shall|would|can|may)\s+(?:i|we|you)\b", re.IGNORECASE
+)
+# P5: an absent feature told as a deficit
+_CRITICISM = re.compile(
+    r"\byou (?:don'?t|do not) (?:have|offer)\b|\byou have no\b|\b(?:lacks?|lacking|missing)\b"
+    r"|\bthere(?:'s| is) no (?:live chat|chat|form|booking|way)\b",
+    re.IGNORECASE,
+)
+# CW-069: everyday words that may repeat without sounding like a template
+_COMMON = frozenset(
+    {"their", "there", "which", "about", "would", "could", "where", "these", "those", "other", "today"}
+)
 _STOP_LINE = re.compile(r"\b(?:reply|text|send|type)\s+\"?stop\b|للإلغاء|أرسل\s+stop", re.IGNORECASE)
 _PACK_REASONS = (
     "compliance:missing_opt_out",
@@ -266,6 +280,40 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
         out.append("copy:too_many_emoji")
     if has_markup(main) and not defaults.get("content.allow_lists_or_markup", False):
         out.append("copy:list_or_markup")
+
+    # CW-069 (P8, owner 30 Nov 2026): what makes a message read as a system, not a person, beyond vocabulary
+    robotic = [str(x) for x in defaults.get("humanizer.robotic_phrases") or []]
+    for p in find_banned(f"{subject}\n{main}", robotic):
+        out.append(f"copy:robotic_phrase:{p}")
+    sentences = [x for x in re.split(r"(?<=[.?!])\s+", main.strip()) if x.strip()]
+    if sentences and _DOUBLE_ASK.search(sentences[-1]):
+        out.append("copy:double_ask")
+    names = tokens(
+        " ".join(
+            [
+                brief.company_name,
+                brief.peer_label,
+                brief.sender_name,
+                brief.sender_company,
+                brief.sender_signature,
+                brief.first_name,
+                "paralax",
+            ]
+        )
+    )
+    counts: dict[str, int] = {}
+    for w in re.findall(r"[A-Za-z]{5,}", without_links(main).lower()):
+        if w not in names and w not in _COMMON:
+            counts[w] = counts.get(w, 0) + 1
+    if brief.is_first_touch and any(n >= 4 for n in counts.values()):  # a template-like loop, not a word
+        out.append("copy:repeated_word")
+    # P5: an absent feature may be told only as "the only way we found", never as a deficit
+    if brief.is_first_touch and _CRITICISM.search(main):
+        out.append("copy:reads_as_criticism")
+    # CW-066: two people at one company never get the same shape
+    structure = str(_f(msg, "structure", "") or "")
+    if structure and structure in brief.structures_used:
+        out.append("copy:same_structure_as_colleague")
     if _EMPTY_MARKERS.search(main):
         out.append("copy:empty_field")
     if _ARABIC_INDIC.search(main) and defaults.get("language.arabic_digits", "western") == "western":

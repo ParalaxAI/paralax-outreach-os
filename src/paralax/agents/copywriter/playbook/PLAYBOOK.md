@@ -190,8 +190,8 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 - Example: "We booked as new patients at 64 Dubai dental clinics, Marina Smile included."
 - Default or locked: locked (Gate 6 · Content: proof before pitch)
 
-### CW-020 · Say plainly that they are included
-- Rule: State that their company is part of the research ("<company> included"). Use the company name as it appears on their own channels.
+### CW-020 · Say plainly that they are included, as part of what we did
+- Rule: State that their company is part of the research, tied to the proof action: "we compared how dealers take enquiries, yours included", "…at 115 dealers across the UAE, Falcons GT included". Never as a stand-alone passive sentence ("<company> is included in our research"): that reads as a system, not a person (v1.7, P7). Use the company name as it appears on their own channels.
 - Why: Knowing that someone else holds information about you is one of the strongest curiosity triggers (S1 p. 91); naming the company makes the gap personal.
 - Source: [S1]; [S34] SOP §9 templates.
 - Check: deterministic: `names_correct` (company name present and matches the record).
@@ -491,11 +491,11 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 - Default or locked: default (agent may propose a change via Gate 4); text-only first touch, business number only, and the 2-unanswered cap are locked (Gate 8)
 
 ### CW-054 · LinkedIn connection note: no pitch, no link, under the limit
-- Rule: The note is optional; if used it is one or two short sentences about the research or real shared ground, no question required, no pitch, no link, within `content.max_chars.linkedin_note` (default 200). A real comment on a recent post can come first as a jab.
+- Rule: The note is optional; if used it is one or two short sentences that give ONE specific reason to connect now (the research that includes their company, a real shared ground, or their recent post), no pitch, no link, within `content.max_chars.linkedin_note` (default 200). "It would be good to connect" alone is not a reason (v1.7, P9). A real comment on a recent post can come first as a jab.
 - Why: The compliance pack forbids links and pitches in the note; most accounts are limited to about 200 characters (S33, unverified secondary, adapter reports the live limit).
 - Source: [S34] spec §5 LinkedIn, SOP §10 LinkedIn playbook; [S33].
 - Check: deterministic: `max_chars`, `no_links_first_touch`, `no_booking_ask_first_touch`, `opt_out_line`.
-- Example: "Hi Dr. Leila, I'm running research on how 64 Dubai clinics answer new patients, Marina Smile included. Would be good to connect.\nReply STOP to opt out." (≈150 characters)
+- Example: "Hi Dr. Leila, I timed how 64 Dubai clinics answer new patients on WhatsApp, Marina Smile included, and your panel on patient experience is why I'm writing." (≈160 characters)
 - Default or locked: default (agent may propose a change via Gate 4); no link and no pitch are locked (Gate 8)
 
 ### CW-055 · LinkedIn message: only after they accept, and say why you connected
@@ -626,3 +626,37 @@ The Buyer Mapper maps everyone at a company in three waves (its BM-004, BM-009, 
 - Check: deterministic: `copywriter.information._disclosure` sets the sentence from `domain.mystery_shop.disclosure_for_company`; `writer.ensure_disclosure` puts it in, after the greeting, if the writer left it out; `self_check` (`copy:disclosure_missing`, `copy:disclosure_after_question`) and the hard check `mystery_shop_disclosed`; tests in `tests/agents/copywriter/test_disclosure.py`.
 - Example: "Hi Hamad, Ronit from Paralax. / Before anything else: the recent WhatsApp enquiry your team got from an AI assistant was ours, part of this research. / We asked 115 UAE used-car dealers about a car as buyers, Oasis Auto Trading included, and timed the replies. Want to see where you rank?"
 - Default or locked: locked
+
+## 16. Shape, reader and sounding like a person (v1.7, owner 30 Nov 2026)
+
+### CW-066 · The SOP shape by default; another shape when the reader or the channel calls for it
+- Rule: Write jab 1, follow-ups and the jab 3 insight in the SOP shape by default ('sop'). The writer may choose another shape from `structures.<channel>` when this reader (role, seniority, how they write) or this channel calls for it, and records the shape and a one-line reason ('why'). Every shape keeps every jab rule (no result in message 1, one question at the end, evidence only, no link or meeting ask in message 1). Two people at one company never get the same shape (with CW-007).
+- Why: The owner, 30 Nov 2026: "follow the SOP structure primarily, but the agent should have the freedom to draft different structures", for whoever it is messaging and on which platform. Identical structure across a campaign is what made the samples read as templated; frameworks differ by reader and channel (research note 2026-11-29 sections 2 and 3).
+- Source: owner decision 30 Nov 2026; [S34] SOP §9 templates (the 'sop' shape); docs/research/2026-11-29-copywriter-messaging-structures.md.
+- Check: deterministic: `self_check` flags a shape a colleague at the same company already got (`copy:same_structure_as_colleague`); the shape is stored on the message and shown with its reason in the agent trail.
+- Example: A finance head on email gets 'problem_first' (the paperwork moment we measured, then the comparison); the owner on WhatsApp gets 'sop'.
+- Default or locked: default (agent may propose a change via Gate 4)
+
+### CW-067 · Write for the reader's role: same facts, their terms
+- Rule: Frame the same stored facts through what this reader cares about (`role_lenses`): finance (cost, records, process), tech or IT (systems, tools, integrations), operations (speed, handovers), sales (enquiries answered, the team's numbers), marketing (leads and where they go), owner (standing among peers). Use the words they use. Never add a fact the brief does not hold to fit the lens.
+- Why: The owner, 30 Nov 2026: "different for a finance guy and different for a tech guy". Relevance to the reader's own job is the strongest driver of replies in the research read (Gong, Lavender, 30MPC; research note sections 1 and 4).
+- Source: owner decision 30 Nov 2026; research note 2026-11-29; CW-006, CW-061, CW-062.
+- Check: judge (relevance to the role); the lens is stored on the message.
+- Example: The same fact (a WhatsApp link was the only way in) is "how buyer enquiries reach the sales team" for a sales manager and "which channel your systems actually receive enquiries on" for an IT head.
+- Default or locked: default (agent may propose a change via Gate 4)
+
+### CW-068 · Every first message carries one observation and what it means for them
+- Rule: Every first message states one specific thing we observed (cited) and one short line on what it means for this reader. CW-012 still holds: the measured result, rank or verdict stays out of message 1. When the observation is that something is the only option we found ("on the pages we checked, WhatsApp was the only way in"), say it neutrally; never as a deficit ("you have no live chat").
+- Why: With thin evidence, "tease, don't tell" alone produced messages with nothing in them. Every framework read requires an observation plus its implication in message 1 (P3, research note section 6; R12, R13, R14, R19; S14).
+- Source: research note 2026-11-29 (P3, P5); owner decision 30 Nov 2026.
+- Check: judge ("says something the reader didn't know or hadn't connected"); deterministic: `copy:reads_as_criticism`.
+- Example: "We compared how 40 Dubai dealers take enquiries online, yours included: on the pages we checked, WhatsApp was the only way in. Want to see how the others handle it?"
+- Default or locked: default (agent may propose a change via Gate 4)
+
+### CW-069 · No structural tells: process narration, audit voice, double asks, repeated words
+- Rule: Do not narrate our process in audit voice ("our check found", "our research found", "is included in our"), use our jargon ("click-to-chat", "how enquiries can start"), join two asks in the closing sentence ("… and should I send it?"), or loop on the same content word (four or more times in a first message, links not counted).
+- Why: The robotic quality of the rejected samples was structural, not vocabulary: the Exotic Cars sample passed every banned-word check (P8, research note section 3).
+- Source: research note 2026-11-29 (P8).
+- Check: deterministic: `copy:robotic_phrase:*` (from `humanizer.robotic_phrases`), `copy:double_ask`, `copy:repeated_word`.
+- Example: Bad: "Our check found a WhatsApp click-to-chat link on your site and should I send what we found?" Good: "On the pages we checked, WhatsApp was the only way in. Want to see how the other dealers do it?"
+- Default or locked: default (agent may propose a change via Gate 4)

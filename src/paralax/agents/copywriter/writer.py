@@ -225,9 +225,7 @@ def defaults_section(defaults: EffectiveDefaults, brief: CopyBrief) -> str:
     for k in keys:
         if k in defaults:
             lines.append(f"- {k} = {json.dumps(defaults.get(k), ensure_ascii=False)} · {defaults.source(k)}")
-    lines.append(
-        f"- word limit for this message: under {lim['max_words']} words (links excluded)"
-    )
+    lines.append(f"- word limit for this message: under {lim['max_words']} words (links excluded)")
     if brief.channel == "linkedin_note":
         lines.append(f"- character limit: {lim['max_chars_note']}")
     for k in ("content.banned_phrases", "content.banned_phrases_ar", "humanizer.ai_tells"):
@@ -274,6 +272,40 @@ def angle_section(brief: CopyBrief) -> str:
         lines.append(
             f"No personal line (CW-063): {p.get('reason')}. Write the company-level angle for the role from "
             "the findings only; do not invent or imply a personal detail; hook_used = null."
+        )
+    return "\n".join(lines)
+
+
+def structure_section(brief: CopyBrief, defaults: Any) -> str:
+    """CW-066 / CW-067 (owner, 30 Nov 2026): the SOP shape is the default; another shape from the menu when
+    this reader or this channel calls for it; framed through what this reader cares about."""
+    menu = defaults.get(f"structures.{brief.channel}") or defaults.get("structures.default") or {}
+    lines: list[str] = []
+    if isinstance(menu, dict) and menu and brief.step in ("jab1", "followup", "jab3_insight"):
+        lines.append(
+            "Shape (CW-066): use the SOP shape ('sop') by default. Choose another shape below only when "
+            "this reader (their role, seniority, how they write) or this channel calls for it, and say why "
+            "in 'why'. Every shape keeps every jab rule: one observation and what it means for them "
+            "(CW-068), "
+            "one question at the end, no result revealed in message 1, evidence only."
+        )
+        lines += [f"- {k}: {v}" for k, v in menu.items()]
+        if brief.structures_used:
+            lines.append(
+                "Colleagues at this company already got these shapes; use a DIFFERENT one (CW-007, CW-066): "
+                + ", ".join(sorted(set(brief.structures_used)))
+            )
+    lens = brief.lens or {}
+    if lens:
+        lines.append(
+            f"Reader lens (CW-067): {lens.get('label', lens.get('key'))}. They care about "
+            f"{lens.get('cares_about', '')}. Frame the same facts in their terms"
+            + (
+                f" (words they use: {', '.join(list(lens.get('words') or [])[:6])})"
+                if lens.get("words")
+                else ""
+            )
+            + ". Never state a fact the brief does not hold to fit the lens."
         )
     return "\n".join(lines)
 
@@ -381,6 +413,7 @@ def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, b
         "Step: " + STEP_GUIDE[brief.step],
         "Channel: " + CHANNEL_GUIDE[brief.channel],
         angle_section(brief),
+        structure_section(brief, defaults),
         GATE_NOTES,
         numbers_section(brief),
         HOOK_NOTE if brief.hook is not None and brief.hook.fact is not None else "",
@@ -390,7 +423,10 @@ def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, b
             "from the "
             "brief or allowlist_value/unit for offer numbers), rule_ids (the rule ids you applied), "
             "hook_used "
-            "(the hook's source_url or null), angle, framing. Only if the research clearly calls for a "
+            "(the hook's source_url or null), angle, framing, structure (the shape key you used) and why "
+            "(one "
+            "short sentence: why that shape and framing fit this reader). Only if the research clearly calls "
+            "for a "
             "non-default move (a video, a voice note, another angle or length...) add 'deviation' with kind, "
             "proposed_value, what, reasoning, evidence_finding_ids, expected_effect, cost, risk, confidence; "
             "still write the DEFAULT message."
@@ -694,6 +730,8 @@ def assemble(
         "hook_used": draft.hook_used,
         "angle": draft.angle,
         "angle_key": brief.angle.key if brief.angle is not None else None,  # CW-006, CW-061, CW-062
+        "structure": draft.structure or "sop",  # CW-066
+        "lens": brief.lens.get("key") if brief.lens else None,  # CW-067
         "wave": brief.wave,
         "framing": draft.framing,
         "rule_ids": list(dict.fromkeys(draft.rule_ids)),

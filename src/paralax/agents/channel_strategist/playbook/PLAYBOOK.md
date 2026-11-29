@@ -76,7 +76,7 @@ channel_plan:
 | LinkedIn | Buyers active there; senior roles; relationship-led | 20 requests a day per account; slower | Acceptance 28.5%, message reply 10.4% ([S10], vendor); 10.0M UAE registered members ([S17]); automation is against LinkedIn's terms, accepted by owner B2 ([S3]) | `linkedin_profile_active` |
 | WhatsApp | Markets where business runs on WhatsApp (UAE) | Bans for bulk; must be one to one | No credible cold B2B reply benchmark; policy expects opt-in, accepted by owner B1 ([S3], [S4]) | `mobile_whatsapp_live` (switch on) or `whatsapp_public_business_number` (switch off) |
 | Direct calling | High-value deals, owner-run firms, urgent intent | Time-heavy; needs a script and a caller | ~370 dials per meeting ([S8], vendor); UAE Resolution 56/2024 rules ([S23]) | `phone_direct_verified` |
-| Forms and live chat | The company's own front door | Lands with staff, not deciders | Ask for a hand-off to the named decider ([S5] CW-008) | `form_url` |
+| Forms and live chat | The company's own front door | Lands with staff, not deciders | Give the research and tease the result; ask for the right person only in a later message ([S5] CW-008 v1.6) | `form_url` |
 | Tenders and platforms | Buyers publish a need | Formal rules and deadlines | Only live published needs; human approval | `tender_reference` |
 
 ---

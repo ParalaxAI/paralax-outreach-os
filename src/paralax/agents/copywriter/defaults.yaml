@@ -131,6 +131,15 @@ content:
 
 humanizer:
   enabled: true                         # SOP §9 checklist
+  robotic_phrases:                      # CW-069 (P8, owner 30 Nov 2026): structural tells, not vocabulary
+    - our check found
+    - our research found
+    - our check of
+    - is included in our
+    - are included in our
+    - how enquiries can start
+    - click-to-chat
+    - click to chat
   ai_tells:                             # HU-006 (S24 excess-vocabulary words + common sales-AI tells)
     - delve
     - delving
@@ -360,3 +369,51 @@ experiments:                            # PLAYBOOK §14
     - {id: C4, variable: touch_count, versions: [5, 7]}
     - {id: C7, variable: framing, versions: [loss, gain]}
     - {id: Q1, variable: jab1_question_style, versions: [interest, no_oriented]}
+
+structures:                               # CW-066 (owner, 30 Nov 2026): 'sop' is the default; others when the reader or channel calls for it
+  default:
+    sop: "the SOP template for the step: what we did among how many peers, the company included, one easy interest question"
+    observation_first: "open with the one thing we noticed about them (cited), then what it means for this reader, then the question"
+    problem_first: "open with the day-to-day moment in the reader's own area, then what we measured among the peers, then the question"
+    peer_first: "open with what the peers do (from the research, no names), then that their company is in the comparison, then the question"
+    short_direct: "two or three short sentences: who we are, the one observation, the question; for busy senior readers and chat"
+  linkedin_note:
+    sop: "one sentence on the research that includes their company, one reason to connect now"
+    shared_ground_first: "open with the real shared ground or their recent post, then the research, within the character limit"
+  whatsapp:
+    sop: "the SOP chat template: greeting with sender, what we did among how many peers, the company included, one easy question"
+    observation_first: "greeting, the one thing we noticed about them, what it means, one easy question; short lines"
+    short_direct: "greeting and two short lines: the observation and the question"
+
+role_lenses:                              # CW-067 (owner, 30 Nov 2026): first match on the person's title wins, in this order
+  finance:
+    label: finance
+    title_terms: [finance, financial, cfo, accounts, accounting, controller, treasurer, "المالية", "الحسابات"]
+    cares_about: "cost, records and the process steps that show up in the numbers they answer for"
+    words: [cost, process, records, month-end, invoices, efficiency]
+  tech:
+    label: tech / IT
+    title_terms: [cto, it, technology, technical, systems, software, engineering, "تقنية", "تكنولوجيا"]
+    cares_about: "the systems and tools enquiries pass through, integrations, and what runs automatically versus by hand"
+    words: [systems, tools, integration, automation, channels, setup]
+  operations:
+    label: operations
+    title_terms: [operations, coo, ops, logistics, service manager, general manager, "العمليات"]
+    cares_about: "how fast things move, handovers between people, and where requests wait"
+    words: [speed, handover, queue, response, process, workload]
+  sales:
+    label: sales
+    title_terms: [sales, showroom, business development, commercial, leasing, "المبيعات", "مبيعات"]
+    cares_about: "enquiries answered, test drives or bookings, and the team's numbers"
+    words: [enquiries, buyers, leads, team, follow-up, conversion]
+  marketing:
+    label: marketing
+    title_terms: [marketing, cmo, brand, growth, digital marketing, crm, "التسويق"]
+    cares_about: "the leads marketing pays for and what happens to them after they arrive"
+    words: [leads, campaigns, channels, response, customers, pipeline]
+  owner:
+    label: owner / signer
+    title_terms: [owner, founder, co-founder, ceo, managing director, chairman, partner, proprietor, "المالك", "المدير العام"]
+    cares_about: "the company's standing among its peers and what it means for the business"
+    words: [business, customers, peers, standing, growth]
+

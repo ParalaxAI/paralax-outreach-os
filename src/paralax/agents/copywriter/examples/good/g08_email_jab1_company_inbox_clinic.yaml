@@ -1,5 +1,5 @@
 id: good-08
-description: 'Company-level inbox: ask for a forward, no invented name, no hook.'
+description: 'Company-level inbox: give the research, tease the result, no forward ask, no invented name, no hook (CW-008).'
 tags:
 - email
 - jab1
@@ -57,11 +57,11 @@ output:
   body: 'Hello Marina Smile team,
 
 
-    Ronit from Paralax here. We messaged 64 Dubai dental clinics on WhatsApp as new patients and timed the replies,
-    Marina Smile included.
+    Ronit from Paralax here. We messaged 64 Dubai dental clinics on WhatsApp as new patients and timed how long
+    each took to reply, Marina Smile included.
 
 
-    Could you pass this to whoever looks after new-patient enquiries?
+    Would you like to see where the clinic ranks?
 
 
     Ronit, Paralax

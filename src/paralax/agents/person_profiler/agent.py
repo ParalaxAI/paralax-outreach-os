@@ -465,9 +465,30 @@ class PersonProfiler:
         ):
             newest[f.metric_key] = f  # oldest first: the newest check wins
         out: list[Src] = []
+        present = [m for m, f in newest.items() if f.value_num == 1.0]
+        absent = [m for m, f in newest.items() if f.value_num != 1.0]
+        if len(present) == 1 and absent:
+            # P5 (owner, 30 Nov 2026): "the only way in we found" is an insight a lone present feature is not.
+            # Neutral by construction: what we found, on the pages we checked; never "you have no ...".
+            f = newest[present[0]]
+            out.append(
+                Src(
+                    id=f"S:{f.id}",
+                    url=f.source_url,
+                    type="company_website",
+                    about="company",
+                    date=as_date(f.observed_at),
+                    excerpt=clip15(
+                        f"on the pages we checked, {SITE_FEATURES[present[0]]} was the only way in"
+                    ),
+                    via="finding",
+                    extra={"site_feature": True, "only_option": True},
+                )
+            )
+            return out
         for metric, f in newest.items():
             if f.value_num != 1.0:
-                continue  # not found on the pages checked: never turned into a hook
+                continue  # not found on the pages checked: never turned into a hook on its own
             out.append(
                 Src(
                     id=f"S:{f.id}",

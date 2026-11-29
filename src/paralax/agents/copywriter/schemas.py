@@ -55,6 +55,10 @@ class MessageDraft(_Strict):
     angle: str = ""
     framing: Literal["neutral", "loss", "gain"] = "neutral"
     deviation: DeviationDraft | None = None
+    # CW-066 (owner, 30 Nov 2026): the SOP shape by default; another shape from the menu when this reader or
+    # channel calls for it. "why" is the AI's own one-line reason, shown quoted in the agent trail.
+    structure: str = Field(default="sop", description="the shape key used, from the structure menu")
+    why: str = Field(default="", description="one short sentence: why this shape and framing fit this reader")
 
 
 class HumanizedDraft(_Strict):

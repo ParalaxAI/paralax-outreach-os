@@ -175,6 +175,20 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
             Message.status.not_in(("blocked", "failed")),
         )
     ).all()
+    structures = [  # CW-066: the shapes colleagues at this company already got
+        str(((g or {}).get("copywriter") or {}).get("structure") or "")
+        for g in s.scalars(
+            select(Message.gate_results)
+            .join(Lead, Lead.id == Message.lead_id)
+            .join(CampaignCompany, CampaignCompany.id == Lead.campaign_company_id)
+            .where(
+                CampaignCompany.company_id == company.id,
+                Message.lead_id != lead.id,
+                Message.direction == "out",
+                Message.status.not_in(("blocked", "failed")),
+            )
+        )
+    ]
     other_names = s.scalars(
         select(Company.name)
         .join(CampaignCompany, CampaignCompany.company_id == Company.id)
@@ -281,6 +295,7 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
         "report_headline": report.headline if report is not None else "",
         "offer": {"text": brief.offer if brief is not None else "", "allowlist": allow},
         "other_messages_same_company": list(others),
+        "other_structures_same_company": [x for x in structures if x],
         "other_company_names": list(other_names),
         "prior_thread": thread,
         "linkedin_connected": accepted,

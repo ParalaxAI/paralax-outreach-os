@@ -55,4 +55,4 @@ def test_ai_reasons_are_verbatim_parts_of_the_reply() -> None:
     reply = _Fit(items=[_Fit.Item(criterion="size", why='lists "40" cars'), _Fit.Item(criterion="x", why="")])
     assert reasons_for("qualifier.judge_fit", reply) == ['lists "40" cars']
     assert 'lists "40" cars' in reply_text(reply)
-    assert reasons_for("copywriter.write", reply) == []  # not a reason-bearing task (cost decision)
+    assert reasons_for("copywriter.humanize", reply) == []  # not a reason-bearing task

@@ -3,7 +3,8 @@
 The trail shows "<Agent>'s own reason" only as a verbatim quote of the AI's reply, taken from the fields named
 here (at any depth: a per-item ``how_judged`` counts). A task not listed has no stated reason, and the step
 shows none. Tasks whose writing is already recorded in full (the Copywriter's and Conversation Manager's
-drafts: claims, rules, angle) are deliberately not listed (cost: owner, 29 Nov 2026).
+drafts: claims, rules, angle) were left out on 29 Nov for cost; the Copywriter's own reason for its shape was
+added with its retraining on 30 Nov (it is re-tested then anyway).
 """
 
 from __future__ import annotations
@@ -22,6 +23,9 @@ REASON_FIELDS: dict[str, tuple[str, ...]] = {
     "proxy_researcher.review_aspects": ("why",),
     "buyer_mapper.extract_people": ("why",),
     "conversation_manager.classify": ("reasoning",),
+    # project 4 (owner, 30 Nov 2026): the Copywriter says why it chose a message's shape for this reader
+    "copywriter.write": ("why",),
+    "copywriter.rewrite": ("why",),
 }
 MAX_REASONS = 5
 
