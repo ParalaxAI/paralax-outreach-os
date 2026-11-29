@@ -640,8 +640,8 @@ def test_arabic_message_with_both_opt_out_lines_passes(w):
 @pytest.mark.parametrize(
     "at",
     [
-        datetime(2026, 11, 14, 8, 0, tzinfo=UTC),  # Saturday 12:00 Dubai
-        datetime(2026, 11, 15, 8, 0, tzinfo=UTC),  # Sunday 12:00 Dubai
+        datetime(2026, 11, 14, 4, 59, tzinfo=UTC),  # Saturday 08:59 Dubai (weekend email keeps the hours)
+        datetime(2026, 11, 15, 14, 0, tzinfo=UTC),  # Sunday 18:00 Dubai
         datetime(2026, 11, 9, 16, 0, tzinfo=UTC),  # Monday 20:00 Dubai
         datetime(2026, 11, 9, 4, 59, tzinfo=UTC),  # Monday 08:59 Dubai
         datetime(2026, 11, 9, 14, 0, tzinfo=UTC),  # Monday 18:00 Dubai (end is exclusive)
@@ -650,6 +650,32 @@ def test_arabic_message_with_both_opt_out_lines_passes(w):
 def test_outside_uae_allowed_hours_blocks(w, at):
     w.clock.set(at)
     assert_blocked(w.run(), "compliance", "compliance:outside_allowed_hours")
+
+
+@pytest.mark.parametrize(
+    "at",
+    [
+        datetime(2026, 11, 14, 8, 0, tzinfo=UTC),  # Saturday 12:00 Dubai
+        datetime(2026, 11, 15, 8, 0, tzinfo=UTC),  # Sunday 12:00 Dubai
+    ],
+)
+def test_whatsapp_at_the_weekend_blocks(wa, at):
+    """Owner decision 29 Nov 2026 opened the weekend to email only: WhatsApp still never goes out."""
+    wa.clock.set(at)
+    assert_blocked(wa.run(), "compliance", "compliance:outside_allowed_hours")
+
+
+@pytest.mark.parametrize(
+    "at",
+    [
+        datetime(2026, 11, 14, 8, 0, tzinfo=UTC),  # Saturday 12:00 Dubai
+        datetime(2026, 11, 15, 8, 0, tzinfo=UTC),  # Sunday 12:00 Dubai
+    ],
+)
+def test_email_at_the_weekend_in_hours_passes(w, at):
+    """Owner decision 29 Nov 2026: email may go out on Saturday and Sunday, 09:00-18:00 Dubai."""
+    w.clock.set(at)
+    assert_passes(w.run())
 
 
 def test_unknown_country_blocks(w):
