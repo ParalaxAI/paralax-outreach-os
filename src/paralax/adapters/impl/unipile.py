@@ -1,5 +1,8 @@
 """Unipile client + WhatsApp / LinkedIn / chat-inbox adapters.
 
+Unipile API v2 (new workspaces; no DSN) is ``unipile_v2.UnipileV2Client``: same methods, v2 replies translated
+to the v1 shapes read below; ``_client`` picks it when ``UNIPILE_DSN`` is empty.
+
 Ported from the DubiCars client (``dubicars/unipile.py``): same base URL rule
 (``https://{UNIPILE_DSN}/api/v1``),
 ``X-API-KEY`` header, multipart chat start, and an **injectable httpx transport** for tests. Generic: no
@@ -236,7 +239,13 @@ class UnipileClient:
         return self._request("GET", "/chats", account_ref=account_id, params=params)
 
     def list_messages(
-        self, chat_id: str, *, after: datetime | None = None, limit: int = 50, cursor: str | None = None
+        self,
+        chat_id: str,
+        *,
+        after: datetime | None = None,
+        limit: int = 50,
+        cursor: str | None = None,
+        account_id: str | None = None,  # v1 doesn't need it (v2 does: unipile_v2)
     ) -> dict[str, Any]:
         params: dict[str, Any] = {"limit": limit}
         if after is not None:
@@ -483,11 +492,15 @@ class UnipileChatInbox:
             cursor = page.cursor
         raise Retryable(f"unipile: more than {self.max_pages} pages of chats; snapshot incomplete")
 
-    def list_messages(self, chat_id: str, since: datetime | None = None) -> list[ChatMessage]:
+    def list_messages(
+        self, chat_id: str, since: datetime | None = None, *, account_id: str | None = None
+    ) -> list[ChatMessage]:
         out: list[ChatMessage] = []
         cursor: str | None = None
         for _ in range(self.max_pages):
-            data = self.client.list_messages(chat_id, after=since, limit=100, cursor=cursor)
+            data = self.client.list_messages(
+                chat_id, after=since, limit=100, cursor=cursor, account_id=account_id
+            )
             out.extend(m for it in data.get("items") or [] if (m := parse_message(it, chat_id)))
             cursor = data.get("cursor") or None
             if not cursor or not data.get("items"):
@@ -603,8 +616,14 @@ class UnipileProfileReader:
 
 
 def _client(ctx: Any) -> UnipileClient:
+    """v1 when ``UNIPILE_DSN`` is set (older workspaces); v2 (``api.unipile.com/v2``, no DSN) otherwise."""
     s = adapter_settings()
-    return UnipileClient(s.unipile_dsn, s.unipile_api_key.get_secret_value())
+    key = s.unipile_api_key.get_secret_value()
+    if not s.unipile_dsn.strip():
+        from paralax.adapters.impl.unipile_v2 import UnipileV2Client
+
+        return UnipileV2Client(key)
+    return UnipileClient(s.unipile_dsn, key)
 
 
 from paralax.adapters.registry import register_impl  # noqa: E402

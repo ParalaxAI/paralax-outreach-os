@@ -63,6 +63,11 @@ def default_inbox_for(session: Any, clock: Any) -> InboxFor:
     return _get
 
 
+def _list_messages(inbox: Any, chat_id: str, since: datetime | None, account_ref: str) -> list[Any]:
+    """A chat's messages, on the account the chat came from (WAHA and Unipile v2 need it)."""
+    return inbox.list_messages(chat_id, since=since, account_id=account_ref)
+
+
 def _list_all_chats(inbox: Any, account_ref: str) -> list[Any]:
     chats: list[Any] = []
     cursor: str | None = None
@@ -327,7 +332,7 @@ def poll_account(
     for match in matches:
         chat_id = match.chat.chat_id
         since = _parse(cursors.get(chat_id))
-        messages = inbox.list_messages(chat_id, since=since)
+        messages = _list_messages(inbox, chat_id, since, ref)
         if not messages:
             continue
         counts = store_chat_messages(

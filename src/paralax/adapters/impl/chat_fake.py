@@ -209,7 +209,9 @@ class FakeChatProvider:
                 return ids
             cursor = page.cursor
 
-    def list_messages(self, chat_id: str, since: datetime | None = None) -> list[ChatMessage]:
+    def list_messages(
+        self, chat_id: str, since: datetime | None = None, *, account_id: str | None = None
+    ) -> list[ChatMessage]:
         self._check(None)
         rows = self.messages.get(chat_id, [])
         if since is not None:
