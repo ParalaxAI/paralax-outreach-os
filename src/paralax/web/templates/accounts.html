@@ -3,7 +3,7 @@
 {% block title %}Accounts{% endblock %}
 {% block content %}
 {{ page_header("Accounts", "The email inboxes, WhatsApp numbers and LinkedIn accounts we send from: their state, today's use and health.") }}
-{% if user and user.role == 'admin' %}<p><a class="button primary" href="/accounts/connect">Connect a WhatsApp number</a></p>{% endif %}
+{% if user and user.role == 'admin' %}<p><a class="button primary" href="/accounts/connect">Connect a WhatsApp number</a> <a class="button primary" href="/accounts/connect-linkedin">Connect LinkedIn</a></p>{% endif %}
 
 {% macro tick(ok, label) -%}
 <span class="dns-check {{ 'dns-ok' if ok else 'dns-bad' }}" title="{{ label }} {{ 'set up' if ok else 'not set up' }}">{{ '✓' if ok else '✗' }} {{ label }}</span>
@@ -16,7 +16,7 @@
   <ul>
     <li><strong>Email:</strong> the inboxes we send from, on a domain with its email settings (SPF, DKIM and DMARC) set up.</li>
     <li><strong>WhatsApp:</strong> dedicated Paralax WhatsApp numbers, connected here with "Connect a WhatsApp number" (WAHA).</li>
-    <li><strong>LinkedIn:</strong> the Sales Navigator account, connected through Unipile. It both sends messages and reads profiles, inside one daily limit.</li>
+    <li><strong>LinkedIn:</strong> the Sales Navigator account, connected through Unipile with "Connect LinkedIn". It both sends messages and reads profiles, inside one daily limit.</li>
   </ul>
   <p class="muted">Once an account is connected it appears here with its daily limit and health.</p>
 </section>

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header %}
+{% block title %}Connect LinkedIn{% endblock %}
+{% block content %}
+{{ page_header("Connect LinkedIn", "Add the Sales Navigator account you linked in Unipile. Paralax never sees the LinkedIn password.") }}
+
+{% if error %}<div class="flash flash-error" role="alert" dir="auto">{{ error }}</div>{% endif %}
+
+{% if problem == "not_configured" %}
+<section class="card">
+  <p><strong>Unipile isn't set up on this server yet.</strong> Add <code>UNIPILE_API_KEY</code> to the server's <code>.env</code> (leave <code>UNIPILE_DSN</code> empty for a Unipile v2 workspace) and redeploy.</p>
+</section>
+{% elif problem == "unreachable" %}
+<section class="card">
+  <p><strong>Unipile can't be reached right now.</strong> Check that the API key in the server's <code>.env</code> is the full key and still active, then reload this page.</p>
+</section>
+{% elif not accounts %}
+<section class="card">
+  <p><strong>No LinkedIn account to add.</strong>
+  {% if already %}Every LinkedIn account in your Unipile workspace is already connected here.{% else %}Link the LinkedIn account first: in Unipile, open your Paralax application, click <em>Link Account</em>, choose LinkedIn and log in. Then reload this page.{% endif %}</p>
+</section>
+{% else %}
+<section class="card">
+  <form method="post" action="/accounts/connect-linkedin" class="stack">
+    {{ csrf_field }}
+    <fieldset>
+      <legend>Which LinkedIn account?</legend>
+      {% for a in accounts %}
+      <label><input type="radio" name="ref" value="{{ a.ref }}" {% if values.ref == a.ref or (not values.ref and loop.first) %}checked{% endif %}>
+        {{ a.name or a.ref }}{% if a.handle %} · {{ a.handle }}{% endif %}
+        {% if a.healthy %}<span class="muted small">· connected in Unipile</span>{% else %}<span class="small">· Unipile says: {{ a.status or "unknown" }} (reconnect it in Unipile first)</span>{% endif %}
+      </label>
+      {% endfor %}
+    </fieldset>
+    <label>Whose account is it? <input type="text" name="display_name" required maxlength="120" dir="auto" value="{{ values.display_name or '' }}" placeholder="e.g. the founder's name"></label>
+    <label>LinkedIn profile link <input type="text" name="handle" maxlength="200" value="{{ values.handle or '' }}" placeholder="linkedin.com/in/your-name"></label>
+    <p class="hint">Needed if Unipile doesn't show the handle above.</p>
+    <fieldset>
+      <legend>What is it for?</legend>
+      <label><input type="radio" name="role" value="send_read" {% if values.role != 'read' %}checked{% endif %}> Sends messages and reads profiles (one daily limit of 60 actions; profile reads at most 50)</label>
+      <label><input type="radio" name="role" value="read" {% if values.role == 'read' %}checked{% endif %}> Only reads profiles (never sends)</label>
+    </fieldset>
+    <button type="submit" class="primary">Connect LinkedIn</button>
+  </form>
+</section>
+{% endif %}
+<p><a href="/accounts">Back to accounts</a></p>
+{% endblock %}
