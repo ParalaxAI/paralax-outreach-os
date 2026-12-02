@@ -102,6 +102,7 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.whatsapp_check_fake",
     "paralax.adapters.impl.whatsapp_check_waha",
     "paralax.adapters.impl.contact_vendor_fake",
+    "paralax.adapters.impl.contact_vendor_treg",
     "paralax.adapters.impl.booking_fake",
     "paralax.adapters.impl.booking_calcom",
     "paralax.adapters.impl.booking_calendly",

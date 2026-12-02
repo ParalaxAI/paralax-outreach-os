@@ -36,6 +36,9 @@ class AdapterSettings(Settings):
     zerobounce_api_key: SecretStr = SecretStr("")
     unipile_dsn: str = ""
     unipile_api_key: SecretStr = SecretStr("")
+    # Treg (treg.to): paid contact lookups for the Contact Finder trial (owner, 2 Dec 2026)
+    treg_api_token: SecretStr = SecretStr("")
+    treg_base_url: str = "https://treg.to"
     # WhatsApp via self-hosted WAHA (owner decision 10 Nov 2026); see adapters/impl/waha.py
     waha_base_url: str = "http://localhost:3000"
     waha_api_key: SecretStr = SecretStr("")
@@ -115,8 +118,16 @@ class Meter:
     job_id: str | None = None
 
     def call[T](
-        self, capability: str, implementation: str, fn: Callable[[], T], *, cost_usd: float, units: float
+        self,
+        capability: str,
+        implementation: str,
+        fn: Callable[[], T],
+        *,
+        cost_usd: float,
+        units: float,
+        cost_of: Callable[[T], float] | None = None,
     ) -> T:
+        """``cost_of``: the real price read from the answer (a vendor that bills per result, e.g. Treg)."""
         if self.session is None:
             return fn()
         from paralax.adapters.base import metered_call
@@ -131,6 +142,7 @@ class Meter:
             cost_usd=cost_usd,
             units=units,
             clock=self.clock or SystemClock(),
+            cost_of=cost_of,
         )
 
 

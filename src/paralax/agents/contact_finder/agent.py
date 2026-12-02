@@ -533,6 +533,11 @@ class _VendorStep:
             company_domain=person.company.domain,
             person_name="" if person.is_company_contact else person.full_name,
             person_title=person.title,
+            linkedin_url=(
+                f"https://www.linkedin.com/in/{person.public_slug.strip('/')}"
+                if person.public_slug and not person.is_company_contact
+                else ""
+            ),
             channels=channels,
         )
         tiers = ["basic"] + (["premium"] if person.company.priority == 1 else [])
@@ -550,7 +555,11 @@ class _VendorStep:
             if self._spent() + cost > float(budget):
                 self.env.log("vendor_skipped", reason="budget_exhausted", tier=tier, rules=["CF-035"])
                 break
-            rev = self.vendor.reveal(query, tier=tier)
+            try:
+                rev = self.vendor.reveal(query, tier=tier)
+            except Exception as exc:  # noqa: BLE001 - a vendor outage or empty balance never fails the job
+                self.env.log("vendor_skipped", reason="vendor_error", tier=tier, error=type(exc).__name__)
+                break
             self.env.calls.append({"call": "contact_vendor", "tier": tier, "vendor": rev.vendor})
             self.env.log(
                 "vendor_reveal",

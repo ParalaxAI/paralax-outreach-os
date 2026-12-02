@@ -22,6 +22,7 @@ def metered_call[T](
     cost_usd: float = 0.0,
     units: float = 0.0,
     clock: Clock,
+    cost_of: Callable[[T], float] | None = None,
 ) -> T:
     """Run ``fn()``; write an AdapterCall row (ok or error_class) and re-raise any error.
 
@@ -31,7 +32,13 @@ def metered_call[T](
     t0 = time.perf_counter()
     ok, error_class = True, ""
     try:
-        return fn()
+        result = fn()
+        if cost_of is not None:
+            try:
+                cost_usd = float(cost_of(result))
+            except Exception:  # noqa: BLE001, S110 - an unreadable price keeps the estimate
+                pass
+        return result
     except Exception as exc:
         ok, error_class = False, type(exc).__name__[:64]
         raise

@@ -207,6 +207,20 @@ def build_parser() -> argparse.ArgumentParser:
     ca.add_argument("--daily", type=int, default=None, help="daily limit (default: WhatsApp 20, LinkedIn 60)")
     ca.add_argument("--database-url", default=None, help="override DATABASE_URL")
     ca.set_defaults(func=_cmd_add_chat_account)
+    tt = sub.add_parser(
+        "treg-trial",
+        help="Contact Finder trial: look a short list of people up on Treg, under a hard dollar cap",
+        description=(
+            "Reads a CSV (full_name, company_domain and/or linkedin_url), asks Treg for each person's work "
+            "email and mobile with Treg's own check on, stops before --max-usd, and writes a report to var/. "
+            "Needs TREG_API_TOKEN in .env. Writes nothing to the database and sends no message."
+        ),
+    )
+    tt.add_argument("--people", required=True, help="CSV file of people to look up")
+    tt.add_argument("--max-usd", type=float, default=3.0, help="hard spend cap for the whole run (default 3)")
+    tt.add_argument("--channels", default="email,phone", help="email,phone (default) or just one of them")
+    tt.add_argument("--dry-run", action="store_true", help="show what would be looked up and the worst cost")
+    tt.set_defaults(func=_cmd_treg_trial)
     sr = sub.add_parser("seed-reply", help="simulate a prospect replying to one of our seed-sent messages")
     sr.add_argument("--message", required=True, help="our outbound message id")
     sr.add_argument("--text", required=True)
@@ -402,6 +416,57 @@ def _cmd_seed_account(args: argparse.Namespace) -> int:
 # 2026-11-09; reads are separately capped at 50 a day inside it). Raising either is a Gate 4 decision.
 CHAT_DEFAULT_DAILY = {"whatsapp": 20, "linkedin": 60}
 CHAT_ROLES = frozenset({"send", "read"})
+
+
+def _cmd_treg_trial(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from paralax.adapters.impl._common import AdapterNotConfigured, adapter_settings
+    from paralax.adapters.impl.contact_vendor_treg import TregContactVendor
+    from paralax.core.clock import SystemClock
+    from paralax.services.treg_trial import read_people, run_trial, write_report
+
+    path = Path(args.people)
+    if not path.is_file():
+        print(f"No such file: {path}", file=sys.stderr)
+        return 2
+    if not 0 < args.max_usd <= 50:
+        print("--max-usd must be above 0 and at most 50.", file=sys.stderr)
+        return 2
+    channels = [c.strip() for c in args.channels.split(",") if c.strip() in ("email", "phone")]
+    if not channels:
+        print("--channels must be email, phone, or email,phone.", file=sys.stderr)
+        return 2
+    people = read_people(path)
+    if not people:
+        print("The CSV has no rows.", file=sys.stderr)
+        return 2
+    clock = SystemClock()
+    if args.dry_run:
+        from paralax.adapters.impl.contact_vendor_treg import MAX_COST_USD
+
+        n = sum(1 for p in people if p.linkedin_url or (p.full_name and p.company_domain))
+        worst = MAX_COST_USD["basic"] * len(channels) * n
+        print(
+            f"{len(people)} people, {n} with enough to look up. Worst case ${worst:.2f}; "
+            f"the run stops before ${args.max_usd:.2f}. Nothing was called."
+        )
+        return 0
+    try:
+        s = adapter_settings()
+        vendor = TregContactVendor(s.treg_api_token.get_secret_value(), base_url=s.treg_base_url, clock=clock)
+    except AdapterNotConfigured:
+        print("TREG_API_TOKEN is not set in .env.", file=sys.stderr)
+        return 2
+    now = clock.now()
+    try:
+        res = run_trial(vendor, people, max_usd=args.max_usd, channels=channels, now=now)
+    finally:
+        vendor.close()
+    report = write_report(res, out_dir=Path("var"), now=now, max_usd=args.max_usd)
+    print(res.summary(args.max_usd))
+    print(f"Report (contacts included, stays on this machine): {report}")
+    return 0
 
 
 def _cmd_add_chat_account(args: argparse.Namespace) -> int:
