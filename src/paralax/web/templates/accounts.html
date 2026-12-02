@@ -44,6 +44,14 @@
         <span class="pill pill-{{ r.state_tone }}">{{ r.state }}{% if r.state_until %} {{ fmt_time(r.state_until, a.timezone) }}{% endif %}</span>
         {% if r.state_note %}<div class="muted small" dir="auto">{{ r.state_note }}</div>{% endif %}
         {% if a.provider == 'waha' and a.status in ('connecting', 'paused') and user and user.role == 'admin' %}<div class="small"><a href="/accounts/{{ a.id }}/connect">{{ 'Finish connecting' if a.status == 'connecting' else 'Reconnect' }}</a></div>{% endif %}
+        {% if user and user.role == 'admin' and a.status not in ('banned', 'retired', 'connecting') %}
+          {% if a.status == 'paused' and (a.health or {}).get('paused_by_owner') %}
+            <div class="small muted">Paused by you: sends, reads and inbox checks are off.</div>
+            <form method="post" action="/accounts/resume" class="inline">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Resume</button></form>
+          {% elif a.status != 'paused' %}
+            <form method="post" action="/accounts/pause" class="inline">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Pause</button></form>
+          {% endif %}
+        {% endif %}
       </td>
       <td class="usage">
         <div>{{ r.used }} of {{ r.limit }} {{ r.usage_label }}</div>

@@ -1006,6 +1006,10 @@ def check_provider(
     """account_status → pause + critical alert, or record the check and refresh platform limits."""
     if sender is None or not account.provider_account_ref:
         return None
+    from paralax.services.account_controls import owner_paused
+
+    if owner_paused(account):
+        return None  # paused by the owner: Paralax doesn't touch the account at all (2 Dec 2026)
     ref = account.provider_account_ref
     try:
         st = sender.account_status(ref)

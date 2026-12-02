@@ -357,3 +357,54 @@ async def email_domain_selector(
     db.commit()
     flash(request, f"DKIM selector for {dom.domain} saved and checked.", "info")
     return redirect("/accounts#email-domains")
+
+
+
+def _account_from_form(db: Session, form: Any) -> SendingAccount:
+    channel = str(form.get("channel") or "").strip().lower()
+    address = str(form.get("address") or "").strip()
+    acc = db.scalars(
+        select(SendingAccount).where(SendingAccount.channel == channel, SendingAccount.address == address)
+    ).first()
+    if acc is None:
+        raise HTTPException(status_code=404, detail="Account not found.")
+    return acc
+
+
+@router.post("/accounts/pause")
+async def account_pause(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Owner pause (sticky): no sends, no reads, no inbox checks until the owner resumes it."""
+    from paralax.services.account_controls import ControlRefused, pause_by_owner
+
+    acc = _account_from_form(db, await request.form())
+    try:
+        pause_by_owner(db, acc, user_id=user.id, clock=request.app.state.clock, reason="paused on Accounts")
+    except ControlRefused as exc:
+        flash(request, str(exc), "error")
+        return redirect("/accounts")
+    db.commit()
+    flash(request, f"{acc.address} paused: it sends nothing, reads nothing and isn't checked.", "info")
+    return redirect("/accounts")
+
+
+@router.post("/accounts/resume")
+async def account_resume(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    from paralax.services.account_controls import ControlRefused, resume_by_owner
+
+    acc = _account_from_form(db, await request.form())
+    try:
+        resume_by_owner(db, acc, user_id=user.id, clock=request.app.state.clock)
+    except ControlRefused as exc:
+        flash(request, str(exc), "error")
+        return redirect("/accounts")
+    db.commit()
+    flash(request, f"{acc.address} resumed.", "info")
+    return redirect("/accounts")

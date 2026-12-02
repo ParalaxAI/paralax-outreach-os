@@ -378,9 +378,13 @@ def poll_chats(
             SendingAccount.channel.in_(CHAT_CHANNELS), SendingAccount.status.not_in(SKIP_STATUSES)
         )
     )
+    from paralax.services.account_controls import owner_paused
+
     for account in list(accounts):
         if not account.provider_account_ref:
             continue
+        if owner_paused(account):
+            continue  # the owner paused it: no inbox checks at all (owner, 2 Dec 2026)
         try:
             with session.begin_nested():
                 counts = poll_account(session, account, inbox_for(account), clock=clock, job_id=job_id)

@@ -1,0 +1,89 @@
+"""Pause / resume an account from Accounts (owner, 2 Dec 2026): an owner pause stops sends, reads, inbox
+checks and provider health calls, sticks until the owner resumes, and is admins only."""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+
+from paralax.db.models import AccountPool, Event, SendingAccount
+from paralax.services.account_controls import owner_paused
+from tests.web.helpers import post
+
+LI = {"channel": "linkedin", "address": "harman"}
+
+
+def _linkedin(factory) -> str:
+    with factory() as s:
+        pool = AccountPool(channel="linkedin", name="LinkedIn pool")
+        s.add(pool)
+        s.flush()
+        acc = SendingAccount(
+            pool_id=pool.id,
+            channel="linkedin",
+            provider="unipile",
+            address="harman",
+            display_name="Harman",
+            provider_account_ref="acc_1",
+            status="active",
+        )
+        s.add(acc)
+        s.commit()
+        return acc.id
+
+
+def test_owner_pause_and_resume(admin_client, factory) -> None:
+    acc_id = _linkedin(factory)
+    assert 'action="/accounts/pause"' in admin_client.get("/accounts").text
+    assert post(admin_client, "/accounts/pause", LI, page="/accounts").status_code == 303
+    with factory() as s:
+        acc = s.get(SendingAccount, acc_id)
+        assert acc.status == "paused" and owner_paused(acc)
+        assert s.scalars(select(Event).where(Event.type == "sending_account.paused")).one()
+    page = admin_client.get("/accounts").text
+    assert "Paused by you" in page and 'action="/accounts/resume"' in page
+    assert post(admin_client, "/accounts/resume", LI, page="/accounts").status_code == 303
+    with factory() as s:
+        acc = s.get(SendingAccount, acc_id)
+        assert acc.status == "active" and not owner_paused(acc)
+
+
+def test_a_paused_account_is_not_polled_or_health_checked(factory, clock) -> None:
+    from paralax.orchestrator.account_health import check_provider
+    from paralax.orchestrator.chat_poll import poll_chats
+    from paralax.services.account_controls import pause_by_owner
+
+    acc_id = _linkedin(factory)
+    touched: list[str] = []
+
+    class Spy:
+        def __getattr__(self, name):
+            touched.append(name)
+            raise AssertionError(f"Unipile was called: {name}")
+
+    with factory() as s:
+        acc = s.get(SendingAccount, acc_id)
+        pause_by_owner(s, acc, user_id="u", clock=clock)
+        s.flush()
+        totals = poll_chats(s, clock, inbox_for=lambda a: Spy())
+        assert totals["accounts"] == 0 and totals["failed"] == 0
+        assert check_provider(s, acc, Spy(), clock=clock) is None
+    assert touched == []
+
+
+def test_a_system_pause_cannot_be_resumed_here(admin_client, factory) -> None:
+    acc_id = _linkedin(factory)
+    with factory() as s:
+        s.get(SendingAccount, acc_id).status = "paused"  # paused by a health rule, not by the owner
+        s.commit()
+    r = post(admin_client, "/accounts/resume", LI, page="/accounts")
+    assert r.status_code == 303
+    with factory() as s:
+        assert s.get(SendingAccount, acc_id).status == "paused"
+
+
+def test_members_cannot_pause(member_client, factory) -> None:
+    acc_id = _linkedin(factory)
+    r = member_client.post("/accounts/pause", data=LI)
+    assert r.status_code in (302, 303, 403)
+    with factory() as s:
+        assert s.get(SendingAccount, acc_id).status == "active"
