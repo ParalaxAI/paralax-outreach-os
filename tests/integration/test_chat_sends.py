@@ -362,6 +362,7 @@ def test_last_inmail_credit_then_blocked(session, factory, clock, fake) -> None:
         linkedin_kind="inmail",
         gate_results={"connection_request_suitable": False},
     )
+    clock.advance(minutes=10)  # LinkedIn sends are at least 2 minutes apart (pacing, 2 Dec 2026)
     sent = _send(session, factory, clock, m2.id, w.lead.id)
     assert sent.status == "blocked" and "health:inmail:no_credits_left" in _blocks(sent)
     assert len(li.inmails) == 1

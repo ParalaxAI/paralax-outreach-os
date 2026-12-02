@@ -190,7 +190,8 @@ def test_fresh_cards_are_not_rebuilt_and_a_job_change_closes_the_card(session, c
     assert again["cards"] == {} and len(fake.calls) == 1
     assert {x["reason"] for x in again["skipped"]} == {"card_fresh"}
 
-    clock.advance(days=20)  # first touch due: the card is older than 14 days (PP-035)
+    # first touch due: the card is older than 14 days (PP-035); a Monday (LinkedIn reads are weekday-only)
+    clock.advance(days=21)
     moved = {world.OWNER_URL: world.owner_profile(clock, company="Blue Coast Homes")}
     li2, fake2 = world.reader(session, clock, w, moved)
     res2 = world.run(session, clock, w, {"linkedin_profile": li2}, lead_id=w["lead_o"].id)

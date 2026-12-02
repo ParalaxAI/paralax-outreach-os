@@ -124,6 +124,14 @@ UAE_RULES: dict[str, Any] = {
         "note_max_chars": 300,
         "message_requires_connection": True,
         "respect_platform_invite_limits": True,
+        # Owner, 2 Dec 2026 (LOCKED: the account is permanent): hard caps well under LinkedIn's own (~100 a
+        # week). The lower of these and what the platform reports always applies.
+        "owner_invites_per_day": 15,
+        "owner_invites_per_week": 80,
+        "owner_pending_invites_max": 150,  # notes sent in the last 21 days and not accepted
+        "pending_window_days": 21,
+        # after a connection: at most ONE message without a reply (no chasing on LinkedIn)
+        "max_unanswered_messages": 1,
     },
 }
 
@@ -346,28 +354,54 @@ class UAEPack(CompliancePack):
         elif kind == "message":
             if r["message_requires_connection"] and not ctx.linkedin_connected:
                 out.append("compliance:linkedin_not_connected")
+            if not getattr(ctx, "is_reply", False):
+                prior = [
+                    m
+                    for m in ctx.prior_outbound_to_lead
+                    if (m.channel or "") == "linkedin"
+                    and (getattr(m, "linkedin_kind", "") or "") != "connection_note"
+                ]
+                last_in = ctx.last_inbound_at
+                unanswered = [
+                    m for m in prior if last_in is None or (m.sent_at is not None and m.sent_at > last_in)
+                ]
+                if len(unanswered) >= int(r.get("max_unanswered_messages", 1)):
+                    out.append("compliance:linkedin_max_unanswered")
         elif kind == "inmail":
             pass  # Sales Navigator InMail reaches non-connections; who and how many: the health gate
         else:
             out.append(f"compliance:linkedin_unknown_kind:{kind or 'none'}")
         return out
 
-    @staticmethod
-    def _invite_limits(ctx: OutboundContext) -> list[str]:
+    def _invite_limits(self, ctx: OutboundContext) -> list[str]:
         out: list[str] = []
+        r = self.rules["linkedin"]
         limits = getattr(ctx.sending_account, "platform_limit", None) or {}
         remaining = limits.get("remaining_invites")
         if remaining is not None and remaining <= 0:
             out.append("compliance:linkedin_invite_limit")
-        for key, count in (
-            ("daily_invites", ctx.linkedin_invites_today),
-            ("weekly_invites", ctx.linkedin_invites_week),
+        for keys, owner_cap, count in (
+            (
+                ("daily_invites", "invites_per_day"),
+                r.get("owner_invites_per_day"),
+                ctx.linkedin_invites_today,
+            ),
+            (
+                ("weekly_invites", "invites_per_week"),
+                r.get("owner_invites_per_week"),
+                ctx.linkedin_invites_week,
+            ),
         ):
-            cap = limits.get(key)
+            caps = [c for c in (*(limits.get(k) for k in keys), owner_cap) if isinstance(c, int | float)]
+            cap = min(caps) if caps else None
             if cap is None:
                 continue
             if count is None:
                 out.append("compliance:linkedin_invite_count_unknown")
             elif count >= cap:
                 out.append("compliance:linkedin_invite_limit")
+        pending = getattr(ctx, "linkedin_pending_invites", None)
+        pending_max = r.get("owner_pending_invites_max")
+        if pending is not None and isinstance(pending_max, int) and pending >= pending_max:
+            out.append("compliance:linkedin_too_many_pending_invites")
         return sorted(set(out), key=out.index)

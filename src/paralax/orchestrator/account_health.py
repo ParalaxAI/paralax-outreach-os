@@ -437,8 +437,37 @@ def linkedin_acceptance(account: SendingAccount) -> tuple[int, int] | None:
         return None
 
 
+def refresh_linkedin_acceptance(session: Any, account: SendingAccount, now: datetime) -> None:
+    """Accepted / invited over this account's connection notes sent 7 to 90 days ago (owner, 2 Dec 2026: until
+    now nothing wrote it, so the CO-053 throttle and pause never fired). Stored on ``health``."""
+    from paralax.db.models import ContactPoint
+
+    min_age = timedelta(days=int(setting("measurement.linkedin_acceptance_min_age_days")))
+    base = (
+        select(func.count(Message.id))
+        .join(ContactPoint, ContactPoint.id == Message.contact_point_id)
+        .where(
+            Message.sending_account_id == account.id,
+            Message.channel == "linkedin",
+            Message.direction == "out",
+            Message.linkedin_kind == "connection_note",
+            Message.status.in_(SENT),
+            Message.sent_at <= now - min_age,
+            Message.sent_at >= now - timedelta(days=90),
+        )
+    )
+    invited = int(session.scalar(base) or 0)
+    if invited == 0:
+        return  # nothing of ours to measure yet: keep any figure another source recorded
+    accepted = int(session.scalar(base.where(ContactPoint.linkedin_connected_at.is_not(None))) or 0)
+    record = {"accepted": accepted, "invited": invited}
+    account.health = {**(account.health or {}), "linkedin_acceptance": record}
+
+
 def linkedin_triggers(session: Any, account: SendingAccount, now: datetime) -> list[Trigger]:
     out: list[Trigger] = []
+    if session is not None and getattr(session, "scalar", None) is not None:
+        refresh_linkedin_acceptance(session, account, now)
     acc = linkedin_acceptance(account)
     if acc is not None:
         accepted, invited = acc
@@ -1029,7 +1058,8 @@ def check_provider(
     h = _health(account)
     h["provider_status"] = st.status
     account.health = h
-    if st.status in PAUSE_PROVIDER_STATUSES:
+    # LinkedIn (owner, 2 Dec 2026: the account is permanent): anything but a fully OK status pauses it too
+    if st.status in PAUSE_PROVIDER_STATUSES or (account.channel == "linkedin" and st.status != "ok"):
         was_paused = account.status == "paused"
         pause_account(
             session, account, reason=f"{st.status} {st.reason}".strip(), clock=clock, notifier=notifier

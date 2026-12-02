@@ -155,6 +155,8 @@ def register_linkedin_account(
         display_name=name,
         provider_account_ref=ref,
         config={"roles": list(ROLES[role])},
+        # the warm-up starts now: 10 actions a day in week 1, 20, then 35, full volume from day 21
+        health={"linkedin_warmup_from": clock.now().isoformat(timespec="seconds")},
         status="active",
         timezone="Asia/Dubai",
         default_daily_volume=LINKEDIN_DAILY,

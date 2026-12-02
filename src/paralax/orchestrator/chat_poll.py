@@ -34,6 +34,13 @@ CHAT_CHANNELS = ("whatsapp", "linkedin")
 # is snapshotted only when its session first reaches WORKING, never earlier
 SKIP_STATUSES = ("banned", "retired", "connecting")
 MAX_CHAT_PAGES = 40  # 40 x 50 chats per poll; Unipile lists the most recently active first
+# Owner, 2 Dec 2026 (LOCKED: the LinkedIn account is permanent): LinkedIn's inbox is checked like a person
+# would: every 15 minutes, Monday-Friday 08:00-20:00 Dubai, the most recent 2 pages (100 chats) only.
+LINKEDIN_POLL_MINUTES = 15
+LINKEDIN_POLL_DAYS = frozenset({0, 1, 2, 3, 4})
+LINKEDIN_POLL_HOURS = (8, 20)
+LINKEDIN_MAX_CHAT_PAGES = 2
+LAST_POLL_KEY = "chat_last_polled_at"
 CURSOR_KEY = "chat_last_seen"  # account.config[CURSOR_KEY][chat_id] = ISO time of the last message seen
 
 InboxFor = Callable[[SendingAccount], Any]
@@ -68,10 +75,23 @@ def _list_messages(inbox: Any, chat_id: str, since: datetime | None, account_ref
     return inbox.list_messages(chat_id, since=since, account_id=account_ref)
 
 
-def _list_all_chats(inbox: Any, account_ref: str) -> list[Any]:
+def linkedin_poll_due(account: SendingAccount, now: datetime) -> bool:
+    """A LinkedIn inbox is checked at most every 15 minutes, on weekdays 08:00-20:00 Dubai (2 Dec 2026)."""
+    from zoneinfo import ZoneInfo
+
+    local = now.astimezone(ZoneInfo("Asia/Dubai"))
+    if local.weekday() not in LINKEDIN_POLL_DAYS or not (
+        LINKEDIN_POLL_HOURS[0] <= local.hour < LINKEDIN_POLL_HOURS[1]
+    ):
+        return False
+    last = _parse((account.health or {}).get(LAST_POLL_KEY))
+    return last is None or (now - last).total_seconds() >= LINKEDIN_POLL_MINUTES * 60
+
+
+def _list_all_chats(inbox: Any, account_ref: str, *, max_pages: int = MAX_CHAT_PAGES) -> list[Any]:
     chats: list[Any] = []
     cursor: str | None = None
-    for _ in range(MAX_CHAT_PAGES):
+    for _ in range(max_pages):
         page = inbox.list_chats(account_ref, limit=50, cursor=cursor)
         chats.extend(page.items)
         if not page.cursor:
@@ -311,7 +331,8 @@ def poll_account(
         totals["snapshotted"] = snap
 
     # (2) only our chats
-    chats = [c for c in _list_all_chats(inbox, ref) if c.channel == account.channel]
+    pages = LINKEDIN_MAX_CHAT_PAGES if account.channel == "linkedin" else MAX_CHAT_PAGES
+    chats = [c for c in _list_all_chats(inbox, ref, max_pages=pages) if c.channel == account.channel]
     totals["chats"] = len(chats)
     for c in chats:
         if not c.account_id:
@@ -385,9 +406,15 @@ def poll_chats(
             continue
         if owner_paused(account):
             continue  # the owner paused it: no inbox checks at all (owner, 2 Dec 2026)
+        if account.channel == "linkedin" and not linkedin_poll_due(account, clock.now()):
+            continue
         try:
             with session.begin_nested():
                 counts = poll_account(session, account, inbox_for(account), clock=clock, job_id=job_id)
+            if account.channel == "linkedin" and "snapshotted" not in counts:
+                # the one-time first-connect snapshot doesn't start the 15-minute clock
+                stamp = clock.now().isoformat(timespec="seconds")
+                account.health = {**(account.health or {}), LAST_POLL_KEY: stamp}
         except Exception as exc:  # noqa: BLE001 - one bad account must not stop the others
             log.warning(
                 "chat poll failed for %s (%s): %s: %s",

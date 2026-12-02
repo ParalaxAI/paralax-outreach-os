@@ -291,14 +291,15 @@ def test_linkedin_checks():
 
 
 def test_linkedin_invite_limits():
-    lim = NS(display_name="Ronit", config={}, platform_limit={"daily_invites": 20, "weekly_invites": 100})
+    # a platform limit below the owner's caps (15 a day, 80 a week; 2 Dec 2026) is the one that applies
+    lim = NS(display_name="Ronit", config={}, platform_limit={"daily_invites": 10, "weekly_invites": 60})
     note = dict(message=li_msg(), linkedin_kind="connection_note", sending_account=lim)
-    assert PACK.check_outbound(octx(**note, linkedin_invites_today=19, linkedin_invites_week=50)) == []
+    assert PACK.check_outbound(octx(**note, linkedin_invites_today=9, linkedin_invites_week=50)) == []
     assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
-        octx(**note, linkedin_invites_today=20, linkedin_invites_week=50)
+        octx(**note, linkedin_invites_today=10, linkedin_invites_week=50)
     )
     assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
-        octx(**note, linkedin_invites_today=1, linkedin_invites_week=100)
+        octx(**note, linkedin_invites_today=1, linkedin_invites_week=60)
     )
     assert "compliance:linkedin_invite_count_unknown" in PACK.check_outbound(
         octx(**note, linkedin_invites_today=None, linkedin_invites_week=0)
@@ -306,6 +307,44 @@ def test_linkedin_invite_limits():
     rem = NS(display_name="Ronit", config={}, platform_limit={"remaining_invites": 0})
     assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
         octx(message=li_msg(), linkedin_kind="connection_note", sending_account=rem)
+    )
+
+
+def test_owner_invite_caps_apply_whatever_the_platform_allows():
+    """Owner, 2 Dec 2026 (locked): at most 15 invitations a day, 80 a week and 150 waiting for an answer,
+    even when Unipile reports LinkedIn's higher limits (its keys: invites_per_day / invites_per_week)."""
+    lim = NS(display_name="Ronit", config={}, platform_limit={"invites_per_day": 80, "invites_per_week": 200})
+    note = dict(message=li_msg(), linkedin_kind="connection_note", sending_account=lim)
+    assert PACK.check_outbound(octx(**note, linkedin_invites_today=14, linkedin_invites_week=79)) == []
+    assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
+        octx(**note, linkedin_invites_today=15, linkedin_invites_week=20)
+    )
+    assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
+        octx(**note, linkedin_invites_today=2, linkedin_invites_week=80)
+    )
+    no_platform = dict(note, sending_account=NS(display_name="Ronit", config={}, platform_limit={}))
+    assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
+        octx(**no_platform, linkedin_invites_today=15, linkedin_invites_week=0)
+    )
+    assert "compliance:linkedin_too_many_pending_invites" in PACK.check_outbound(
+        octx(**note, linkedin_invites_today=0, linkedin_invites_week=0, linkedin_pending_invites=150)
+    )
+
+
+def test_one_unanswered_linkedin_message_at_most():
+    """Owner, 2 Dec 2026: after a connection, no second LinkedIn message until the person answers."""
+    sent = NS(channel="linkedin", linkedin_kind="message", sent_at=MON_NOON - timedelta(days=2))
+    note_sent = NS(channel="linkedin", linkedin_kind="connection_note", sent_at=MON_NOON - timedelta(days=9))
+    msg = dict(message=li_msg(), linkedin_kind="message", linkedin_connected=True, is_first_touch=False)
+    assert "compliance:linkedin_max_unanswered" not in PACK.check_outbound(
+        octx(**msg, prior_outbound_to_lead=[note_sent])
+    )
+    assert "compliance:linkedin_max_unanswered" in PACK.check_outbound(
+        octx(**msg, prior_outbound_to_lead=[note_sent, sent])
+    )
+    answered = dict(msg, last_inbound_at=MON_NOON - timedelta(days=1))
+    assert "compliance:linkedin_max_unanswered" not in PACK.check_outbound(
+        octx(**answered, prior_outbound_to_lead=[note_sent, sent])
     )
 
 

@@ -189,13 +189,16 @@ def check(ctx: SendContext) -> list[GateBlock]:
         r.append("health:account_timezone_invalid")
     else:
         today = sent_count(s, start=start, end=end, account_id=sa.id, exclude_message_id=msg.id)
-        if today >= (sa.current_daily_volume or 0):
+        from paralax.orchestrator.linkedin_budget import daily_cap
+
+        volume = daily_cap(sa, ctx.now)  # a new LinkedIn account's warm-up holds it lower (2 Dec 2026)
+        if today >= volume:
             r.append("health:daily_volume_exhausted")
         elif sa.channel == "linkedin":
             # one daily activity budget: profile reads and Sales Navigator searches count too (CO-057 v1.2)
             from paralax.orchestrator.linkedin_budget import actions_today
 
-            if today + actions_today(s, sa, ctx.now) >= (sa.current_daily_volume or 0):
+            if today + actions_today(s, sa, ctx.now) >= volume:
                 r.append("health:daily_activity_budget_exhausted")
         daily_cap = (sa.platform_limit or {}).get("daily")
         if daily_cap is not None and today >= daily_cap:

@@ -127,6 +127,26 @@ def _linkedin_invite_counts(session: Session, sa: SendingAccount, now: datetime)
     return today, week
 
 
+def _linkedin_pending_invites(session: Session, sa: SendingAccount, now: datetime, days: int = 21) -> int:
+    """Connection notes this account sent in the last ``days`` that the person hasn't accepted (yet)."""
+    from paralax.db.models import ContactPoint
+
+    q = (
+        select(func.count(Message.id))
+        .join(ContactPoint, ContactPoint.id == Message.contact_point_id)
+        .where(
+            Message.sending_account_id == sa.id,
+            Message.channel == "linkedin",
+            Message.direction == "out",
+            Message.linkedin_kind == "connection_note",
+            Message.status.in_(ALREADY_SENT),
+            Message.sent_at >= now - timedelta(days=days),
+            ContactPoint.linkedin_connected_at.is_(None),
+        )
+    )
+    return int(session.scalar(q) or 0)
+
+
 def stored_linkedin_kind(message: Message) -> str:
     """The LinkedIn kind stored on the message (column first, then the Copywriter's record); "message" if
     neither says (the strictest kind for a non-connection: it needs an accepted connection)."""
@@ -260,14 +280,15 @@ def build_context(
         t, w = _linkedin_invite_counts(session, sa, now)
         inv_today = t if inv_today is None else inv_today
         inv_week = w if inv_week is None else inv_week
+    inv_pending = ex.get("linkedin_pending_invites")
+    if message.channel == "linkedin" and sa is not None and inv_pending is None:
+        inv_pending = _linkedin_pending_invites(session, sa, now)
 
     # A ticked personalised video is the one attachment a first message may carry (domain/attachments.py).
     # Owner decision (21 Nov 2026): a ticked video that was never made is not attached and does not hold the
     # message; the text is checked and sent on its own.
     if "attachments" not in ex and message.video_enabled and message.video_file:
-        ex["attachments"] = [
-            {"kind": "video", "owner_approved": True, "rendered": bool(message.video_file)}
-        ]
+        ex["attachments"] = [{"kind": "video", "owner_approved": True, "rendered": bool(message.video_file)}]
 
     # LinkedIn facts come from stored data (extras may override, e.g. in tests or previews):
     # the kind the Copywriter drafted for, whether the person accepted our connection request, and whether
@@ -316,6 +337,7 @@ def build_context(
         linkedin_kind=str(ex["linkedin_kind"]),
         linkedin_invites_today=inv_today,
         linkedin_invites_week=inv_week,
+        linkedin_pending_invites=inv_pending,
         attachments=list(ex.get("attachments") or []),
         recipients=list(recipients),
         is_group=bool(ex.get("is_group", False)),

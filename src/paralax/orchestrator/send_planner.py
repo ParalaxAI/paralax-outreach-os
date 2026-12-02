@@ -54,7 +54,8 @@ from paralax.db.models import (
 
 log = logging.getLogger(__name__)
 
-PLANNED_CHANNELS: tuple[str, ...] = ("whatsapp",)
+# LinkedIn joined 2 Dec 2026 (owner: the account is permanent; never a burst of invitations or messages)
+PLANNED_CHANNELS: tuple[str, ...] = ("whatsapp", "linkedin")
 PLAN_KEY = "send_plan"
 PLAN_WAIT_PREFIX = "plan:"
 COUNTED = ("sending", "sent", "delivered", "bounced")
@@ -73,6 +74,15 @@ PACING: dict[str, dict[str, Any]] = {
         # a job this late is not sent: it goes back to the planner (no catch-up burst after downtime)
         "missed_slot_grace_seconds": 600,
         # repeated undeliverable sends from one number in 24 h -> one "warning" health signal (CO-046)
+        "undeliverable_warning_count_24h": 3,
+    },
+    # Owner, 2 Dec 2026 (LOCKED floor): LinkedIn actions spaced like a person working through a list
+    "linkedin": {
+        "new_chat_gap_seconds": [180, 600],  # invitations (first touches): 3-10 min apart
+        "follow_up_gap_seconds": [120, 360],  # messages after a connection: 2-6 min apart
+        "min_any_gap_seconds": 120,
+        "run_size": [1, 3],
+        "missed_slot_grace_seconds": 600,
         "undeliverable_warning_count_24h": 3,
     },
 }

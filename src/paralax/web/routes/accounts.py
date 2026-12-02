@@ -151,6 +151,13 @@ def _row(db: Session, acc: SendingAccount, now: datetime) -> AccountRow:
     if acc.channel == "linkedin":
         row.used = lb.activity_today(db, acc, now)
         row.usage_label = "messages and profile reads today"
+        row.limit = lb.daily_cap(acc, now)
+        if row.limit < int(acc.current_daily_volume or 0):
+            row.notes = [
+                f"Warming up: at most {row.limit} actions a day for now, rising to "
+                f"{int(acc.current_daily_volume or 0)} after three weeks",
+                *row.notes,
+            ]
         row.reads = lb.reads_today(db, acc, now)
         row.read_cap = lb.PROFILE_READ_DAILY_CAP
         roles = lb.account_roles(acc)

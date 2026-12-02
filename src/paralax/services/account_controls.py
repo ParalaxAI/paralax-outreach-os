@@ -57,13 +57,19 @@ def pause_by_owner(
 
 
 def resume_by_owner(session: Session, account: SendingAccount, *, user_id: str, clock: Clock) -> None:
-    if not owner_paused(account):
-        raise ControlRefused("Only an account you paused yourself can be resumed here.")
+    """The owner resumes a paused account: one they paused, or one Paralax paused after a platform warning
+    (after checking the account on the platform itself)."""
+    if account.status != "paused":
+        raise ControlRefused("This account isn't paused.")
     h = dict(account.health or {})
     was = (h.pop(OWNER_PAUSE_KEY, None) or {}).get("was") or "active"
     account.health = h
     # back to what it was, but never straight back into a state that needs a human (e.g. a restriction rest)
     account.status = was if was in ("active", "warming") else "active"
+    if account.channel == "linkedin" and not h.get("linkedin_warmup_from"):
+        # an account connected before the warm-up existed starts it on its first resume (2 Dec 2026)
+        h["linkedin_warmup_from"] = clock.now().isoformat(timespec="seconds")
+        account.health = h
     record_event(
         session,
         entity_type="sending_account",
@@ -72,5 +78,38 @@ def resume_by_owner(session: Session, account: SendingAccount, *, user_id: str, 
         actor_type="user",
         actor_id=user_id,
         payload={"to": account.status, "by_owner": True},
+        clock=clock,
+    )
+
+
+def pause_for_platform_problem(
+    session: Session, account: SendingAccount, *, reason: str, clock: Clock, actor_id: str
+) -> None:
+    """The platform warned, limited or refused the account (e.g. LinkedIn 401/403/422/429 through Unipile):
+    pause it at once and alert the owner. A human resumes it (owner, 2 Dec 2026: the LinkedIn account is
+    permanent; one warning stops everything on it)."""
+    from paralax.alerts.service import raise_alert
+
+    if account.status in ("paused", "banned", "suspended", "retired"):
+        return
+    previous = account.status
+    account.status = "paused"
+    record_event(
+        session,
+        entity_type="sending_account",
+        entity_id=account.id,
+        type="sending_account.paused",
+        actor_type="system",
+        actor_id=actor_id,
+        payload={"from": previous, "reason": reason[:300], "platform_problem": True},
+        clock=clock,
+    )
+    raise_alert(
+        session,
+        severity="critical",
+        kind="sending_paused",
+        dedupe_key=f"sending_paused:{account.id}",
+        subject=f"Paused: {account.channel} {account.address}",
+        message=f"The platform refused or limited the account, so Paralax stopped using it: {reason[:300]}",
         clock=clock,
     )

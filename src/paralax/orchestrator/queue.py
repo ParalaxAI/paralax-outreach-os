@@ -272,6 +272,11 @@ def _pause_account(
     from paralax.alerts.service import raise_alert
 
     account = session.get(SendingAccount, error.account_id) if error.account_id else None
+    if account is None and error.account_id:
+        # adapters raise with the PROVIDER's account id (Unipile acc_..., a WAHA session): find ours by it
+        account = session.scalars(
+            select(SendingAccount).where(SendingAccount.provider_account_ref == error.account_id)
+        ).first()
     if account is not None and account.status not in ("paused", "banned", "suspended", "retired"):
         previous = account.status
         account.status = "paused"

@@ -153,8 +153,34 @@ def _kill_switched(session: Session, account: SendingAccount, campaign_id: str |
     return False
 
 
+# Owner, 2 Dec 2026 (LOCKED: the account is permanent): a LinkedIn account new to Paralax ramps up. Days since
+# ``health[WARMUP_KEY]`` (set by Connect LinkedIn, or by the owner's first Resume) -> most actions a day
+# (messages, invitations and profile reads together). From day 21 the account's own daily volume applies.
+WARMUP_KEY = "linkedin_warmup_from"
+WARMUP_STEPS: tuple[tuple[int, int], ...] = ((7, 10), (14, 20), (21, 35))
+
+
+def daily_cap(account: SendingAccount, now: datetime) -> int:
+    """Most LinkedIn actions today: the account's daily volume, held lower while it warms up."""
+    volume = int(account.current_daily_volume or 0)
+    if account.channel != "linkedin":
+        return volume
+    raw = (account.health or {}).get(WARMUP_KEY)
+    if not raw:
+        return volume
+    try:
+        since = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return min(volume, WARMUP_STEPS[0][1])  # unreadable: the strictest step
+    days = (now - since).days
+    for until_day, cap in WARMUP_STEPS:
+        if days < until_day:
+            return min(volume, cap)
+    return volume
+
+
 def account_room(session: Session, account: SendingAccount, now: datetime) -> AccountRoom:
-    budget = int(account.current_daily_volume or 0)
+    budget = daily_cap(account, now)
     return AccountRoom(
         account=account,
         reads_left=max(0, PROFILE_READ_DAILY_CAP - reads_today(session, account, now)),
@@ -210,6 +236,75 @@ def _check_lead(session: Session, *, campaign_id: str, lead_id: str) -> Lead:
     return lead
 
 
+# Owner, 2 Dec 2026 (LOCKED: the account is permanent). Profile reads look like a person browsing:
+READ_DAYS = frozenset({0, 1, 2, 3, 4})  # Monday-Friday, Dubai time
+READ_HOURS = (9, 18)  # 09:00-18:00 Dubai
+READS_PER_COMPANY_PER_DAY = 3  # never a sweep of one company's staff
+READ_GAP_SECONDS = (30.0, 90.0)  # a random pause between two reads on the same account
+READS_IN_TESTING_KEY = "linkedin_reads_in_testing"  # campaign option; off: no reads before GO LIVE
+
+
+def _sleep(seconds: float) -> None:  # tests replace this
+    import os
+    import time
+
+    if os.environ.get("PARALAX_ENV", "") != "test":
+        time.sleep(seconds)
+
+
+def _reading_window_ok(now: datetime) -> bool:
+    from zoneinfo import ZoneInfo
+
+    local = now.astimezone(ZoneInfo("Asia/Dubai"))
+    return local.weekday() in READ_DAYS and READ_HOURS[0] <= local.hour < READ_HOURS[1]
+
+
+def _dubai_day_start(now: datetime) -> datetime:
+    from zoneinfo import ZoneInfo
+
+    local = now.astimezone(ZoneInfo("Asia/Dubai"))
+    return local.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _company_reads_today(session: Session, lead: Lead, now: datetime) -> int:
+    start = _dubai_day_start(now)
+    same_company = select(Lead.id).where(Lead.campaign_company_id == lead.campaign_company_id)
+    return int(
+        session.scalar(
+            select(func.count(AccountAction.id)).where(
+                AccountAction.kind == "profile_read",
+                AccountAction.status == "done",
+                AccountAction.occurred_at >= start,
+                AccountAction.lead_id.in_(same_company),
+            )
+        )
+        or 0
+    )
+
+
+def _pace_reads(session: Session, account: SendingAccount, now: datetime) -> None:
+    """Wait out a random 30-90 s since this account's previous read (never two reads back to back)."""
+    import random
+
+    last = session.scalar(
+        select(func.max(AccountAction.occurred_at)).where(
+            AccountAction.sending_account_id == account.id,
+            AccountAction.kind == "profile_read",
+            AccountAction.status == "done",
+        )
+    )
+    if last is None:
+        return
+    if last.tzinfo is None:
+        from datetime import UTC
+
+        last = last.replace(tzinfo=UTC)
+    gap = random.uniform(*READ_GAP_SECONDS)  # noqa: S311 - pacing jitter, not security
+    wait = gap - (now - last).total_seconds()
+    if wait > 0:
+        _sleep(wait)
+
+
 def reserve_profile_read(
     session: Session,
     *,
@@ -234,6 +329,18 @@ def reserve_profile_read(
             "sales_navigator_first", "say what Sales Navigator search and lead data could not tell us"
         )
     lead = _check_lead(session, campaign_id=campaign_id, lead_id=lead_id)
+    from paralax.services import ops
+
+    campaign = session.get(Campaign, campaign_id)
+    reads_in_testing = (getattr(campaign, "options", None) or {}).get(READS_IN_TESTING_KEY) is True
+    if ops.is_held(session) and not reads_in_testing:
+        raise ProfileReadRefused("testing_mode_no_reads", "LinkedIn profiles are read only after GO LIVE")
+    if not _reading_window_ok(now):
+        raise ProfileReadRefused("outside_reading_hours", "Monday-Friday 09:00-18:00 Dubai time")
+    if _company_reads_today(session, lead, now) >= READS_PER_COMPANY_PER_DAY:
+        raise ProfileReadRefused(
+            "company_daily_read_cap", f"at most {READS_PER_COMPANY_PER_DAY} people per company a day"
+        )
 
     usable = _reading_accounts(session, now, campaign_id)
     if not usable:
@@ -273,6 +380,7 @@ def reserve_profile_read(
         )
 
     chosen = rooms[0].account
+    _pace_reads(session, chosen, now)
     session.add(
         AccountAction(
             sending_account_id=chosen.id,

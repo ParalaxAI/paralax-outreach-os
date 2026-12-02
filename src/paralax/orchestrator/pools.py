@@ -108,7 +108,9 @@ def headroom(session: Session, account: SendingAccount, now: datetime, *, new_ch
         if is_never_send_email(account.address) or warming_until(account, now) is not None:
             return 0  # the main domain never sends (CO-020); an inbox still warming up waits (CO-024)
     used = sent_today(session, account, now)
-    room = max(0, int(account.current_daily_volume) - used)
+    from paralax.orchestrator.linkedin_budget import daily_cap
+
+    room = max(0, daily_cap(account, now) - used)  # a new LinkedIn account's warm-up holds it lower
     if account.channel == "linkedin":
         from paralax.orchestrator.linkedin_budget import actions_today
 

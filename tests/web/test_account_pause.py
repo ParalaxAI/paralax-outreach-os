@@ -70,15 +70,16 @@ def test_a_paused_account_is_not_polled_or_health_checked(factory, clock) -> Non
     assert touched == []
 
 
-def test_a_system_pause_cannot_be_resumed_here(admin_client, factory) -> None:
+def test_the_owner_can_resume_an_account_paralax_paused(admin_client, factory) -> None:
     acc_id = _linkedin(factory)
     with factory() as s:
-        s.get(SendingAccount, acc_id).status = "paused"  # paused by a health rule, not by the owner
+        s.get(SendingAccount, acc_id).status = "paused"  # as pause_for_platform_problem leaves it
         s.commit()
-    r = post(admin_client, "/accounts/resume", LI, page="/accounts")
-    assert r.status_code == 303
+    page = admin_client.get("/accounts").text
+    assert "Paused by Paralax after a problem" in page
+    assert post(admin_client, "/accounts/resume", LI, page="/accounts").status_code == 303
     with factory() as s:
-        assert s.get(SendingAccount, acc_id).status == "paused"
+        assert s.get(SendingAccount, acc_id).status == "active"
 
 
 def test_members_cannot_pause(member_client, factory) -> None:

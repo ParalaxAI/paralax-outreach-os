@@ -71,6 +71,7 @@ class SendContext:
     linkedin_kind: str = "message"  # connection_note | message | inmail
     linkedin_invites_today: int | None = None
     linkedin_invites_week: int | None = None
+    linkedin_pending_invites: int | None = None  # notes sent in the last 21 days and not accepted
     attachments: Sequence[Any] = ()
     recipients: Sequence[str] = ()
     is_group: bool = False

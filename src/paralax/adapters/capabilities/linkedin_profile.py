@@ -62,4 +62,16 @@ class BudgetedProfileReader:
             clock=clock,
             job_id=job_id,
         )
-        return self.inner.read_profile(account.provider_account_ref or account.id, profile_ref)
+        from paralax.orchestrator.errors import ChannelProblem
+
+        try:
+            return self.inner.read_profile(account.provider_account_ref or account.id, profile_ref)
+        except ChannelProblem as exc:
+            # LinkedIn warned, limited or disconnected the account: stop using it NOW (owner, 2 Dec 2026).
+            # The callers move on to the next person; the next reserve sees a paused account and refuses.
+            from paralax.services.account_controls import pause_for_platform_problem
+
+            pause_for_platform_problem(
+                self.session, account, reason=str(exc), clock=clock, actor_id=f"linkedin_read:{agent}"
+            )
+            raise

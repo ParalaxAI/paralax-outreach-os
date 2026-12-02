@@ -21,6 +21,13 @@ pytestmark = pytest.mark.guardrail
 GAP = "Sales Navigator shows no tenure or recent activity for this person"
 
 
+@pytest.fixture(autouse=True)
+def _one_company_many_reads(monkeypatch):
+    """These tests read many people at ONE company to exercise the 50-a-day cap and the shared budget; the
+    3-per-company-a-day rule (2 Dec 2026) is tested on its own in test_linkedin_read_rules.py."""
+    monkeypatch.setattr(lb, "READS_PER_COMPANY_PER_DAY", 10**6)
+
+
 @pytest.fixture
 def li(session, clock):
     w = build_world(session, clock, channel="linkedin")
@@ -72,7 +79,8 @@ def test_cap_resets_on_the_accounts_next_day(li) -> None:
     for _ in range(50):
         _read(li)
     _refused(li, "daily_read_cap_reached")
-    li.clock.advance(hours=12)  # 12:00 Dubai -> 00:00 next day Dubai
+    # 12:00 Dubai -> 09:00 next day Dubai (the cap is per Dubai day; reads only in working hours: 2 Dec 2026)
+    li.clock.advance(hours=21)
     assert _read(li).id == li.account.id
 
 
@@ -185,7 +193,7 @@ def test_a_read_that_goes_through_resets_the_24_hour_clock(li) -> None:
     for _ in range(50):
         _read(li)
     _refused(li, "daily_read_cap_reached")
-    li.clock.advance(hours=13)  # next Dubai day: the cap frees up
+    li.clock.advance(hours=21)  # next Dubai day, 09:00 (reads only in working hours): the cap frees up
     _read(li)
     li.clock.advance(hours=12)
     assert lb.blocked_since(li.session, li.campaign.id) is None

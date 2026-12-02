@@ -45,10 +45,10 @@
         {% if r.state_note %}<div class="muted small" dir="auto">{{ r.state_note }}</div>{% endif %}
         {% if a.provider == 'waha' and a.status in ('connecting', 'paused') and user and user.role == 'admin' %}<div class="small"><a href="/accounts/{{ a.id }}/connect">{{ 'Finish connecting' if a.status == 'connecting' else 'Reconnect' }}</a></div>{% endif %}
         {% if user and user.role == 'admin' and a.status not in ('banned', 'retired', 'connecting') %}
-          {% if a.status == 'paused' and (a.health or {}).get('paused_by_owner') %}
-            <div class="small muted">Paused by you: sends, reads and inbox checks are off.</div>
+          {% if a.status == 'paused' %}
+            <div class="small muted">{% if (a.health or {}).get('paused_by_owner') %}Paused by you: sends, reads and inbox checks are off.{% else %}Paused by Paralax after a problem: check the account on the platform before resuming.{% endif %}</div>
             <form method="post" action="/accounts/resume" class="inline">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Resume</button></form>
-          {% elif a.status != 'paused' %}
+          {% else %}
             <form method="post" action="/accounts/pause" class="inline">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Pause</button></form>
           {% endif %}
         {% endif %}
