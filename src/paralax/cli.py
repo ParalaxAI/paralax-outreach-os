@@ -360,6 +360,18 @@ def build_parser() -> argparse.ArgumentParser:
     wd.add_argument("--seed", type=int, default=7, help="random seed for the send gaps (repeatable runs)")
     wd.add_argument("--date", default=None, help="simulate this day (YYYY-MM-DD, from 09:00 Dubai time)")
     wd.set_defaults(func=_cmd_whatsapp_dry_run)
+    lr = sub.add_parser(
+        "linkedin-rehearsal",
+        help="three simulated LinkedIn days on a fake LinkedIn: what is sent, when, and every guardrail",
+        description=(
+            "Builds a scratch database with a fake LinkedIn account and plays Monday to Wednesday "
+            "through the real planner, send gates and outbox: connection requests, the message after an "
+            "accept, the caps, no chasing, a LinkedIn warning, and testing mode. Never touches the real "
+            "database or Unipile."
+        ),
+    )
+    lr.add_argument("--seed", type=int, default=11, help="random seed for the send gaps (repeatable runs)")
+    lr.set_defaults(func=_cmd_linkedin_rehearsal)
     wh = sub.add_parser(
         "waha",
         help="run the local WAHA WhatsApp server (deploy/waha/docker-compose.yml): up, down or status",
@@ -653,8 +665,10 @@ def _cmd_add_email_inbox(args: argparse.Namespace) -> int:
             f"steps to {acc.default_daily_volume}."
         )
         if not secret_is_set(acc.secret_ref):
-            print(f"Next: put the inbox's app password in .env as {acc.secret_ref}=..., then restart and run "
-                  f"paralax email-inbox-check --address {acc.address}")
+            print(
+                f"Next: put the inbox's app password in .env as {acc.secret_ref}=..., then restart and run "
+                f"paralax email-inbox-check --address {acc.address}"
+            )
     return 0
 
 
@@ -697,8 +711,10 @@ def _cmd_email_auth_check(args: argparse.Namespace) -> int:
             return 0
         for d in rows:
             info = dict((d.reputation or {}).get("dns_auth") or {})
-            flags = " ".join(f"{k.upper()} {'ok' if v else 'MISSING'}" for k, v in
-                             (("spf", d.spf_ok), ("dkim", d.dkim_ok), ("dmarc", d.dmarc_ok)))
+            flags = " ".join(
+                f"{k.upper()} {'ok' if v else 'MISSING'}"
+                for k, v in (("spf", d.spf_ok), ("dkim", d.dkim_ok), ("dmarc", d.dmarc_ok))
+            )
             print(f"{d.domain}: {flags}")
             for code in info.get("problems") or []:
                 print(f"  - {problem_words(code)}")
@@ -1219,6 +1235,19 @@ def _cmd_whatsapp_test(args: argparse.Namespace) -> int:
         print("No replies from your number in the test chats yet.")
     for r in rows:
         print(f"{r['at']}  ({r['kind']} test)  {r['text']}")
+    return 0
+
+
+def _cmd_linkedin_rehearsal(args: argparse.Namespace) -> int:
+    import logging
+
+    from paralax.orchestrator.linkedin_rehearsal import run
+
+    logging.disable(logging.ERROR)  # the simulated LinkedIn warning logs a traceback; the report explains it
+    try:
+        print(run(seed=args.seed))
+    finally:
+        logging.disable(logging.NOTSET)
     return 0
 
 

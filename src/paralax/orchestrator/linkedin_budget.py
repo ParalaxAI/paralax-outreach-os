@@ -179,6 +179,37 @@ def daily_cap(account: SendingAccount, now: datetime) -> int:
     return volume
 
 
+def invites_left(session: Session, account: SendingAccount, now: datetime) -> int:
+    """How many more connection requests this account may send now: the lowest of what is left today, this
+    week and under the waiting-for-an-answer cap (the owner's caps in the UAE pack, or LinkedIn's own figure
+    when lower). The send planner keeps the rest ``approved`` so they roll to the next day; the compliance
+    gate checks the same caps again at send time. No caps known: none left (fail closed)."""
+    from paralax.compliance.base import get_pack
+    from paralax.orchestrator.gates.runner import _linkedin_invite_counts, _linkedin_pending_invites
+
+    pack = get_pack("AE")
+    rules = dict(((pack.rules if pack is not None else None) or {}).get("linkedin") or {})
+    limits = account.platform_limit or {}
+    today, week = _linkedin_invite_counts(session, account, now)
+    room: list[int] = []
+    remaining = limits.get("remaining_invites")
+    if isinstance(remaining, int | float):
+        room.append(int(remaining))
+    for keys, owner_key, used in (
+        (("daily_invites", "invites_per_day"), "owner_invites_per_day", today),
+        (("weekly_invites", "invites_per_week"), "owner_invites_per_week", week),
+    ):
+        found = (*(limits.get(k) for k in keys), rules.get(owner_key))
+        caps = [c for c in found if isinstance(c, int | float)]
+        if caps:
+            room.append(int(min(caps)) - used)
+    pending_max = rules.get("owner_pending_invites_max")
+    if isinstance(pending_max, int):
+        days = int(rules.get("pending_window_days") or 21)
+        room.append(pending_max - _linkedin_pending_invites(session, account, now, days))
+    return max(0, min(room)) if room else 0
+
+
 def account_room(session: Session, account: SendingAccount, now: datetime) -> AccountRoom:
     budget = daily_cap(account, now)
     return AccountRoom(

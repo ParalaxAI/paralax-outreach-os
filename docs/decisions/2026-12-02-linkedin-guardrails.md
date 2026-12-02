@@ -30,6 +30,10 @@ All of this is now enforced in code and locked by guardrail tests. These rules a
 - `tests/agents/person_profiler/test_integration.py` re-reads on a Monday instead of a Sunday.
 - `tests/integration/test_chat_sends.py::test_last_inmail_credit_then_blocked` waits 10 minutes between two sends.
 
+**Rehearsal (`paralax linkedin-rehearsal`, added the same day).** Three simulated days on a fake LinkedIn, through the real planner, send gates and outbox, in a scratch database (never the real one or Unipile). It prints what each person receives, the send times and gaps, every block and its reason, the pause after a LinkedIn warning, and what testing mode refuses. `tests/integration/test_linkedin_rehearsal.py` checks each guardrail in its report.
+
+**Found by the rehearsal and fixed:** the planner booked up to the account's 60 actions a day, so connection requests 16 and up reached the send gate and were **blocked for good** instead of waiting. The planner now books requests only within what is left today, this week and under the 150-waiting cap (`linkedin_budget.invites_left`). The rest stay approved and go out the next working day. The gate still checks the same caps at send time. Locked by `tests/guardrails/test_linkedin_invite_planning.py`.
+
 **Not done yet:**
 - **Withdrawing invitations unanswered after 21 days.** This needs Unipile's withdraw call. Until then, the 150-pending cap stops new invitations instead.
 - **Checking "already connected or invited" before inviting.** LinkedIn's refusal is treated as a permanent failure for that person, so nothing retries it.

@@ -57,6 +57,7 @@ log = logging.getLogger(__name__)
 # LinkedIn joined 2 Dec 2026 (owner: the account is permanent; never a burst of invitations or messages)
 PLANNED_CHANNELS: tuple[str, ...] = ("whatsapp", "linkedin")
 PLAN_KEY = "send_plan"
+INVITE_WAIT = "LinkedIn invitation limit reached (day, week or waiting for an answer): rolls to the next day"
 PLAN_WAIT_PREFIX = "plan:"
 COUNTED = ("sending", "sent", "delivered", "bounced")
 
@@ -356,6 +357,8 @@ class AccountPlan:
     horizon: datetime
     occupied: list[tuple[datetime, bool]] = field(default_factory=list)
     queue: list[tuple[Message, bool, Allowed | None]] = field(default_factory=list)
+    # LinkedIn: connection requests left now (day / week / waiting caps), minus the ones already planned today
+    invites_left: int = 10**9
 
 
 @dataclass
@@ -399,7 +402,14 @@ def _account_state(session: Session, acc: SendingAccount, now: datetime) -> Acco
         slot = _aware(datetime.fromisoformat(_plan(m)["slot"])) if _plan(m).get("slot") else None
         if slot is not None:
             occ.append((slot, bool(_plan(m).get("new_chat"))))
-    return AccountPlan(acc, total_left, new_left, today, end, occ)
+    plan = AccountPlan(acc, total_left, new_left, today, end, occ)
+    if acc.channel == "linkedin":
+        from paralax.orchestrator.gates.runner import stored_linkedin_kind
+        from paralax.orchestrator.linkedin_budget import invites_left
+
+        planned_invites = sum(1 for m in planned if stored_linkedin_kind(m) == "connection_note")
+        plan.invites_left = max(0, invites_left(session, acc, now) - planned_invites)
+    return plan
 
 
 def _candidates(session: Session, channel: str) -> list[Message]:
@@ -476,6 +486,7 @@ def plan_sends(
 ) -> PlanResult:
     """Plan today's sends for every released batch on the planned channels. Idempotent."""
     from paralax.compliance.base import get_pack, resolve_country
+    from paralax.orchestrator.gates.runner import stored_linkedin_kind
 
     rng = rng or random.Random()  # noqa: S311 - pacing jitter, not security
     now = clock.now()
@@ -510,6 +521,7 @@ def plan_sends(
                 win, avoid = windows_for(campaign, channel)
                 preds[key] = allowed_predicate(pack, win, avoid, channel)
             new_chat = bool(msg.is_first_touch)
+            invite = channel == "linkedin" and stored_linkedin_kind(msg) == "connection_note"
 
             plan = None
             if msg.sending_account_id:
@@ -530,6 +542,7 @@ def plan_sends(
                     best = [pl for pl in plans.values() if (pl.new_left if new_chat else pl.total_left) > 0]
                     best.sort(
                         key=lambda pl: (
+                            invite and pl.invites_left <= 0,  # an account with invitations left first
                             -(pl.new_left if new_chat else pl.total_left),
                             pl.account.risk_score,
                             pl.account.id,
@@ -539,6 +552,13 @@ def plan_sends(
             if plan is None or plan.total_left <= 0 or (new_chat and plan.new_left <= 0):
                 result.wait("no capacity left today (daily volume or warm-up cap)")
                 continue
+            if invite and plan.invites_left <= 0:
+                # owner, 2 Dec 2026: never let a capped invitation reach the gate (it would be blocked for
+                # good); it stays approved and rolls to the next day
+                result.wait(INVITE_WAIT)
+                continue
+            if invite:
+                plan.invites_left -= 1
             plan.total_left -= 1
             if new_chat:
                 plan.new_left -= 1
