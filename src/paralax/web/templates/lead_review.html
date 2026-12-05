@@ -92,7 +92,7 @@
             <ul class="plain">
               {% for c in d.claims %}
               <li><span dir="auto">“{{ c.text }}”</span><br>
-                {% if c.finding %}<span class="muted small">Evidence: {{ c.finding.text or c.finding.metric_key }}{% if c.finding.source_url | http_url %} · <a href="{{ c.finding.source_url | http_url }}" target="_blank" rel="noopener noreferrer nofollow">source</a>{% endif %}</span>
+                {% if c.finding %}<span class="muted small">Evidence: {{ c.finding.text or (c.finding.metric_key | humanize) }}{% if c.finding.source_url | http_url %} · <a href="{{ c.finding.source_url | http_url }}" target="_blank" rel="noopener noreferrer nofollow">source</a>{% endif %}</span>
                 {% elif c.about == 'offer' %}<span class="muted small">About what we offer (an approved number from your brief)</span>
                 {% else %}<span class="muted small">No evidence recorded</span>{% endif %}
               </li>

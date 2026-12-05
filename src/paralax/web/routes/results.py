@@ -20,4 +20,4 @@ async def results(
     user: User = Depends(require_user),  # noqa: B008
 ):
     ctx = results_page(db, campaign, now=request.app.state.clock.now())
-    return render(request, db, "results.html", ctx)
+    return render(request, db, "results.html", {**ctx, "results": ctx})

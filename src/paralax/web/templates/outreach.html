@@ -115,7 +115,7 @@
       <td><a href="{{ c.href }}" dir="auto">{{ c.name }}</a>{% if all_campaigns %}<br><span class="muted small" dir="auto">{{ c.campaign_name }}</span>{% endif %}</td>
       <td dir="auto">{{ c.sector }}</td>
       <td>{{ c.verdict }}</td>
-      <td class="small">{% if c.scores %}{% for k, v in c.scores.items() %}{{ k }} {{ v if v is not none else '–' }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}–{% endif %}</td>
+      <td class="small">{% if c.scores %}{% for k, v in c.scores.items() %}{{ k | humanize | capitalize }}: {{ v if v is not none else '–' }}{% if not loop.last %}<br>{% endif %}{% endfor %}{% else %}–{% endif %}</td>
       <td class="small" dir="auto">{{ c.reason or 'No reason recorded.' }}</td>
     </tr>
     {% endfor %}

@@ -23,7 +23,7 @@
   </svg>
   <p><b>{{ b.spent | usd }}</b> of <b>{{ b.cap | usd }}</b> used ({{ '%.0f' % (b.share * 100) }}%).
     {% if b.over %}<span class="pill pill-warn">At this pace the budget runs out before the month ends</span>{% endif %}</p>
-  <p class="muted small">When the budget is reached every AI call stops until next month or until the cap is raised (<code>LLM_MONTHLY_BUDGET_USD</code> on the server). Data services are not part of this cap.</p>
+  <p class="muted small">When the budget is reached every AI call stops until next month or until the cap is raised (the monthly AI budget in the server settings). Data services are not part of this cap.</p>
   {% else %}<p class="muted">No monthly AI budget is set: AI spend is not capped.</p>{% endif %}
 </section>
 

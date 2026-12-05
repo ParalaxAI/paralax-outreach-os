@@ -293,6 +293,11 @@
   {% else %}<p class="muted small">Only an admin can change these.</p>{% endif %}
 </section>
 
+{# Settings you change rarely, folded into one closed section (owner, 5 Dec 2026: calmer campaign page).
+   It opens by itself when one of its forms has something to show (an error, an import preview). #}
+<details class="card more-settings" id="more-settings"{% if import_preview or import_error or map_cap_error or pilot_cap_error %} open{% endif %}>
+<summary><h2>More settings</h2> <span class="muted small">Risk switches, listing platforms, lead waves, mystery-shop pilot, importing companies, earlier briefs and archiving.</span></summary>
+
 {# ---------------------------------------------------------------- owner switches #}
 <section class="card">
 <details>
@@ -426,5 +431,6 @@
   </details>
 </section>
 {% endif %}
+</details>
 <script src="/static/forms.js" defer></script>
 {% endblock %}

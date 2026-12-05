@@ -1,0 +1,72 @@
+{# The Analyst's view of one campaign: goal, each agent's KPIs, hand-overs, proposed changes, reviews.
+   Shown on the Analytics page (owner, 5 Dec 2026: Results folded into Analytics) and on /results.
+   Expects ``R`` = services.results_view.results_page(...). #}
+{% from "macros.html" import details %}
+<section class="card">
+  <h2>The goal: signed clients</h2>
+  {% if R.north %}
+  <p><span class="status status-{{ R.north.chip_class }}">{{ R.north.chip }}</span> {{ R.north.sentence }}</p>
+  {% call details() %}<dl class="kv tech-kv"><dt>KPI</dt><dd><code>{{ R.north.key }}</code></dd></dl>{% endcall %}
+  {% else %}<p class="muted">Not measurable yet.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Each agent</h2>
+  <div class="results-grid">
+  {% for a in R.agents %}{% if a.cards %}
+    <article class="results-agent">
+      <h3>{{ a.display }}</h3>
+      {% for c in a.cards %}
+      <div class="results-kpi">
+        <p class="results-kpi-head"><span class="status status-{{ c.chip_class }}">{{ c.chip }}</span> <strong>{{ c.label }}</strong></p>
+        <p class="results-value">{{ c.value }}{% if c.target %} <span class="muted small">· target {{ c.target }}</span>{% endif %}</p>
+        <p class="small">{{ c.sentence }}</p>
+        {% if c.misses %}<p class="small">Missed: <span dir="auto">{{ c.misses | join(", ") }}</span></p>{% endif %}
+        {% call details() %}<dl class="kv tech-kv"><dt>KPI</dt><dd><code>{{ c.key }}</code></dd><dt>Method</dt><dd>{{ c.method or "none" }}</dd>
+          <dt>Events</dt><dd>{% for e in c.event_ids %}<code>{{ e }}</code>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</dd></dl>{% endcall %}
+      </div>
+      {% endfor %}
+    </article>
+  {% endif %}{% endfor %}
+  </div>
+</section>
+
+{% if R.handover %}
+<section class="card">
+  <h2>Hand-overs sent back</h2>
+  <p><span class="status status-{{ R.handover.chip_class }}">{{ R.handover.chip }}</span> {{ R.handover.value }} · {{ R.handover.sentence }}</p>
+  {% if R.handover.by_agent %}
+  <div class="table-wrap"><table class="compact"><tr><th>From</th><th class="num">Sent back</th></tr>
+    {% for r in R.handover.by_agent %}<tr><td>{{ r.agent }}</td><td class="num">{{ r.rejected }} of {{ r.total }}</td></tr>{% endfor %}
+  </table></div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if R.decisions %}
+<section class="card">
+  <h2>Proposed changes and how they went</h2>
+  <div class="table-wrap"><table class="compact">
+    <tr><th>Agent</th><th class="num">Proposed</th><th class="num">Approved</th><th class="num">Waiting</th><th class="num">Tried to change a locked rule</th><th class="num">Result measured</th></tr>
+    {% for r in R.decisions %}
+    <tr><td>{{ r.display }}</td><td class="num">{{ r.proposed }}</td><td class="num">{{ r.approved }} of {{ r.decided }}</td><td class="num">{{ r.pending }}</td><td class="num">{{ r.locked_rule_proposals }}</td><td class="num">{{ r.with_outcome }}</td></tr>
+    {% endfor %}
+  </table></div>
+</section>
+{% endif %}
+
+{% if R.reviews %}
+<section class="card">
+  <h2>Reviews</h2>
+  <p class="muted small">The Analyst reviews only when results call for it (a result below target, enough new results, a finished test, a safety signal, or when you ask), never on a fixed day.</p>
+  {% for r in R.reviews %}
+  <div class="results-review">
+    <p><strong>{{ fmt_time(r.at) }}</strong>: because {{ r.why }}.
+      {% if r.weakest %}Weakest link: {{ r.weakest }}.{% else %}No weakest link established.{% endif %}</p>
+    {% if r.proposal %}<p>Proposed: {{ r.proposal }}. <a href="/approvals">Decide it under Approvals</a>.</p>{% endif %}
+    {% if r.withheld %}<p class="small muted">No proposal sent: {{ r.withheld }}.</p>{% endif %}
+    {% call details() %}<pre class="small">{{ r.text }}</pre><dl class="kv tech-kv"><dt>Review event</dt><dd><code>{{ r.event_id }}</code></dd>{% if r.decision_id %}<dt>Decision</dt><dd><code>{{ r.decision_id }}</code></dd>{% endif %}<dt>Trigger</dt><dd><code>{{ r.trigger_ref }}</code></dd></dl>{% endcall %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}

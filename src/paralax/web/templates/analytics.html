@@ -260,6 +260,14 @@
 {% endif %}
 {% endif %}
 
+{% if results and results.campaign %}
+<section class="an-results" id="results" aria-labelledby="an-results-h">
+  <h2 id="an-results-h">How each agent is doing{% if not campaign %}: <span dir="auto">{{ results.campaign.name }}</span>{% endif %}</h2>
+  <p class="muted small">The Analyst's view{% if not campaign %} of the latest active campaign (pick another above){% endif %}. Reply rates only count people contacted at least 21 days ago (35 for meetings); a range shows how sure we can be.</p>
+  {% set R = results %}{% include "_results_sections.html" %}
+</section>
+{% endif %}
+
 <details class="card an-defs">
   <summary><h2>How these are counted</h2></summary>
   <ul>
@@ -270,7 +278,7 @@
     <li><b>Priority:</b> the Qualifier's P1, P2 or P3. Excluded companies (do-not-target, existing clients, closed, outside the country) are never scored.</li>
     <li><b>Company researched:</b> the Qualifier scored it, or at least one research finding about it is stored.</li>
     <li><b>Cost:</b> AI and paid data calls. A call counts for its campaign, or for the campaign of the job that made it.</li>
-    <li>Plain counts of everything recorded so far. The <a href="/results">Results page</a> has the Analyst's view: only mature cohorts, with ranges that show how sure we can be.</li>
+    <li>Plain counts of everything recorded so far. <a href="#results">How each agent is doing</a> is the Analyst's view: only mature cohorts, with ranges that show how sure we can be.</li>
   </ul>
 </details>
 {% endblock %}

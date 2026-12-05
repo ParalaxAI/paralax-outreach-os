@@ -198,7 +198,8 @@ def _out_messages(factory, lead_id):  # type: ignore[no-untyped-def]
 
 def test_nav_has_replies_after_approvals(member_client) -> None:
     page = member_client.get("/inbox").text
-    assert page.index('href="/approvals"') < page.index('href="/inbox"') < page.index('href="/leads"')
+    # simplified sidebar (owner, 5 Dec 2026): Leads is no longer a menu item; Replies still follows Approvals
+    assert page.index('href="/approvals"') < page.index('href="/inbox"') < page.index('href="/analytics"')
     assert ">Replies<" in page
 
 

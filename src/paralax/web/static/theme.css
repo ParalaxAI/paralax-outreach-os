@@ -77,6 +77,7 @@ h3 { font-size: 0.95rem; font-weight: 650; }
 .nav a[href="/results"] { --icon: url(/static/icons/results.svg); }
 .nav a[href="/pipeline"] { --icon: url(/static/icons/pipeline.svg); }
 .nav a[href="/leads"] { --icon: url(/static/icons/leads.svg); }
+.nav a[href="/lead-review"] { --icon: url(/static/icons/leads.svg); }
 .nav a[href="/research"] { --icon: url(/static/icons/research.svg); }
 .nav a[href="/agents"] { --icon: url(/static/icons/agents.svg); }
 .nav a[href="/accounts"] { --icon: url(/static/icons/accounts.svg); }

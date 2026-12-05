@@ -19,14 +19,6 @@
 </section>
 
 <section class="card">
-  <h2>The goal: signed clients</h2>
-  {% if north %}
-  <p><span class="status status-{{ north.chip_class }}">{{ north.chip }}</span> {{ north.sentence }}</p>
-  {% call details() %}<dl class="kv tech-kv"><dt>KPI</dt><dd><code>{{ north.key }}</code></dd></dl>{% endcall %}
-  {% endif %}
-</section>
-
-<section class="card">
   <h2>The funnel</h2>
   <p class="muted small">{{ funnel.counts.contacted }} people contacted at {{ funnel.counts.companies_contacted }} companies; {{ funnel.counts.replied }} replied, {{ funnel.counts.positive }} replied positively, {{ funnel.counts.meetings }} booked a meeting, {{ funnel.counts.attended }} attended, {{ funnel.counts.proposals }} received a proposal and {{ funnel.counts.won }} became clients.{% if funnel.in_progress %} {{ funnel.in_progress }} were contacted too recently to count in the rates.{% endif %}</p>
   <div class="table-wrap">
@@ -57,63 +49,6 @@
   {% endif %}{% endfor %}
 </section>
 
-<section class="card">
-  <h2>Each agent</h2>
-  <div class="results-grid">
-  {% for a in agents %}
-    <article class="results-agent">
-      <h3>{{ a.display }}</h3>
-      {% for c in a.cards %}
-      <div class="results-kpi">
-        <p class="results-kpi-head"><span class="status status-{{ c.chip_class }}">{{ c.chip }}</span> <strong>{{ c.label }}</strong></p>
-        <p class="results-value">{{ c.value }}{% if c.target %} <span class="muted small">· target {{ c.target }}</span>{% endif %}</p>
-        <p class="small">{{ c.sentence }}</p>
-        {% if c.misses %}<p class="small">Missed: <span dir="auto">{{ c.misses | join(", ") }}</span></p>{% endif %}
-        {% call details() %}<dl class="kv tech-kv"><dt>KPI</dt><dd><code>{{ c.key }}</code></dd><dt>Method</dt><dd>{{ c.method or "none" }}</dd>
-          <dt>Events</dt><dd>{% for e in c.event_ids %}<code>{{ e }}</code>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</dd></dl>{% endcall %}
-      </div>
-      {% else %}<p class="muted small">No KPI for this agent.</p>{% endfor %}
-    </article>
-  {% endfor %}
-  </div>
-</section>
-
-{% if handover %}
-<section class="card">
-  <h2>Hand-overs sent back</h2>
-  <p><span class="status status-{{ handover.chip_class }}">{{ handover.chip }}</span> {{ handover.value }} · {{ handover.sentence }}</p>
-  {% if handover.by_agent %}
-  <div class="table-wrap"><table class="compact"><tr><th>From</th><th class="num">Sent back</th></tr>
-    {% for r in handover.by_agent %}<tr><td>{{ r.agent }}</td><td class="num">{{ r.rejected }} of {{ r.total }}</td></tr>{% endfor %}
-  </table></div>
-  {% endif %}
-</section>
-{% endif %}
-
-<section class="card">
-  <h2>Proposed changes and how they went</h2>
-  {% if decisions %}
-  <div class="table-wrap"><table class="compact">
-    <tr><th>Agent</th><th class="num">Proposed</th><th class="num">Approved</th><th class="num">Waiting</th><th class="num">Tried to change a locked rule</th><th class="num">Result measured</th></tr>
-    {% for r in decisions %}
-    <tr><td>{{ r.display }}</td><td class="num">{{ r.proposed }}</td><td class="num">{{ r.approved }} of {{ r.decided }}</td><td class="num">{{ r.pending }}</td><td class="num">{{ r.locked_rule_proposals }}</td><td class="num">{{ r.with_outcome }}</td></tr>
-    {% endfor %}
-  </table></div>
-  {% else %}<p class="muted">No proposals yet.</p>{% endif %}
-</section>
-
-<section class="card">
-  <h2>Reviews</h2>
-  <p class="muted small">The Analyst reviews only when results call for it (a result below target, enough new results, a finished test, a safety signal, or when you ask), never on a fixed day.</p>
-  {% for r in reviews %}
-  <div class="results-review">
-    <p><strong>{{ fmt_time(r.at) }}</strong>: because {{ r.why }}.
-      {% if r.weakest %}Weakest link: {{ r.weakest }}.{% else %}No weakest link established.{% endif %}</p>
-    {% if r.proposal %}<p>Proposed: {{ r.proposal }}. <a href="/approvals">Decide it under Approvals</a>.</p>{% endif %}
-    {% if r.withheld %}<p class="small muted">No proposal sent: {{ r.withheld }}.</p>{% endif %}
-    {% call details() %}<pre class="small">{{ r.text }}</pre><dl class="kv tech-kv"><dt>Review event</dt><dd><code>{{ r.event_id }}</code></dd>{% if r.decision_id %}<dt>Decision</dt><dd><code>{{ r.decision_id }}</code></dd>{% endif %}<dt>Trigger</dt><dd><code>{{ r.trigger_ref }}</code></dd></dl>{% endcall %}
-  </div>
-  {% else %}<p class="muted">No review yet: nothing has called for one.</p>{% endfor %}
-</section>
+{% set R = results %}{% include "_results_sections.html" %}
 {% endif %}
 {% endblock %}

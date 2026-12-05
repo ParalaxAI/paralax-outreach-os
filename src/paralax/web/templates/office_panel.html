@@ -84,11 +84,12 @@
     {% else %}<p class="op-empty">Never tested with the real model.</p>{% endif %}
   </section>
 
+  {% set perf = p.performance %}
+  {% if perf.error or perf.cards %}{# empty boxes hidden (owner, 5 Dec 2026) #}
   <section class="op-card" aria-labelledby="op-perf-h">
-    {% set perf = p.performance %}
     <div class="op-card-head"><h3 id="op-perf-h">How {{ p.first_name }} is doing</h3>
-      {% if perf.campaign and not perf.error %}<a class="op-head-link" href="/results?campaign={{ perf.campaign.id }}" dir="auto">{{ perf.campaign.name }}</a>{% endif %}</div>
-    {% if perf.error %}<p class="op-empty">The numbers could not be worked out just now. The <a href="/results">Results page</a> has the details.</p>
+      {% if perf.campaign and not perf.error %}<a class="op-head-link" href="/analytics?campaign={{ perf.campaign.id }}#results" dir="auto">{{ perf.campaign.name }}</a>{% endif %}</div>
+    {% if perf.error %}<p class="op-empty">The numbers could not be worked out just now. <a href="/analytics#results">Analytics</a> has the details.</p>
     {% elif not perf.campaign %}<p class="op-empty">No campaign yet, so nothing to measure.</p>
     {% elif perf.cards %}
     <ul class="plain op-kpis">
@@ -99,6 +100,7 @@
     </ul>
     {% else %}<p class="op-empty">No results to measure for this employee yet.</p>{% endif %}
   </section>
+  {% endif %}
 
   <section class="op-card" aria-labelledby="op-work-h">
     <div class="op-card-head"><h3 id="op-work-h">Work done</h3></div>
@@ -128,6 +130,7 @@
   </section>
 
   {% set c = p.costs %}
+  {% if c.calls_all %}
   <section class="op-card" aria-labelledby="op-cost-h">
     <div class="op-card-head"><h3 id="op-cost-h">Usage and cost</h3><a class="op-head-link" href="/costs">All costs</a></div>
     <ul class="op-tiles op-tiles-4" aria-label="This month">
@@ -144,24 +147,26 @@
     {% else %}<p class="op-empty">No paid calls yet.</p>{% endif %}
     <p class="op-meta">All time: {{ c.cost_all | usd }} over {{ c.calls_all }} calls.</p>
   </section>
+  {% endif %}
 
+  {% if p.activity %}
   <section class="op-card" aria-labelledby="op-act-h">
     <div class="op-card-head"><h3 id="op-act-h">Recent activity</h3></div>
     {% if p.activity %}
     <ol class="plain op-activity">
       {% for a in p.activity %}<li><span class="op-meta">{{ fmt_time(a.at) }}</span><span class="act-what">{{ a.what }}{% if a.times > 1 %} <span class="op-times" title="{{ a.times }} times in a row">×{{ a.times }}</span>{% endif %}{% if a.campaign %} <span class="op-meta" dir="auto">· {{ a.campaign }}</span>{% endif %}</span></li>{% endfor %}
     </ol>
-    {% else %}<p class="op-empty">Nothing recorded yet.</p>{% endif %}
+    {% endif %}
   </section>
+  {% endif %}
 
   <section class="op-card" aria-labelledby="op-know-h">
     {% set k = p.knowledge %}
-    <div class="op-card-head"><h3 id="op-know-h">What {{ p.first_name }} knows</h3>
-      <span class="op-version">Playbook {{ k.version }}</span></div>
+    <div class="op-card-head"><h3 id="op-know-h">What {{ p.first_name }} knows</h3></div>
     <ul class="op-tiles" aria-label="Knowledge base">
       <li><span class="op-tile-label">Sources</span><strong>{{ k.sources.get('total', 0) }}</strong>{% if k.sources.get('total') %}<span class="op-tile-sub">{{ k.sources.get('primary', 0) }} primary</span>{% endif %}</li>
       <li><span class="op-tile-label">Test cases</span><strong>{{ k.test_cases }}</strong></li>
-      <li><span class="op-tile-label">In use</span><strong class="op-tile-text">{{ k.active_version or k.version }}</strong>{% if k.active_version and k.active_version != k.version %}<span class="op-tile-sub warn">latest is {{ k.version }}</span>{% endif %}</li>
+      <li><span class="op-tile-label">Playbook</span>{% if k.active_version and k.active_version != k.version %}<strong class="op-tile-text">Changed</strong><span class="op-tile-sub warn">the new version needs its test</span>{% else %}<strong class="op-tile-text">Up to date</strong>{% endif %}</li>
     </ul>
     {% if k.sources.get('total') %}
     <p class="op-meta">{% for s in ('primary', 'partial', 'secondary', 'not verified') %}{{ k.sources.get(s, 0) }} {{ s }}{% if not loop.last %} · {% endif %}{% endfor %}</p>

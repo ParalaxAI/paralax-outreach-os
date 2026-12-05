@@ -24,10 +24,7 @@
       </p>
     </div>
     <div class="office-actions">
-      <a class="button{% if pending_total %} primary{% endif %}" href="/approvals">Approvals{% if pending_total %} <span class="count" data-sum="approvals">{{ pending_total }}</span>{% endif %}</a>
-      <a class="button" href="/workflow">Workflow</a>
-      <a class="button" href="/analytics">Analytics</a>
-      <a class="button" href="/inbox">Replies{% if takeovers %} <span class="count">{{ takeovers | length }}</span>{% endif %}</a>
+      {# Approvals, Workflow, Analytics and Replies are in the sidebar (owner, 5 Dec 2026: no repeated links) #}
       <a class="button" href="#control-desk" data-open-control>Control desk{% if alerts %} <span class="count count-warn">{{ alerts | length }}</span>{% endif %}</a>
     </div>
   </header>
@@ -162,7 +159,18 @@
 
   <section id="system-health">
     <h3>System health</h3>
-    <p class="muted">The background processes, the job queue and the emergency stop. You normally don't need this.</p>
+    {% set hs_stale = system_health | selectattr('stale') | list %}
+    {% set hs_failed = queue.get('dead', 0) if queue else 0 %}
+    <p class="health-summary">
+      {% if demo_mode %}<span class="status">Demo</span> Demo data: the background processes are not running.
+      {% elif not system_health %}<span class="status status-stale">Not started</span> The background processes haven't started yet.
+      {% elif hs_stale %}<span class="status status-stale">Problem</span> {% for hb in hs_stale %}{{ hb.role | capitalize }} not responding since {{ fmt_time(hb.last_beat_at) }}{% if not loop.last %}; {% endif %}{% endfor %}.
+      {% else %}<span class="status status-active">All running</span>{% endif %}
+      {% if hs_failed %} {{ hs_failed }} job{{ 's' if hs_failed > 1 }} failed and need a look.{% endif %}
+    </p>
+    {% if user.role == 'admin' %}
+    <details class="tech">
+    <summary>Technical details</summary>
     <div class="grid">
       <div>
         <h3>Background processes</h3>
@@ -186,6 +194,8 @@
         </table></div>
       </div>
     </div>
+    </details>
+    {% endif %}
 
     <h3 id="go-live">Go live</h3>
     {% if go_live_held %}

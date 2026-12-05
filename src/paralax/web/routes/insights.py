@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from paralax.db.models import User
 from paralax.services import analytics, costs, outreach_plan, workflow
+from paralax.services.results_view import results_page
 from paralax.web.approval_views import gate_reason_text
 from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
@@ -32,6 +33,8 @@ async def analytics_page(
     data = analytics.page(
         db, request.app.state.clock.now(), campaign_id=campaign or None, tz=settings.default_timezone
     )
+    # the Analyst's per-agent results sit on this page too (owner, 5 Dec 2026: Results folded into Analytics)
+    data["results"] = results_page(db, campaign or None, now=request.app.state.clock.now())
     return render(request, db, "analytics.html", data)
 
 

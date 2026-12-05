@@ -219,7 +219,7 @@ def test_alert_ack_and_resolve(member_client, factory, clock, users) -> None:
     assert "banner-warning" not in member_client.get("/").text
 
 
-def test_health_strip_shows_heartbeats_and_queue(member_client, factory, clock) -> None:
+def _two_heartbeats_and_jobs(factory, clock) -> None:
     with factory() as s:
         s.add(
             Heartbeat(
@@ -242,10 +242,22 @@ def test_health_strip_shows_heartbeats_and_queue(member_client, factory, clock) 
         s.add(Job(kind="x", idempotency_key="k1", run_after=clock.now()))
         s.add(Job(kind="x", idempotency_key="k2", run_after=clock.now(), status="dead"))
         s.commit()
+
+
+def test_health_strip_shows_heartbeats_and_queue(member_client, factory, clock) -> None:
+    _two_heartbeats_and_jobs(factory, clock)
     page = member_client.get("/").text
-    assert "0.1.0+abc" in page
-    assert page.count("Not responding") == 1  # only the scheduler (10 min > 120 s)
+    # simplified system health (owner, 5 Dec 2026): one plain line; versions and the queue only for admins
+    assert "Scheduler not responding since" in page and "Worker not responding" not in page
+    assert "1 job failed and need a look" in page
     assert "1 background process not responding" in page  # the one-line status on every page
+
+
+def test_admin_sees_versions_and_queue_under_technical_details(admin_client, factory, clock) -> None:
+    _two_heartbeats_and_jobs(factory, clock)
+    page = admin_client.get("/").text
+    assert "Technical details" in page and "0.1.0+abc" in page
+    assert page.count("Not responding") == 1  # only the scheduler (10 min > 120 s)
     import re
 
     queue = {m[0]: int(m[1]) for m in re.findall(r'<td>([A-Za-z ]+)</td><td class="num">(\d+)</td>', page)}

@@ -11,15 +11,19 @@
   <link rel="stylesheet" href="/static/theme.css">
   {% block head %}{% endblock %}
 </head>
-<body class="{% if user %}has-shell{% else %}no-shell{% endif %}">
+<body class="{% if user %}has-shell{% if user.role == 'admin' %} is-admin{% endif %}{% else %}no-shell{% endif %}">
 {% if user %}
-{% if path.endswith('/pipeline') %}{% set section = '/pipeline' %}
-{% elif '/research' in path or path.startswith('/reports/') or path.startswith('/evidence/') %}{% set section = '/research' %}
+{# Simplified sidebar (owner, 5 Dec 2026): Pipeline, Research, Agents, Leads and Results are no longer separate
+   menu items. Their pages still open from links (campaign page, agent panel, a person's name); Results now
+   sits inside Analytics. #}
+{% if path.endswith('/pipeline') or '/research' in path or path.startswith('/reports/') or path.startswith('/evidence/') %}{% set section = '/campaigns' %}
+{% elif path.startswith('/leads') %}{% set section = '/lead-review' %}
+{% elif path.startswith('/results') %}{% set section = '/analytics' %}
 {% else %}{% set section = path %}{% endif %}
 {% set groups = [
   ("Workspace", [("/", "Home"), ("/campaigns", "Campaigns"), ("/outreach", "Outreach plan"), ("/approvals", "Approvals"), ("/inbox", "Replies")]),
-  ("Insights", [("/analytics", "Analytics"), ("/costs", "Costs"), ("/workflow", "Workflow"), ("/results", "Results"), ("/pipeline", "Pipeline")]),
-  ("Data", [("/lead-review", "Lead review"), ("/leads", "Leads"), ("/research", "Research"), ("/agents", "Agents")]),
+  ("Insights", [("/analytics", "Analytics"), ("/costs", "Costs"), ("/workflow", "Workflow")]),
+  ("Data", [("/lead-review", "Lead review")]),
   ("Setup and safety", [("/accounts", "Accounts"), ("/suppression", "Do not contact"), ("/alerts", "Alerts")]),
 ] %}
 <div class="shell">

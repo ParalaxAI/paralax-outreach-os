@@ -197,3 +197,10 @@ ul.gate-blocks { margin: 0.1rem 0 0.3rem; padding-inline-start: 1.2rem; color: v
 .archived-list { margin-top: 1rem; }
 .archived-list summary { color: var(--muted); font-size: 0.9rem; }
 .archived-list ul { margin: 0.5rem 0 0; }
+
+/* Simplified screens (owner, 5 Dec 2026): technical "Details" (ids, codes, raw records) are for admins only. */
+body:not(.is-admin) details.tech { display: none; }
+.health-summary { margin: 0.3rem 0 0.6rem; }
+.more-settings > summary { cursor: pointer; }
+.more-settings > summary h2 { display: inline; }
+.more-settings > .card { box-shadow: none; margin-top: 0.8rem; }

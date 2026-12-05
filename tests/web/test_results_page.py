@@ -26,7 +26,9 @@ def test_results_page_shows_every_agent_with_status_chips(member_client, factory
     assert "between 0.3% and 8.9%" in text  # 1 of 60 in words
     assert "The funnel" in text and "Fixture dealers" in text
     assert "Weakest link: Copywriter" in text
-    assert 'href="/results"' in page
+    # Results folded into Analytics (owner, 5 Dec 2026): the same agent cards show there
+    analytics = visible_text(member_client.get("/analytics").text)
+    assert "How each agent is doing" in analytics and "Weakest link: Copywriter" in analytics
     assert '<button type="submit">Show</button>' in page
     assert_no_ids(page)
 
