@@ -346,6 +346,14 @@ def build_parser() -> argparse.ArgumentParser:
     wt.add_argument("action", choices=["send", "replies"])
     wt.add_argument("--kind", choices=["outreach", "mystery-shop"], default="outreach")
     wt.set_defaults(func=_cmd_whatsapp_test)
+    lt = sub.add_parser(
+        "linkedin-test",
+        help="real LinkedIn test, from this laptop straight to Unipile, to OWNER_TEST_LINKEDIN profiles only",
+    )
+    lt.add_argument("action", choices=["check", "invite", "message", "replies"])
+    lt.add_argument("--to", default="", help="a profile URL listed in OWNER_TEST_LINKEDIN")
+    lt.add_argument("--account", default=None, help="part of the account name, if several")
+    lt.set_defaults(func=_cmd_linkedin_test)
     wd = sub.add_parser(
         "whatsapp-dry-run",
         help="simulate one WhatsApp sending day on the fake transport and print a plain-English report",
@@ -1235,6 +1243,59 @@ def _cmd_whatsapp_test(args: argparse.Namespace) -> int:
         print("No replies from your number in the test chats yet.")
     for r in rows:
         print(f"{r['at']}  ({r['kind']} test)  {r['text']}")
+    return 0
+
+
+def _cmd_linkedin_test(args: argparse.Namespace) -> int:
+    """Real LinkedIn tests to OWNER_TEST_LINKEDIN profiles only. Runs locally: no server deploy needed."""
+    from paralax.adapters.impl.unipile import _client
+    from paralax.adapters.impl.unipile_v2 import UnipileV2Client
+    from paralax.core.clock import SystemClock
+    from paralax.core.config import get_settings
+    from paralax.db.session import session_scope
+    from paralax.orchestrator import linkedin_owner_test as lt
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    settings, clock = get_settings(), SystemClock()
+    from paralax.adapters.impl._common import AdapterNotConfigured
+
+    try:
+        try:
+            client = _client(None)
+        except AdapterNotConfigured as exc:
+            raise lt.LinkedInTestRefused(
+                "UNIPILE_API_KEY is not in this laptop's .env: copy it there from the Unipile dashboard"
+            ) from exc
+        if not isinstance(client, UnipileV2Client):
+            raise lt.LinkedInTestRefused("this test needs a Unipile v2 workspace (UNIPILE_DSN empty)")
+        if args.action != "replies" and not args.to:
+            raise lt.LinkedInTestRefused("say who with --to <profile url>")
+        with session_scope() as s:
+            if args.action == "check":
+                acc = lt.choose_account(client, args.account)
+                info = lt.check(client, acc, lt.recipient_slug(settings, args.to))
+                state = {True: "connected", False: "not connected", None: "unknown (LinkedIn didn't say)"}
+                print(f"From:        {acc.get('name') or 'LinkedIn account'}")
+                print(f"Profile:     {info['name']}  ({info['headline']})")
+                print(f"Connection:  {state[info['connected']]}  [{info['network_distance']!r}]")
+                print(f"Invitation:  {info['invitation'] or 'none pending'}")
+                return 0
+            if args.action in ("invite", "message"):
+                fn = lt.invite if args.action == "invite" else lt.message
+                got = fn(s, client, settings=settings, to=args.to, clock=clock, account_name=args.account)
+                what = "invitation" if args.action == "invite" else "message"
+                print(f"Sent the test {what} to {got['name']}:")
+                print("  " + got["text"].replace("\n", "\n  "))
+                return 0
+            rows = lt.replies(s, client, settings=settings, account_name=args.account)
+    except lt.LinkedInTestRefused as exc:
+        print(f"Not sent: {exc}")
+        return 1
+    if not rows:
+        print("No chats with the test profiles yet.")
+    for r in rows:
+        print(f"{r['at'][:16]}  {r['name']} ({r['who']}): {r['text']}")
     return 0
 
 

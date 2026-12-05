@@ -65,6 +65,18 @@ from paralax.orchestrator.errors import ChannelProblem, OutcomeUnknown, Permanen
 
 V2_BASE = "https://api.unipile.com/v2"
 SALES_NAVIGATOR_INBOX = "SALES_NAVIGATOR_PRIMARY"
+CLASSIC_INBOX = "CLASSIC_PRIMARY"  # the only Classic inbox allowed to start a LinkedIn chat
+# LinkedIn has no account-wide chat list in v2 (``GET /{acc}/chats`` -> 501, live 5 Dec 2026): replies
+# are read from these inboxes instead, in this order (classic messages, then Sales Navigator InMails)
+LINKEDIN_READ_INBOXES = (CLASSIC_INBOX, SALES_NAVIGATOR_INBOX)
+# the Classic inbox refuses limit > 25 with "400 invalid querystring" (live, 5 Dec 2026)
+LINKEDIN_INBOX_PAGE_MAX = 25
+
+
+class RouteNotImplemented(Permanent):
+    """Unipile answered 501: the route doesn't exist for this provider (nothing was done)."""
+
+
 # v2 account status -> the v1 source status ``health_from_account`` maps
 _V2_STATUS = {
     "running": "OK",
@@ -123,6 +135,10 @@ class UnipileV2Client(UnipileClient):
             return ChannelProblem(what, account_id=aid)
         if origin == "provider" and short in _PROVIDER_LIMIT and code in (422, 429):
             return ChannelProblem(what, account_id=aid)  # the platform refused: rest the account
+        if code == 501:
+            return RouteNotImplemented(
+                what
+            )  # this route doesn't exist for this provider: retrying won't help
         if code in (429, 503):
             return Retryable(what)  # Unipile's own limiter / outage: try again later
         if code >= 500:
@@ -171,6 +187,10 @@ class UnipileV2Client(UnipileClient):
             path = f"/{acc}/inboxes/{SALES_NAVIGATOR_INBOX}/chats/send"
         elif extra:
             raise Permanent(f"unipile v2: unsupported chat options {sorted(extra)}")
+        elif "@" not in attendee_id:
+            # a LinkedIn member id (WhatsApp attendees are ``<digits>@s.whatsapp.net``): LinkedIn chats start
+            # from the Classic primary inbox; ``/chats/send`` answers 501 for LinkedIn (live, 5 Dec 2026)
+            path = f"/{acc}/inboxes/{CLASSIC_INBOX}/chats/send"
         res = self._request("POST", path, send=True, account_ref=account_id, json=body)
         return {**res, "message_id": _first(res.get("message_id"))}
 
@@ -182,10 +202,17 @@ class UnipileV2Client(UnipileClient):
 
     def list_chats(self, account_id: str, *, limit: int = 50, cursor: str | None = None) -> dict[str, Any]:
         params: dict[str, Any] = {"limit": limit}
-        if cursor:
-            params["cursor"] = cursor
-        data = self._request("GET", f"/{self._need(account_id)}/chats", account_ref=account_id, params=params)
-        items, nxt = self._page(data)
+        acc = self._need(account_id)
+        if cursor and cursor.startswith("inbox:"):
+            items, nxt = self._inbox_chats(account_id, cursor, limit)
+        else:
+            if cursor:
+                params["cursor"] = cursor
+            try:
+                data = self._request("GET", f"/{acc}/chats", account_ref=account_id, params=params)
+                items, nxt = self._page(data)
+            except RouteNotImplemented:  # LinkedIn: read the inboxes instead
+                items, nxt = self._inbox_chats(account_id, "inbox:0:", limit)
         out = []
         for it in items:
             if not isinstance(it, dict):
@@ -208,6 +235,40 @@ class UnipileV2Client(UnipileClient):
                 }
             )
         return {"items": out, "cursor": nxt}
+
+    def find_user_chat(self, account_id: str, user_id: str) -> str | None:
+        """The existing 1:1 chat with ``user_id`` (``GET /{acc}/users/{id}/chat``), or None. Classic LinkedIn
+        inbox first when several match. (``GET /{acc}/chats`` answers 501 for LinkedIn accounts: checked live
+        5 Dec 2026.)"""
+        path = f"/{self._need(account_id)}/users/{quote(user_id, safe='')}/chat"
+        rows = [r for r in self._request("GET", path, account_ref=account_id).get("data") or [] if r]
+        rows.sort(key=lambda r: not str(r.get("inbox_id") or "CLASSIC").startswith("CLASSIC"))
+        return str(rows[0]["chat_id"]) if rows and rows[0].get("chat_id") else None
+
+    def _inbox_chats(self, account_id: str, cursor: str, limit: int) -> tuple[list[Any], str | None]:
+        """One page of LinkedIn chats across ``LINKEDIN_READ_INBOXES``. The cursor is ``inbox:<n>:<inner>``:
+        which inbox, then Unipile's own cursor inside it. An inbox this account doesn't have is skipped."""
+        _, idx_s, inner = cursor.split(":", 2)
+        idx = int(idx_s or 0)
+        acc = self._need(account_id)
+        while idx < len(LINKEDIN_READ_INBOXES):
+            inbox = LINKEDIN_READ_INBOXES[idx]
+            params: dict[str, Any] = {"limit": max(1, min(limit, LINKEDIN_INBOX_PAGE_MAX))}
+            if inner:
+                params["cursor"] = inner
+            try:
+                data = self._request(
+                    "GET", f"/{acc}/inboxes/{inbox}/chats", account_ref=account_id, params=params
+                )
+            except Permanent:  # e.g. no Sales Navigator on this account
+                idx, inner = idx + 1, ""
+                continue
+            items, nxt = self._page(data)
+            if nxt:
+                return items, f"inbox:{idx}:{nxt}"
+            more = idx + 1 < len(LINKEDIN_READ_INBOXES)
+            return items, (f"inbox:{idx + 1}:" if more else None)
+        return [], None
 
     def list_messages(
         self,
@@ -268,6 +329,10 @@ class UnipileV2Client(UnipileClient):
             "headline": u.get("description") or u.get("headline") or "",
             "summary": u.get("bio") or u.get("summary") or "",
             "work_experience": work,
+            # relationship to OUR account, as LinkedIn reports it (read by `paralax linkedin-test`)
+            "network_distance": u.get("network_distance") or spec.get("network_distance") or "",
+            "is_relationship": u.get("is_relationship", spec.get("is_relationship")),
+            "invitation": u.get("invitation") or spec.get("invitation") or None,
         }
 
     def list_user_posts(self, identifier: str, account_id: str, *, limit: int = 10) -> dict[str, Any]:

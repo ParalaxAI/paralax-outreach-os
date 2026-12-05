@@ -67,6 +67,9 @@ class Settings(BaseSettings):
     # The owner's own email address: in testing mode every gated email goes ONLY here, marked
     # [TEST, not sent to ...] (orchestrator/sandbox.py). Empty: emails stay blocked while testing mode is on.
     owner_test_email: str = ""
+    # Comma-separated LinkedIn profile URLs of people who agreed to receive tests: the ONLY recipients of
+    # `paralax linkedin-test` (orchestrator/linkedin_owner_test.py). Empty: the command refuses.
+    owner_test_linkedin: str = ""
     # PDPL storage limitation (Day 5, services/retention.py): leads who never replied have their personal data
     # erased this many months after their last contact. Suppression hashes are always kept.
     retention_months: int = 6

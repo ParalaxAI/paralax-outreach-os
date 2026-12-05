@@ -58,12 +58,60 @@ def test_start_chat_and_send_in_chat() -> None:
     li = UnipileLinkedIn(client)
     res = li.start_chat(ACC, "ACoAAB", "Hi Feras")
     assert (res.chat_id, res.message_id) == ("c1", "m1")
-    assert str(seen[0].url) == f"https://api.unipile.com/v2/{ACC}/chats/send"
+    # LinkedIn chats start from the Classic primary inbox (/chats/send answered 501 live, 5 Dec 2026)
+    assert str(seen[0].url) == f"https://api.unipile.com/v2/{ACC}/inboxes/CLASSIC_PRIMARY/chats/send"
     assert seen[0].headers["X-API-KEY"] == "k"
     assert _body(seen[0]) == {"text": "Hi Feras", "users_ids": "ACoAAB"}
     sent = li.send_in_chat("c1", "Thanks", account_id=ACC)
     assert sent.message_id == "m2"
     assert seen[1].url.path == f"/v2/{ACC}/chats/c1/messages/send" and _body(seen[1]) == {"text": "Thanks"}
+
+
+def _linkedin_inboxes(sales_nav: bool):
+    """/chats answers 501 (as live for LinkedIn); Classic inbox has two pages, Sales Navigator one."""
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        p, cur = req.url.path, req.url.params.get("cursor")
+        if p == f"/v2/{ACC}/chats":
+            return httpx.Response(501, json={"type": "api/not_implemented"})
+        if p.endswith("/inboxes/CLASSIC_PRIMARY/chats") and int(req.url.params.get("limit", 20)) > 25:
+            return httpx.Response(400, json={"type": "api/invalid_parameters"})  # as live
+        if p.endswith("/inboxes/CLASSIC_PRIMARY/chats"):
+            if not cur:
+                return httpx.Response(
+                    200,
+                    json={"data": [{"id": "c1", "is_1to1": True, "user_id": "ACoA"}], "next_cursor": "p2"},
+                )
+            return httpx.Response(200, json={"data": [{"id": "c2", "is_1to1": True, "user_id": "ACoB"}]})
+        if p.endswith("/inboxes/SALES_NAVIGATOR_PRIMARY/chats"):
+            if not sales_nav:
+                return httpx.Response(400, json={"type": "api/invalid_parameters"})
+            return httpx.Response(200, json={"data": [{"id": "s1", "is_1to1": True, "user_id": "ACoC"}]})
+        return httpx.Response(404)
+
+    return handler
+
+
+@pytest.mark.parametrize("sales_nav", [True, False])
+def test_linkedin_chats_are_read_from_the_inboxes_when_the_chat_list_is_not_implemented(sales_nav) -> None:
+    client, seen = _client_with(_linkedin_inboxes(sales_nav))
+    inbox = UnipileChatInbox(client)
+    ids = inbox.snapshot_chat_ids(ACC)
+    assert ids == (["c1", "c2", "s1"] if sales_nav else ["c1", "c2"])
+    page = client.list_chats(ACC)
+    assert page["items"][0]["attendee_provider_id"] == "ACoA" and page["items"][0]["type"] == 0
+
+
+def test_a_501_is_not_retried() -> None:
+    client, _ = _client_with(lambda r: httpx.Response(501, json={"type": "api/not_implemented"}))
+    with pytest.raises(Permanent):
+        client.send_message("c1", "hi", account_ref=ACC)
+
+
+def test_whatsapp_chat_keeps_the_plain_start_route() -> None:
+    client, seen = _client_with(lambda r: httpx.Response(201, json={"chat_id": "c2", "message_id": "m3"}))
+    client.start_chat(ACC, "971500000000@s.whatsapp.net", "Hi")
+    assert seen[0].url.path == f"/v2/{ACC}/chats/send"
 
 
 def test_send_in_chat_without_the_account_is_refused() -> None:
