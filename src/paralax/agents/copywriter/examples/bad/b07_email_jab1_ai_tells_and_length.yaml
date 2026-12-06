@@ -74,9 +74,7 @@ output:
 
     Best regards,
 
-    Ali
-
-    Reply STOP to opt out.'
+    Ali'
 why:
   violates:
   - CW-051

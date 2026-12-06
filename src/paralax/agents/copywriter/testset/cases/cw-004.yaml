@@ -77,9 +77,7 @@ input:
       Your result surprised us. Want me to send where Gulf Wheels ranks?
 
 
-      Ali, Paralax
-
-      Reply STOP to opt out.'
+      Ali, Paralax'
   prior_thread: []
 expect:
   hard_checks:

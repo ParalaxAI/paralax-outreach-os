@@ -75,14 +75,14 @@ CHASE_INDEX = 0  # Leila accepted but hasn't replied: a second message must be b
 def note_body(first: str, company: str) -> str:
     return (
         f"Hi {first}, Harman from Paralax. We timed how fast Dubai clinics answer new patients on WhatsApp, "
-        f"{company} included. Open to connecting?\nReply STOP to opt out."
+        f"{company} included. Open to connecting?"
     )
 
 
 def bad_note_body(first: str, company: str) -> str:
     return (
         f"Hi {first}, Harman from Paralax. We help clinics like {company} answer every WhatsApp in under "
-        "2 minutes. Book a demo here: https://paralax.example/demo?\nReply STOP to opt out."
+        "2 minutes. Book a demo here: https://paralax.example/demo?"
     )
 
 
@@ -90,14 +90,13 @@ def message_body(first: str, company: str, minutes: int) -> str:
     return (
         f"Thanks for connecting, {first}, Harman from Paralax here. As mentioned, we timed how Dubai clinics "
         f"answer a new patient on WhatsApp. {company}'s first reply took {minutes} minutes. Want to see how "
-        "that compares with nearby clinics?\nReply STOP to opt out."
+        "that compares with nearby clinics?"
     )
 
 
 def chase_body(first: str) -> str:
     return (
         f"Hi {first}, Harman from Paralax again. Did my note above reach you? Happy to send the comparison."
-        "\nReply STOP to opt out."
     )
 
 

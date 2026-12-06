@@ -23,7 +23,7 @@ hard_checks:
   no_booking_ask_first_touch: {rule: CW-022, how: "no booking link and no meeting/call/demo/calendar/time-slot ask (EN+AR lexicon, context-aware: 'book somewhere else' is not an ask)"}
   no_booking_ask:            {rule: CW-013, how: "same as above, for jab2_report and jab3_insight"}
   no_price_first_touch:      {rule: CW-021, how: "no currency, price or cost terms (AED, $, price, cost, fee, سعر, تكلفة) in jab1"}
-  opt_out_line:              {rule: CW-024, how: "last line equals exactly 'Reply STOP to opt out.' (en) or 'للإلغاء، أرسل STOP.' (ar)"}
+  opt_out_line:              {rule: CW-024, how: "last line equals exactly '' (en) or '' (ar)"}
   max_words:                 {rule: CW-027, how: "words in body excluding the opt-out line and URLs: < 60 whatsapp/linkedin_message, < 80 email"}
   max_chars:                 {rule: CW-054, how: "linkedin_note total characters including opt-out line ≤ content.max_chars.linkedin_note (200)"}
   single_question_at_end:    {rule: CW-023, how: "exactly one '?' or '؟' (URLs ignored), in the last sentence before sign-off/opt-out; a booking link may follow it in right_hook"}

@@ -64,9 +64,7 @@ input:
 output:
   subject: null
   body: 'Hi Feras, Ali from Paralax :) Congrats on the new Al Quoz branch! We enquired as buyers at 115 dealers
-    across the UAE, Falcons GT included. Would you like to see where you rank?
-
-    Reply STOP to opt out.'
+    across the UAE, Falcons GT included. Would you like to see where you rank?'
 why:
   violates:
   - CW-001

@@ -6,7 +6,7 @@ input:
   reply: مب مهتم، مشكور
 output:
   label: not_interested
-  reply: مشكور على ردك. للعلم فقط، هل السبب التوقيت أم أنه غير مناسب لكم؟ للإلغاء، أرسل STOP.
+  reply: مشكور على ردك. للعلم فقط، هل السبب التوقيت أم أنه غير مناسب لكم؟
   lead_state_after: lost
   lost_reason: مب مهتم، مشكور
   company_lock: kept

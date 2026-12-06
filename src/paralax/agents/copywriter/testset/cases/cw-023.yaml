@@ -68,9 +68,7 @@ input:
     text: 'Hi Feras, Ali from Paralax :)
 
       We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you
-      rank?
-
-      Reply STOP to opt out.'
+      rank?'
     at: '2026-11-05T06:30:00Z'
   - from: them
     channel: whatsapp

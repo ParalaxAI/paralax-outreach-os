@@ -221,7 +221,7 @@ Inputs the agent reads: account and pool health records (sends, bounces by class
 - Why: Gmail and Yahoo require one-click unsubscribe for bulk marketing mail and Yahoo/Gmail mail clients show an unsubscribe button from the header; an easy, header-level opt-out is a cheaper exit than the spam button.
 - Source: [S2], [S5], [S9], [S10], [S11] §2.4; PROJECT_CONTEXT §3.7; CW-024 (opt-out line in the body).
 - Check: deterministic (H23_list_unsubscribe; H03_suppression for the follow-through).
-- Example: Header `List-Unsubscribe: <mailto:unsub+t9x2@getparalax.example>, <https://u.getparalax.example/o/t9x2>`; body still ends "Reply STOP to opt out."
+- Example: Header `List-Unsubscribe: <mailto:unsub+t9x2@getparalax.example>, <https://u.getparalax.example/o/t9x2>`; the body carries no opt-out line (owner decision 16 Nov 2026, confirmed 6 Dec 2026)
 - Default or locked: default (headers; see conflict K7); locked (immediate suppression)
 
 ### CO-024 · A new inbox warms for 14–21 days and passes a placement test before its first cold send

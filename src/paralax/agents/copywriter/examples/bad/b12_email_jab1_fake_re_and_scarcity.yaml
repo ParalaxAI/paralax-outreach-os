@@ -79,9 +79,7 @@ output:
     days. Shall I hold a place for Zayna?
 
 
-    Harman
-
-    Reply STOP to opt out.'
+    Harman'
 why:
   violates:
   - CW-026

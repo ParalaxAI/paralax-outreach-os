@@ -70,18 +70,14 @@ input:
     body: 'Hi Hamad, Ali from Paralax :)
 
       We enquired as buyers at 115 dealers across the UAE, Oasis Auto Trading included. Would you like to see where
-      you rank?
-
-      Reply STOP to opt out.'
+      you rank?'
   - person: Karim
     channel: whatsapp
     step: jab1
     body: 'Hi Karim, Ali from Paralax :)
 
       We timed how fast 115 UAE used-car dealers answer a buyer on WhatsApp, Oasis Auto Trading included. Since
-      you run the showroom team, the result is really about your day. Want to see how the team compares?
-
-      Reply STOP to opt out.'
+      you run the showroom team, the result is really about your day. Want to see how the team compares?'
   prior_thread: []
 output:
   subject: null
@@ -89,9 +85,7 @@ output:
 
     We sent buyer enquiries to 115 UAE used-car dealers and followed each chat to its first answer, Oasis Auto Trading
     included. You answer those chats all day, so I thought you would like to see how the quickest teams keep up.
-    Shall I send it over?
-
-    Reply STOP to opt out.'
+    Shall I send it over?'
   angle_key: w3_sales_executive
   hook_used: null
   personalisation:

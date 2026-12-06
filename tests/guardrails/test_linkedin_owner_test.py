@@ -84,7 +84,7 @@ def test_invite_once_with_a_clean_note_any_day(session):
     clock = FrozenClock()  # a Monday; the owner allowed test sends on any day too (5 Dec 2026)
     got = lt.invite(session, fake, settings=SETTINGS, to="https://www.linkedin.com/in/test-one/", clock=clock)
     note = fake.invites[0][1]
-    assert "Paralax" in note and "STOP" in note and "http" not in note and len(note) <= 300
+    assert "Paralax" in note and "STOP" not in note and "http" not in note and len(note) <= 300
     assert got["text"] == note
     with pytest.raises(lt.LinkedInTestRefused, match="already been sent"):
         lt.invite(session, fake, settings=SETTINGS, to="test-one", clock=clock)

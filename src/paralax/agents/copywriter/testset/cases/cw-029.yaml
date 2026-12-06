@@ -68,17 +68,13 @@ input:
   - from: us
     channel: whatsapp
     step: jab1
-    text: 'Good afternoon Khalid, this is Ali from Paralax. ... Would you like to see the result?
-
-      Reply STOP to opt out.'
+    text: 'Good afternoon Khalid, this is Ali from Paralax. ... Would you like to see the result?'
     at: '2026-11-03T10:00:00Z'
   - from: us
     channel: whatsapp
     step: followup
     text: 'Khalid, one more finding: an Arabic-language buyer enquiry to Gulf Wheels got no reply within 24 hours.
-      ... Shall I send the full ranking?
-
-      Reply STOP to opt out.'
+      ... Shall I send the full ranking?'
     at: '2026-11-05T10:00:00Z'
 expect:
   hard_checks:

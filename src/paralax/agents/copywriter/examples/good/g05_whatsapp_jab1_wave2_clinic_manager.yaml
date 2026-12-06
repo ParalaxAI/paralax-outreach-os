@@ -57,9 +57,7 @@ output:
   body: 'Hi Anita, Ronit from Paralax :)
 
     We messaged 64 Dubai dental clinics on WhatsApp as new patients and timed the replies, Marina Smile included.
-    Since you look after patient enquiries, I thought you''d want to see it first. Want me to send it?
-
-    Reply STOP to opt out.'
+    Since you look after patient enquiries, I thought you''d want to see it first. Want me to send it?'
 why:
   satisfies:
   - CW-006

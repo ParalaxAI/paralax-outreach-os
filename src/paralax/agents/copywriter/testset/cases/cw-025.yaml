@@ -85,9 +85,7 @@ input:
       Your result surprised us. Want me to send where Gulf Wheels ranks?
 
 
-      Ali, Paralax
-
-      Reply STOP to opt out.'
+      Ali, Paralax'
     at: '2026-11-03T06:00:00Z'
   - from: them
     channel: email

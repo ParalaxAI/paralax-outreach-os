@@ -69,9 +69,7 @@ input:
     channel: whatsapp
     step: jab1
     text: 'Good afternoon Khalid, this is Ali from Paralax. We tested how quickly 115 UAE dealers answer a buyer,
-      Gulf Wheels included. Would you like to see the result?
-
-      Reply STOP to opt out.'
+      Gulf Wheels included. Would you like to see the result?'
     at: '2026-11-03T10:00:00Z'
 expect:
   hard_checks:

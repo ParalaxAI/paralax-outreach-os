@@ -63,9 +63,7 @@ output:
     Your result surprised us. Want me to send where Seaview ranks?
 
 
-    Ronit, Paralax
-
-    Reply STOP to opt out.'
+    Ronit, Paralax'
 why:
   violates:
   - CW-003

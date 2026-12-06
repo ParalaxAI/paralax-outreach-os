@@ -58,9 +58,7 @@ input:
       Would you like to see where the clinic ranks?
 
 
-      Ronit, Paralax
-
-      Reply STOP to opt out.'
+      Ronit, Paralax'
   prior_thread: []
 expect:
   hard_checks:

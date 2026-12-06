@@ -76,9 +76,7 @@ input:
       rank?
 
 
-      Ali, Paralax
-
-      Reply STOP to opt out.'
+      Ali, Paralax'
     at: '2026-11-03T06:00:00Z'
   - from: them
     channel: email
@@ -104,9 +102,7 @@ output:
     first reply this week?
 
 
-    Ali
-
-    Reply STOP to opt out.'
+    Ali'
 why:
   satisfies:
   - CW-014

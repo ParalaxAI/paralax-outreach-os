@@ -232,7 +232,7 @@ def seed_scenario(session: Session, clock: FrozenClock) -> Scenario:
         s.flush()
         body = (
             f"Hi {name} team, we mystery-shopped {name} last week: {claim}. We can get that under 2 minutes. "
-            "Want to see how you compare with nearby dealers?\n\nSam, Paralax AI\nReply STOP to opt out."
+            "Want to see how you compare with nearby dealers?\n\nSam, Paralax AI"
         )
         msg = Message(
             lead_id=lead.id,

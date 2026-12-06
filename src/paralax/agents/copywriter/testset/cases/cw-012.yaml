@@ -94,9 +94,7 @@ input:
       One result stood out. Want me to send where Zayna ranks?
 
 
-      Harman, Paralax
-
-      Reply STOP to opt out.'
+      Harman, Paralax'
     at: '2026-11-04T06:00:00Z'
   - from: them
     channel: email

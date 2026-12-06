@@ -6,7 +6,8 @@ Unipile (UNIPILE_API_KEY in the laptop .env): nothing goes through the server, s
 Locked:
 - the recipient must be one of ``OWNER_TEST_LINKEDIN`` (comma-separated profile URLs in .env); anyone else is
   refused, and an empty list refuses everything;
-- fixed texts only (no pitch, no link, "Paralax" named, opt-out line); notes pass ``check_linkedin_note``;
+- fixed texts only (no pitch, no link, "Paralax" named, no opt-out line: owner, 6 Dec 2026);
+  notes pass ``check_linkedin_note``;
 - an invitation only if not connected and not already invited; at most ``MAX_INVITES_PER_DAY`` a day;
 - a message only once connected, and only if our last message has been answered; at most
   ``MAX_MESSAGES_PER_DAY`` a day;
@@ -39,11 +40,11 @@ ENTITY = "linkedin_test"
 
 NOTE = (
     "Hi {first}, Harman from Paralax here. This is a test of our LinkedIn setup, sent only to people "
-    "who agreed to it. Happy to connect?\nReply STOP to opt out."
+    "who agreed to it. Happy to connect?"
 )
 MESSAGE = (
     "Hi {first}, Harman from Paralax. This is a test message from our LinkedIn setup. Could you reply "
-    "with anything, so we can check replies come back?\nReply STOP to opt out."
+    "with anything, so we can check replies come back?"
 )
 
 

@@ -92,9 +92,7 @@ output:
     Worth a look at how they do it?
 
 
-    Harman
-
-    Reply STOP to opt out.'
+    Harman'
 why:
   violates:
   - CW-047

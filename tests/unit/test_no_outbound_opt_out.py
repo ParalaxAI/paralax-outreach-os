@@ -67,6 +67,20 @@ def test_replies_carry_no_line_either() -> None:
     assert "STOP" not in body and body.endswith("Ali, Paralax")
 
 
+def test_fixed_texts_carry_no_line() -> None:
+    """Owner, 6 Dec 2026: the line is gone from every message, the fixed test and rehearsal texts included."""
+    from paralax.domain.optout import opt_out_spans
+    from paralax.orchestrator import linkedin_owner_test as lot
+    from paralax.orchestrator import linkedin_rehearsal as lr
+    from paralax.orchestrator import owner_test as ot
+
+    texts = [lot.NOTE, lot.MESSAGE, *ot.TEXT.values()]
+    texts += [lr.note_body("Leila", "Smile"), lr.bad_note_body("Leila", "Smile")]
+    texts += [lr.message_body("Leila", "Smile", 540), lr.chase_body("Leila")]
+    for t in texts:
+        assert "STOP" not in t and not opt_out_spans(t), t
+
+
 @pytest.mark.guardrail
 @pytest.mark.parametrize(
     "text",

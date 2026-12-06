@@ -66,9 +66,7 @@ input:
     text: 'Hi Feras, Ali from Paralax :)
 
       We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you
-      rank?
-
-      Reply STOP to opt out.'
+      rank?'
     at: '2026-11-05T06:30:00Z'
   - from: them
     channel: whatsapp
@@ -80,9 +78,7 @@ output:
   body: 'Here it is, Feras: https://reports.paralax.test/falcons-gt
 
     Short version: your first reply came 12.5 hours after our enquiry. I recorded a 60-second walkthrough of your
-    own chat: https://video.paralax.test/falcons-gt
-
-    Reply STOP to opt out.'
+    own chat: https://video.paralax.test/falcons-gt'
 why:
   satisfies:
   - CW-013

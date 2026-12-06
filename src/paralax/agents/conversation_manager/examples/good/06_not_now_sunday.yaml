@@ -8,7 +8,7 @@ input:
 output:
   label: not_now
   lead_state_after: warm
-  reply: No problem, I'll message you Monday morning. Reply STOP to opt out.
+  reply: No problem, I'll message you Monday morning.
   followup:
     'on': '2026-11-16'
     at: '10:00'

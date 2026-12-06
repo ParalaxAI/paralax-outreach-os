@@ -7,7 +7,7 @@ input:
   cc: hana@skylinekeys.example
 output:
   label: referral
-  reply_to_sender: Thank you, Feras, much appreciated. Reply STOP to opt out.
+  reply_to_sender: Thank you, Feras, much appreciated.
   route_to:
   - contact_finder
   hana:

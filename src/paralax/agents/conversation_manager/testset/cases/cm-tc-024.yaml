@@ -26,7 +26,7 @@ input:
   - dir: out
     at: '2026-11-10T10:05:00+04:00'
     text: Hi Feras, we measured how Skyline Keys handles portal enquiries on weekends. One result stood out. Want me to send the one-page summary?
-      Ali, Paralax. Reply STOP to opt out.
+      Ali, Paralax.
     kind: jab_1
   reply:
     at: '2026-11-10T10:12:00+04:00'

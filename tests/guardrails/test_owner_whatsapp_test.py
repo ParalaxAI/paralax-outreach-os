@@ -45,7 +45,7 @@ def test_outreach_test_goes_only_to_the_owner_number_from_the_outreach_number(se
     assert got["account_id"] == out.id and got["to"] == "…8888"
     (chat,) = [c for c in w.fake.chats.values() if c.account_id == "paralax-out-1"]
     assert OWNER_E164.lstrip("+") in chat.attendee_provider_id
-    assert got["text"].endswith("Reply STOP to opt out.")
+    assert "STOP" not in got["text"]  # owner, 6 Dec 2026: no opt-out line on any message
     ev = session.scalars(select(Event).where(Event.type == owner_test.EVENT)).one()
     assert OWNER_E164 not in str(ev.payload)  # the number is not copied into the log
 

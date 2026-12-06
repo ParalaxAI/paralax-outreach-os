@@ -58,9 +58,7 @@ input:
 output:
   subject: null
   body: 'Hello Dr. Leila, I timed how 64 Dubai clinics answer new patients on WhatsApp, Marina Smile included,
-    and your panel on patient experience is why I''m writing.
-
-    Reply STOP to opt out.'
+    and your panel on patient experience is why I''m writing.'
 why:
   satisfies:
   - CW-054

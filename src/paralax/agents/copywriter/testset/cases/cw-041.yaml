@@ -70,9 +70,7 @@ input:
     body: 'Hi Hamad, Ali from Paralax :)
 
       We enquired as buyers at 115 dealers across the UAE, Oasis Auto Trading included. Would you like to see where
-      you rank?
-
-      Reply STOP to opt out.'
+      you rank?'
   prior_thread: []
 expect:
   hard_checks:

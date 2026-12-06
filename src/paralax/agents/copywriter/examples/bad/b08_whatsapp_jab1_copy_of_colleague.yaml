@@ -66,17 +66,13 @@ input:
     body: 'Hi Feras, Ali from Paralax :)
 
       We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you
-      rank?
-
-      Reply STOP to opt out.'
+      rank?'
   prior_thread: []
 output:
   subject: null
   body: 'Hi Nebras, Ali from Paralax :)
 
-    We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you rank?
-
-    Reply STOP to opt out.'
+    We enquired as buyers at 115 dealers across the UAE, Falcons GT included. Would you like to see where you rank?'
 why:
   violates:
   - CW-007

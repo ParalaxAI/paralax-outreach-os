@@ -34,7 +34,7 @@ KINDS = ("outreach", "mystery_shop")
 TEXT = {
     "outreach": (
         "Paralax test from the outreach number. It went only to the owner's test number. "
-        "Reply anything to check replies come back. Reply STOP to opt out."
+        "Reply anything to check replies come back."
     ),
     "mystery_shop": (
         "Paralax practice enquiry from the mystery-shop number (test, owner only): "

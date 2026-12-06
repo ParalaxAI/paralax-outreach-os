@@ -52,7 +52,6 @@ PATHS: dict[str, list[str]] = {
     "stop": ["send", "cold", "send", "reply_stop", "send_after_stop"],
 }
 
-OPT_OUT = "Reply STOP to opt out."
 
 
 def _fake_account(session, clock: Clock) -> SendingAccount:  # type: ignore[no-untyped-def]
@@ -185,13 +184,13 @@ def _compose_first_touch(  # type: ignore[no-untyped-def]
         body = (
             "Hi, Ali from Paralax here.\n\n"
             f"We sent an enquiry to {company.name} through your website last week and timed how long the "
-            f"reply took. Would you like to see how you compare with others in Dubai?\n\n{OPT_OUT}"
+            f"reply took. Would you like to see how you compare with others in Dubai?"
         )
     else:  # re-engagement after fresh research: new angle, new wording (one-to-one rule)
         body = (
             "Hello again from Ali at Paralax.\n\n"
             f"Since my last note we repeated our check on {company.name}'s website enquiry flow, and the "
-            f"picture has changed. Shall I share the updated comparison?\n\n{OPT_OUT}"
+            f"picture has changed. Shall I share the updated comparison?"
         )
     msg = Message(
         lead_id=lead.id,

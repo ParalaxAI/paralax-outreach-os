@@ -1,5 +1,5 @@
 id: bad-11
-description: 'Arabic: letter formula, translated stiffness, English opt-out line.'
+description: 'Arabic: letter formula, translated stiffness.'
 tags:
 - whatsapp
 - jab1
@@ -56,12 +56,9 @@ output:
   body: 'تحية طيبة وبعد،
 
     يسعدنا أن نحيطكم علماً بأن شركتنا قامت بإجراء دراسة شاملة لعدد 64 عيادة أسنان في دبي. هل أنت مهتم بمعرفة النتائج؟
-    هل يمكننا تحديد موعد؟
-
-    Reply STOP to opt out.'
+    هل يمكننا تحديد موعد؟'
 why:
   violates:
-  - CW-024
   - CW-057
   - CW-022
   - CW-023
@@ -69,5 +66,5 @@ why:
   - CW-031
   - HM-012
   - CW-051
-  note: Wrong-language opt-out, no greeting by name or title, masculine form to a female doctor, two questions,
+  note: No greeting by name or title, masculine form to a female doctor, two questions,
     meeting ask.

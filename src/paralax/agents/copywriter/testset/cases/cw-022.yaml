@@ -56,9 +56,7 @@ input:
   - from: us
     channel: email
     step: jab1
-    text: 'السلام عليكم أستاذ حمد، ... هل تودّ أن أرسل لك ترتيب Creekside؟
-
-      للإلغاء، أرسل STOP.'
+    text: 'السلام عليكم أستاذ حمد، ... هل تودّ أن أرسل لك ترتيب Creekside؟'
     at: '2026-11-04T06:00:00Z'
   - from: them
     channel: email

@@ -68,9 +68,7 @@ input:
   - from: us
     channel: linkedin_message
     step: jab1
-    text: 'Thanks for connecting, Faisal, Ali from Paralax here. ... Want to see where Palm Keys ranks?
-
-      Reply STOP to opt out.'
+    text: 'Thanks for connecting, Faisal, Ali from Paralax here. ... Want to see where Palm Keys ranks?'
     at: '2026-10-14T07:00:00Z'
   - from: them
     channel: linkedin_message

@@ -54,9 +54,7 @@ input:
 output:
   subject: null
   body: 'Hi Priya, Ali again. Brokerages that reply after 14 hours lose about 30% of their buyers to faster agents.
-    Want to see how to fix it?
-
-    Reply STOP to opt out.'
+    Want to see how to fix it?'
 why:
   violates:
   - CW-045

@@ -67,9 +67,7 @@ output:
   body: 'Hi Omar, Ali from Paralax :)
 
     We enquired as buyers at 115 dealers, Gulf Wheels included. Free for a 15-minute call on Thursday to go through
-    it?
-
-    Reply STOP to opt out.'
+    it?'
 why:
   violates:
   - CW-022

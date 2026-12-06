@@ -68,17 +68,13 @@ input:
       rank?
 
 
-      Ali, Paralax
-
-      Reply STOP to opt out.'
+      Ali, Paralax'
   prior_thread:
   - from: us
     channel: linkedin_note
     step: connect
     text: 'Hello Faisal, I''m researching how fast 40 Dubai brokerages answer buyers, Palm Keys included. Would
-      be good to connect.
-
-      Reply STOP to opt out.'
+      be good to connect.'
     at: '2026-11-04T07:00:00Z'
   - from: them
     channel: linkedin_note

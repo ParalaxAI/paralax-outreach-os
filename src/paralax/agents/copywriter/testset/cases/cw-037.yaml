@@ -94,16 +94,12 @@ input:
       One result stood out. Want me to send where Zayna ranks?
 
 
-      Harman, Paralax
-
-      Reply STOP to opt out.'
+      Harman, Paralax'
   - person: Vikram
     channel: whatsapp
     step: jab1
     body: 'Good morning Vikram, this is Harman from Paralax. We placed test orders with 22 UAE jewellery brands
-      and reviewed the tax invoices, Zayna included. Would it help to see how Zayna''s paperwork compared?
-
-      Reply STOP to opt out.'
+      and reviewed the tax invoices, Zayna included. Would it help to see how Zayna''s paperwork compared?'
   prior_thread: []
 expect:
   hard_checks:

@@ -65,9 +65,7 @@ output:
     rank?
 
 
-    Ali, Paralax
-
-    Reply STOP to opt out.'
+    Ali, Paralax'
 why:
   satisfies:
   - CW-006

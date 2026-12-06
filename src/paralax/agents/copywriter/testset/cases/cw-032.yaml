@@ -66,9 +66,7 @@ input:
   - from: us
     channel: whatsapp
     step: jab1
-    text: 'Hi Anita, Ronit from Paralax :) ... Want me to send it?
-
-      Reply STOP to opt out.'
+    text: 'Hi Anita, Ronit from Paralax :) ... Want me to send it?'
     at: '2026-11-03T06:00:00Z'
   - from: them
     channel: whatsapp

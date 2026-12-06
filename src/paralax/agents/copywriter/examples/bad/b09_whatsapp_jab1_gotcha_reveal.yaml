@@ -54,9 +54,7 @@ input:
 output:
   subject: null
   body: 'Hi Anita, Ronit from Paralax. Your clinic took 9 hours to answer our WhatsApp. Patients won''t wait that
-    long, they just book somewhere else. Shall I show you the damage?
-
-    Reply STOP to opt out.'
+    long, they just book somewhere else. Shall I show you the damage?'
 why:
   violates:
   - CW-012

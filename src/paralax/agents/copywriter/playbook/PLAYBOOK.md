@@ -479,15 +479,15 @@ Output contract per message (so the gates can check it): `channel`, `step`, `lan
 - Why: Plain text lands and feels personal; open tracking is off and replies are the measure (SOP §10). Same-thread follow-ups keep context.
 - Source: [S34] SOP §10 email playbook, §9 email template.
 - Check: deterministic: `no_links_first_touch`, `max_words`, `subject_rules`, no HTML tags.
-- Example: "Hi Priya,\n\nWe sent the same buyer enquiry to 40 Dubai brokers at 9pm and timed the replies. Palm Keys is in the ranking.\n\nThe result surprised us. Want me to send where you rank?\n\nAli, Paralax\nReply STOP to opt out."
+- Example: "Hi Priya,\n\nWe sent the same buyer enquiry to 40 Dubai brokers at 9pm and timed the replies. Palm Keys is in the ranking.\n\nThe result surprised us. Want me to send where you rank?\n\nAli, Paralax"
 - Default or locked: default (agent may propose a change via Gate 4); no links in jab 1 is locked (CW-021)
 
 ### CW-053 · WhatsApp: one bubble, human pace, text first
 - Rule: First line "Hi <name>, <sender> from Paralax" (the SOP's ":)" for casual writers). One message, not several bubbles. Text only until they say yes; then report and video. Under 60 words. Only to the person's publicly listed business number as verified by the Contact Finder. A voice note is a proposal (CW-059), not a default.
 - Why: WhatsApp is where UAE business happens, but policy punishes anything that looks bulk or deceptive (S30), and the compliance pack restricts first touches. Several bubbles feel like a bot or a broadcast.
 - Source: [S34] SOP §10 WhatsApp playbook; spec §5 WhatsApp; [S30]; [S29].
-- Check: deterministic: `max_words`, `no_links_first_touch`, single message, `opt_out_line`.
-- Example: "Hi Omar, Ali from Paralax :)\nWe enquired as buyers at 115 dealers across the UAE, Gulf Wheels included. Would you like to see where you rank?\nReply STOP to opt out."
+- Check: deterministic: `max_words`, `no_links_first_touch`, single message, `opt_out_line` (no line).
+- Example: "Hi Omar, Ali from Paralax :)\nWe enquired as buyers at 115 dealers across the UAE, Gulf Wheels included. Would you like to see where you rank?"
 - Default or locked: default (agent may propose a change via Gate 4); text-only first touch, business number only, and the 2-unanswered cap are locked (Gate 8)
 
 ### CW-054 · LinkedIn connection note: no pitch, no link, under the limit

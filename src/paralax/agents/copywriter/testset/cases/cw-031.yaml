@@ -92,9 +92,7 @@ input:
       One result stood out. Want me to send where Zayna ranks?
 
 
-      Harman, Paralax
-
-      Reply STOP to opt out.'
+      Harman, Paralax'
   prior_thread: []
 expect:
   hard_checks:

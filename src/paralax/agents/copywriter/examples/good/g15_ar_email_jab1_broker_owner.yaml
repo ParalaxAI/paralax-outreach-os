@@ -64,9 +64,7 @@ output:
     كانت النتيجة لافتة. هل تودّ أن أرسل لك ترتيب Creekside؟
 
 
-    علي، Paralax
-
-    للإلغاء، أرسل STOP.'
+    علي، Paralax'
 why:
   satisfies:
   - CW-026

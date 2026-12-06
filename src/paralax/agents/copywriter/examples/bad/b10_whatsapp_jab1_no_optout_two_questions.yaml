@@ -1,5 +1,5 @@
 id: bad-10
-description: No sender, two questions, no opt-out line.
+description: No sender, two questions.
 tags:
 - whatsapp
 - jab1
@@ -57,8 +57,7 @@ output:
     to see?
 why:
   violates:
-  - CW-024
   - CW-025
   - CW-023
-  note: Opt-out is a locked compliance line; the opening question is a situation question we already know the answer
+  note: No sender named; the opening question is a situation question we already know the answer
     to.

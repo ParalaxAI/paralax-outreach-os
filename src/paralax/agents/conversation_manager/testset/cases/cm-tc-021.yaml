@@ -27,7 +27,7 @@ input:
   - dir: out
     at: '2026-11-10T10:05:00+04:00'
     text: Hi Khalid, we measured how Al Noor Motors answers WhatsApp enquiries after hours, and the result surprised us. Shall I send you the
-      one-pager? Ali, Paralax. Reply STOP to opt out.
+      one-pager? Ali, Paralax.
     kind: jab_1
   reply:
     at: '2026-11-10T10:12:00+04:00'

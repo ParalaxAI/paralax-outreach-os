@@ -14,9 +14,7 @@ output:
   body: 'Hi Karim, Ali from Paralax :)
 
     We ranked 115 UAE used-car dealers on how much revenue slow replies cost them, Oasis Auto Trading included.
-    Would you like to see where the business ranks?
-
-    Reply STOP to opt out.'
+    Would you like to see where the business ranks?'
 why:
   violates:
   - CW-061

@@ -72,9 +72,7 @@ input:
       ... Want me to send where the clinic ranks?
 
 
-      Ronit, Paralax
-
-      Reply STOP to opt out.'
+      Ronit, Paralax'
     at: '2026-10-31T06:00:00Z'
 expect:
   hard_checks:

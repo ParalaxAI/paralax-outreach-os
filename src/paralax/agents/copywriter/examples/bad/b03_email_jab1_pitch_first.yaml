@@ -65,9 +65,7 @@ output:
     Would you be open to a demo?
 
 
-    Ronit
-
-    Reply STOP to opt out.'
+    Ronit'
 why:
   violates:
   - CW-019

@@ -64,9 +64,7 @@ output:
     Would you like to see where the clinic ranks?
 
 
-    Ronit, Paralax
-
-    Reply STOP to opt out.'
+    Ronit, Paralax'
 why:
   satisfies:
   - CW-008

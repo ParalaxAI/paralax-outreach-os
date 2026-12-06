@@ -68,9 +68,7 @@ input:
       Want me to send where Lumen Jewellers ranks?
 
 
-      Harman, Paralax
-
-      Reply STOP to opt out.'
+      Harman, Paralax'
   prior_thread: []
 expect:
   hard_checks:
