@@ -508,19 +508,21 @@ def test_other_campaign_company_named_blocks(w):
     assert_blocked(w.run(), "content", "content:other_company_named")
 
 
-def test_first_touch_without_measured_finding_blocks(w):
-    # owner, 6 Dec 2026: only when the campaign's "offer-led first messages" switch is off
-    w.campaign.options = {**(w.campaign.options or {}), "offer_led_first_touch": False}
-    w.finding.kind = "public_fact"
-    w.finding.source_url = "https://acmemotors.ae/about"
-    assert_blocked(w.run(), "content", "content:no_measured_finding")
-
-
-def test_first_touch_without_measured_finding_is_offer_led_when_the_switch_is_on(w):
+def test_first_touch_without_measured_finding_is_offer_led(w):
+    # owner, 6 Dec 2026 (CW-070): a first message may lead with our offer's result instead of a finding
     w.finding.kind = "public_fact"
     w.finding.source_url = "https://acmemotors.ae/about"
     report = w.run()
     assert "content:no_measured_finding" not in [b.reason for b in report.blocks if b.gate == "content"]
+
+
+def test_an_offer_led_linkedin_invite_note_is_still_refused_as_a_pitch(li):
+    # owner, 6 Dec 2026: invite notes stay non-salesy
+    li.finding.kind = "public_fact"
+    li.set_body(
+        "Hi Feras, Ronit from Paralax. We helped a dealer answer faster. Happy to demo for Acme Motors?"
+    )
+    assert_blocked(li.run(), "compliance", "compliance:linkedin_note_pitch", also=("content", "evidence"))
 
 
 def test_near_duplicate_of_a_colleagues_message_blocks(w):

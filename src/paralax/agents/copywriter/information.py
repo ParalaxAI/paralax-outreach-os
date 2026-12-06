@@ -15,6 +15,7 @@ Copywriter must not write, the escalation reason (CW-004, CW-017, CW-060).
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -257,9 +258,10 @@ class CopyBrief:
     lens: dict[str, Any] = field(default_factory=dict)
     # CW-066: message shapes colleagues at this company already got (two people never get the same shape)
     structures_used: list[str] = field(default_factory=list)
-    # owner, 6 Dec 2026: the campaign allows offer-led first messages (input ``offer_led_ok``), and
-    # ``offer_led`` is set when this first message has no measured proof and leads with the offer's result.
-    offer_led_ok: bool = False
+    # CW-070 (owner, 6 Dec 2026): the result sentence in our offer ("We helped a real estate team cut ...
+    # from 5 hours to 15 minutes"), and whether this first message leads with it instead of a company fact.
+    offer_result: str = ""
+    company_fact_share: float = 0.65
     offer_led: bool = False
 
     # ------------------------------------------------------------------ helpers
@@ -743,9 +745,12 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
             role=role,
         ),
         structures_used=[str(x) for x in raw.get("other_structures_same_company") or [] if x],
-        offer_led_ok=bool(raw.get("offer_led_ok")),
     )
     brief.rule_ids += ["CW-001"]
+    brief.offer_result = offer_result_sentence(brief.offer_text)
+    share = defaults.get("content.company_fact_share")
+    if isinstance(share, int | float) and not isinstance(share, bool):
+        brief.company_fact_share = float(share)
 
     # offer allow-list
     for i, a in enumerate(offer.get("allowlist") or raw.get("allowlist") or []):
@@ -966,6 +971,29 @@ def _choose(brief: CopyBrief, raw: Mapping[str, Any]) -> None:
     brief.rule_ids += ["CW-002", "CW-006"]
 
 
+_RESULT_VERB = re.compile(
+    r"\b(?:helped|cut|reduced|increased|grew|raised|lifted|saved|doubled|tripled|halved|improved"
+    r"|went\s+from)\b",
+    re.IGNORECASE,
+)
+
+
+def offer_result_sentence(offer_text: str) -> str:
+    """CW-070: the first sentence of our offer that states a result with a number, or ''."""
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", offer_text or ""):
+        s = sentence.strip()
+        if s and _RESULT_VERB.search(s) and extract_numbers(s):
+            return s
+    return ""
+
+
+def leads_with_offer(lead_id: str, company_fact_share: float) -> bool:
+    """CW-070: a stable per-lead pick; about (1 - share) of first messages lead with the offer's result."""
+    share = min(max(float(company_fact_share), 0.0), 1.0)
+    bucket = int(hashlib.sha256(lead_id.encode("utf-8")).hexdigest()[:8], 16) % 100
+    return bucket >= round(share * 100)
+
+
 def _escalation(brief: CopyBrief, raw: Mapping[str, Any]) -> None:
     def esc(reason: str, detail: str, *rules: str) -> None:
         if brief.escalation is None:
@@ -1014,8 +1042,13 @@ def _escalation(brief: CopyBrief, raw: Mapping[str, Any]) -> None:
 
     company_all = [f for f in brief.facts if f.scope == "company"]
     if brief.is_first_touch or brief.step == "jab1":
-        if brief.proof is None and brief.offer_led_ok and brief.allowlist and brief.offer_text.strip():
-            # owner, 6 Dec 2026: no measured proof, but the campaign allows leading with our offer's result
+        # CW-070 (owner, 6 Dec 2026): most first messages lead with a fact about the company; the rest,
+        # and any with no measured finding, lead with our offer's result. Never in a LinkedIn invite note.
+        offer_ok = bool(brief.offer_result) and brief.channel != "linkedin_note"
+        if offer_ok and (
+            brief.proof is None
+            or (brief.lead_id and leads_with_offer(brief.lead_id, brief.company_fact_share))
+        ):
             brief.offer_led = True
             brief.rule_ids.append("CW-070")
         elif brief.proof is None:

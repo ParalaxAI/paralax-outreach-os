@@ -24,7 +24,6 @@ from paralax.services.campaign_options import (
     set_listing_scraping,
     set_map_cap,
     set_map_total,
-    set_offer_led_first_touch,
     set_options,
     set_pilot_cap,
 )
@@ -336,23 +335,6 @@ async def campaign_listing_scraping_update(
     set_listing_scraping(db, campaign, on, user_id=user.id, clock=request.app.state.clock)
     db.commit()
     flash(request, "Listing platforms switched " + ("on." if on else "off."), "warning" if on else "info")
-    return redirect(f"/campaigns/{campaign.id}")
-
-
-@router.post("/campaigns/{campaign_id}/offer-led")
-async def campaign_offer_led_update(
-    campaign_id: str,
-    request: Request,
-    db: Session = Depends(get_db),  # noqa: B008
-    user: User = Depends(require_admin),  # noqa: B008
-):
-    """Admin only: allow first messages that lead with a result from our offer (owner, 6 Dec 2026)."""
-    campaign = _get_campaign(db, campaign_id)
-    form = await request.form()
-    on = str(form.get("on", "")) == "1"
-    set_offer_led_first_touch(db, campaign, on, user_id=user.id, clock=request.app.state.clock)
-    db.commit()
-    flash(request, "Offer-led first messages switched " + ("on." if on else "off."), "info")
     return redirect(f"/campaigns/{campaign.id}")
 
 

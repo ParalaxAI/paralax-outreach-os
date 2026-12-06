@@ -1,8 +1,8 @@
-"""Owner decision 6 Dec 2026: offer-led first messages, behind a per-campaign switch that is on by default.
+"""Owner decision 6 Dec 2026 (CW-070): offer-led first messages, always allowed (no switch).
 
-A first message may lead with a result from OUR offer instead of a measured finding about the company, and
-may end without a question. Its numbers must still come from the approved offer, and it never claims
-anything about the company itself.
+About 65% of first messages lead with a fact about the company; the rest, and any with no measured finding,
+lead with the result sentence in OUR offer and may end without a question. Its numbers must still come
+from the approved offer. LinkedIn invite notes stay non-salesy.
 """
 
 from __future__ import annotations
@@ -10,11 +10,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from types import SimpleNamespace as NS
 
-from paralax.agents.copywriter.information import build_brief
+from paralax.agents.copywriter.information import build_brief, leads_with_offer, offer_result_sentence
 from paralax.domain.checklist import ContentContext, default_content_blocks, locked_content_blocks
 from paralax.domain.evidence import allowlist_from_brief, check_evidence
 from paralax.llm import FakeLLM
-from paralax.services.campaign_options import offer_led_first_touch
 from tests.agents.copywriter.helpers import NOW, case_input, defaults, run
 
 SAMPLE = (
@@ -42,13 +41,6 @@ def _ctx(channel: str, *, offer_led: bool) -> ContentContext:
     )
 
 
-def test_the_switch_is_on_by_default_and_can_be_turned_off() -> None:
-    assert offer_led_first_touch(NS(options={})) is True
-    assert offer_led_first_touch(NS(options=None)) is True
-    assert offer_led_first_touch(None) is True
-    assert offer_led_first_touch(NS(options={"offer_led_first_touch": False})) is False
-
-
 def test_the_owners_sample_passes_the_content_rules_when_offer_led() -> None:
     for channel in ("whatsapp", "linkedin"):
         ctx = _ctx(channel, offer_led=True)
@@ -56,7 +48,7 @@ def test_the_owners_sample_passes_the_content_rules_when_offer_led() -> None:
         assert default_content_blocks(ctx) == [], channel
 
 
-def test_without_the_switch_the_old_rules_still_block_it() -> None:
+def test_a_message_that_is_not_offer_led_keeps_the_old_rules() -> None:
     ctx = _ctx("whatsapp", offer_led=False)
     assert "content:no_measured_finding" in locked_content_blocks(ctx)
     assert "content:not_exactly_one_question" in default_content_blocks(ctx)
@@ -103,32 +95,68 @@ def test_its_numbers_must_be_in_the_offer() -> None:
     assert any(r.startswith("evidence:unsupported_number") for r in no_offer)
 
 
-def _no_finding_input(*, ok: bool) -> dict:
+def _no_finding_input() -> dict:
     inp = case_input("cw-015")
     inp["offer"] = {
         "text": OFFER,
         "allowlist": [{"value": 5, "unit": "hours"}, {"value": 15, "unit": "minutes"}],
     }
-    inp["offer_led_ok"] = ok
     return inp
 
 
 def test_the_copywriter_writes_offer_led_instead_of_escalating() -> None:
-    brief = build_brief(_no_finding_input(ok=True), defaults=defaults(), now=NOW)
+    brief = build_brief(_no_finding_input(), defaults=defaults(), now=NOW)
     assert brief.offer_led and brief.escalation is None and "CW-070" in brief.rule_ids
-    off = build_brief(_no_finding_input(ok=False), defaults=defaults(), now=NOW)
-    assert not off.offer_led and off.escalation == "no_measured_finding"
+    assert brief.offer_result == CLAIM + "."
+
+
+def test_never_offer_led_in_a_linkedin_invite_note() -> None:
+    inp = _no_finding_input()
+    inp["channel"] = "linkedin_note"
+    brief = build_brief(inp, defaults=defaults(), now=NOW)
+    assert not brief.offer_led and brief.escalation == "no_measured_finding"
+
+
+def test_the_result_sentence_needs_a_result_and_a_number() -> None:
+    assert offer_result_sentence(OFFER) == CLAIM + "."
+    assert offer_result_sentence("AI front desk, first reply in under 2 minutes") == ""
+    assert offer_result_sentence("We helped a clinic answer faster.") == ""
+
+
+def test_about_a_third_lead_with_the_offer_and_the_pick_is_stable() -> None:
+    ids = [f"lead-{i}" for i in range(3000)]
+    share = sum(leads_with_offer(i, 0.65) for i in ids) / len(ids)
+    assert 0.30 < share < 0.40
+    assert [leads_with_offer(i, 0.65) for i in ids[:50]] == [leads_with_offer(i, 0.65) for i in ids[:50]]
+    assert not any(leads_with_offer(i, 1.0) for i in ids) and all(leads_with_offer(i, 0.0) for i in ids)
+
+
+def test_a_lead_with_a_finding_can_still_be_offer_led() -> None:
+    inp = case_input("cw-001")
+    inp["offer"] = {
+        "text": OFFER,
+        "allowlist": [{"value": 5, "unit": "hours"}, {"value": 15, "unit": "minutes"}],
+    }
+    picks = []
+    for i in range(40):
+        inp["lead_id"] = f"lead-{i}"
+        b = build_brief(inp, defaults=defaults(), now=NOW)
+        assert b.escalation is None
+        picks.append(b.offer_led)
+    assert any(picks) and not all(picks)
+    inp.pop("lead_id")  # eval cases carry no lead: always the company-fact message
+    assert not build_brief(inp, defaults=defaults(), now=NOW).offer_led
 
 
 def test_without_an_offer_result_it_still_escalates() -> None:
-    inp = _no_finding_input(ok=True)
+    inp = _no_finding_input()
     inp["offer"] = {"text": "AI agent that answers WhatsApp enquiries automatically.", "allowlist": []}
     brief = build_brief(inp, defaults=defaults(), now=NOW)
     assert not brief.offer_led and brief.escalation == "no_measured_finding"
 
 
 def test_an_offer_led_draft_goes_through_the_copywriters_own_checks() -> None:
-    inp = _no_finding_input(ok=True)
+    inp = _no_finding_input()
     inp["channel"] = "whatsapp"
     first = str((inp.get("person") or {}).get("first_name") or "there")
     company = str((inp.get("company") or {}).get("name") or "")

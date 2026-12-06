@@ -2,7 +2,7 @@
 
 ## v1.8 · 6 Dec 2026 · offer-led first messages, no opt-out line anywhere (owner, 6 Dec)
 
-- **CW-070 (new).** With the campaign's "Offer-led first messages" switch on (default), a first message with no measured finding leads with a result from our offer instead of escalating, and may end with "Happy to demo." instead of a question. Numbers still only from the offer.
+- **CW-070 (new).** About 65% of first messages lead with a company fact, the rest (and any with no measured finding) with the result sentence in our offer; they may end with "Happy to demo." instead of a question. Numbers still only from the offer. Never in a LinkedIn invite note. No campaign switch (owner: removed the same day).
 - **Examples and test sets.** The "Reply STOP to opt out." line is removed from every example and test case (CW-024 already said no line since 16 Nov). Two bad examples no longer list the missing line as a fault.
 
 ## v1.7 · 30 Nov 2026 · shape, reader and sounding like a person (owner, 30 Nov)

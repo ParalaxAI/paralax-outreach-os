@@ -31,10 +31,10 @@ def build_content_context(ctx: SendContext) -> ContentContext:
     if person is not None and not person.is_company_contact and (person.full_name or "").strip():
         first_name = person.full_name.split()[0]
     cited = _cited_measured_count(ctx)
-    from paralax.services.campaign_options import offer_led_first_touch
-
-    # owner, 6 Dec 2026: with the campaign switch on, a first message may lead with our offer's result
-    offer_led = bool(ctx.is_first_touch and cited == 0 and offer_led_first_touch(ctx.campaign))
+    # owner, 6 Dec 2026: a first message may lead with our offer's result instead of a finding about the
+    # company (its numbers still only from the offer: evidence gate). LinkedIn invite notes stay non-salesy
+    # (compliance gate).
+    offer_led = bool(ctx.is_first_touch and cited == 0)
     return ContentContext(
         body=msg.body or "",
         subject=msg.subject or "",

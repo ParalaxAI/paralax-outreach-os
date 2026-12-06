@@ -101,8 +101,9 @@ CHANNEL_GUIDE = {
 }
 
 OFFER_LED_GUIDE = (
-    "Offer-led first message (CW-070, owner 6 Dec 2026). We have no measured finding about this company yet, "
-    "so lead with a result from OUR offer instead. Shape: greeting with their first name, who writes "
+    "Offer-led first message (CW-070, owner 6 Dec 2026). About a third of first messages lead with a "
+    "result from OUR offer instead of a fact about the company, and this is one of them. "
+    "Shape: greeting with their first name, who writes "
     "('<sender> from <sender company>'), ONE sentence with the result we got for a client in the "
     "offer, using its numbers exactly as the offer states them and saying it was for a "
     "client ('We helped a <kind of> team ...'), then one short line on why it could fit <company> (name "
@@ -167,11 +168,11 @@ def numbers_section(brief: CopyBrief) -> str:
         )
     if brief.offer_led:
         lines.append(
-            "OFFER-LED: this message has no finding to cite. The offer numbers may appear ONLY in the "
-            "sentence about the result we got for a client (cite it with about 'offer'); never in a sentence "
-            "about them."
+            "OFFER-LED: this message leads with our client result, not a finding about them: "
+            f"'{brief.offer_result}'. Its numbers may appear ONLY in that sentence (cite it with about "
+            "'offer'); never in a sentence about them. Do not cite or state any finding about the company."
         )
-    if brief.proof is not None and brief.is_first_touch:
+    if brief.proof is not None and brief.is_first_touch and not brief.offer_led:
         lines.append(
             f"PROOF (the gate refuses a first touch without it): your claims list MUST contain a claim with "
             f"fact_id '{brief.proof.id}', its claim_text copied word for word from one sentence of your body "
@@ -179,6 +180,7 @@ def numbers_section(brief: CopyBrief) -> str:
         )
     if (
         brief.step == "jab1"
+        and not brief.offer_led
         and brief.wave >= 2
         and brief.headline is not None
         and brief.proof is not None
@@ -408,7 +410,7 @@ def claims_table(brief: CopyBrief) -> str:
         for a in brief.allowlist
     ]
     required = []
-    if brief.proof is not None and brief.is_first_touch:
+    if brief.proof is not None and brief.is_first_touch and not brief.offer_led:
         required.append(f"a claim with fact_id '{brief.proof.id}' (the proof), its claim_text copied exactly")
     if brief.hook is not None and brief.hook.fact is not None:
         required.append(f"a claim with fact_id '{HOOK_ID}' (the personal line), copied exactly")
@@ -505,7 +507,8 @@ def brief_payload(brief: CopyBrief) -> dict[str, Any]:
         "peers": {"count": brief.peers.value if brief.peers else None, "label": brief.peer_label or None},
         "facts": facts,
         "headline_fact_id": brief.headline.id if brief.headline else None,
-        "proof_fact_id": brief.proof.id if brief.proof else None,
+        "proof_fact_id": brief.proof.id if brief.proof and not brief.offer_led else None,
+        "offer_led": brief.offer_led,
         "insight_fact_id": brief.insight.id if brief.insight else None,
         "new_fact_ids": [f.id for f in brief.new_facts],
         "close_out": brief.closeout,

@@ -315,20 +315,6 @@
 </details>
 </section>
 
-<section class="card" id="offer-led">
-  <h2>Offer-led first messages</h2>
-  {% set ol_on = (campaign.options or {}).get('offer_led_first_touch') is not sameas false %}
-  <p class="muted">When on, a first message may lead with a result from your offer instead of something we measured about the company, and may end without a question. For example: "Hi Malachi, Harman from Paralax AI. We helped a real estate team cut WhatsApp reply time from 5 hours to 15 minutes, with replies sent automatically. Thought it could fit Fairdeal International Real Estate. Happy to demo." Put the result in the brief's offer: its numbers are the only ones such a message may use. No links in a first message either way.</p>
-  <p>Now: {% if ol_on %}<span class="status status-ok">On</span>{% else %}<span class="status">Off</span>{% endif %}</p>
-  {% if user.role == 'admin' %}
-  <form method="post" action="/campaigns/{{ campaign.id }}/offer-led" class="form inline-form">
-    {{ csrf_field }}
-    <input type="hidden" name="on" value="{{ '0' if ol_on else '1' }}">
-    <div class="actions"><button type="submit">{{ 'Switch offer-led messages off' if ol_on else 'Switch offer-led messages on' }}</button></div>
-  </form>
-  {% else %}<p class="muted">Only an admin can change this.</p>{% endif %}
-</section>
-
 <section class="card" id="listing-platforms">
   <h2>Listing platforms</h2>
   {% set lp_on = (campaign.options or {}).get('listing_scraping') is sameas true %}

@@ -388,6 +388,7 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
     # proof is a different finding. Citing only the proof loses the role-specific reason to write.
     if (
         brief.step == "jab1"
+        and not brief.offer_led
         and brief.wave >= 2
         and brief.headline is not None
         and brief.proof is not None
