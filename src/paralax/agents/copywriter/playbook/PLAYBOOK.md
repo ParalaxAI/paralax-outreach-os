@@ -660,3 +660,11 @@ The Buyer Mapper maps everyone at a company in three waves (its BM-004, BM-009, 
 - Check: deterministic: `copy:robotic_phrase:*` (from `humanizer.robotic_phrases`), `copy:double_ask`, `copy:repeated_word`.
 - Example: Bad: "Our check found a WhatsApp click-to-chat link on your site and should I send what we found?" Good: "On the pages we checked, WhatsApp was the only way in. Want to see how the other dealers do it?"
 - Default or locked: default (agent may propose a change via Gate 4)
+
+### CW-070 · Offer-led first message when there is no finding yet
+- Rule: When the campaign's "Offer-led first messages" switch is on (the default) and a first message has no measured finding to cite, lead with a result from OUR offer instead of escalating: greeting with the first name, who writes, ONE sentence with a result we got for a client (its numbers exactly as the offer states them), one short line on why it could fit the company, then a soft close ("Happy to demo." or one short question). Never claim anything about the company itself. If the offer states no result with a number, escalate as before (CW-004).
+- Why: Owner decision 6 Dec 2026: this style is allowed as well as the evidence-led one.
+- Source: owner decision 6 Dec 2026 (sample message to Fairdeal International Real Estate).
+- Check: deterministic: the send gate's content rules skip `content:no_measured_finding` and allow no question for an offer-led first message; every number must still be on the offer allow-list (Gate 3); no link or booking ask (CW-021, CW-022).
+- Example: "Hi Malachi, Harman from Paralax AI. We helped a real estate team cut WhatsApp reply time from 5 hours to 15 minutes, with replies sent automatically. Thought it could fit Fairdeal International Real Estate. Happy to demo."
+- Default or locked: default (an owner switch per campaign on the campaign page, admin only; agents cannot change it)

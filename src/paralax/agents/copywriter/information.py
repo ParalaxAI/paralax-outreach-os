@@ -257,6 +257,10 @@ class CopyBrief:
     lens: dict[str, Any] = field(default_factory=dict)
     # CW-066: message shapes colleagues at this company already got (two people never get the same shape)
     structures_used: list[str] = field(default_factory=list)
+    # owner, 6 Dec 2026: the campaign allows offer-led first messages (input ``offer_led_ok``), and
+    # ``offer_led`` is set when this first message has no measured proof and leads with the offer's result.
+    offer_led_ok: bool = False
+    offer_led: bool = False
 
     # ------------------------------------------------------------------ helpers
 
@@ -739,6 +743,7 @@ def build_brief(raw: Mapping[str, Any], *, defaults: EffectiveDefaults, now: dat
             role=role,
         ),
         structures_used=[str(x) for x in raw.get("other_structures_same_company") or [] if x],
+        offer_led_ok=bool(raw.get("offer_led_ok")),
     )
     brief.rule_ids += ["CW-001"]
 
@@ -1009,7 +1014,11 @@ def _escalation(brief: CopyBrief, raw: Mapping[str, Any]) -> None:
 
     company_all = [f for f in brief.facts if f.scope == "company"]
     if brief.is_first_touch or brief.step == "jab1":
-        if brief.proof is None:
+        if brief.proof is None and brief.offer_led_ok and brief.allowlist and brief.offer_text.strip():
+            # owner, 6 Dec 2026: no measured proof, but the campaign allows leading with our offer's result
+            brief.offer_led = True
+            brief.rule_ids.append("CW-070")
+        elif brief.proof is None:
             if not company_all:
                 esc("no_measured_finding", "no finding about this company: needs proxy research", "CW-004")
             elif all("stale" in f.problems or "superseded" in f.problems for f in company_all):

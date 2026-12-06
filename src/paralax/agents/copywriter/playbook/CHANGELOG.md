@@ -1,5 +1,10 @@
 # Copywriter playbook changelog
 
+## v1.8 · 6 Dec 2026 · offer-led first messages, no opt-out line anywhere (owner, 6 Dec)
+
+- **CW-070 (new).** With the campaign's "Offer-led first messages" switch on (default), a first message with no measured finding leads with a result from our offer instead of escalating, and may end with "Happy to demo." instead of a question. Numbers still only from the offer.
+- **Examples and test sets.** The "Reply STOP to opt out." line is removed from every example and test case (CW-024 already said no line since 16 Nov). Two bad examples no longer list the missing line as a fault.
+
 ## v1.7 · 30 Nov 2026 · shape, reader and sounding like a person (owner, 30 Nov)
 
 Trigger: the owner judged the approval-stage samples as saying nothing interesting and sounding robotic; research note `docs/research/2026-11-29-copywriter-messaging-structures.md`. Applied: P1, P3, P5, P7, P8, P9 (P2, P4, P10 stay A/B tests for later; P6 not applied).

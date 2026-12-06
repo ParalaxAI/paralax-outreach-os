@@ -100,6 +100,21 @@ CHANNEL_GUIDE = {
     ),
 }
 
+OFFER_LED_GUIDE = (
+    "Offer-led first message (CW-070, owner 6 Dec 2026). We have no measured finding about this company yet, "
+    "so lead with a result from OUR offer instead. Shape: greeting with their first name, who writes "
+    "('<sender> from <sender company>'), ONE sentence with the result we got for a client in the "
+    "offer, using its numbers exactly as the offer states them and saying it was for a "
+    "client ('We helped a <kind of> team ...'), then one short line on why it could fit <company> (name "
+    "the company exactly), then a soft close ('Happy to demo.' or one short easy question). "
+    "Never claim anything about the company itself: no "
+    "result, problem or number of theirs. No link, booking link, price or attachment. Example: 'Hi Malachi, "
+    "Harman from Paralax AI. We helped a real estate team cut WhatsApp reply time from 5 hours to 15 "
+    "minutes, with replies sent automatically. Thought it could fit Fairdeal International Real Estate. "
+    "Happy to demo.' (its names and numbers are NOT yours). Claims: the result sentence is a claim with "
+    "about 'offer' and the allowlist value/unit for each number."
+)
+
 GATE_NOTES = (
     "How the send gates read your message (code, not judgement):\n"
     "- Every number must equal a cited fact's value, or an exact unit conversion (750 minutes = 12.5 hours; "
@@ -149,6 +164,12 @@ def numbers_section(brief: CopyBrief) -> str:
         lines.append(
             f"The first sentence names who writes: '{brief.sender_name} from {brief.sender_company}' "
             "(a first touch always does)."
+        )
+    if brief.offer_led:
+        lines.append(
+            "OFFER-LED: this message has no finding to cite. The offer numbers may appear ONLY in the "
+            "sentence about the result we got for a client (cite it with about 'offer'); never in a sentence "
+            "about them."
         )
     if brief.proof is not None and brief.is_first_touch:
         lines.append(
@@ -410,7 +431,7 @@ def build_system_prompt(kb: KnowledgeBase | None, defaults: EffectiveDefaults, b
         defaults_section(defaults, brief),
         QUALITY_BAR,
         examples_section(kb, brief),
-        "Step: " + STEP_GUIDE[brief.step],
+        "Step: " + (OFFER_LED_GUIDE if brief.offer_led else STEP_GUIDE[brief.step]),
         "Channel: " + CHANNEL_GUIDE[brief.channel],
         angle_section(brief),
         structure_section(brief, defaults),

@@ -136,6 +136,7 @@ def content_context(msg: Mapping[str, Any], brief: CopyBrief, now: datetime) -> 
         cited_measured_count=measured,
         prior_texts_same_company=list(brief.other_messages),
         attachments=list(msg.get("attachments") or []),
+        offer_led=brief.offer_led,
     )
 
 
@@ -343,7 +344,8 @@ def kb_rules(msg: Mapping[str, Any], brief: CopyBrief, defaults: EffectiveDefaul
     # CW-023: questions per step
     qs = _questions(main)
     exactly_one = brief.step in QUESTION_EXACTLY_ONE and brief.channel != "linkedin_note"
-    if exactly_one and lim["single_question"]:
+    if exactly_one and lim["single_question"] and not (brief.offer_led and not qs):
+        # CW-070: an offer-led first message may end without a question ('Happy to demo.')
         if len(qs) != 1:
             out.append("copy:not_exactly_one_question")
         else:

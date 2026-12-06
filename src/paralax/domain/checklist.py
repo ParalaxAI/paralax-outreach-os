@@ -105,6 +105,9 @@ class ContentContext:
     cited_measured_count: int = 0
     prior_texts_same_company: Sequence[str] = ()
     attachments: Sequence[Any] = field(default_factory=list)
+    # owner, 6 Dec 2026: a first message that leads with a result from OUR offer (campaign switch on, no
+    # measured finding cited). It needs no measured finding and may end without a question.
+    offer_led: bool = False
 
 
 _ARABIC_PUNCT = str.maketrans({c: " " for c in "،؛؟«»٫٬۔"})
@@ -154,7 +157,7 @@ def locked_content_blocks(ctx: ContentContext) -> list[str]:
             out.append("content:link_in_first_message")
         if BOOKING_RE.search(full):
             out.append("content:booking_ask_in_first_message")
-        if ctx.cited_measured_count < 1:
+        if ctx.cited_measured_count < 1 and not ctx.offer_led:
             out.append("content:no_measured_finding")
 
     body_norm = _norm_body(full)
@@ -211,9 +214,9 @@ def default_content_blocks(ctx: ContentContext, overrides: Mapping[str, Any] | N
 
     if not ctx.is_reply and not _off(ov, "content.single_question"):
         qs = [m.start() for m in re.finditer(r"[?؟]", body)]
-        if len(qs) != 1:
+        if len(qs) > 1 or (len(qs) == 0 and not ctx.offer_led):
             out.append("content:not_exactly_one_question")
-        elif word_count(body[qs[0] + 1 :]) > 8:  # allow a short sign-off after the question
+        elif qs and word_count(body[qs[0] + 1 :]) > 8:  # allow a short sign-off after the question
             out.append("content:question_not_at_end")
 
     if ctx.is_first_touch:

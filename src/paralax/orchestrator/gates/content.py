@@ -30,6 +30,11 @@ def build_content_context(ctx: SendContext) -> ContentContext:
     first_name = None
     if person is not None and not person.is_company_contact and (person.full_name or "").strip():
         first_name = person.full_name.split()[0]
+    cited = _cited_measured_count(ctx)
+    from paralax.services.campaign_options import offer_led_first_touch
+
+    # owner, 6 Dec 2026: with the campaign switch on, a first message may lead with our offer's result
+    offer_led = bool(ctx.is_first_touch and cited == 0 and offer_led_first_touch(ctx.campaign))
     return ContentContext(
         body=msg.body or "",
         subject=msg.subject or "",
@@ -39,9 +44,10 @@ def build_content_context(ctx: SendContext) -> ContentContext:
         recipient_first_name=first_name,
         company_name=co.name if co is not None else "",
         other_company_names=list(ctx.other_company_names),
-        cited_measured_count=_cited_measured_count(ctx),
+        cited_measured_count=cited,
         prior_texts_same_company=[m.body or "" for m in ctx.prior_messages_same_company],
         attachments=list(ctx.attachments),
+        offer_led=offer_led,
     )
 
 

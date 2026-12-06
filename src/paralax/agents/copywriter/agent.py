@@ -30,6 +30,7 @@ from paralax.agents.copywriter.information import (
 )
 from paralax.agents.copywriter.schemas import MessageDraft
 from paralax.agents.registry import register_agent
+from paralax.services.campaign_options import offer_led_first_touch
 
 AGENT_NAME = "copywriter"
 VERSION = "1.0"
@@ -294,6 +295,8 @@ def load_from_db(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
         "headline_finding_id": report.headline_finding_id if report is not None else None,
         "report_headline": report.headline if report is not None else "",
         "offer": {"text": brief.offer if brief is not None else "", "allowlist": allow},
+        # owner, 6 Dec 2026: the campaign allows a first message that leads with the offer's result (CW-070)
+        "offer_led_ok": offer_led_first_touch(campaign),
         "other_messages_same_company": list(others),
         "other_structures_same_company": [x for x in structures if x],
         "other_company_names": list(other_names),

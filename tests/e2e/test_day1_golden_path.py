@@ -124,6 +124,6 @@ def test_day1_golden_path(factory, monkeypatch) -> None:
         sent_attempts = s.scalars(select(SendAttempt).where(SendAttempt.status == "sent")).all()
         assert len(sent_attempts) == len({a.message_id for a in sent_attempts})
         assert len(email_fake.SENT) == len(sent_attempts)
-        # Every message that went out had the opt-out line (UAE compliance).
+        # Owner, 6 Dec 2026: no message carries an opt-out line (a STOP reply is still honoured).
         for m in s.scalars(select(Message).where(Message.status == "sent")):
-            assert "Reply STOP to opt out." in m.body
+            assert "Reply STOP to opt out." not in m.body

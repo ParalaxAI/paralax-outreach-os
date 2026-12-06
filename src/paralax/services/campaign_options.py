@@ -102,6 +102,51 @@ def set_listing_scraping(
     return bool(on)
 
 
+# Offer-led first messages (owner, 6 Dec 2026; ON unless switched off): a first message may lead with a
+# result from OUR offer ("We helped a real estate team cut WhatsApp reply time from 5 hours to 15 minutes")
+# instead of a measured finding about the company, and may end without a question ("Happy to demo."). Its
+# numbers must still be in the approved offer (the evidence gate), and no link or booking link is allowed.
+OFFER_LED_KEY = "offer_led_first_touch"
+OFFER_LED_LABEL = "Offer-led first messages"
+OFFER_LED_HELP = (
+    "When on, a first message may lead with a result from your offer instead of something we measured "
+    "about the company, and may end without a question, for example: 'Hi Malachi, Harman from Paralax AI. "
+    "We helped a real estate team cut WhatsApp reply time from 5 hours to 15 minutes, with replies sent "
+    "automatically. Thought it could fit Fairdeal International Real Estate. Happy to demo.' Write the "
+    "result in the brief's offer: its numbers are the only ones such a message may use. Off: every first "
+    "message must cite a measured finding about the company and ask one question."
+)
+
+
+def offer_led_first_touch(campaign: Any) -> bool:
+    """True unless the owner switched offer-led first messages off for this campaign (default on)."""
+    return (getattr(campaign, "options", None) or {}).get(OFFER_LED_KEY) is not False
+
+
+def set_offer_led_first_touch(
+    session: Session, campaign: Any, on: bool, *, user_id: str, clock: Clock | None = None
+) -> bool:
+    """Switch offer-led first messages on or off (callers check the user is an admin). Logged."""
+    before = offer_led_first_touch(campaign)
+    stored = dict(getattr(campaign, "options", None) or {})
+    stored[OFFER_LED_KEY] = bool(on)
+    campaign.options = stored
+    if before != bool(on):
+        record_event(
+            session,
+            entity_type="campaign",
+            entity_id=campaign.id,
+            type="campaign.options_changed",
+            actor_type="user",
+            actor_id=user_id,
+            campaign_id=campaign.id,
+            payload={"changes": {OFFER_LED_KEY: {"from": before, "to": bool(on)}}},
+            clock=clock or SystemClock(),
+        )
+    session.flush()
+    return bool(on)
+
+
 PILOT_CAP_KEY = "mystery_shop_pilot_cap"  # an integer stored beside the on/off switches
 PILOT_CAP_MAX = 60
 

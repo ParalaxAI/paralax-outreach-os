@@ -509,9 +509,18 @@ def test_other_campaign_company_named_blocks(w):
 
 
 def test_first_touch_without_measured_finding_blocks(w):
+    # owner, 6 Dec 2026: only when the campaign's "offer-led first messages" switch is off
+    w.campaign.options = {**(w.campaign.options or {}), "offer_led_first_touch": False}
     w.finding.kind = "public_fact"
     w.finding.source_url = "https://acmemotors.ae/about"
     assert_blocked(w.run(), "content", "content:no_measured_finding")
+
+
+def test_first_touch_without_measured_finding_is_offer_led_when_the_switch_is_on(w):
+    w.finding.kind = "public_fact"
+    w.finding.source_url = "https://acmemotors.ae/about"
+    report = w.run()
+    assert "content:no_measured_finding" not in [b.reason for b in report.blocks if b.gate == "content"]
 
 
 def test_near_duplicate_of_a_colleagues_message_blocks(w):
