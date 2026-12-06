@@ -47,7 +47,8 @@ DEFAULTS: dict[str, str] = {
     # binding still works when a key exists.
     "places": "osm",
     "reviews": "apify",
-    "web_fetch": "httpx",
+    # owner decision 5 Dec 2026: websites are read with Scrapling (httpx stays bindable)
+    "web_fetch": "scrapling",
     "email_verifier": "neverbounce",
     "email_sender": "smtp",
     "inbox": "imap",
@@ -87,6 +88,7 @@ _IMPL_MODULES = (
     "paralax.adapters.impl.reviews_outscraper",
     "paralax.adapters.impl.web_fetch_fake",
     "paralax.adapters.impl.web_fetch_httpx",
+    "paralax.adapters.impl.web_fetch_scrapling",
     "paralax.adapters.impl.email_verifier_fake",
     "paralax.adapters.impl.email_verifier_neverbounce",
     "paralax.adapters.impl.email_verifier_zerobounce",

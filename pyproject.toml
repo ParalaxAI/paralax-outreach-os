@@ -23,6 +23,7 @@ dependencies = [
     "pyyaml>=6.0",
     "tzdata>=2026.6",
     "dnspython>=2.9.2",
+    "scrapling[fetchers]>=0.5.2",
 ]
 
 [dependency-groups]
