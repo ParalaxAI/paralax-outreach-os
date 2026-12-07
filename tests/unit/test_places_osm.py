@@ -123,6 +123,31 @@ def test_busy_servers_are_retried_then_reported_as_retryable() -> None:
         o.search("used car dealers")
 
 
+def test_a_busy_server_answering_200_without_json_falls_over_to_the_next() -> None:
+    """Live campaign 7 Dec 2026: Overpass answered 200 with an empty body and the mapping job crashed with
+    JSONDecodeError on every try instead of asking the second server."""
+    calls: list = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if len(calls) == 1:
+            return httpx.Response(200, text="")
+        return httpx.Response(200, json=ELEMENTS)
+
+    o = osm.OsmPlaces(transport=httpx.MockTransport(handler), cache_dir=None, retry_pause_s=0)
+    assert len(o.search("used car dealers").places) == 2
+    assert calls[0] != calls[1]
+
+    for body in ("", "<html>rate limited</html>"):
+        o = osm.OsmPlaces(
+            transport=httpx.MockTransport(lambda r, b=body: httpx.Response(200, text=b)),
+            cache_dir=None,
+            retry_pause_s=0,
+        )
+        with pytest.raises(Retryable):
+            o.search("used car dealers")
+
+
 def test_is_a_places_search_unbilled_and_the_default_binding() -> None:
     o = _client([])
     assert isinstance(o, PlacesSearch) and getattr(o, "sku", None) is None

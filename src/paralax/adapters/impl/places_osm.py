@@ -269,7 +269,11 @@ class OsmPlaces:
                 last = exc
                 continue
             if r.status_code == 200:
-                els = r.json().get("elements") or []
+                try:  # a busy server can answer 200 with an empty or HTML body: try the next one
+                    els = r.json().get("elements") or []
+                except ValueError:
+                    last = Retryable("overpass 200 without JSON")
+                    continue
                 seen: dict[str, Place] = {}
                 dealers = any(f.startswith(("shop=car", "amenity=car_dealer")) for f in flts)
                 for el in els:
