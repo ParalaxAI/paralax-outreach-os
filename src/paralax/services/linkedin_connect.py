@@ -132,6 +132,9 @@ def register_linkedin_account(
         )
     ).first()
     if clash is not None:
+        listed = {a.ref for a in available}
+        if clash.address == handle and clash.provider_account_ref not in listed:
+            return _relink(session, clash, ref=ref, clock=clock, user_id=user_id)
         raise ConnectRefused("This LinkedIn account is already connected.")
     pool = session.scalars(
         select(AccountPool).where(AccountPool.name == LINKEDIN_POOL, AccountPool.channel == "linkedin")
@@ -172,6 +175,30 @@ def register_linkedin_account(
         actor_type="user",
         actor_id=user_id,
         payload={"channel": "linkedin", "provider": "unipile", "roles": list(ROLES[role])},
+        clock=clock,
+    )
+    return account
+
+
+def _relink(
+    session: Session, account: SendingAccount, *, ref: str, clock: Clock, user_id: str
+) -> SendingAccount:
+    """Owner, 8 Dec 2026 (Unipile bought on a different account): the same LinkedIn profile, linked again in a
+    new Unipile workspace, keeps its Paralax account (warm-up, counters, status, history) under the new id.
+    Only when Unipile no longer lists the old id. The chats on the new link get new ids, so the first-connect
+    snapshot runs again: everything already there is recorded as not ours before anything is read."""
+    old = account.provider_account_ref
+    account.provider_account_ref = ref
+    account.health = {k: v for k, v in (account.health or {}).items() if k != "foreign_snapshot_at"}
+    session.flush()
+    record_event(
+        session,
+        entity_type="sending_account",
+        entity_id=account.id,
+        type="account.relinked",
+        actor_type="user",
+        actor_id=user_id,
+        payload={"channel": "linkedin", "provider": "unipile", "old_ref": old, "new_ref": ref},
         clock=clock,
     )
     return account

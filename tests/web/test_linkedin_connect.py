@@ -65,6 +65,42 @@ def test_only_an_account_unipile_lists_can_be_added_and_never_twice(app, admin_c
         assert len(s.scalars(select(SendingAccount).where(SendingAccount.channel == "linkedin")).all()) == 1
 
 
+def test_a_new_unipile_workspace_moves_the_same_account_to_its_new_id(app, admin_client, factory) -> None:
+    """Owner, 8 Dec 2026: Unipile bought on a different account. The same LinkedIn profile, linked again in
+    the new workspace, keeps its Paralax account (warm-up, counters, history) under the new Unipile id; the
+    chats already on it are recorded as not ours again before anything is read."""
+    app.state.unipile = FakeUnipile([LI])
+    form = {"ref": "acc_li1", "display_name": "Harman Manik", "handle": "harman-manik", "role": "send_read"}
+    assert post(admin_client, PATH, form, page=PATH).status_code == 303
+    with factory() as s:
+        acc = s.scalars(select(SendingAccount).where(SendingAccount.channel == "linkedin")).one()
+        acc_id, warmup = acc.id, acc.health["linkedin_warmup_from"]
+        acc.health = {**acc.health, "foreign_snapshot_at": "2026-12-01T09:00:00+00:00"}
+        s.commit()
+
+    app.state.unipile = FakeUnipile([{**LI, "id": "acc_new9"}])  # the old workspace is gone
+    assert "Harman Manik" in admin_client.get(PATH).text
+    r = post(admin_client, PATH, {**form, "ref": "acc_new9"}, page=PATH)
+    assert r.status_code == 303
+    with factory() as s:
+        acc = s.scalars(select(SendingAccount).where(SendingAccount.channel == "linkedin")).one()
+        assert (acc.id, acc.provider_account_ref, acc.address) == (acc_id, "acc_new9", "harman-manik")
+        assert acc.health["linkedin_warmup_from"] == warmup and "foreign_snapshot_at" not in acc.health
+        assert s.scalars(select(Event).where(Event.type == "account.relinked")).one()
+
+
+def test_an_account_still_listed_under_its_old_id_is_never_moved(app, admin_client, factory) -> None:
+    app.state.unipile = FakeUnipile([LI])
+    form = {"ref": "acc_li1", "display_name": "Harman Manik", "handle": "harman-manik", "role": "send_read"}
+    assert post(admin_client, PATH, form, page=PATH).status_code == 303
+    app.state.unipile = FakeUnipile([LI, {**LI, "id": "acc_dup2"}])  # both ids live: refuse, don't guess
+    r = post(admin_client, PATH, {**form, "ref": "acc_dup2"}, page=PATH)
+    assert r.status_code == 400 and "already connected" in r.text
+    with factory() as s:
+        acc = s.scalars(select(SendingAccount).where(SendingAccount.channel == "linkedin")).one()
+        assert acc.provider_account_ref == "acc_li1"
+
+
 def test_a_profile_link_is_needed_when_unipile_shows_no_handle(app, admin_client) -> None:
     app.state.unipile = FakeUnipile([LI])
     r = post(admin_client, PATH, {"ref": "acc_li1", "display_name": "Harman", "handle": ""}, page=PATH)
