@@ -94,7 +94,14 @@ UAE_RULES: dict[str, Any] = {
         "arabic_required_for_arabic_messages": True,
         "first_message_text_only": True,
     },
-    "sender_identification": {"required": True, "names": ["Paralax"], "accept_display_name": True},
+    # A LinkedIn connection request already shows who sends it (name, photo, profile), so its note need not
+    # name the sender; every other message still must (owner, 10 Dec 2026).
+    "sender_identification": {
+        "required": True,
+        "names": ["Paralax"],
+        "accept_display_name": True,
+        "connection_note_exempt": True,
+    },
     "supported_channels": ["email", "whatsapp", "linkedin"],
     "whatsapp": {
         "first_touch_requires_publicly_listed": True,
@@ -237,7 +244,8 @@ class UAEPack(CompliancePack):
 
         # sender identification
         sid = self.rules["sender_identification"]
-        if sid["required"]:
+        is_note = channel == "linkedin" and (ctx.linkedin_kind or "").lower() == "connection_note"
+        if sid["required"] and not (is_note and sid.get("connection_note_exempt")):
             low = body.casefold()
             ok = any(n.casefold() in low for n in sid["names"])
             display = (getattr(ctx.sending_account, "display_name", "") or "").strip()

@@ -187,6 +187,22 @@ def test_unknown_channel_blocks():
     )
 
 
+@pytest.mark.guardrail
+def test_only_connection_notes_skip_naming_the_sender():
+    """Owner, 10 Dec 2026: a LinkedIn connection request shows who sends it, so its note need not name the
+    sender. A LinkedIn chat message, a WhatsApp and an email still must."""
+    body = "Hey Omar, we built a lead management platform for one of Sand Cars' competitors on DubiCars."
+
+    def reasons(channel: str, kind: str) -> list[str]:
+        msg = NS(body=body, subject="", channel=channel, language="en")
+        return PACK.check_outbound(octx(message=msg, linkedin_kind=kind, linkedin_connected=True))
+
+    assert "compliance:sender_not_identified" not in reasons("linkedin", "connection_note")
+    assert "compliance:sender_not_identified" in reasons("linkedin", "message")
+    assert "compliance:sender_not_identified" in reasons("whatsapp", "")
+    assert "compliance:sender_not_identified" in reasons("email", "")
+
+
 def test_missing_opt_out_and_sender():
     PACK = OPT_OUT_ON  # the pack with the opt-out line required (the owner has it off by default)
     assert "compliance:missing_opt_out" in PACK.check_outbound(

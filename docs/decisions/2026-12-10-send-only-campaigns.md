@@ -65,3 +65,12 @@ every send gate still in force. It replaces the laptop sender.
 - New: `tests/guardrails/test_send_only_rules.py` (D1, D2, D4, D5), `tests/unit/test_send_only_domain.py`,
   `tests/integration/test_send_only.py`, `tests/web/test_send_only_pages.py`,
   `tests/web/test_linkedin_account_merge.py` (D3), `tests/e2e/test_send_only_days.py`.
+
+## Two more owner decisions (10 Dec 2026, after the build)
+
+- **D6. Connection notes need not name the sender.** A LinkedIn connection request already shows who sends it (name, photo, profile), so the UAE pack's sender identification (`"Paralax"` or the account's display name in the text) no longer applies to `connection_note`s (`UAE_RULES["sender_identification"]["connection_note_exempt"]`). LinkedIn chat messages, WhatsApp and email still must name the sender. Guardrail: `tests/unit/test_compliance_uae.py::test_only_connection_notes_skip_naming_the_sender`.
+- **D7. Rehearsal scenario.** The owner approved growing the LinkedIn rehearsal's invented people from 20 to 30, so a day can reach the new 25 cap.
+
+## Fix found while checking the DubiCars list
+
+A number inside the prospect's own name ("AK7 Motors", "777 Cars Trading", "4Matic Motors", "A1 Luxury Cars") was read by the evidence check as an unproven number. It is a name, not a claim, so the evidence check now ignores digits inside a prospect name it was given; any other number still needs a finding. All 182 DubiCars notes now pass the platform's note checks.

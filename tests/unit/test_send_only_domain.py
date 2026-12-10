@@ -102,7 +102,8 @@ def test_render_template() -> None:
 def test_note_checks_in_plain_words() -> None:
     ok = "Hi Omar, I follow Sand Cars and the UAE car trade. Harman here, from Paralax."
     assert so.note_problems(ok, first="Omar", company="Sand Cars") == []
-    assert "compliance:sender_not_identified" in so.note_problems(
+    # owner, 10 Dec 2026: a connection note need not name the sender (LinkedIn shows who sends it)
+    assert "compliance:sender_not_identified" not in so.note_problems(
         "Hi Omar, I follow Sand Cars.", first="Omar", company="Sand Cars"
     )
     assert (

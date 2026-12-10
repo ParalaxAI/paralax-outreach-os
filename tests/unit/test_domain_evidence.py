@@ -224,3 +224,21 @@ def test_arabic_digits_match_finding():
         CLAIMS[1],
     ]
     assert check(msg=msg, claims=claims) == []
+
+
+@pytest.mark.guardrail
+def test_a_number_inside_the_prospects_own_name_is_not_a_claim():
+    from paralax.domain.evidence import check_evidence
+
+    def reasons(text: str, company: str) -> list[str]:
+        return check_evidence(text, [], {}, [], company_id="c1", now=NOW, prospect_names=[company])
+
+    note = "Hey Amir, we built a lead management platform for one of AK7 Motors' competitors on DubiCars."
+    assert reasons(note, "AK7 Motors") == []
+    assert reasons("Hi Sofian, one of 777 Cars Trading's rivals.", "777 Cars Trading") == []
+    # a number outside the name is still a claim that needs a finding
+    assert reasons("Hi Sofian, 777 Cars Trading misses 40% of leads.", "777 Cars Trading") == [
+        "evidence:unsupported_number:40"
+    ]
+    # and the name only counts for the prospect itself
+    assert reasons(note, "Other Motors") != []

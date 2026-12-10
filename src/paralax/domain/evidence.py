@@ -496,16 +496,22 @@ def check_evidence(
         else:
             block(f"evidence:prospect_number_without_finding:{n.raw}")
 
+    names = [re.escape(x.strip()) for x in prospect_names if x and len(x.strip()) >= 3]
+    name_re = re.compile(r"\b(" + "|".join(names) + r")\b", re.IGNORECASE) if names else None
+    # a digit inside the prospect's own name ("AK7 Motors", "777 Cars Trading") is a name, not a claim
+    name_spans = [m.span() for m in name_re.finditer(text)] if name_re else []
+
+    def in_name(n: Any) -> bool:
+        return any(a <= n.span[0] and n.span[1] <= b for a, b in name_spans)
+
     # 2. every number in the message matches a cited finding or the allow-list
-    mentions = extract_numbers(text)
+    mentions = [n for n in extract_numbers(text) if not in_name(n)]
     for n in mentions:
         if not (matches_cited(n) or matches_allow(n)):
             block(f"evidence:unsupported_number:{n.raw}")
 
     # 3. undeclared prospect claims: a clause that talks about the prospect (you/your/their name) and is
     #    not about what WE offer may only use numbers from a cited finding.
-    names = [re.escape(x.strip()) for x in prospect_names if x and len(x.strip()) >= 3]
-    name_re = re.compile(r"\b(" + "|".join(names) + r")\b", re.IGNORECASE) if names else None
     ascii_text = to_ascii_digits(text)
     for s, e in _clauses(ascii_text):
         clause = ascii_text[s:e]

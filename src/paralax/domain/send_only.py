@@ -514,7 +514,8 @@ def note_problems(
     if len(body) > min(int(note_max), int(rules["note_max_chars"])):
         out.append("compliance:linkedin_note_too_long")
     low = body.casefold()
-    if not any(n and n.casefold() in low for n in sender_names):
+    sid = UAE_RULES["sender_identification"]
+    if not sid.get("connection_note_exempt") and not any(n and n.casefold() in low for n in sender_names):
         out.append("compliance:sender_not_identified")
     seen: list[str] = []
     for r in out:

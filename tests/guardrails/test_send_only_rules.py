@@ -153,7 +153,8 @@ def test_d4_other_checks_still_apply_in_send_only(session, clock, tmp_path) -> N
     session.commit()
     reasons = _reasons(session, clock, msg)
     assert "compliance:linkedin_note_link" in reasons and "compliance:linkedin_note_pitch" in reasons
-    assert "compliance:sender_not_identified" in reasons
+    # owner, 10 Dec 2026: a connection request shows its sender, so the note need not name them
+    assert "compliance:sender_not_identified" not in reasons
 
 
 # ------------------------------------------------------------------------------------------ D5
