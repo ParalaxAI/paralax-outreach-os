@@ -42,8 +42,27 @@ class FakeChatProvider:
         self.limits: dict[str, dict[str, Any]] = {}
         self.calls: list[tuple[str, str]] = []  # (method, account or chat id): every provider call, in order
         self.fail_next: Exception | None = None
+        # LinkedIn profile lookups (send-only campaigns): profile key or slug -> what LinkedIn would say;
+        # None = not found. Anyone not listed is found, not connected, with an id derived from the slug.
+        self.profiles: dict[str, dict[str, Any] | None] = {}
 
     # ------------------------------------------------------------ test helpers
+
+    def lookup_user(self, identifier: str, account_id: str) -> dict[str, Any]:
+        """One LinkedIn profile as the send-only step reads it (provider id + relationship to our account)."""
+        from paralax.orchestrator.errors import Permanent
+
+        self.calls.append(("lookup_user", account_id))
+        self._check(account_id)
+        key = (identifier or "").strip().rstrip("/")
+        slug = key.split("/in/")[-1] if "/in/" in key else key
+        for k in (key, slug):
+            if k in self.profiles:
+                found = self.profiles[k]
+                if found is None:
+                    raise Permanent("fake: profile not found (404)")
+                return {"provider_id": f"ACoAA-{slug}", **found}
+        return {"provider_id": f"ACoAA-{slug}", "public_identifier": slug, "network_distance": "SECOND"}
 
     def add_account(self, account_id: str, status: str = "OK") -> None:
         self.accounts[account_id] = status

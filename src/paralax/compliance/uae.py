@@ -126,7 +126,9 @@ UAE_RULES: dict[str, Any] = {
         "respect_platform_invite_limits": True,
         # Owner, 2 Dec 2026 (LOCKED: the account is permanent): hard caps well under LinkedIn's own (~100 a
         # week). The lower of these and what the platform reports always applies.
-        "owner_invites_per_day": 15,
+        # Owner, 10 Dec 2026 (D1, docs/decisions/2026-12-10-send-only-campaigns.md): 25 a day per account (was
+        # 15), all campaigns. The week (80), waiting (150) and 21-day window are unchanged.
+        "owner_invites_per_day": 25,
         "owner_invites_per_week": 80,
         "owner_pending_invites_max": 150,  # notes sent in the last 21 days and not accepted
         "pending_window_days": 21,
@@ -226,7 +228,11 @@ class UAEPack(CompliancePack):
 
         # allowed hours
         is_reply = bool(getattr(ctx, "is_reply", False))
-        if not self.send_allowed_now(ctx.now, is_reply=is_reply, channel=channel):
+        own_hours = self._send_only_hours(ctx, channel, is_reply)
+        if own_hours is None:
+            if not self.send_allowed_now(ctx.now, is_reply=is_reply, channel=channel):
+                out.append("compliance:outside_allowed_hours")
+        elif not own_hours:
             out.append("compliance:outside_allowed_hours")
 
         # sender identification
@@ -245,6 +251,22 @@ class UAEPack(CompliancePack):
         elif channel == "linkedin":
             out += self._linkedin(ctx)
         return out
+
+    @staticmethod
+    def _send_only_hours(ctx: OutboundContext, channel: str, is_reply: bool) -> bool | None:
+        """Owner, 10 Dec 2026 (D2): a send-only campaign's LinkedIn requests follow ITS days and hours (inside
+        08:00-21:00 Dubai, weekends allowed if chosen; Friday before 11:30; never 1 January). None = not a
+        send-only LinkedIn send: the pack's own hours apply."""
+        from paralax.domain.send_only import allowed_at, is_send_only, settings_of
+
+        campaign = getattr(ctx, "campaign", None)
+        if channel != "linkedin" or is_reply or not is_send_only(campaign):
+            return None
+        from paralax.orchestrator import sandbox
+
+        if sandbox.DEMO_ANYTIME:
+            return True
+        return allowed_at(settings_of(campaign), ctx.now)
 
     def _whatsapp(self, ctx: OutboundContext) -> list[str]:
         r = self.rules["whatsapp"]

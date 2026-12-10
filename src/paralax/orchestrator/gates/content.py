@@ -25,16 +25,30 @@ def _cited_measured_count(ctx: SendContext) -> int:
     return n
 
 
+def recipient_first_name(person) -> str | None:  # type: ignore[no-untyped-def]
+    """The name the message must greet: the first word of the person's name, or the first name the owner gave
+    in a send-only list (``Person.card["preferred_first_name"]``, owner, 10 Dec 2026). None for a company
+    contact (greeted "Hey there")."""
+    if person is None or person.is_company_contact or not (person.full_name or "").strip():
+        return None
+    preferred = str((person.card or {}).get("preferred_first_name") or "").strip()
+    return preferred or person.full_name.split()[0]
+
+
 def build_content_context(ctx: SendContext) -> ContentContext:
+    from paralax.domain.send_only import is_send_only
+
     msg, person, co = ctx.message, ctx.person, ctx.company
-    first_name = None
-    if person is not None and not person.is_company_contact and (person.full_name or "").strip():
-        first_name = person.full_name.split()[0]
+    first_name = recipient_first_name(person)
     cited = _cited_measured_count(ctx)
     # owner, 6 Dec 2026: a first message may lead with our offer's result instead of a finding about the
     # company (its numbers still only from the offer: evidence gate). LinkedIn invite notes stay non-salesy
     # (compliance gate).
     offer_led = bool(ctx.is_first_touch and cited == 0)
+    # Owner, 10 Dec 2026 (D4): in a send-only campaign the owner's own template goes to several people at one
+    # company, so the "too similar to another message to the same company" check does not apply. Every other
+    # content check still does.
+    prior = [] if is_send_only(ctx.campaign) else [m.body or "" for m in ctx.prior_messages_same_company]
     return ContentContext(
         body=msg.body or "",
         subject=msg.subject or "",
@@ -45,7 +59,7 @@ def build_content_context(ctx: SendContext) -> ContentContext:
         company_name=co.name if co is not None else "",
         other_company_names=list(ctx.other_company_names),
         cited_measured_count=cited,
-        prior_texts_same_company=[m.body or "" for m in ctx.prior_messages_same_company],
+        prior_texts_same_company=prior,
         attachments=list(ctx.attachments),
         offer_led=offer_led,
     )

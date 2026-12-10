@@ -560,6 +560,11 @@ def _on_brief_decided(session: Session, approval: Approval, decision: str, user:
         return
     if not (brief.validation or {}).get("ok"):
         raise StaleApproval("This brief did not pass validation and cannot be approved.")
+    from paralax.domain.send_only import is_send_only
+
+    if is_send_only(campaign):
+        # owner, 10 Dec 2026: a send-only campaign never researches; it starts with its own Start button
+        raise ApprovalError("This is a send-only campaign: use Start on the campaign page instead.")
     brief.approved_at = clock.now()
     campaign.approved_brief_id = brief.id
     campaign.status = "active"

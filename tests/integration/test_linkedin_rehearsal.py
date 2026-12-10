@@ -16,7 +16,8 @@ def test_rehearsal_shows_every_linkedin_guardrail() -> None:
         logging.disable(logging.NOTSET)
     assert "Nothing reached LinkedIn" in report
     monday = report.split("Monday")[1].split("Overnight")[0]
-    assert "Sent: 15 connection request(s), 0 message(s)." in monday  # the daily cap
+    # owner, 10 Dec 2026 (D1): 25 requests a day (was 15); the scenario now has 30 people (29 good notes)
+    assert "Sent: 25 connection request(s), 0 message(s)." in monday  # the daily cap
     assert "Held for the next working day (over today's cap, not dropped): 4." in monday
     assert "compliance:linkedin_note_link" in monday and "compliance:linkedin_note_pitch" in monday
     tuesday = report.split("Tuesday:")[1].split("Wednesday:")[0]

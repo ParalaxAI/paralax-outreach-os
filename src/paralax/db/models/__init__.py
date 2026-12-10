@@ -9,7 +9,7 @@ from paralax.db.models.accounts import (
     User,
     WhatsAppNumberCheck,
 )
-from paralax.db.models.campaigns import Brief, Campaign, NumberAllowlist
+from paralax.db.models.campaigns import Brief, Campaign, CampaignAttachment, NumberAllowlist
 from paralax.db.models.chat import ActivityLine, AgentPause, ChatMessage, OwnerNote
 from paralax.db.models.control import (
     Alert,
@@ -57,6 +57,7 @@ __all__ = [
     "Approval",
     "Brief",
     "Campaign",
+    "CampaignAttachment",
     "CampaignCompany",
     "CapacityPlan",
     "ChatMessage",

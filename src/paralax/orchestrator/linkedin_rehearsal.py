@@ -10,10 +10,10 @@ The real code runs: Gate 3 sample approval, the send planner, ``message.send`` w
 the last-second recheck and the send-once outbox. Only the clock is simulated and LinkedIn is the in-memory
 fake.
 
-- **Monday:** 20 connection requests are approved. The planner spreads them over the day; 15 go out (the daily
+- **Monday:** 30 connection requests are approved. The planner spreads them over the day; 25 go out (the daily
   cap) and the rest roll to Tuesday. One request was written with a pitch and a link: the gates stop it.
 - **Overnight:** 6 people accept.
-- **Tuesday:** the 6 get one message each, the 5 leftover requests go out, and a message to someone who has
+- **Tuesday:** the 6 get one message each, the 4 leftover requests go out, and a message to someone who has
   NOT accepted is blocked.
 - **Wednesday:** a second message to someone who hasn't replied is blocked (no chasing). Then LinkedIn returns
   a warning on a send: the account pauses at once, an alert is raised, and nothing else goes out.
@@ -65,6 +65,17 @@ _PEOPLE = [
     ("Coral Bay Dental", "Dina Saab", "Practice Owner"),
     ("Falcon Sports Clinic", "Adam Shaw", "Clinic Director"),
     ("Barakah Women's Health", "Noor Jaber", "Medical Director"),
+    # ten more (owner, 10 Dec 2026, D1: 25 requests a day): Monday must still go past the daily cap
+    ("Garden City Clinic", "Hala Mansour", "Clinic Manager"),
+    ("Seaview Dental House", "Jad Khalil", "Owner"),
+    ("Mirdif Family Practice", "Salma Yousef", "Medical Director"),
+    ("Silver Sand Optics", "Ziad Haddad", "Founder"),
+    ("Old Town Physio", "Reem Nassar", "Lead Physiotherapist"),
+    ("Arabian Ranches Dental", "Hadi Sabbagh", "Practice Owner"),
+    ("Zabeel Skin Studio", "Layal Ghanem", "Clinic Owner"),
+    ("Bluewater Hearing", "Nabil Fares", "Director"),
+    ("Deira Smile Clinic", "Yara Hamdan", "General Manager"),
+    ("Springs Kids Dental", "Rami Fakhoury", "Co-founder"),
 ]
 BAD_NOTE_INDEX = 1  # Omar's note was written with a pitch and a link: the gates must stop it
 ACCEPTS = (0, 2, 3, 5, 7, 9)  # who accepts overnight (all from Monday's sent requests)
@@ -555,7 +566,7 @@ def run(*, seed: int = 11, start: datetime | None = None) -> str:
     lines: list[str] = []
     w = lines.extend
     try:
-        # ---------------------------------------------------------------- Monday: 20 connection requests
+        # ---------------------------------------------------------------- Monday: 30 connection requests
         with factory() as s:
             sc = seed_scenario(s, clock)
             b1 = new_batch(s, sc, clock)
@@ -781,7 +792,7 @@ def run(*, seed: int = 11, start: datetime | None = None) -> str:
                 day_section(
                     s,
                     sc,
-                    f"Monday {monday.astimezone(DUBAI):%d %b}: 20 connection requests approved",
+                    f"Monday {monday.astimezone(DUBAI):%d %b}: 30 connection requests approved",
                     *mon,
                     mon_held,
                 )

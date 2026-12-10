@@ -333,6 +333,8 @@ class UnipileV2Client(UnipileClient):
             "network_distance": u.get("network_distance") or spec.get("network_distance") or "",
             "is_relationship": u.get("is_relationship", spec.get("is_relationship")),
             "invitation": u.get("invitation") or spec.get("invitation") or None,
+            # a connection request already waiting between us and them (send-only campaigns skip them)
+            "relation_request": u.get("relation_request") or spec.get("relation_request") or None,
         }
 
     def list_user_posts(self, identifier: str, account_id: str, *, limit: int = 10) -> dict[str, Any]:

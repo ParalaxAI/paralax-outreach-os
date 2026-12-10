@@ -129,6 +129,27 @@ def _note_chat_failure(
         log.exception("could not record the send failure signal for message %s", message_id)
 
 
+def _stop_send_only(
+    factory: sessionmaker[Session], message_id: str, exc: BaseException, clock: Clock
+) -> None:
+    """A LinkedIn warning on a send-only campaign's request stops the campaign too (owner, 10 Dec 2026)."""
+    from paralax.db.models import Campaign
+    from paralax.domain.send_only import is_send_only
+    from paralax.orchestrator.send_only import stop_for_channel_problem
+
+    try:
+        with factory() as s:
+            msg = s.get(Message, message_id)
+            lead = s.get(Lead, msg.lead_id) if msg is not None else None
+            campaign = s.get(Campaign, lead.campaign_id) if lead is not None else None
+            if msg is None or msg.channel != "linkedin" or not is_send_only(campaign):
+                return
+    except Exception:  # noqa: BLE001 - never masks the original error
+        log.exception("could not check the campaign of message %s", message_id)
+        return
+    stop_for_channel_problem(factory, message_id, exc, clock, during="connection request")
+
+
 def _attach_chat_thread(s: Session, msg: Message) -> bool:
     """Chat channels: link our existing thread with this lead (before the gates, so gate 5 checks it)."""
     if msg.channel not in CHAT_CHANNELS:
@@ -304,6 +325,27 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
         )
         return {"campaign_email_cap": True, "retry_at": capped_until.isoformat()}
 
+    # Send-only LinkedIn campaigns (owner, 10 Dec 2026): the campaign's own pace, company hold and the
+    # profile check (connected already? a request already waiting?) before the request. The nine gates and
+    # the outbox below still decide; this only ever holds a request back.
+    from paralax.orchestrator import send_only
+
+    step = send_only.before_send(factory, message_id, ctx.clock)
+    if step is not None:
+        if step.action == "wait" and step.until is not None:
+            enqueue(
+                ctx.session,
+                kind="message.send",
+                payload={"message_id": message_id, "paced": True},
+                idempotency_key=f"message.send:{message_id}:send_only:{step.until.isoformat()}",
+                run_after=step.until,
+                lead_id=job.lead_id,
+                campaign_id=job.campaign_id,
+                company_id=job.company_id,
+                clock=ctx.clock,
+            )
+        return step.result
+
     # Channel Operator step: pick the sending account from the pool if the message has none yet.
     if not _assign_account(factory, message_id, ctx.clock):
         retry_at = ctx.clock.now() + NO_CAPACITY_RETRY
@@ -388,6 +430,8 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
                 return execute_chat(chat_sender, call)
             except (ChannelProblem, Permanent) as exc:
                 _note_chat_failure(factory, mid, exc, ctx.clock)  # WhatsApp block/undeliverable -> health
+                if isinstance(exc, ChannelProblem):
+                    _stop_send_only(factory, mid, exc, ctx.clock)
                 raise
         with factory() as s:
             msg = s.get_one(Message, mid)

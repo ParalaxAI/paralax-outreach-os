@@ -52,7 +52,7 @@ from sqlalchemy.orm import Session
 
 from paralax.core.clock import Clock
 from paralax.db.events import record_event
-from paralax.db.models import Approval, CampaignCompany, Job, Lead, Message, MessageBatch, Report
+from paralax.db.models import Approval, Campaign, CampaignCompany, Job, Lead, Message, MessageBatch, Report
 from paralax.orchestrator.handlers import JobContext, handler
 from paralax.orchestrator.queue import enqueue, set_waiting
 
@@ -169,6 +169,11 @@ def _approved_ccs(session: Session, campaign_id: str) -> list[CampaignCompany]:
 @handler("research.start")
 def research_start(ctx: JobContext, job: Job) -> dict[str, Any]:
     campaign_id = job.payload.get("campaign_id") or job.campaign_id
+    from paralax.domain.send_only import is_send_only
+
+    if is_send_only(ctx.session.get(Campaign, campaign_id)):
+        # owner, 10 Dec 2026: "Just send LinkedIn connection requests" skips every research agent
+        return {"mode": "send_only", "skipped": "send-only campaigns never research"}
     if getattr(ctx.settings, "pipeline_mode", "real") == "stub":
         from paralax.orchestrator.stub_pipeline import research_start as stub
 
@@ -213,8 +218,11 @@ def start_imported_research(session: Any, campaign_id: str, clock: Any) -> int:
     research plan waits for approval nothing starts; approving it releases them
     (research_plans.release_research).
     Safe to call again: jobs are keyed per company."""
+    from paralax.domain.send_only import is_send_only
     from paralax.services.research_plans import proxy_input, research_gate
 
+    if is_send_only(session.get(Campaign, campaign_id)):
+        return 0  # owner, 10 Dec 2026: send-only campaigns never research
     gate = research_gate(session, campaign_id)
     if gate.hold:
         return 0

@@ -15,8 +15,11 @@ def check(ctx: SendContext) -> list[GateBlock]:
         return blocks(NAME, ["evidence:company_missing"])
     text = f"{msg.subject}\n{msg.body}" if msg.subject else (msg.body or "")
     names = [ctx.company.name, norm_name(ctx.company.name)]
-    if ctx.person is not None and ctx.person.full_name and not ctx.person.is_company_contact:
-        names.append(ctx.person.full_name.split()[0])
+    from paralax.orchestrator.gates.content import recipient_first_name
+
+    first = recipient_first_name(ctx.person)
+    if first:
+        names.append(first)
     return blocks(
         NAME,
         check_evidence(

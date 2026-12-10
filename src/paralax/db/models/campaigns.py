@@ -60,6 +60,23 @@ class Brief(IdMixin, TimestampMixin, Base):
     __table_args__ = (UniqueConstraint("campaign_id", "version", name="uq_briefs_campaign_version"),)
 
 
+class CampaignAttachment(IdMixin, TimestampMixin, Base):
+    """A file the owner uploaded with a send-only campaign's list (owner, 10 Dec 2026): notes, briefs, PDFs or
+    images that came in the same .zip. The bytes live in the blob store (``var/blobs``, a volume the Docker
+    deploy keeps and backs up); this row says which campaign, which upload and the original name. Admins only
+    may download them."""
+
+    __tablename__ = "campaign_attachments"
+    campaign_id: Mapped[str] = mapped_column(ForeignKey("campaigns.id"), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(100), default="application/octet-stream")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    blob_key: Mapped[str] = mapped_column(String(160))
+    sha256: Mapped[str] = mapped_column(String(64))
+    source_upload: Mapped[str] = mapped_column(String(255), default="")  # the .zip it came in
+    uploaded_by: Mapped[str | None] = mapped_column(String(36), default=None)
+
+
 class NumberAllowlist(IdMixin, TimestampMixin, Base):
     """Numbers we may state because they come from OUR approved brief/offer, e.g. 'under 2 minutes'."""
 

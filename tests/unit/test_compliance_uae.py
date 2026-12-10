@@ -291,7 +291,7 @@ def test_linkedin_checks():
 
 
 def test_linkedin_invite_limits():
-    # a platform limit below the owner's caps (15 a day, 80 a week; 2 Dec 2026) is the one that applies
+    # a platform limit below the owner's caps (25 a day since 10 Dec 2026, D1; 80 a week) applies
     lim = NS(display_name="Ronit", config={}, platform_limit={"daily_invites": 10, "weekly_invites": 60})
     note = dict(message=li_msg(), linkedin_kind="connection_note", sending_account=lim)
     assert PACK.check_outbound(octx(**note, linkedin_invites_today=9, linkedin_invites_week=50)) == []
@@ -311,20 +311,21 @@ def test_linkedin_invite_limits():
 
 
 def test_owner_invite_caps_apply_whatever_the_platform_allows():
-    """Owner, 2 Dec 2026 (locked): at most 15 invitations a day, 80 a week and 150 waiting for an answer,
-    even when Unipile reports LinkedIn's higher limits (its keys: invites_per_day / invites_per_week)."""
+    """Owner, 2 Dec 2026 (locked): at most 80 invitations a week and 150 waiting for an answer, and at
+    most 25 a day (owner, 10 Dec 2026, D1; was 15), even when Unipile reports LinkedIn's higher limits
+    (its keys: invites_per_day / invites_per_week)."""
     lim = NS(display_name="Ronit", config={}, platform_limit={"invites_per_day": 80, "invites_per_week": 200})
     note = dict(message=li_msg(), linkedin_kind="connection_note", sending_account=lim)
-    assert PACK.check_outbound(octx(**note, linkedin_invites_today=14, linkedin_invites_week=79)) == []
+    assert PACK.check_outbound(octx(**note, linkedin_invites_today=24, linkedin_invites_week=79)) == []
     assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
-        octx(**note, linkedin_invites_today=15, linkedin_invites_week=20)
+        octx(**note, linkedin_invites_today=25, linkedin_invites_week=20)
     )
     assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
         octx(**note, linkedin_invites_today=2, linkedin_invites_week=80)
     )
     no_platform = dict(note, sending_account=NS(display_name="Ronit", config={}, platform_limit={}))
     assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
-        octx(**no_platform, linkedin_invites_today=15, linkedin_invites_week=0)
+        octx(**no_platform, linkedin_invites_today=25, linkedin_invites_week=0)
     )
     assert "compliance:linkedin_too_many_pending_invites" in PACK.check_outbound(
         octx(**note, linkedin_invites_today=0, linkedin_invites_week=0, linkedin_pending_invites=150)

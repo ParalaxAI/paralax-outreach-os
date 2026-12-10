@@ -486,15 +486,19 @@ def plan_sends(
 ) -> PlanResult:
     """Plan today's sends for every released batch on the planned channels. Idempotent."""
     from paralax.compliance.base import get_pack, resolve_country
+    from paralax.domain.send_only import is_send_only
+    from paralax.orchestrator import send_only
     from paralax.orchestrator.gates.runner import stored_linkedin_kind
 
     rng = rng or random.Random()  # noqa: S311 - pacing jitter, not security
     now = clock.now()
     result = PlanResult()
+    so_state = send_only.PlannerState(session, now)
     for channel in channels:
         cands = _candidates(session, channel)
         if not cands:
             continue
+        cands = send_only.order_candidates(session, cands)
         p = pacing(channel)
         accounts = list(
             session.scalars(
@@ -507,6 +511,15 @@ def plan_sends(
 
         for msg in cands:
             lead, cc, company, cp = _recipient(session, msg)
+            campaign = session.get(Campaign, lead.campaign_id)
+            so_window = None
+            if channel == "linkedin" and is_send_only(campaign) and (msg.variant_id or "") == "send_only":
+                # owner, 10 Dec 2026: a send-only campaign's own per-day, days, hours, gaps and company hold
+                why = so_state.admit(msg, lead, cc, campaign)
+                if why:
+                    result.wait(why)
+                    continue
+                so_window = so_state.window(campaign)
             if cc.company_lock_at is not None:
                 result.wait("company paused after a reply")
                 continue
@@ -515,9 +528,10 @@ def plan_sends(
                 # cannot be paced (no allowed hours / no recipient): let the gates record the block now
                 immediate.append(msg)
                 continue
-            campaign = session.get(Campaign, lead.campaign_id)
             key = (pack.country, campaign.id if campaign is not None else None)
-            if key not in preds:
+            if so_window is not None:
+                preds[key] = so_window
+            elif key not in preds:
                 win, avoid = windows_for(campaign, channel)
                 preds[key] = allowed_predicate(pack, win, avoid, channel)
             new_chat = bool(msg.is_first_touch)
@@ -598,9 +612,16 @@ def _slot_account(
                 groups.setdefault(id(ok), []).append((msg, ok))
         for items in groups.values():
             ok = items[0][1]
-            ivs = allowed_intervals(ok, start, plan.horizon)
-            gap = (new_lo, new_hi) if want_new else (fu_lo, fu_hi)
-            times = spread(ivs, len(items), rng, gap, run_size)
+            if getattr(ok, "send_only", False):
+                # owner, 10 Dec 2026: one after another, each a random gap_min..gap_max (minutes) after this
+                # campaign's previous request; the account's own minimum gaps still apply below (fit)
+                from paralax.orchestrator.send_only import slot_times
+
+                times = slot_times(ok, len(items), start, plan.horizon, rng)  # type: ignore[arg-type]
+            else:
+                ivs = allowed_intervals(ok, start, plan.horizon)
+                gap = (new_lo, new_hi) if want_new else (fu_lo, fu_hi)
+                times = spread(ivs, len(items), rng, gap, run_size)
             for i, (msg, _ok) in enumerate(items):
                 if i >= len(times):
                     result.wait("no open sending window left today")

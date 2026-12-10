@@ -1,6 +1,8 @@
 """Locked (owner, 2 Dec 2026: the LinkedIn account is permanent). The send planner never hands the gates more
-connection requests than the caps allow (15 a day, 80 a week, 150 waiting for an answer). The rest stay
-approved and roll to the next day; before this rule they reached the gate and were blocked for good."""
+connection requests than the caps allow (25 a day since owner decision D1, 10 Dec 2026, was 15; 80 a
+week, 150 waiting for an answer). The rest stay approved and roll to the next day; before this rule they
+reached the gate and were blocked for good. The rehearsal scenario now has 30 people (was 20, D1) so the
+daily cap still bites."""
 
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ from paralax.orchestrator.send_planner import INVITE_WAIT, plan_sends
 pytestmark = pytest.mark.guardrail
 
 
-def _twenty_requests(session, clock):
+def _thirty_requests(session, clock):
     sc = rh.seed_scenario(session, clock)
     batch = rh.new_batch(session, sc, clock)
     for i, info in enumerate(sc.leads):
@@ -35,14 +37,14 @@ def _twenty_requests(session, clock):
 
 
 def test_planner_keeps_requests_within_the_daily_cap(session, clock) -> None:
-    sc = _twenty_requests(session, clock)
+    sc = _thirty_requests(session, clock)
     result = plan_sends(session, clock, rng=random.Random(1))  # noqa: S311 - pacing jitter
     scheduled = list(
         session.scalars(
             select(Message).where(Message.linkedin_kind == "connection_note", Message.status == "scheduled")
         )
     )
-    assert len(scheduled) == 15
+    assert len(scheduled) == 25  # owner, 10 Dec 2026 (D1): 25 a day
     assert result.waiting.get(INVITE_WAIT) == 5
     held = session.scalars(
         select(Message).where(Message.linkedin_kind == "connection_note", Message.status == "approved")
@@ -50,17 +52,17 @@ def test_planner_keeps_requests_within_the_daily_cap(session, clock) -> None:
     assert len(held) == 5  # not blocked: they wait for tomorrow
     # re-planning the same day never adds more
     plan_sends(session, clock, rng=random.Random(2))  # noqa: S311 - pacing jitter
-    assert len(session.scalars(select(Message).where(Message.status == "scheduled")).all()) == 15, (
+    assert len(session.scalars(select(Message).where(Message.status == "scheduled")).all()) == 25, (
         "a second planner run must not plan past the cap"
     )
     del sc
 
 
 def test_invites_left_counts_sent_requests_and_the_waiting_cap(session, clock) -> None:
-    sc = _twenty_requests(session, clock)
+    sc = _thirty_requests(session, clock)
     acc = session.get_one(SendingAccount, sc.account_id)
-    assert invites_left(session, acc, clock.now()) == 15
-    for m in session.scalars(select(Message).where(Message.linkedin_kind == "connection_note")).all()[:15]:
+    assert invites_left(session, acc, clock.now()) == 25  # owner, 10 Dec 2026 (D1)
+    for m in session.scalars(select(Message).where(Message.linkedin_kind == "connection_note")).all()[:25]:
         m.status, m.sent_at, m.sending_account_id = "sent", clock.now(), acc.id
     session.flush()
     assert invites_left(session, acc, clock.now()) == 0

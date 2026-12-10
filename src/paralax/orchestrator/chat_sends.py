@@ -498,7 +498,12 @@ def queue_post_accept_messages(session: Session, contact_point: ContactPoint, *,
     leads = session.scalars(
         select(Lead).where(Lead.person_id == contact_point.person_id, Lead.state.in_(("new", "contacted")))
     )
+    from paralax.db.models import Campaign
+    from paralax.domain.send_only import is_send_only
+
     for lead in list(leads):
+        if is_send_only(session.get(Campaign, lead.campaign_id)):
+            continue  # owner, 10 Dec 2026: a send-only campaign only sends connection requests
         invited = session.scalars(
             select(Message.id).where(
                 Message.lead_id == lead.id,
