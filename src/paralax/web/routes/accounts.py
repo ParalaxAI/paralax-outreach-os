@@ -378,6 +378,67 @@ def _account_from_form(db: Session, form: Any) -> SendingAccount:
     return acc
 
 
+# ------------------------------------------------------------------ merge two LinkedIn rows (D3)
+
+
+def _linkedin_account(db: Session, account_id: str) -> SendingAccount:
+    acc = db.get(SendingAccount, account_id)
+    if acc is None or acc.channel != "linkedin":
+        raise HTTPException(status_code=404, detail="LinkedIn account not found.")
+    return acc
+
+
+@router.get("/accounts/{account_id}/merge")
+async def account_merge_form(
+    account_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Owner, 10 Dec 2026 (D3): one LinkedIn profile showing as two accounts. Pick the row to keep; the page
+    asks to confirm before anything moves."""
+    from paralax.services.linkedin_connect import merge_candidates
+
+    acc = _linkedin_account(db, account_id)
+    if acc.status == "retired":
+        flash(request, "This account is retired; it can't be merged.", "error")
+        return redirect("/accounts")
+    return render(
+        request, db, "accounts_merge.html", {"account": acc, "candidates": merge_candidates(db, acc)}
+    )
+
+
+@router.post("/accounts/{account_id}/merge")
+async def account_merge(
+    account_id: str,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    from paralax.services.linkedin_connect import MergeRefused, merge_accounts
+
+    form = await request.form()
+    drop = _linkedin_account(db, account_id)
+    keep = _linkedin_account(db, str(form.get("into") or ""))
+    if str(form.get("confirm") or "").strip().upper() != "MERGE":
+        flash(request, "Type MERGE to confirm.", "error")
+        return redirect(f"/accounts/{drop.id}/merge")
+    try:
+        moved = merge_accounts(db, keep=keep, drop=drop, clock=request.app.state.clock, user_id=user.id)
+    except MergeRefused as exc:
+        db.rollback()
+        flash(request, str(exc), "error")
+        return redirect(f"/accounts/{drop.id}/merge")
+    db.commit()
+    flash(
+        request,
+        f"Merged: {keep.address} now uses the working Unipile link and keeps its history and warm-up "
+        f"({moved.get('messages', 0)} message(s) moved). The duplicate row is retired.",
+        "info",
+    )
+    return redirect("/accounts")
+
+
 @router.post("/accounts/pause")
 async def account_pause(
     request: Request,

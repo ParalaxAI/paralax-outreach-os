@@ -51,6 +51,7 @@
           {% else %}
             <form method="post" action="/accounts/pause" class="inline">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Pause</button></form>
           {% endif %}
+          {% if a.channel == 'linkedin' %}<div class="small"><a href="/accounts/{{ a.id }}/merge">Merge into…</a></div>{% endif %}
         {% endif %}
       </td>
       <td class="usage">

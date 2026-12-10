@@ -91,12 +91,17 @@ async def linkedin_connect(
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_admin),  # noqa: B008
 ):
-    from paralax.services.linkedin_connect import ConnectRefused, register_linkedin_account
+    from paralax.services.linkedin_connect import (
+        ConnectRefused,
+        register_linkedin_account,
+        unreachable_probe,
+    )
 
     values = {"ref": ref, "handle": handle, "display_name": display_name, "role": role}
     accounts, problem = _listed(request)
     if problem:
         return _page(request, db, error="Unipile can't be reached right now.", values=values, status=503)
+    client = unipile_client(request)
     try:
         acc = register_linkedin_account(
             db,
@@ -107,10 +112,16 @@ async def linkedin_connect(
             clock=request.app.state.clock,
             user_id=user.id,
             available=accounts,
+            # owner, 10 Dec 2026 (D3): an old Unipile id that Unipile refuses (401/403/404) moves too
+            old_ref_unreachable=unreachable_probe(client) if client is not None else None,
         )
     except ConnectRefused as exc:
         db.rollback()
         return _page(request, db, error=str(exc), values=values, status=400)
+    finally:
+        injected = getattr(request.app.state, "unipile", None) is not None
+        if client is not None and not injected and hasattr(client, "close"):
+            client.close()
     db.commit()
     flash(
         request,

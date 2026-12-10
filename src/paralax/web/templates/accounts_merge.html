@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header %}
+{% block title %}Merge LinkedIn account{% endblock %}
+{% block content %}
+{{ page_header("Merge LinkedIn account", "One LinkedIn profile showing as two accounts? Merge this row into the one to keep.") }}
+
+<section class="card">
+  <p>This row: <strong dir="auto">{{ account.address }}</strong>{% if account.display_name %} ({{ account.display_name }}){% endif %} · {{ account.status }} · Unipile id <span class="mono small">{{ account.provider_account_ref or '—' }}</span></p>
+  {% if not candidates %}
+  <p class="muted">There is no other LinkedIn account to merge it into.</p>
+  {% else %}
+  <p>When you merge, everything on this row moves to the account you pick: messages, chats, profile reads, accepted connections and the send-only campaigns that use it. The account you pick takes this row's Unipile link (the one that works now), its handle and its state, and <strong>keeps its own warm-up start date</strong>, so the daily, weekly and waiting limits count both rows' history. This row is then retired (kept, not deleted). Old "disconnected" alerts about the kept account are closed.</p>
+  <form method="post" action="/accounts/{{ account.id }}/merge" class="form">
+    {{ csrf_field }}
+    <fieldset>
+      <legend>Merge into (the account to keep, usually the older one)</legend>
+      {% for c in candidates %}
+      <label><input type="radio" name="into" value="{{ c.id }}" {% if loop.first %}checked{% endif %}>
+        <span dir="auto">{{ c.address }}</span>{% if c.display_name %} ({{ c.display_name }}){% endif %} · {{ c.status }} · Unipile id <span class="mono small">{{ c.provider_account_ref or '—' }}</span> · added {{ c.created_at.strftime('%d %b %Y') if c.created_at else '?' }}
+      </label>
+      {% endfor %}
+    </fieldset>
+    <label class="field">Type MERGE to confirm <input type="text" name="confirm" autocomplete="off" required></label>
+    <div class="actions"><button type="submit" class="primary">Merge</button> <a href="/accounts">Cancel</a></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}
