@@ -89,8 +89,6 @@ def _one_note(session, clock, tmp_path, *, settings=None, rows=None):
             select(Message)
             .join(Lead, Lead.id == Message.lead_id)
             .where(Lead.campaign_id == world.campaign_id)
-            .join(Lead, Lead.id == Message.lead_id)
-            .where(Lead.campaign_id == world.campaign_id)
         )
     )
     for m in msgs:

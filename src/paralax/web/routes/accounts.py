@@ -388,6 +388,26 @@ def _linkedin_account(db: Session, account_id: str) -> SendingAccount:
     return acc
 
 
+@router.get("/accounts/merge")
+async def account_merge_by_address(
+    request: Request,
+    address: str = "",
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """The Accounts list links here by LinkedIn handle (ids stay behind Details on that page)."""
+    acc = db.scalars(
+        select(SendingAccount).where(
+            SendingAccount.channel == "linkedin",
+            SendingAccount.address == address.strip(),
+            SendingAccount.status != "retired",
+        )
+    ).first()
+    if acc is None:
+        raise HTTPException(status_code=404, detail="LinkedIn account not found.")
+    return redirect(f"/accounts/{acc.id}/merge")
+
+
 @router.get("/accounts/{account_id}/merge")
 async def account_merge_form(
     account_id: str,

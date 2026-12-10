@@ -142,6 +142,15 @@ def install_fakes(monkeypatch) -> Recorder:  # type: ignore[no-untyped-def]
         a.resolved_at = clock.now()
         return a
 
+    def resolve_open(session, dedupe_key, *, clock):  # type: ignore[no-untyped-def]
+        rows = session.scalars(
+            select(Alert).where(Alert.dedupe_key == dedupe_key, Alert.resolved_at.is_(None))
+        ).all()
+        for a in rows:
+            a.resolved_at = clock.now()
+        return len(rows)
+
+    alerts.resolve_open = resolve_open  # type: ignore[attr-defined]
     alerts.open_alerts = open_alerts  # type: ignore[attr-defined]
     alerts.acknowledge_alert = acknowledge_alert  # type: ignore[attr-defined]
     alerts.resolve_alert = resolve_alert  # type: ignore[attr-defined]

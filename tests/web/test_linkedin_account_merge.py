@@ -130,6 +130,9 @@ def test_admin_merges_the_duplicate_into_the_old_row(app, admin_client, factory,
         camp.options = {**camp.options, "send_only": {**camp.options["send_only"], "account_id": new.id}}
         s.commit()
 
+    assert "Merge into" in admin_client.get("/accounts").text
+    r = admin_client.get("/accounts/merge?address=harmanmanik", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/accounts/{new_id}/merge"
     page = admin_client.get(f"/accounts/{new_id}/merge").text
     assert "harman-sendonly" in page and "keeps its own warm-up start date" in page
     r = post(admin_client, f"/accounts/{new_id}/merge", {"into": world.account_id}, page="/accounts")
