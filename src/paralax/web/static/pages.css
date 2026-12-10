@@ -81,3 +81,6 @@ pre.playbook { white-space: pre-wrap; overflow-wrap: anywhere; }
 .draft-body { white-space: pre-wrap; font-family: inherit; font-size: 0.95rem; margin: 0.4rem 0; background: #fff; border: 1px solid #e3e8ee; border-radius: 6px; padding: 0.6rem 0.8rem; }
 .draft-how summary { cursor: pointer; font-weight: 600; margin-top: 0.4rem; }
 .draft-how h4 { margin: 0.8rem 0 0.3rem; font-size: 0.9rem; }
+
+/* send-only campaign page (owner, 10 Dec 2026) */
+.glance-counts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.8rem 0; }

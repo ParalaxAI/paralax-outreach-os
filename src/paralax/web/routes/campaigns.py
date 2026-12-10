@@ -106,6 +106,18 @@ async def new_campaign(request: Request, db: Session = Depends(get_db), user: Us
     except ValueError as exc:
         flash(request, str(exc), "error")
         return redirect("/campaigns")
+    if result.values.get("kind") == "send_only":
+        # owner, 10 Dec 2026: "Just send LinkedIn connection requests": no brief, no research
+        from paralax.services.send_only import make_send_only
+
+        make_send_only(db, campaign, user_id=user.id, clock=request.app.state.clock)
+        db.commit()
+        flash(
+            request,
+            f'Campaign "{campaign.name}" created. Next: choose the LinkedIn account and upload your list.',
+            "info",
+        )
+        return redirect(f"/campaigns/{campaign.id}")
     db.commit()
     flash(request, f'Campaign "{campaign.name}" created. Next: fill in the brief below.', "info")
     return redirect(f"/campaigns/{campaign.id}")
@@ -241,6 +253,12 @@ async def campaign_detail(
     user: User = Depends(require_user),  # noqa: B008
 ):
     campaign = _get_campaign(db, campaign_id)
+    from paralax.domain.send_only import is_send_only
+
+    if is_send_only(campaign):
+        from paralax.web.routes.send_only import render_page
+
+        return render_page(request, db, campaign)
     return render(request, db, "campaign_detail.html", _detail_ctx(db, campaign, request.app.state.clock))
 
 
@@ -445,9 +463,13 @@ async def campaign_companies_import(
     user: User = Depends(require_admin),  # noqa: B008
 ):
     """Preview or import the owner's company list. Importing never contacts anyone."""
+    from paralax.domain.send_only import is_send_only
     from paralax.services import company_import
 
     campaign = _get_campaign(db, campaign_id)
+    if is_send_only(campaign):
+        flash(request, "A send-only campaign takes its list in the upload on its own page.", "error")
+        return redirect(f"/campaigns/{campaign.id}")
     form = await request.form()
     try:
         plan, filename = await _import_plan_from_form(form)
@@ -514,6 +536,11 @@ async def campaign_brief(
     user: User = Depends(require_user),  # noqa: B008
 ):
     campaign = _get_campaign(db, campaign_id)
+    from paralax.domain.send_only import is_send_only
+
+    if is_send_only(campaign):
+        flash(request, "A send-only campaign has no brief: set it up and press Start on its page.", "error")
+        return redirect(f"/campaigns/{campaign.id}")
     form = await request.form()
     clock = request.app.state.clock
     result = forms.check_brief(form, today=campaign_today(campaign, clock))

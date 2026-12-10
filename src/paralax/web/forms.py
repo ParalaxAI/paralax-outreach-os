@@ -92,6 +92,12 @@ def check_campaign(form: Any) -> FormResult:
     except (ZoneInfoNotFoundError, ValueError):
         r.errors["timezone"] = "Choose a time zone from the list."
     r.values["timezone"] = tz
+    # owner, 10 Dec 2026: "full" (research first, the default) or "send_only" (just send LinkedIn requests)
+    kind = _get(form, "kind") or "full"
+    if kind not in ("full", "send_only"):
+        r.errors["kind"] = "Choose what kind of campaign this is."
+        kind = "full"
+    r.values["kind"] = kind
     return r
 
 

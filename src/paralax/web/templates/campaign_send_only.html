@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header, field_error %}
+{% block title %}{{ campaign.name }}{% endblock %}
+{% block content %}
+{% set tz = campaign.timezone %}
+{% set c = g.counts %}
+{% set sv = settings_values or s.as_dict() %}
+{% set admin = user and user.role == 'admin' %}
+<p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>
+{{ page_header(campaign.name, "Send-only: LinkedIn connection requests to your own list, at the pace you set. No research, no brief.") }}
+
+{% if campaign.status == 'archived' %}
+<div class="archived-banner" role="status"><p><strong>This campaign is archived.</strong> Nothing sends for it.</p></div>
+{% endif %}
+
+{# ------------------------------------------------------------------ at a glance #}
+<section class="card" aria-labelledby="glance-h">
+  <h2 id="glance-h">At a glance</h2>
+  {% if g.testing_mode %}
+  <div class="callout" role="status"><p><strong>Testing mode is on.</strong> No LinkedIn request goes out until an admin types GO LIVE on the Home page. Everything below is ready and waits.</p></div>
+  {% endif %}
+  <dl class="kv">
+    <dt>Status</dt>
+    <dd>{% if not g.started %}<span class="pill pill-muted">Not started</span>{% elif g.status == 'active' %}<span class="pill pill-ok">Sending</span>{% elif g.status == 'paused' %}<span class="pill pill-warn">Paused</span>{% else %}<span class="pill pill-muted">{{ g.status }}</span>{% endif %}
+      {% if g.next_send_at %}<span class="muted small">· next request planned {{ fmt_time(g.next_send_at, tz) }}</span>{% endif %}</dd>
+    <dt>LinkedIn account</dt>
+    <dd>{% if g.account %}<span dir="auto">{{ g.account.display_name or g.account.address }}</span> <span class="muted small">({{ g.account.address }}, {{ g.account.status }})</span>{% else %}<strong>None chosen yet</strong>: pick one in Edit settings{% endif %}</dd>
+    <dt>Pace</dt>
+    <dd>{{ s.per_day }} a day · {{ s.days_label }} · {{ s.start }}-{{ s.end }} Dubai time · {{ s.gap_min }}-{{ s.gap_max }} min between requests</dd>
+    <dt>Finish by</dt>
+    <dd>{% if s.finish_by %}{{ s.finish_by.strftime('%a %d %b %Y') }}{% else %}<span class="muted">not set</span>{% endif %}</dd>
+    <dt>Projected finish</dt>
+    <dd>{% if not c.to_send %}<span class="muted">nothing left to send</span>
+      {% elif g.projection and g.projection.finish %}{{ g.projection.finish.strftime('%a %d %b %Y') }} <span class="muted small">({{ c.to_send }} left, if nobody accepts)</span>
+      {% else %}<span class="muted">more than two years at this pace</span>{% endif %}
+      {% if g.projection and g.projection.finish_by_reachable == false %}
+        <div class="error-text" role="alert">The finish-by date can't be met at {{ s.per_day }} a day.{% if g.projection.per_day_needed %} It needs about {{ g.projection.per_day_needed }} a day.{% else %} Not even at {{ per_day_max }} a day (the account's cap): more days, longer hours or a later date would help.{% endif %}</div>
+      {% endif %}
+      {% if g.projection %}{% for n in g.projection.notes %}<div class="hint">{{ n }}</div>{% endfor %}{% endif %}</dd>
+  </dl>
+  <ul class="plain glance-counts">
+    <li><strong>{{ c.to_send }}</strong> to send{% if c.planned_today %} ({{ c.planned_today }} planned){% endif %}</li>
+    <li><strong>{{ c.sent }}</strong> sent</li>
+    <li><strong>{{ c.waiting_answer }}</strong> waiting for an answer</li>
+    <li><strong>{{ c.accepted }}</strong> accepted</li>
+    <li><strong>{{ c.replied }}</strong> replied</li>
+    <li><strong>{{ c.skipped }}</strong> skipped</li>
+    <li><strong>{{ c.held }}</strong> held (someone at their company accepted or replied)</li>
+    {% if c.stopped %}<li><strong>{{ c.stopped }}</strong> stopped by a send check</li>{% endif %}
+  </ul>
+  {% if admin and campaign.status != 'archived' %}
+  <div class="actions">
+    {% if not g.started %}
+    <form method="post" action="/campaigns/{{ campaign.id }}/send-only/start" class="form">
+      {{ csrf_field }}
+      <label class="toggle"><input type="checkbox" name="confirm_start"> I approve sending these connection requests from {{ g.account.display_name if g.account else 'the chosen account' }} at this pace. Every request still passes all the send checks.</label>
+      <button type="submit" class="primary">Start</button>
+    </form>
+    {% elif g.status == 'active' %}
+    <form method="post" action="/campaigns/{{ campaign.id }}/send-only/pause" class="inline">{{ csrf_field }}<button type="submit">Pause</button></form>
+    {% elif g.status == 'paused' %}
+    <form method="post" action="/campaigns/{{ campaign.id }}/send-only/resume" class="inline">{{ csrf_field }}<button type="submit" class="primary">Resume</button></form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+
+{# ------------------------------------------------------------------ settings #}
+<section class="card" aria-labelledby="settings-h">
+  <details {% if settings_errors or not g.account %}open{% endif %}>
+  <summary><h2 id="settings-h" class="inline">Edit settings</h2> <span class="muted small">change any time; applies from the next plan</span></summary>
+  {% if admin %}
+  {% if settings_errors %}<div class="form-errors" role="alert"><strong>Please fix:</strong><ul>{% for k, m in settings_errors.items() %}<li>{{ m }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post" action="/campaigns/{{ campaign.id }}/send-only/settings" class="form" novalidate>
+    {{ csrf_field }}
+    <div class="field {% if settings_errors.account_id %}has-error{% endif %}">
+      <label for="so-account">LinkedIn account to send from</label>
+      <select id="so-account" name="account_id">
+        <option value="">Choose…</option>
+        {% for a in g.accounts %}<option value="{{ a.id }}" {% if sv.account_id == a.id %}selected{% endif %}>{{ a.display_name or a.address }} ({{ a.address }}, {{ a.status }})</option>{% endfor %}
+      </select>
+      {{ field_error(settings_errors.account_id) }}
+    </div>
+    <div class="field {% if settings_errors.per_day %}has-error{% endif %}">
+      <label for="so-per-day">Requests a day</label>
+      <input id="so-per-day" type="number" name="per_day" min="1" max="{{ per_day_max }}" value="{{ sv.per_day }}">
+      <p class="hint">1 to {{ per_day_max }}. The account's own caps always apply on top: {{ per_day_max }} a day, 80 in 7 days, 150 waiting for an answer, and the warm-up of a new account.</p>
+      {{ field_error(settings_errors.per_day) }}
+    </div>
+    <fieldset class="field {% if settings_errors.days %}has-error{% endif %}">
+      <legend>Days</legend>
+      {% for d, label in day_names %}<label class="inline"><input type="checkbox" name="days" value="{{ d }}" {% if d in sv.days %}checked{% endif %}> {{ label }}</label> {% endfor %}
+      <p class="hint">Weekends are allowed for this campaign. Friday always stops at 11:30, and nothing goes out on 1 January.</p>
+      {{ field_error(settings_errors.days) }}
+    </fieldset>
+    <div class="field {% if settings_errors.hours %}has-error{% endif %}">
+      <label for="so-start">Hours (Dubai time)</label>
+      <input id="so-start" type="time" name="start" min="08:00" max="21:00" value="{{ sv.start }}"> to <input type="time" name="end" min="08:00" max="21:00" value="{{ sv.end }}" aria-label="Until">
+      <p class="hint">Inside 08:00-21:00.</p>
+      {{ field_error(settings_errors.hours) }}
+    </div>
+    <div class="field {% if settings_errors.gaps %}has-error{% endif %}">
+      <label for="so-gap-min">Minutes between requests</label>
+      <input id="so-gap-min" type="number" name="gap_min" min="{{ gap_floor }}" max="240" value="{{ sv.gap_min }}"> to <input type="number" name="gap_max" min="{{ gap_floor }}" max="240" value="{{ sv.gap_max }}" aria-label="Largest gap">
+      <p class="hint">A random gap in this range, never under {{ gap_floor }} minutes.</p>
+      {{ field_error(settings_errors.gaps) }}
+    </div>
+    <div class="field {% if settings_errors.finish_by %}has-error{% endif %}">
+      <label for="so-finish">Finish by (optional)</label>
+      <input id="so-finish" type="date" name="finish_by" value="{{ sv.finish_by or '' }}">
+      {{ field_error(settings_errors.finish_by) }}
+    </div>
+    <div class="field {% if settings_errors.template %}has-error{% endif %}">
+      <label for="so-template">Note template (used when a row has no note)</label>
+      <textarea id="so-template" name="template" rows="3" maxlength="600" dir="auto">{{ sv.template or '' }}</textarea>
+      <p class="hint">Use {First} and {Company}. Company or owner accounts (the name is the company's, or has FZE, LLC, Trading, Motors or "account") are greeted "Hey there". It must name the company, say who it is from (Paralax or the account's name), and have no link and no sales words.</p>
+      {{ field_error(settings_errors.template) }}
+    </div>
+    <div class="field {% if settings_errors.note_max %}has-error{% endif %}">
+      <label for="so-note-max">Longest note (characters)</label>
+      <input id="so-note-max" type="number" name="note_max" min="50" max="{{ note_max_limit }}" value="{{ sv.note_max }}">
+      <p class="hint">200 for a free LinkedIn account; never above {{ note_max_limit }}.</p>
+      {{ field_error(settings_errors.note_max) }}
+    </div>
+    <div class="actions"><button type="submit" class="primary">Save settings</button></div>
+  </form>
+  {% else %}<p class="muted">Only an admin can change these settings.</p>{% endif %}
+  </details>
+</section>
+
+{# ------------------------------------------------------------------ upload #}
+{% if admin %}
+<section class="card" aria-labelledby="upload-h">
+  <h2 id="upload-h">Upload the list</h2>
+  <p class="muted">A .csv, .xlsx or .zip (up to 25 MB). A .zip may hold several lists plus other files (notes, briefs, PDFs, images), which are kept with the campaign. Preview checks everything first; nothing is added until you press Add. Uploading again adds only people who are not in the campaign yet.</p>
+  <form method="post" action="/campaigns/{{ campaign.id }}/send-only/upload" enctype="multipart/form-data" class="form">
+    {{ csrf_field }}
+    <div class="field {% if upload_error %}has-error{% endif %}">
+      <label for="so-file">List</label>
+      <input id="so-file" name="file" type="file" accept=".csv,.xlsx,.zip" required aria-describedby="so-file-help">
+      <p id="so-file-help" class="hint">Columns (any order, any case): LinkedIn URL, Name, Company; optional First name, Title, Note, Order, Status (sent / skipped / pending) and Sent at.</p>
+      {% if upload_error %}<p class="error-text" role="alert">{{ upload_error }}</p>{% endif %}
+    </div>
+    <div class="actions"><button type="submit" name="action" value="preview">Preview</button></div>
+  </form>
+  {% if preview %}
+  {% set p = preview.summary %}
+  <div class="callout" aria-live="polite">
+    <h3>Preview</h3>
+    <p>{{ p.rows }} new row(s) from {{ preview.lists | length }} list(s): <strong>{{ p.to_send }}</strong> to send, {{ p.already_sent }} already sent (recorded, never asked again), {{ p.marked_skipped }} marked skipped; {{ p.companies }} compan{{ 'y' if p.companies == 1 else 'ies' }}.
+      {{ p.failing }} with a note that fails a check (not added); {{ p.duplicates }} duplicate(s); {{ p.already_in_campaign }} already in this campaign; {{ p.missing }} missing a link, name or company; {{ p.blocked }} on the do-not-contact list.{% if p.attachments %} {{ p.attachments }} other file(s) will be kept.{% endif %}</p>
+    {% if preview.unrecognised %}<p class="small"><b>Not read (no LinkedIn link and name or company columns):</b> {{ preview.unrecognised | join(', ') }}</p>{% endif %}
+    {% if preview.sample %}<p class="small"><b>First notes:</b></p><ul class="small">{% for r in preview.sample %}<li dir="auto"><b>{{ r.label }}</b>: {{ r.note }}{% if r.template %} <span class="muted">(template)</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if preview.failing %}<p class="small"><b>Notes that fail a check:</b></p><ul class="small">{% for r in preview.failing %}<li dir="auto">{{ r.where }}, {{ r.label }}: {{ r.problems | join('; ') }}{% if r.note %} · <span class="muted">"{{ r.note }}"</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% for title, items in [("Duplicates", preview.duplicates), ("Already in this campaign", preview.already_in_campaign), ("Missing details", preview.missing), ("Status not understood", preview.unknown_status), ("Do not contact", preview.blocked)] %}
+      {% if items %}<p class="small"><b>{{ title }}:</b> {{ items | join('; ') }}</p>{% endif %}
+    {% endfor %}
+    {% if preview.attachments %}<p class="small"><b>Files kept with the campaign:</b> {{ preview.attachments | join(', ') }}</p>{% endif %}
+    {% if preview.ignored %}<p class="small muted">Ignored: {{ preview.ignored | join(', ') }}</p>{% endif %}
+    {% if pending %}
+    <form method="post" action="/campaigns/{{ campaign.id }}/send-only/upload" class="form">
+      {{ csrf_field }}
+      <input type="hidden" name="pending" value="{{ pending.sha }}">
+      <div class="actions"><button type="submit" name="action" value="add" class="primary">Add {{ p.rows - p.failing }} people{% if p.attachments %} and {{ p.attachments }} file(s){% endif %}</button></div>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------ attachments #}
+{% if g.attachments %}
+<section class="card" aria-labelledby="files-h">
+  <h2 id="files-h">Files that came with the list</h2>
+  <ul class="plain">
+    {% for a in g.attachments %}<li dir="auto">{% if admin %}<a href="/campaigns/{{ campaign.id }}/attachments/{{ a.id }}">{{ a.filename }}</a>{% else %}{{ a.filename }}{% endif %} <span class="muted small">{{ (a.size_bytes / 1024) | round(1) }} KB · from {{ a.source_upload }}</span></li>{% endfor %}
+  </ul>
+  {% if not admin %}<p class="muted small">Only an admin can download these.</p>{% endif %}
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------------ people #}
+<section class="card" aria-labelledby="people-h">
+  <h2 id="people-h">People ({{ c.people }})</h2>
+  {% if not rows %}<p class="muted">Nobody yet: upload the list above.</p>{% else %}
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>Person</th><th>Company</th><th>Status</th><th>Note</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+    <tr>
+      <td class="small muted">{{ loop.index }}</td>
+      <td dir="auto">{% if r.url %}<a href="{{ r.url }}" rel="noopener noreferrer" target="_blank">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
+      <td dir="auto">{{ r.company }}</td>
+      <td><span class="pill pill-{{ r.tone }}">{{ r.status }}</span>{% if r.sent_at %} <span class="muted small">{{ fmt_time(r.sent_at, tz) }}</span>{% endif %}{% if r.why %}<div class="muted small">{{ r.why }}</div>{% endif %}</td>
+      <td class="small" dir="auto">{{ r.note }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if rows | length < c.people %}<p class="muted small">Showing the first {{ rows | length }}.</p>{% endif %}
+  {% endif %}
+</section>
+{% endblock %}
