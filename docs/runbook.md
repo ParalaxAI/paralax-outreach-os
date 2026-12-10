@@ -101,3 +101,29 @@ WhatsApp campaign.)
 
 **Not done yet (Day 7, waiting on you):** the server, HTTPS and Postgres (use `pg_dump` for backups there); the Google Sheets
 export (waits for your sheet); the Explee connector (waits for its key).
+
+## Send-only LinkedIn campaigns (owner, 10 Dec 2026)
+"Just send LinkedIn connection requests" replaces the laptop sender. No research, no brief, no drafts: your list,
+your notes, your pace. Decision record: `docs/decisions/2026-12-10-send-only-campaigns.md`.
+
+1. **Campaigns, New campaign:** choose "Just send LinkedIn connection requests".
+2. **Edit settings:** the LinkedIn account, requests a day (1–25), days (weekends allowed), hours (inside
+   08:00–21:00 Dubai; Friday stops at 11:30; never 1 January), the gap between requests (at least 3 minutes),
+   an optional finish-by date, and the note template (`{First}`, `{Company}`; "Hey there" when the row is a company
+   account). The page shows the projected finish date and, for a finish-by date, the requests a day it would need.
+3. **Upload** a .csv, .xlsx or .zip (25 MB at most). Columns are matched loosely: LinkedIn URL, Name, Company,
+   Title, Note, Order, Status (sent / skipped / connected), Sent at. Rows marked sent are recorded as already sent
+   (they count towards the caps and are never asked again). Other files in a zip (.md, .txt, .pdf ...) are kept
+   with the campaign; admins download them from the campaign page. **Preview** shows what would be added and every
+   note that fails a check; **Add** adds them. Uploading the list again adds only the new people.
+4. **Start** (tick the box) approves everything at once. Requests then go one at a time at your pace, top order
+   first, at most one person per company a day; before each one the profile is checked (already connected, a
+   request already waiting or no profile: skipped). Once someone at a company accepts or replies, the rest of
+   that company is held.
+5. **Pause / Resume** at any time. While the go-live hold is on (testing mode), nothing is sent and no profile is
+   read: the page says so.
+
+If LinkedIn refuses the account (401/403/404) the account and the campaign pause and a critical alert is raised.
+When the same LinkedIn profile shows up as two accounts (for example after a new Unipile workspace), Connect
+LinkedIn moves the old account to the new Unipile id; for rows that already exist twice use **Accounts, Merge
+into...** (admins; type MERGE). The kept account keeps its history and its warm-up start date.
