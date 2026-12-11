@@ -113,7 +113,7 @@
     <div class="field {% if settings_errors.template %}has-error{% endif %}">
       <label for="so-template">Note template (used when a row has no note)</label>
       <textarea id="so-template" name="template" rows="3" maxlength="600" dir="auto">{{ sv.template or '' }}</textarea>
-      <p class="hint">Use {First} and {Company}. Company or owner accounts (the name is the company's, or has FZE, LLC, Trading, Motors or "account") are greeted "Hey there". It must name the company, say who it is from (Paralax or the account's name), and have no link and no sales words.</p>
+      <p class="hint">Use {First} and {Company}. Company or owner accounts (the name is the company's, or has FZE, LLC, Trading, Motors or "account") are greeted "Hey there". It must name the company and have no link and no sales words. It need not say who it is from: LinkedIn shows the sender.</p>
       {{ field_error(settings_errors.template) }}
     </div>
     <div class="field {% if settings_errors.note_max %}has-error{% endif %}">
