@@ -240,23 +240,49 @@ def _with_activity(factory, clock, tmp_path) -> str:
 
 @pytest.mark.parametrize("who", ["admin_client", "member_client"])
 def test_linkedin_analytics_page_for_any_signed_in_user(request, factory, clock, tmp_path, who) -> None:
+    # Owner, 12 Dec 2026: the view lives on the Analytics page itself, not on a page under the campaign.
     client = request.getfixturevalue(who)
     cid = _with_activity(factory, clock, tmp_path)
-    r = client.get(f"/campaigns/{cid}/linkedin-analytics")
+    r = client.get(f"/analytics?kind=send&campaign={cid}")
     assert r.status_code == 200
     html = r.text
-    assert "LinkedIn analytics" in html and "Requests sent" in html and "Day by day" in html
+    assert "From request to meeting" in html and "Requests sent" in html and "Day by day" in html
     assert "Samiaa Haddad" in html and "Samiab Haddad" in html
     assert "(before, from the list)" in html
     assert ' style="' not in html and "<script>" not in html  # CSP: no inline styles or scripts
-    r = client.get(f"/campaigns/{cid}/linkedin-analytics?stage=accepted")
+    r = client.get(f"/analytics?kind=send&campaign={cid}&stage=accepted")
     assert r.status_code == 200
     assert "Samiaa Haddad" in r.text and "Samiab Haddad" not in r.text
-    # reachable from the campaign page and from Analytics when the campaign is chosen
-    assert f"/campaigns/{cid}/linkedin-analytics" in client.get(f"/campaigns/{cid}").text
-    page = client.get(f"/analytics?campaign={cid}").text
-    assert f"/campaigns/{cid}/linkedin-analytics" in page
-    assert "Accepted (LinkedIn requests)" in page
+    # choosing the campaign alone picks its kind; the campaign page links to the Analytics page
+    assert "From request to meeting" in client.get(f"/analytics?campaign={cid}").text
+    assert f"/analytics?kind=send&campaign={cid}" in client.get(f"/campaigns/{cid}").text
+    # the old address still works: it leads to the same view on the Analytics page
+    r = client.get(f"/campaigns/{cid}/linkedin-analytics?stage=accepted", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == f"/analytics?kind=send&campaign={cid}&stage=accepted"
+
+
+def test_analytics_shows_the_two_kinds_of_campaign_apart(admin_client, factory, clock, tmp_path) -> None:
+    """Owner, 12 Dec 2026: full campaigns by default; a switch to "Sending messages" campaigns, then a
+    campaign of that kind. Each kind's totals leave the other kind out."""
+    from paralax.db.models import Campaign
+
+    cid = _with_activity(factory, clock, tmp_path)
+    with factory() as s:
+        full = Campaign(name="Full one", timezone="Asia/Dubai", target_countries=["AE"], status="active")
+        s.add(full)
+        s.commit()
+        full_id = full.id
+    page = admin_client.get("/analytics").text
+    assert "Full campaigns (1)" in page and "Sending messages (already existing list) (1)" in page
+    assert f'value="{full_id}"' in page and f'value="{cid}"' not in page  # only full campaigns to pick
+    assert "From request to meeting" not in page
+    assert "Accepted (LinkedIn requests)" not in page  # send-only requests are not in the full totals
+    send = admin_client.get("/analytics?kind=send").text
+    assert f'value="{cid}"' in send and f'value="{full_id}"' not in send
+    assert "From request to meeting" in send
+    assert ">Campaign</th>" in send  # several campaigns counted together: the people table says whose
+    assert "Samiaa Haddad" in send
 
 
 def test_linkedin_analytics_needs_sign_in_and_a_send_only_campaign(app, admin_client, factory, clock) -> None:

@@ -60,6 +60,8 @@ class Row:
     person: str
     profile: str
     status: str  # to_send | sent | skipped | held | stopped
+    campaign: str = ""  # the campaign's name (shown when several campaigns are counted together)
+    campaign_id: str = ""
     why: str = ""  # skipped / held reason
     sent_at: datetime | None = None
     sent_before: bool = False  # imported as already sent
@@ -191,6 +193,8 @@ def rows_for(db: Session, campaign: Campaign, now: datetime) -> list[Row]:
             person=(person.full_name if person is not None else "") or "",
             profile=so.profile_url(cp.value_normalized) if cp is not None and cp.value_normalized else "",
             status=status,
+            campaign=campaign.name,
+            campaign_id=campaign.id,
             why=str(meta.get("why") or "") if status in ("skipped", "held") else "",
             state=str(lead.state),
         )
@@ -240,8 +244,20 @@ def _day(t: datetime) -> date:
 
 
 def view(db: Session, campaign: Campaign, now: datetime, *, stage: str = "all") -> dict[str, Any]:
-    """Everything the campaign's LinkedIn analytics page shows."""
-    rows = rows_for(db, campaign, now)
+    """Everything the LinkedIn analytics view shows for one campaign."""
+    return _view(rows_for(db, campaign, now), campaign, stage)
+
+
+def view_all(db: Session, campaigns: list[Campaign], now: datetime, *, stage: str = "all") -> dict[str, Any]:
+    """The same view over several "Sending messages" campaigns counted together (owner, 12 Dec 2026)."""
+    rows = [r for c in campaigns for r in rows_for(db, c, now)]
+    rows.sort(
+        key=lambda r: (r.sent_at is None, -(r.sent_at.timestamp() if r.sent_at else 0), r.company, r.person)
+    )
+    return _view(rows, None, stage)
+
+
+def _view(rows: list[Row], campaign: Campaign | None, stage: str) -> dict[str, Any]:
     n = {k: _count(rows, k) for k in STAGES}
     days_to_accept = [
         (r.accepted_at - r.sent_at).total_seconds() / 86400

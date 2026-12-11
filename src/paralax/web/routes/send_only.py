@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -349,10 +350,8 @@ async def send_only_analytics(
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
-    """LinkedIn analytics for one send-only campaign (owner, 12 Dec 2026): any signed-in user can look."""
-    from paralax.services import linkedin_analytics
-
+    """Old address: the campaign's LinkedIn analytics now live on the Analytics page (owner, 12 Dec 2026)."""
     campaign = _campaign(db, campaign_id)
-    data = linkedin_analytics.view(db, campaign, request.app.state.clock.now(), stage=stage)
-    data["tz"] = "Asia/Dubai"
-    return render(request, db, "campaign_linkedin_analytics.html", data)
+    return RedirectResponse(
+        f"/analytics?{urlencode({'kind': 'send', 'campaign': campaign.id, 'stage': stage})}", status_code=303
+    )

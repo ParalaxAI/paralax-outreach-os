@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person
 from paralax.db.models.campaigns import ARCHIVED, listed_campaigns
+from paralax.domain.send_only import is_send_only
 from paralax.services import traffic
 
 SENT = ("sent", "delivered")
@@ -55,7 +56,7 @@ class _Facts:
     accepted: set[str] = field(default_factory=set)
 
 
-def _facts(db: Session, campaign_id: str | None) -> _Facts:
+def _facts(db: Session, campaign_id: str | None, exclude: set[str] | None = None) -> _Facts:
     q_cc = select(CampaignCompany)
     q_lead = select(Lead)
     if campaign_id:
@@ -65,6 +66,9 @@ def _facts(db: Session, campaign_id: str | None) -> _Facts:
         archived = select(Campaign.id).where(Campaign.status == ARCHIVED)
         q_cc = q_cc.where(CampaignCompany.campaign_id.notin_(archived))
         q_lead = q_lead.where(Lead.campaign_id.notin_(archived))
+        if exclude:  # e.g. "Sending messages" campaigns, which have their own view (owner, 12 Dec 2026)
+            q_cc = q_cc.where(CampaignCompany.campaign_id.notin_(exclude))
+            q_lead = q_lead.where(Lead.campaign_id.notin_(exclude))
     ccs = list(db.scalars(q_cc))
     leads = list(db.scalars(q_lead))
     lead_ids = {lead.id for lead in leads}
@@ -173,9 +177,9 @@ def _stages(rows: list[tuple[str, str, int]]) -> list[dict[str, Any]]:
     return out
 
 
-def summary(db: Session, campaign_id: str | None = None) -> dict[str, Any]:
+def summary(db: Session, campaign_id: str | None = None, exclude: set[str] | None = None) -> dict[str, Any]:
     """Both funnels and the headline rates."""
-    f = _facts(db, campaign_id)
+    f = _facts(db, campaign_id, exclude)
     reached = set(f.first_out)
     replied = set(f.first_in)
     by_cc: dict[str, list[Lead]] = defaultdict(list)
@@ -345,13 +349,22 @@ def drilldown(db: Session, show: str, campaign_id: str | None = None) -> dict[st
     return out
 
 
+def campaigns_by_kind(db: Session) -> tuple[list[Campaign], list[Campaign]]:
+    """(full campaigns, "Sending messages" campaigns), newest first, archived ones left out. The Analytics
+    page shows the two kinds apart (owner, 12 Dec 2026)."""
+    every = list(db.scalars(listed_campaigns().order_by(Campaign.created_at.desc())))
+    return [c for c in every if not is_send_only(c)], [c for c in every if is_send_only(c)]
+
+
 def page(
     db: Session, now: datetime, *, campaign_id: str | None = None, tz: str = "Asia/Kolkata"
 ) -> dict[str, Any]:
-    """Everything the Analytics page shows."""
-    campaigns = list(db.scalars(listed_campaigns().order_by(Campaign.created_at.desc())))
+    """Everything the Analytics page shows for full campaigns. "Sending messages" campaigns have their own
+    view on the same page (``linkedin_analytics``) and are left out of these totals (owner, 12 Dec 2026)."""
+    campaigns, send_only = campaigns_by_kind(db)
+    send_only_ids = {c.id for c in send_only}
     chosen = next((c for c in campaigns if c.id == campaign_id), None)
-    s = summary(db, chosen.id if chosen else None)
+    s = summary(db, chosen.id if chosen else None, exclude=send_only_ids)
     f: _Facts = s.pop("_facts")
 
     # by first-message channel

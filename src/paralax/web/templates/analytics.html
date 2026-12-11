@@ -12,7 +12,7 @@
 </table>
 {% else %}<p class="muted">{{ empty }}</p>{% endif %}
 {% endmacro %}
-{% macro funnel(stages, unit) %}
+{% macro funnel_table(stages, unit) %}
 <table class="an-funnel">
   <thead><tr><th>Stage</th><th class="an-bar-col"><span class="sr-only">Share of the first stage</span></th><th class="num">{{ unit }}</th><th class="num">Of previous</th></tr></thead>
   <tbody>
@@ -33,19 +33,31 @@
 </table>
 {% endmacro %}
 {% block content %}
+{% if kind == 'send' %}
+{{ page_header("Analytics", "Sending messages (already existing list): connection requests sent, accepted, then the first message, follow-ups, replies and meetings.") }}
+{% else %}
 {{ page_header("Analytics", "From leads discovered to conversion: how many we found, reached, heard back from and met.") }}
+{% endif %}
+
+{#- Two kinds of campaign, shown apart (owner, 12 Dec 2026): pick the kind, then a campaign of that kind. -#}
+<nav class="tabs" aria-label="Kind of campaign">
+  <a href="/analytics" {% if kind != 'send' %}class="active" aria-current="page"{% endif %}>Full campaigns ({{ kinds.full }})</a>
+  <a href="/analytics?kind=send" {% if kind == 'send' %}class="active" aria-current="page"{% endif %}>Sending messages (already existing list) ({{ kinds.send }})</a>
+</nav>
 
 <form method="get" action="/analytics" class="an-filter">
+  <input type="hidden" name="kind" value="{{ kind }}">
   <label for="an-campaign">Campaign</label>
   <select id="an-campaign" name="campaign">
-    <option value="">All campaigns</option>
+    <option value="">All {{ 'sending messages' if kind == 'send' else 'full' }} campaigns</option>
     {% for c in campaigns %}<option value="{{ c.id }}" {% if campaign and campaign.id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
   </select>
   <button type="submit">Show</button>
 </form>
-{% if campaign_send_only %}
-<p class="an-back"><a href="/campaigns/{{ campaign.id }}/linkedin-analytics">LinkedIn analytics for this campaign</a> <span class="muted small">(requests accepted, first messages, follow-ups, replies, day by day)</span></p>
-{% endif %}
+
+{% if kind == 'send' %}
+{% if campaigns %}{% include "_linkedin_analytics.html" %}{% else %}<p class="muted">No "Sending messages" campaigns yet. Start one from Campaigns → New campaign.</p>{% endif %}
+{% else %}
 
 {% set h = headline %}
 <section class="an-tiles" aria-label="Headline numbers">
@@ -60,11 +72,11 @@
 <div class="an-grid">
   <section class="card" aria-labelledby="an-people-h">
     <h2 id="an-people-h">People</h2>
-    {{ funnel(people, "People") }}
+    {{ funnel_table(people, "People") }}
   </section>
   <section class="card" aria-labelledby="an-co-h">
     <h2 id="an-co-h">Companies</h2>
-    {{ funnel(companies, "Companies") }}
+    {{ funnel_table(companies, "Companies") }}
     <p class="muted small">A company counts as reached, replied or met when at least one person there did.</p>
   </section>
 </div>
@@ -284,4 +296,5 @@
     <li>Plain counts of everything recorded so far. <a href="#results">How each agent is doing</a> is the Analyst's view: only mature cohorts, with ranges that show how sure we can be.</li>
   </ul>
 </details>
+{% endif %}
 {% endblock %}

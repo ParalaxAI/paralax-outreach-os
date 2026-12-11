@@ -163,7 +163,7 @@ def locked_content_blocks(ctx: ContentContext) -> list[str]:
     body_norm = _norm_body(full)
     # names
     first = (ctx.recipient_first_name or "").strip()
-    # Case-blind: a list may hold "MOHAMED RAZIL" or "ziad kassem" while the note greets "Mohamed" (owner, 12 Dec)
+    # Case-blind: a list may hold "MOHAMED RAZIL" or "ziad kassem" while the note greets "Mohamed"
     if first and not re.search(rf"(?<![\w]){re.escape(first)}(?![\w])", body, re.IGNORECASE):
         out.append("content:recipient_name_missing")
     g = _GREETING.match(body)

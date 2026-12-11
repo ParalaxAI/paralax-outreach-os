@@ -26,19 +26,38 @@ async def workflow_page(request: Request, db: Session = Depends(get_db), user: U
 async def analytics_page(
     request: Request,
     campaign: str = "",
+    kind: str = "",
+    stage: str = "all",
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
-    settings = request.app.state.settings
-    data = analytics.page(
-        db, request.app.state.clock.now(), campaign_id=campaign or None, tz=settings.default_timezone
-    )
-    # the Analyst's per-agent results sit on this page too (owner, 5 Dec 2026: Results folded into Analytics)
-    data["results"] = results_page(db, campaign or None, now=request.app.state.clock.now())
-    from paralax.domain.send_only import is_send_only
+    """Two kinds of campaign, shown apart (owner, 12 Dec 2026): full campaigns (the default) and "Sending
+    messages" campaigns, whose view is requests sent, accepted, first messages, follow-ups and replies.
+    A chosen campaign decides the kind; with none chosen, the kind's campaigns are counted together."""
+    from paralax.services import linkedin_analytics
 
-    chosen = data.get("campaign")
-    data["campaign_send_only"] = chosen is not None and is_send_only(chosen)
+    now = request.app.state.clock.now()
+    full, send = analytics.campaigns_by_kind(db)
+    if campaign and any(c.id == campaign for c in send):
+        kind = "send"
+    elif campaign and any(c.id == campaign for c in full):
+        kind = "full"
+    kinds = {"full": len(full), "send": len(send)}
+    if kind == "send":
+        chosen = next((c for c in send if c.id == campaign), None)
+        if chosen is not None:
+            data = linkedin_analytics.view(db, chosen, now, stage=stage)
+        else:
+            data = linkedin_analytics.view_all(db, send, now, stage=stage)
+        data.update(kind="send", kinds=kinds, campaigns=send, campaign=chosen, tz="Asia/Dubai")
+        return render(request, db, "analytics.html", data)
+    tz = request.app.state.settings.default_timezone
+    data = analytics.page(db, now, campaign_id=campaign or None, tz=tz)
+    # the Analyst's per-agent results sit on this page too (owner, 5 Dec 2026: Results folded into Analytics)
+    # (with no campaign chosen it shows the latest active full campaign, never a "Sending messages" one)
+    pick = campaign or next((c.id for c in full if c.status == "active"), full[0].id if full else None)
+    data["results"] = results_page(db, pick, now=now) if pick else None
+    data.update(kind="full", kinds=kinds)
     return render(request, db, "analytics.html", data)
 
 
