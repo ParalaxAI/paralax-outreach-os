@@ -119,6 +119,60 @@ class LinkedInSender(Protocol):
         ...
 
 
+class SentInvitation(BaseModel):
+    """A connection request from our account still waiting for an answer (owner, 12 Dec 2026)."""
+
+    invitation_id: str
+    provider_id: str = ""  # the invited person's LinkedIn member id (ACoAA...)
+    public_identifier: str = ""  # their profile slug, lower-case
+    message: str = ""
+    created_at: datetime | None = None
+
+    @field_validator("created_at")
+    @classmethod
+    def _utc(cls, v: datetime | None) -> datetime | None:
+        if v is None:
+            return None
+        return v.replace(tzinfo=UTC) if v.tzinfo is None else v.astimezone(UTC)
+
+
+class Relation(BaseModel):
+    """A first-degree connection of our account. ``created_at`` is when the connection was made, if known."""
+
+    provider_id: str = ""
+    public_identifier: str = ""
+    created_at: datetime | None = None
+
+    @field_validator("created_at")
+    @classmethod
+    def _utc(cls, v: datetime | None) -> datetime | None:
+        if v is None:
+            return None
+        return v.replace(tzinfo=UTC) if v.tzinfo is None else v.astimezone(UTC)
+
+
+class InvitationPage(BaseModel):
+    items: list[SentInvitation] = Field(default_factory=list)
+    cursor: str | None = None
+
+
+class RelationPage(BaseModel):
+    items: list[Relation] = Field(default_factory=list)  # most recent connections first
+    cursor: str | None = None
+
+
+@runtime_checkable
+class LinkedInRelations(Protocol):
+    """Cheap list calls to see which connection requests were accepted, without reading anyone's profile
+    (owner, 12 Dec 2026). Implemented by the ``linkedin_sender`` adapters."""
+
+    def sent_invitations(
+        self, account_id: str, *, limit: int = 50, cursor: str | None = None
+    ) -> InvitationPage: ...
+
+    def relations(self, account_id: str, *, limit: int = 50, cursor: str | None = None) -> RelationPage: ...
+
+
 @runtime_checkable
 class ChatInbox(Protocol):
     def list_chats(self, account_id: str, *, limit: int = 50, cursor: str | None = None) -> ChatPage: ...
@@ -127,6 +181,7 @@ class ChatInbox(Protocol):
     ) -> list[ChatMessage]:
         """``account_id``: the provider account the chat is on (needed by WAHA and Unipile v2)."""
         ...
+
     def snapshot_chat_ids(self, account_id: str) -> list[str]:
         """Every chat id currently on the account (all pages)."""
         ...

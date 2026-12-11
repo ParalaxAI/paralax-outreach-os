@@ -298,6 +298,32 @@ class UnipileV2Client(UnipileClient):
         res = self._request("POST", path, send=True, account_ref=account_id, json=body)
         return {**res, "invitation_id": res.get("id") or res.get("invitation_id")}
 
+    def list_relation_requests(
+        self, account_id: str, *, type: str = "sent", limit: int = 50, cursor: str | None = None
+    ) -> dict[str, Any]:
+        """``GET /{acc}/users/me/relation-requests?type=sent`` (read 12 Dec 2026): ``data[]`` of
+        ``RelationRequest`` (``id``, ``message``, ``created_at``, ``user{id, public_identifier}``) and
+        ``next_cursor``. Only requests still waiting for an answer are listed."""
+        params: dict[str, Any] = {"type": type, "limit": max(1, int(limit))}
+        if cursor:
+            params["cursor"] = cursor
+        path = f"/{self._need(account_id)}/users/me/relation-requests"
+        items, nxt = self._page(self._request("GET", path, account_ref=account_id, params=params))
+        return {"items": [it for it in items if isinstance(it, dict)], "cursor": nxt}
+
+    def list_relations(
+        self, account_id: str, *, limit: int = 50, cursor: str | None = None
+    ) -> dict[str, Any]:
+        """``GET /{acc}/users/me/relations`` (read 12 Dec 2026): ``data[]`` of ``UserRelation`` (``id`` is the
+        relation's own id, ``created_at`` when the connection was made, ``user{id, public_identifier}``),
+        most recent first, and ``next_cursor`` (LinkedIn pages by cursor)."""
+        params: dict[str, Any] = {"limit": max(1, int(limit))}
+        if cursor:
+            params["cursor"] = cursor
+        path = f"/{self._need(account_id)}/users/me/relations"
+        items, nxt = self._page(self._request("GET", path, account_ref=account_id, params=params))
+        return {"items": [it for it in items if isinstance(it, dict)], "cursor": nxt}
+
     def get_user(self, identifier: str, account_id: str, *, sections: tuple[str, ...] = ()) -> dict[str, Any]:
         """One LinkedIn profile. v2 has no ``notify`` flag: a profile view is reported only through a separate
         "report a profile visit" call, which Paralax never makes (decision D1)."""

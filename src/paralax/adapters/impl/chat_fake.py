@@ -16,7 +16,11 @@ from paralax.adapters.capabilities.chat import (
     ChatPage,
     ChatSent,
     ChatSummary,
+    InvitationPage,
     InvitationSent,
+    Relation,
+    RelationPage,
+    SentInvitation,
     check_linkedin_note,
     wa_attendee,
 )
@@ -45,6 +49,10 @@ class FakeChatProvider:
         # LinkedIn profile lookups (send-only campaigns): profile key or slug -> what LinkedIn would say;
         # None = not found. Anyone not listed is found, not connected, with an id derived from the slug.
         self.profiles: dict[str, dict[str, Any] | None] = {}
+        # connection requests still waiting (account -> list, oldest first) and connections (account -> list,
+        # most recent first): what the acceptance poll lists (owner, 12 Dec 2026)
+        self.pending: dict[str, list[SentInvitation]] = {}
+        self.connections: dict[str, list[Relation]] = {}
 
     # ------------------------------------------------------------ test helpers
 
@@ -163,7 +171,79 @@ class FakeChatProvider:
         except ValueError as exc:
             raise Permanent(str(exc)) from exc
         self.invitations.append((account_id, provider_id, note))
-        return InvitationSent(invitation_id=f"inv-{next(_ids)}")
+        inv = SentInvitation(
+            invitation_id=f"SENT_{next(_ids)}",
+            provider_id=provider_id,
+            public_identifier=(
+                provider_id.removeprefix("ACoAA-").lower() if provider_id.startswith("ACoAA-") else ""
+            ),
+            message=note,
+            created_at=self.now,
+        )
+        self.pending.setdefault(account_id, []).append(inv)
+        return InvitationSent(invitation_id=inv.invitation_id)
+
+    # ------------------------------------------------------------ connection requests: test helpers
+
+    def add_pending(self, account_id: str, provider_id: str, public_identifier: str = "", **kw: Any) -> None:
+        """A request sent outside this fake (e.g. from the laptop) that is still waiting."""
+        self.pending.setdefault(account_id, []).append(
+            SentInvitation(
+                invitation_id=f"SENT_{next(_ids)}",
+                provider_id=provider_id,
+                public_identifier=public_identifier.lower(),
+                created_at=kw.get("created_at", self.now),
+            )
+        )
+
+    def _take_pending(self, account_id: str, who: str) -> SentInvitation | None:
+        rows = self.pending.get(account_id, [])
+        for i, inv in enumerate(rows):
+            if who in (inv.provider_id, inv.public_identifier):
+                return rows.pop(i)
+        return None
+
+    def accept(self, account_id: str, who: str, *, at: datetime | None = None, dated: bool = True) -> None:
+        """``who`` (member id or slug) accepted: the request leaves the pending list, a connection appears."""
+        inv = self._take_pending(account_id, who)
+        pid = inv.provider_id if inv else who
+        slug = inv.public_identifier if inv else ""
+        when = (at or self.now) if dated else None
+        rel = Relation(provider_id=pid, public_identifier=slug, created_at=when)
+        self.connections.setdefault(account_id, []).insert(0, rel)
+
+    def decline(self, account_id: str, who: str) -> None:
+        """Declined, ignored-and-expired or withdrawn: gone from pending, no connection."""
+        self._take_pending(account_id, who)
+
+    def add_connection(
+        self, account_id: str, provider_id: str, public_identifier: str = "", **kw: Any
+    ) -> None:
+        self.connections.setdefault(account_id, []).append(
+            Relation(
+                provider_id=provider_id,
+                public_identifier=public_identifier.lower(),
+                created_at=kw.get("created_at"),
+            )
+        )
+
+    def sent_invitations(
+        self, account_id: str, *, limit: int = 50, cursor: str | None = None
+    ) -> InvitationPage:
+        self.calls.append(("sent_invitations", account_id))
+        self._check(account_id)
+        rows = list(reversed(self.pending.get(account_id, [])))  # newest first, as LinkedIn lists them
+        start = int(cursor or 0)
+        nxt = start + limit
+        return InvitationPage(items=rows[start:nxt], cursor=str(nxt) if nxt < len(rows) else None)
+
+    def relations(self, account_id: str, *, limit: int = 50, cursor: str | None = None) -> RelationPage:
+        self.calls.append(("relations", account_id))
+        self._check(account_id)
+        rows = self.connections.get(account_id, [])
+        start = int(cursor or 0)
+        nxt = start + limit
+        return RelationPage(items=rows[start:nxt], cursor=str(nxt) if nxt < len(rows) else None)
 
     def send_inmail(self, account_id: str, attendee_id: str, text: str, *, subject: str = "") -> ChatSent:
         self.calls.append(("send_inmail", account_id))

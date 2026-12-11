@@ -72,7 +72,11 @@ from paralax.adapters.capabilities.chat import (
     ChatPage,
     ChatSent,
     ChatSummary,
+    InvitationPage,
     InvitationSent,
+    Relation,
+    RelationPage,
+    SentInvitation,
     check_linkedin_note,
     wa_attendee,
 )
@@ -259,6 +263,16 @@ class UnipileClient:
         if message:
             body["message"] = message
         return self._request("POST", "/users/invite", send=True, account_ref=account_id, json=body)
+
+    def list_relation_requests(
+        self, account_id: str, *, type: str = "sent", limit: int = 50, cursor: str | None = None
+    ) -> dict[str, Any]:
+        raise Permanent("unipile v1: listing sent connection requests is only built for Unipile v2")
+
+    def list_relations(
+        self, account_id: str, *, limit: int = 50, cursor: str | None = None
+    ) -> dict[str, Any]:
+        raise Permanent("unipile v1: listing connections is only built for Unipile v2")
 
     def get_user(self, identifier: str, account_id: str, *, sections: tuple[str, ...] = ()) -> dict[str, Any]:
         """One LinkedIn profile, ``notify=false`` always (the viewee is never told; decision D1)."""
@@ -464,6 +478,38 @@ class UnipileLinkedIn(_Base):
             if balance is not None:
                 credits = {"balance": balance, "reported_at": datetime.now(UTC).isoformat(timespec="seconds")}
         return {"sales_navigator": sales_nav, "premium_features": features or [], "inmail_credits": credits}
+
+    def sent_invitations(
+        self, account_id: str, *, limit: int = 50, cursor: str | None = None
+    ) -> InvitationPage:
+        data = self.client.list_relation_requests(account_id, type="sent", limit=limit, cursor=cursor)
+        items = []
+        for it in data.get("items") or []:
+            user = it.get("user") if isinstance(it.get("user"), dict) else {}
+            items.append(
+                SentInvitation(
+                    invitation_id=str(it.get("id") or ""),
+                    provider_id=str(user.get("id") or ""),
+                    public_identifier=str(user.get("public_identifier") or "").strip().lower(),
+                    message=str(it.get("message") or ""),
+                    created_at=_ts(it.get("created_at")),
+                )
+            )
+        return InvitationPage(items=items, cursor=data.get("cursor") or None)
+
+    def relations(self, account_id: str, *, limit: int = 50, cursor: str | None = None) -> RelationPage:
+        data = self.client.list_relations(account_id, limit=limit, cursor=cursor)
+        items = []
+        for it in data.get("items") or []:
+            user = it.get("user") if isinstance(it.get("user"), dict) else {}
+            items.append(
+                Relation(
+                    provider_id=str(user.get("id") or it.get("member_id") or ""),
+                    public_identifier=str(user.get("public_identifier") or "").strip().lower(),
+                    created_at=_ts(it.get("created_at")),
+                )
+            )
+        return RelationPage(items=items, cursor=data.get("cursor") or None)
 
     def platform_limit(self) -> dict[str, Any]:
         tier = "paid" if self.premium else "free"
