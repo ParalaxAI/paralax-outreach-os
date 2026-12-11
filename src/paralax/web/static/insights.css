@@ -44,6 +44,10 @@ a.an-open .an-see::after { content: " →"; }
 .an-list .an-site { font-size: 0.78rem; word-break: break-all; }
 .an-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; }
 .an-grid > .card { margin-bottom: 1.1rem; }
+/* The LinkedIn campaign page stacks its two wide tables, and its day names stay on one line. */
+.an-grid.an-stack { grid-template-columns: minmax(0, 1fr); }
+.an-stack .an-table td:first-child { white-space: nowrap; }
+.an-stack .an-bar-col { width: 35%; }
 .an-funnel { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .an-funnel th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); text-align: left; font-weight: 600; padding: 0 0.4rem 0.35rem; }
 .an-funnel td { padding: 0.32rem 0.4rem; border-top: 1px solid #eef0f4; vertical-align: middle; white-space: nowrap; }
