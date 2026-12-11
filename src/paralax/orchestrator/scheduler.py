@@ -119,6 +119,16 @@ class Scheduler:
         job = queue.enqueue(session, kind="chat.poll", idempotency_key=key, priority=10, clock=self.clock)
         return job.idempotency_key == key
 
+    def schedule_linkedin_acceptance(self, session: Session) -> bool:
+        """Queue one accepted-request check per 15 minutes; each LinkedIn account is checked only when due
+        (every 2-3 hours, jittered: ``orchestrator/linkedin_acceptance.py``, owner 12 Dec 2026)."""
+        now = self.clock.now()
+        key = f"linkedin.acceptance_poll:{now.strftime('%Y%m%dT%H')}{now.minute // 15}"
+        job = queue.enqueue(
+            session, kind="linkedin.acceptance_poll", idempotency_key=key, priority=30, clock=self.clock
+        )
+        return job.idempotency_key == key
+
     def schedule_account_health(self, session: Session) -> bool:
         """Queue one account health check per 15 minutes (``orchestrator/account_health.py``)."""
         now = self.clock.now()
@@ -176,6 +186,7 @@ class Scheduler:
         with self.factory() as s:
             summary["chat_poll"] = self.schedule_chat_poll(s)
             summary["account_health"] = self.schedule_account_health(s)
+            summary["linkedin_acceptance"] = self.schedule_linkedin_acceptance(s)
             summary["retention"] = self.schedule_retention(s)
             summary["email_auth_check"] = self.schedule_email_auth_check(s)
             summary["analyst_review"] = self.schedule_analyst_review(s)

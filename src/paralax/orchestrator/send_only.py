@@ -159,6 +159,35 @@ def mark_held(session: Session, msg: Message, why: str, clock: Clock | None, now
     )
 
 
+def hold_company_now(session: Session, lead: Lead, clock: Clock) -> int:
+    """Someone at ``lead``'s company accepted or replied: hold every request to the rest of that company that
+    hasn't gone yet, now (the planner and the step before a send apply the same rule later anyway). Only
+    send-only connection requests are touched. Returns how many were held."""
+    others = list(
+        session.scalars(
+            select(Message)
+            .join(Lead, Lead.id == Message.lead_id)
+            .where(
+                Lead.campaign_company_id == lead.campaign_company_id,
+                Lead.id != lead.id,
+                Message.channel == "linkedin",
+                Message.direction == "out",
+                Message.linkedin_kind == "connection_note",
+                Message.status.in_(("draft", "approved", "scheduled")),
+            )
+        )
+    )
+    n = 0
+    for msg in others:
+        other = session.get(Lead, msg.lead_id)
+        why = company_hold(session, other) if other is not None else None
+        if why is None or MSG_KEY not in (msg.gate_results or {}):
+            continue
+        mark_held(session, msg, why, clock, clock.now())
+        n += 1
+    return n
+
+
 def mark_skipped(session: Session, msg: Message, why: str, clock: Clock, *, detail: str = "") -> None:
     from paralax.orchestrator.send_planner import PLAN_KEY
 

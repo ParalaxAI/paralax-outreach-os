@@ -37,6 +37,7 @@ HANDLER_MODULES: tuple[str, ...] = (
     "paralax.orchestrator.pipeline",
     "paralax.orchestrator.inbox_poll",
     "paralax.orchestrator.chat_poll",
+    "paralax.orchestrator.linkedin_acceptance",
     "paralax.orchestrator.account_health",
     "paralax.orchestrator.retention",
     "paralax.orchestrator.email_auth",
