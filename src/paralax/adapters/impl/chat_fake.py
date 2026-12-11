@@ -172,7 +172,7 @@ class FakeChatProvider:
             raise Permanent(str(exc)) from exc
         self.invitations.append((account_id, provider_id, note))
         inv = SentInvitation(
-            invitation_id=f"SENT_{next(_ids)}",
+            invitation_id=f"inv-{next(_ids)}",
             provider_id=provider_id,
             public_identifier=(
                 provider_id.removeprefix("ACoAA-").lower() if provider_id.startswith("ACoAA-") else ""
@@ -189,7 +189,7 @@ class FakeChatProvider:
         """A request sent outside this fake (e.g. from the laptop) that is still waiting."""
         self.pending.setdefault(account_id, []).append(
             SentInvitation(
-                invitation_id=f"SENT_{next(_ids)}",
+                invitation_id=f"inv-{next(_ids)}",
                 provider_id=provider_id,
                 public_identifier=public_identifier.lower(),
                 created_at=kw.get("created_at", self.now),
