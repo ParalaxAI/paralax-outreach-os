@@ -71,6 +71,15 @@ def test_empty_template_fields(field):
     assert "content:empty_template_field" in locked_content_blocks(ctx(body=BODY.replace("Feras", field)))
 
 
+@pytest.mark.parametrize("stored", ["FERAS", "feras"])
+def test_a_name_stored_in_capitals_or_lower_case_still_matches_the_greeting(stored):
+    from dataclasses import replace
+
+    assert "content:recipient_name_missing" not in locked_content_blocks(
+        replace(ctx(body=BODY), recipient_first_name=stored)
+    )
+
+
 def test_names():
     assert "content:recipient_name_missing" in locked_content_blocks(
         ctx(body=BODY.replace("Hi Feras,", "Hi,"))
