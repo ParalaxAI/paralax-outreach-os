@@ -67,8 +67,8 @@
 
     <fieldset class="field {% if errors.kind %}has-error{% endif %}" id="f-kind">
       <legend>What kind of campaign?</legend>
-      <label><input type="radio" name="kind" value="full" {% if values.kind != 'send_only' %}checked{% endif %}> Full campaign (research first): the agents find and research the companies, then write one message each</label>
-      <label><input type="radio" name="kind" value="send_only" {% if values.kind == 'send_only' %}checked{% endif %}> Just send LinkedIn connection requests (I already have the list): upload people, links and notes; no research, no brief</label>
+      <label><input type="radio" name="kind" value="full" {% if values.kind != 'send_only' %}checked{% endif %}> Full campaign</label>
+      <label><input type="radio" name="kind" value="send_only" {% if values.kind == 'send_only' %}checked{% endif %}> Sending messages (already existing list)</label>
       {{ field_error(errors.kind) }}
     </fieldset>
 
