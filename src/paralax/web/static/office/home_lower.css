@@ -1,0 +1,165 @@
+/* Home, below the office: Team chat, the Control desk bar and Live activity (owner, 12 Dec 2026: "fix this
+   part too on the home page. just this part"). Every rule is scoped to #team-chat, #control-desk or
+   #live-activity, so the office, its agent panels (which share the chat box) and the rest of Home are
+   untouched. Plain CSS, icons from /static/icons used as masks (CSP 'self'). */
+
+/* ---------------------------------------------------------------- shared: a card header with an icon tile */
+#team-chat, #live-activity, #control-desk { border-radius: 16px; border-color: #e9e6f5; }
+#team-chat .tc-head, #live-activity .la-head > div:first-child {
+  position: relative; padding-left: 3.1rem; min-height: 2.4rem;
+}
+#team-chat .tc-head::before, #live-activity .la-head > div:first-child::before {
+  content: ""; position: absolute; left: 0; top: 0.1rem; width: 2.3rem; height: 2.3rem; border-radius: 11px;
+  background: linear-gradient(135deg, #f0edff, #e4defd); box-shadow: inset 0 0 0 1px #ddd6fb;
+}
+#team-chat .tc-head::after, #live-activity .la-head > div:first-child::after {
+  content: ""; position: absolute; left: 0.6rem; top: 0.7rem; width: 1.1rem; height: 1.1rem; background-color: var(--accent);
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+#team-chat .tc-head { --icon: url(/static/icons/replies.svg); }
+#live-activity .la-head > div:first-child { --icon: url(/static/icons/workflow.svg); }
+#team-chat .tc-head h2, #live-activity .la-head h2 { font-size: 1.12rem; letter-spacing: -0.01em; margin: 0 0 0.1rem; }
+#team-chat .tc-head p, #live-activity .la-head p { margin: 0 0 0.9rem; max-width: 44rem; }
+
+/* ---------------------------------------------------------------- Team chat */
+#team-chat .chat { gap: 0.65rem; }
+
+/* the campaign picker: a compact chip-like row, not a full-width bar */
+#team-chat .chat-top { gap: 0.55rem; }
+#team-chat .chat-top label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8da5; }
+#team-chat .chat-top select {
+  flex: 0 1 22rem; padding: 0.38rem 2rem 0.38rem 0.75rem; border-radius: 999px; font-size: 0.88rem; font-weight: 550;
+  background-color: var(--surface-2); border-color: var(--line-strong);
+}
+
+/* the thread: softer, and an empty thread is a small welcome instead of a large blank box */
+#team-chat .chat-thread {
+  border-radius: 14px; border-color: #ebe8f6; padding: 0.85rem;
+  background: radial-gradient(420px 160px at 0% 0%, rgba(109, 95, 240, 0.06), transparent 70%), #fbfaff;
+}
+#team-chat .chat-thread:has(.chat-empty) { min-height: 0; display: grid; place-items: center; padding: 1.4rem 1rem; }
+#team-chat .chat-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 0.55rem; max-width: 30rem; margin: 0 auto;
+  padding: 0; text-align: center; font-size: 0.9rem; line-height: 1.5; color: var(--muted); background: none; border: 0;
+}
+#team-chat .chat-empty { position: relative; }
+#team-chat .chat-empty::before {
+  content: ""; width: 2.6rem; height: 2.6rem; border-radius: 50%;
+  background: linear-gradient(135deg, #7b6df5, var(--accent-hover)); box-shadow: 0 6px 16px rgba(90, 75, 214, 0.25);
+}
+#team-chat .chat-empty::after {
+  content: ""; position: absolute; left: 50%; top: 0.7rem; width: 1.2rem; height: 1.2rem; transform: translateX(-50%);
+  background-color: #fff; -webkit-mask: url(/static/icons/replies.svg) center / contain no-repeat;
+  mask: url(/static/icons/replies.svg) center / contain no-repeat;
+}
+#team-chat .chat-item { border-radius: 14px; box-shadow: 0 1px 2px rgba(30, 28, 70, 0.04); }
+#team-chat .chat-owner { border-bottom-right-radius: 5px; }
+#team-chat .chat-agent, #team-chat .chat-update { border-bottom-left-radius: 5px; }
+
+/* the composer: one rounded box with the Send button inside it */
+#team-chat .chat-form {
+  flex-wrap: wrap; align-items: flex-end; gap: 0.5rem; padding: 0.45rem 0.45rem 0.45rem 0.9rem;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(30, 28, 70, 0.04), 0 6px 18px rgba(30, 28, 70, 0.05);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+#team-chat .chat-form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(90, 75, 214, 0.14), 0 6px 18px rgba(30, 28, 70, 0.06); }
+#team-chat .chat-form .chat-about { flex: 1 0 100%; margin: 0.2rem 0 0; font-size: 0.85rem; }
+#team-chat .chat-form textarea {
+  flex: 1 1 0; width: auto; border: 0; box-shadow: none; background: transparent; padding: 0.5rem 0; min-height: 2.4rem;
+  resize: none; font-size: 0.95rem; line-height: 1.45;
+}
+#team-chat .chat-form textarea:focus { box-shadow: none; outline: none; }
+#team-chat .chat-form button.primary {
+  display: inline-flex; align-items: center; gap: 0.45rem; border-radius: 12px; padding: 0.55rem 1.05rem;
+  background: linear-gradient(180deg, #6a5cf0, var(--accent)); border-color: #5345cf;
+  box-shadow: 0 1px 2px rgba(74, 60, 196, 0.3), 0 4px 12px rgba(90, 75, 214, 0.22);
+}
+#team-chat .chat-form button.primary::after {
+  content: ""; width: 0.5rem; height: 0.5rem; border-top: 2px solid currentColor; border-right: 2px solid currentColor;
+  transform: rotate(45deg); margin-left: -0.1rem;
+}
+#team-chat .chat-form button.primary:hover { background: linear-gradient(180deg, #6152ea, var(--accent-hover)); }
+#team-chat .chat-hint { font-size: 0.78rem; color: #9a9db2; padding-left: 0.2rem; }
+
+/* ---------------------------------------------------------------- the Control desk bar */
+#control-desk { padding: 0; overflow: hidden; }
+#control-desk > summary {
+  list-style: none; display: flex; align-items: center; gap: 0.9rem; flex-wrap: nowrap;
+  padding: 0.95rem 1.2rem; cursor: pointer; transition: background 0.15s;
+}
+#control-desk > summary::-webkit-details-marker { display: none; }
+#control-desk > summary::before {
+  content: ""; flex: none; width: 2.3rem; height: 2.3rem; border-radius: 11px;
+  background: linear-gradient(135deg, #fff4d9, #ffe9b8); box-shadow: inset 0 0 0 1px #f2dca0;
+}
+#control-desk > summary::after {
+  content: ""; flex: none; width: 0.55rem; height: 0.55rem; margin: 0 0.35rem 0 auto;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg);
+  transition: transform 0.18s ease;
+}
+#control-desk[open] > summary::after { transform: rotate(45deg); }
+#control-desk > summary:hover { background: #fbfaff; }
+#control-desk > summary h2 { margin: 0; font-size: 1.05rem; white-space: nowrap; }
+#control-desk > summary .muted { margin: 0; min-width: 0; }
+#control-desk[open] > summary { border-bottom: 1px solid var(--line); }
+#control-desk > :not(summary) { margin-left: 1.2rem; margin-right: 1.2rem; }
+#control-desk > :last-child { margin-bottom: 1.2rem; }
+#control-desk .attention { padding: 0.9rem 1.1rem 0.6rem 1.35rem; border-radius: 12px; background: #fffdf6; }
+#control-desk .attention h3 { margin-top: 0; }
+/* the summary's icon tile carries a sliders glyph drawn with gradients */
+#control-desk > summary { position: relative; }
+#control-desk > summary h2::before {
+  content: ""; position: absolute; left: 1.8rem; top: 50%; width: 1.1rem; height: 1.1rem; transform: translateY(-50%);
+  background:
+    linear-gradient(#8a5a00 0 0) 0 25% / 100% 2px no-repeat,
+    linear-gradient(#8a5a00 0 0) 0 75% / 100% 2px no-repeat,
+    radial-gradient(circle, #8a5a00 0 3px, transparent 3.5px) 25% 25% / 7px 7px no-repeat,
+    radial-gradient(circle, #8a5a00 0 3px, transparent 3.5px) 75% 75% / 7px 7px no-repeat;
+}
+
+/* ---------------------------------------------------------------- Live activity */
+#live-activity .la-head { align-items: flex-start; gap: 0.6rem 1rem; }
+#live-activity .la-head > div:first-child { flex: 1 1 22rem; }
+#live-activity .la-head h2 { display: flex; align-items: center; gap: 0.55rem; }
+#live-activity .la-head h2::after {
+  content: "Live"; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.05rem 0.5rem 0.05rem 0.45rem;
+  border-radius: 999px; background: var(--ok-bg); color: var(--ok); font-size: 0.68rem; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+}
+/* filters: each label stays with its select, and the pair never splits across lines */
+#live-activity .la-filters {
+  display: grid; grid-template-columns: auto minmax(9rem, 13rem) auto minmax(9rem, 13rem); align-items: center;
+  gap: 0.45rem 0.55rem; margin: 0.15rem 0 0.9rem;
+}
+#live-activity .la-filters label { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #8a8da5; }
+#live-activity .la-filters select {
+  max-width: none; width: 100%; padding: 0.38rem 2rem 0.38rem 0.75rem; border-radius: 999px; font-size: 0.88rem;
+  font-weight: 550; background-color: var(--surface-2);
+}
+#live-activity .act-list { border: 1px solid #ebe8f6; border-radius: 14px; background: #fbfaff; padding: 0.2rem 0.6rem; }
+#live-activity .act-line:last-child { border-bottom: 0; }
+#live-activity .act-who { color: var(--accent); }
+#live-activity .act-inner > p.muted {
+  margin: 0; padding: 1.6rem 1rem; text-align: center; border: 1px dashed #ddd8f3; border-radius: 14px;
+  background: #fbfaff; font-size: 0.9rem; line-height: 1.55;
+}
+#live-activity .act-inner > p.muted::before {
+  content: ""; display: block; width: 0.7rem; height: 0.7rem; margin: 0 auto 0.7rem; border-radius: 50%;
+  background: var(--ok); box-shadow: 0 0 0 5px rgba(23, 114, 69, 0.12);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #live-activity .act-inner > p.muted::before { animation: hl-pulse 2s ease-in-out infinite; }
+  #live-activity .la-head h2::after { animation: hl-fade 2s ease-in-out infinite; }
+}
+@keyframes hl-pulse { 50% { box-shadow: 0 0 0 9px rgba(23, 114, 69, 0.04); } }
+@keyframes hl-fade { 50% { opacity: 0.65; } }
+
+/* ---------------------------------------------------------------- small screens */
+@media (max-width: 700px) {
+  #team-chat .chat-top select { flex: 1 1 12rem; }
+  #live-activity .la-filters { grid-template-columns: auto minmax(0, 1fr); width: 100%; }
+  #control-desk > summary { flex-wrap: wrap; }
+  #control-desk > summary .muted { flex-basis: 100%; order: 3; padding-left: 3.2rem; }
+}
