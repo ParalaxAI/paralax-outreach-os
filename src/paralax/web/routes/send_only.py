@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from paralax.db.models import CampaignCompany, Company, ContactPoint, Lead, Message, Person, User
 from paralax.domain import send_only as so
 from paralax.services import send_only as svc
-from paralax.web.auth import require_admin
+from paralax.web.auth import require_admin, require_user
 from paralax.web.deps import get_db
 from paralax.web.render import flash, redirect, render
 
@@ -199,11 +199,7 @@ async def send_only_upload(
             words += f" Kept {res.attachments} other file(s)."
         if plan.failing:
             words += f" {len(plan.failing)} row(s) with a failing note were NOT added: fix and re-upload."
-        words += (
-            " Nobody was contacted."
-            if not svc.is_started(campaign)
-            else " They go at its pace."
-        )
+        words += " Nobody was contacted." if not svc.is_started(campaign) else " They go at its pace."
         flash(request, words, "info")
         return redirect(f"/campaigns/{campaign.id}")
 
@@ -343,3 +339,20 @@ async def send_only_attachment(
         media_type="application/octet-stream",
         headers={"Content-Disposition": f'attachment; filename="{safe or "file"}"'},
     )
+
+
+@router.get("/campaigns/{campaign_id}/linkedin-analytics")
+async def send_only_analytics(
+    campaign_id: str,
+    request: Request,
+    stage: str = "all",
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_user),  # noqa: B008
+):
+    """LinkedIn analytics for one send-only campaign (owner, 12 Dec 2026): any signed-in user can look."""
+    from paralax.services import linkedin_analytics
+
+    campaign = _campaign(db, campaign_id)
+    data = linkedin_analytics.view(db, campaign, request.app.state.clock.now(), stage=stage)
+    data["tz"] = "Asia/Dubai"
+    return render(request, db, "campaign_linkedin_analytics.html", data)

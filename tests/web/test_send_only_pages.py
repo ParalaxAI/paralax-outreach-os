@@ -218,3 +218,54 @@ def test_members_cannot_change_or_download(app, member_client, factory, clock) -
     with factory() as s:
         assert not s.scalars(select(Lead)).all()
     assert member_client.get(f"/campaigns/{cid}/attachments/x").status_code in (302, 303, 403)
+
+
+def _with_activity(factory, clock, tmp_path) -> str:
+    """A send-only campaign with two requests imported as sent, one of them accepted."""
+    from datetime import UTC, datetime
+
+    from paralax.db.models import ContactPoint
+
+    with factory() as s:
+        world = w.make_world(s, clock)
+        rows = [[*r[:6], "Sent", "2026-11-02 10:00"] for r in w.person_rows(2)]
+        w.upload(s, clock, world, "l.csv", w.csv_bytes(rows, [*w.HEADER, "Sent at"]), blob_dir=str(tmp_path))
+        cp = s.scalars(
+            select(ContactPoint).where(ContactPoint.value_normalized == "linkedin.com/in/person-000")
+        ).one()
+        cp.linkedin_connected_at = datetime(2026, 11, 4, 8, 0, tzinfo=UTC)
+        s.commit()
+        return world.campaign_id
+
+
+@pytest.mark.parametrize("who", ["admin_client", "member_client"])
+def test_linkedin_analytics_page_for_any_signed_in_user(request, factory, clock, tmp_path, who) -> None:
+    client = request.getfixturevalue(who)
+    cid = _with_activity(factory, clock, tmp_path)
+    r = client.get(f"/campaigns/{cid}/linkedin-analytics")
+    assert r.status_code == 200
+    html = r.text
+    assert "LinkedIn analytics" in html and "Requests sent" in html and "Day by day" in html
+    assert "Samiaa Haddad" in html and "Samiab Haddad" in html
+    assert "(before, from the list)" in html
+    assert ' style="' not in html and "<script>" not in html  # CSP: no inline styles or scripts
+    r = client.get(f"/campaigns/{cid}/linkedin-analytics?stage=accepted")
+    assert r.status_code == 200
+    assert "Samiaa Haddad" in r.text and "Samiab Haddad" not in r.text
+    # reachable from the campaign page and from Analytics when the campaign is chosen
+    assert f"/campaigns/{cid}/linkedin-analytics" in client.get(f"/campaigns/{cid}").text
+    page = client.get(f"/analytics?campaign={cid}").text
+    assert f"/campaigns/{cid}/linkedin-analytics" in page
+    assert "Accepted (LinkedIn requests)" in page
+
+
+def test_linkedin_analytics_needs_sign_in_and_a_send_only_campaign(app, admin_client, factory, clock) -> None:
+    from fastapi.testclient import TestClient
+
+    with factory() as s:
+        world = w.make_world(s, clock)
+        s.commit()
+    anon = TestClient(app)
+    r = anon.get(f"/campaigns/{world.campaign_id}/linkedin-analytics", follow_redirects=False)
+    assert r.status_code in (302, 303, 401)
+    assert admin_client.get("/campaigns/nope/linkedin-analytics").status_code == 404

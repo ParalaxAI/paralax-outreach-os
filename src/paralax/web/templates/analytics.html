@@ -43,6 +43,9 @@
   </select>
   <button type="submit">Show</button>
 </form>
+{% if campaign_send_only %}
+<p class="an-back"><a href="/campaigns/{{ campaign.id }}/linkedin-analytics">LinkedIn analytics for this campaign</a> <span class="muted small">(requests accepted, first messages, follow-ups, replies, day by day)</span></p>
+{% endif %}
 
 {% set h = headline %}
 <section class="an-tiles" aria-label="Headline numbers">

@@ -50,6 +50,9 @@ class _Facts:
     reachable: set[str]  # lead ids with a verified contact
     bounced: dict[str, str] = field(default_factory=dict)  # lead id -> channel; bounced and never delivered
     opted_out: set[str] = field(default_factory=set)  # lead ids who asked to stop or unsubscribed
+    # LinkedIn connection requests (owner, 12 Dec 2026): lead ids whose request was sent / was accepted
+    invited: set[str] = field(default_factory=set)
+    accepted: set[str] = field(default_factory=set)
 
 
 def _facts(db: Session, campaign_id: str | None) -> _Facts:
@@ -70,6 +73,8 @@ def _facts(db: Session, campaign_id: str | None) -> _Facts:
     first_in: dict[str, datetime] = {}
     bounced: dict[str, str] = {}
     opted_out: set[str] = set()
+    invited: set[str] = set()
+    accepted: set[str] = set()
     if lead_ids:
         test_ids = traffic.test_message_ids(db)  # testing-mode sends to the owner are not outreach
         for mid, lead_id, channel, status, sent_at, created in db.execute(
@@ -100,6 +105,20 @@ def _facts(db: Session, campaign_id: str | None) -> _Facts:
                 first_in[m.lead_id] = at
         bounced = {lid: ch for lid, ch in bounced.items() if lid not in first_out}
         opted_out = traffic.opted_out_leads(db, lead_ids)
+        for lead_id, connected_at in db.execute(
+            select(Message.lead_id, ContactPoint.linkedin_connected_at)
+            .join(ContactPoint, ContactPoint.id == Message.contact_point_id)
+            .where(
+                Message.lead_id.in_(lead_ids),
+                Message.direction == "out",
+                Message.channel == "linkedin",
+                Message.linkedin_kind == "connection_note",
+                Message.status.in_(SENT),
+            )
+        ):
+            invited.add(lead_id)
+            if connected_at is not None:
+                accepted.add(lead_id)
 
     # reachable: the person has a verified contact, or (company-level contacts like info@) the company has one
     person_ids = {lead.person_id for lead in leads}
@@ -132,7 +151,7 @@ def _facts(db: Session, campaign_id: str | None) -> _Facts:
             and company_of_cc.get(lead.campaign_company_id) in verified_companies
         )
     }
-    return _Facts(ccs, leads, first_out, first_in, reachable, bounced, opted_out)
+    return _Facts(ccs, leads, first_out, first_in, reachable, bounced, opted_out, invited, accepted)
 
 
 def _stages(rows: list[tuple[str, str, int]]) -> list[dict[str, Any]]:
@@ -182,11 +201,17 @@ def summary(db: Session, campaign_id: str | None = None) -> dict[str, Any]:
     interested = sum(1 for lead in f.leads if lead.state in INTERESTED)
     meetings = sum(1 for lead in f.leads if lead.state in MEETING)
     won = sum(1 for lead in f.leads if lead.state == "won")
+    people_rows = [
+        ("found", "People found", len(f.leads)),
+        ("reachable", "With a verified contact", len(f.reachable)),
+        ("reached", "Reached out", len(reached)),
+    ]
+    if f.invited & reached:
+        # LinkedIn connection requests (owner, 12 Dec 2026): how many of them were accepted
+        people_rows.append(("accepted", "Accepted (LinkedIn requests)", len(f.accepted & reached)))
     people = _stages(
         [
-            ("found", "People found", len(f.leads)),
-            ("reachable", "With a verified contact", len(f.reachable)),
-            ("reached", "Reached out", len(reached)),
+            *people_rows,
             ("replied", "Replied", len(replied & reached)),
             ("interested", "Interested", interested),
             ("meeting", "Meeting booked", meetings),

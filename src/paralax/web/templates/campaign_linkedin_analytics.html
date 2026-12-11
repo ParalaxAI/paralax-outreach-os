@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% from "macros.html" import page_header %}
+{% block title %}LinkedIn analytics: {{ campaign.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/insights.css">{% endblock %}
+{% macro rate(x) %}{% if x is none %}–{% else %}{{ '%.0f' % (x * 100) }}%{% endif %}{% endmacro %}
+{% macro when(dt) %}{% if dt %}{{ fmt_time(dt, tz) }}{% else %}<span class="muted">–</span>{% endif %}{% endmacro %}
+{% macro bar(share, label) %}
+<svg class="an-bar" width="100%" height="14" role="img" aria-label="{{ label }}">
+  <rect class="an-track" width="100%" height="14" rx="4"></rect>
+  {% if share %}<rect class="an-fill" width="{{ '%.2f' % [share * 100, 1.5] | max }}%" height="14" rx="4"><title>{{ label }}</title></rect>{% endif %}
+</svg>
+{% endmacro %}
+{% block content %}
+{{ page_header("LinkedIn analytics: " ~ campaign.name, "Connection requests sent, accepted, then the first message, follow-ups, replies and meetings. Messages count whoever sent them: a person on LinkedIn or Paralax.") }}
+<p class="an-back"><a href="/campaigns/{{ campaign.id }}">Back to the campaign</a> · <a href="/analytics?campaign={{ campaign.id }}">All analytics for this campaign</a></p>
+
+{% set t = tiles %}
+<section class="an-tiles" aria-label="Headline numbers">
+  <a class="an-tile an-open" href="?stage=sent"><span class="k">Requests sent</span><span class="v">{{ t.sent }}</span>{% if imported %}<span class="n">{{ imported }} sent before (from the list), on their own dates</span>{% endif %}</a>
+  <a class="an-tile an-open" href="?stage=accepted"><span class="k">Accepted</span><span class="v">{{ t.accepted }}</span><span class="n">{{ rate(t.accept_rate) }} of requests sent</span><span class="n">{% if t.median_days is not none %}median {{ t.median_days }} days to accept{% else %}no accepts yet{% endif %}</span></a>
+  <a class="an-tile an-open" href="?stage=messaged"><span class="k">First messages sent</span><span class="v">{{ t.messaged }}</span><span class="n">after an accept</span></a>
+  <a class="an-tile an-open" href="?stage=replied"><span class="k">Replied</span><span class="v">{{ t.replied }}</span><span class="n">{{ rate(t.reply_rate) }} of accepted</span></a>
+  <a class="an-tile an-open" href="?stage=meeting"><span class="k">Meetings booked</span><span class="v">{{ t.meeting }}</span><span class="n">{{ t.won }} won</span></a>
+</section>
+
+<div class="an-grid">
+  <section class="card" aria-labelledby="li-funnel-h">
+    <h2 id="li-funnel-h">From request to meeting</h2>
+    <table class="an-funnel">
+      <thead><tr><th>Step</th><th class="an-bar-col"><span class="sr-only">Share of requests sent</span></th><th class="num">People</th><th class="num">Rate</th></tr></thead>
+      <tbody>
+      {% for s in funnel %}
+      <tr>
+        <td><a href="?stage={{ s.key }}">{{ s.label }}</a></td>
+        <td class="an-bar-col">{{ bar(s.share, s.label ~ ': ' ~ s.n) }}</td>
+        <td class="num"><strong>{{ s.n }}</strong></td>
+        <td class="num muted">{% if s.rate is none %}–{% else %}{{ rate(s.rate) }} {{ s.of_words }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+      <tbody class="an-side">
+      {% for s in side %}
+      <tr><td><a href="?stage={{ s.key }}">{{ s.label }}</a></td><td class="an-bar-col"></td><td class="num">{{ s.n }}</td><td></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if skipped_why %}
+    <p class="small"><b>Why skipped:</b> {% for why, k in skipped_why %}{{ why }} ({{ k }}){% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% endif %}
+    <p class="muted small">Accepted is checked every 2-3 hours from LinkedIn's lists of waiting requests and connections (no profile is read), and also when a new chat shows it. A request neither waiting nor accepted for 2 days counts as withdrawn or declined. Follow-ups are messages after the first one and before the person's first reply.</p>
+  </section>
+
+  <section class="card" aria-labelledby="li-days-h">
+    <h2 id="li-days-h">Day by day (Dubai)</h2>
+    {% if days %}
+    <table class="compact an-table">
+      <thead><tr><th>Day</th><th class="an-bar-col"><span class="sr-only">Requests sent</span></th><th class="num">Sent</th><th class="num">Accepted</th><th class="num">First messages</th><th class="num">Replies</th></tr></thead>
+      <tbody>
+      {% for d in days %}
+      <tr>
+        <td>{{ d.label }}</td>
+        <td class="an-bar-col">{{ bar(d.share, d.label ~ ': ' ~ d.sent ~ ' sent, ' ~ d.accepted ~ ' accepted') }}</td>
+        <td class="num">{{ d.sent }}</td>
+        <td class="num">{{ d.accepted }}</td>
+        <td class="num">{{ d.messaged }}</td>
+        <td class="num">{{ d.replied }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}<p class="muted">Nothing sent yet.</p>{% endif %}
+  </section>
+</div>
+
+<section class="card" aria-labelledby="li-people-h">
+  <h2 id="li-people-h">People: {{ stage_label }} ({{ people | length }})</h2>
+  <form method="get" class="an-filter">
+    <label for="li-stage">Show</label>
+    <select id="li-stage" name="stage">
+      {% for f in filters %}<option value="{{ f.key }}" {% if f.key == stage %}selected{% endif %}>{{ f.label }} ({{ f.n }})</option>{% endfor %}
+    </select>
+    <button type="submit">Show</button>
+  </form>
+  {% if people %}
+  <div class="table-wrap">
+  <table class="compact an-table an-list">
+    <thead><tr><th>Company</th><th>Person</th><th>Request sent</th><th>Accepted</th><th>First message</th><th class="num">Follow-ups</th><th>Replied</th><th>Where they are</th></tr></thead>
+    <tbody>
+    {% for r in people %}
+    <tr>
+      <td dir="auto">{{ r.company }}</td>
+      <td dir="auto">{% if r.profile %}<a href="{{ r.profile }}" rel="noopener noreferrer" target="_blank">{{ r.person or 'profile' }}</a>{% else %}{{ r.person }}{% endif %}</td>
+      <td>{{ when(r.sent_at) }}{% if r.sent_before %} <span class="muted small">(before, from the list)</span>{% endif %}</td>
+      <td>{{ when(r.accepted_at) }}{% if r.accepted_at and r.accepted_estimated %} <span class="muted small">(about)</span>{% endif %}</td>
+      <td>{{ when(r.first_message_at) }}{% if r.first_message_at %} <span class="muted small">by {{ r.first_message_by }}</span>{% endif %}</td>
+      <td class="num">{{ r.followups }}</td>
+      <td>{{ when(r.replied_at) }}</td>
+      <td>{{ r.stage }}{% if r.why %} <span class="muted small">({{ r.why }})</span>{% endif %}{% if r.old_pending %} <span class="pill pill-warn">over 21 days</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="muted">Nobody at this step.</p>{% endif %}
+</section>
+{% endblock %}

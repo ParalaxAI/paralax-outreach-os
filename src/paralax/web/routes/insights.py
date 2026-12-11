@@ -35,6 +35,10 @@ async def analytics_page(
     )
     # the Analyst's per-agent results sit on this page too (owner, 5 Dec 2026: Results folded into Analytics)
     data["results"] = results_page(db, campaign or None, now=request.app.state.clock.now())
+    from paralax.domain.send_only import is_send_only
+
+    chosen = data.get("campaign")
+    data["campaign_send_only"] = chosen is not None and is_send_only(chosen)
     return render(request, db, "analytics.html", data)
 
 

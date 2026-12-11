@@ -180,6 +180,84 @@ def ensure_foreign_snapshot(
     return len(foreign)
 
 
+SENT_BY_KEY = "sent_by"  # Message.gate_results: "person" = typed on LinkedIn itself, not sent by Paralax
+
+
+def _send_only_lead(session: Any, lead: Lead) -> bool:
+    from paralax.db.models import Campaign
+    from paralax.domain.send_only import is_send_only
+
+    camp = session.get(Campaign, lead.campaign_id)
+    return camp is not None and is_send_only(camp)
+
+
+def _record_person_outbound(
+    session: Any,
+    account: SendingAccount,
+    lead: Lead,
+    thread_id: str | None,
+    m: Any,
+    *,
+    clock: Any,
+    job_id: str | None,
+) -> bool:
+    """Send-only campaigns (owner, 12 Dec 2026): who writes after an accept isn't decided yet (a person on
+    LinkedIn, or Paralax later), so an outbound chat message Paralax didn't send is recorded for the lead,
+    marked as sent by a person. Read-only: nothing is sent. Returns False for our own echoes (a message we
+    recorded when sending, or the connection note LinkedIn shows at the top of the new chat)."""
+    known = session.scalars(
+        select(Message.id).where(
+            Message.channel == account.channel,
+            Message.direction == "out",
+            Message.provider_message_id == m.message_id,
+        )
+    ).first()
+    if known is not None:
+        return False
+    text = (m.text or "").strip()
+    for prior in session.scalars(
+        select(Message).where(
+            Message.lead_id == lead.id,
+            Message.channel == account.channel,
+            Message.direction == "out",
+            Message.status.in_(("sent", "delivered")),
+        )
+    ):
+        if (prior.body or "").strip() == text and text:
+            if not prior.provider_message_id and prior.linkedin_kind != "connection_note":
+                prior.provider_message_id = m.message_id  # our send, its id learnt from the chat
+            return False
+    msg = Message(
+        lead_id=lead.id,
+        channel=account.channel,
+        direction="out",
+        sending_account_id=account.id,
+        thread_id=thread_id,
+        body=m.text,
+        linkedin_kind="message",
+        is_first_touch=False,
+        provider_message_id=m.message_id,
+        status="sent",
+        sent_at=m.sent_at,
+        gate_results={SENT_BY_KEY: "person", "seen_in": "linkedin_chat"},
+    )
+    session.add(msg)
+    session.flush()
+    record_event(
+        session,
+        entity_type="lead",
+        entity_id=lead.id,
+        type="message.sent_by_person",
+        actor_type="system",
+        actor_id="chat_poll",
+        campaign_id=lead.campaign_id,
+        payload={"message_id": msg.id, "channel": account.channel},
+        job_id=job_id,
+        clock=clock,
+    )
+    return True
+
+
 def store_chat_messages(
     session: Any,
     account: SendingAccount,
@@ -206,8 +284,14 @@ def store_chat_messages(
     if lead is None or not messages:
         return counts
     thread_id = _thread_for(session, account, match)
+    record_manual = account.channel == "linkedin" and _send_only_lead(session, lead)
     for m in messages:
         if m.is_from_us:
+            if record_manual and _record_person_outbound(
+                session, account, lead, thread_id, m, clock=clock, job_id=job_id
+            ):
+                counts["by_person"] = counts.get("by_person", 0) + 1
+                continue
             counts["echoes"] += 1  # our own outbound, already recorded by the send path
             continue
         if _already_stored(session, account.channel, m.message_id):
@@ -289,7 +373,7 @@ def detect_linkedin_connections(
         )
         for cp in list(cps):
             invited = session.scalars(
-                select(Message.id).where(
+                select(Message).where(
                     Message.contact_point_id == cp.id,
                     Message.sending_account_id == account.id,
                     Message.channel == "linkedin",
@@ -303,6 +387,12 @@ def detect_linkedin_connections(
                 if connected is not None:
                     connected.append(cp)
                 marked += 1
+                lead = session.get(Lead, invited.lead_id)
+                if lead is not None and _send_only_lead(session, lead):
+                    # send-only (owner, 12 Dec 2026): the rest of the company is held at once
+                    from paralax.orchestrator.send_only import hold_company_now
+
+                    hold_company_now(session, lead, clock)
     return marked
 
 
@@ -361,6 +451,8 @@ def poll_account(
         )
         for k in ("stored", "duplicates", "echoes", "replies"):
             totals[k] += counts[k]
+        if counts.get("by_person"):
+            totals["by_person"] = totals.get("by_person", 0) + counts["by_person"]
         latest = max([m.sent_at for m in messages] + ([since] if since is not None else []))
         cursors[chat_id] = latest.isoformat()
 

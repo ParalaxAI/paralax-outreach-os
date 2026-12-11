@@ -48,6 +48,7 @@
     <li><strong>{{ c.held }}</strong> held (someone at their company accepted or replied)</li>
     {% if c.stopped %}<li><strong>{{ c.stopped }}</strong> stopped by a send check</li>{% endif %}
   </ul>
+  <p><a href="/campaigns/{{ campaign.id }}/linkedin-analytics">LinkedIn analytics for this campaign</a> <span class="muted small">(accepted, first messages, follow-ups, replies, day by day)</span></p>
   {% if admin and campaign.status != 'archived' %}
   <div class="actions">
     {% if not g.started %}
