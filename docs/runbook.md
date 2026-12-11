@@ -127,3 +127,14 @@ If LinkedIn refuses the account (401/403/404) the account and the campaign pause
 When the same LinkedIn profile shows up as two accounts (for example after a new Unipile workspace), Connect
 LinkedIn moves the old account to the new Unipile id; for rows that already exist twice use **Accounts, Merge
 into...** (admins; type MERGE). The kept account keeps its history and its warm-up start date.
+
+**Accepted requests and LinkedIn analytics (owner, 12 Dec 2026).** About every 2–3 hours (jittered, any time of
+day) the scheduler's `linkedin.acceptance_poll` job lists, for each LinkedIn account used by an active or paused
+send-only campaign, the requests still waiting and the account's recent connections (two cheap list calls, no
+profile reads). Waiting = still waiting; gone from the waiting list and among the connections = **accepted** (with
+the connection's own date) and the rest of that company is held at once; gone and not connected for 48 hours =
+**withdrawn or declined**. Nothing runs while the go-live hold is on; a LinkedIn refusal pauses the account and
+raises the usual critical alert. Messages after an accept are counted whoever sends them: a message typed on
+LinkedIn itself is picked up by the chat poll (read-only) and marked "by a person". Open **LinkedIn analytics for
+this campaign** from the campaign's At a glance block (or from Analytics with the campaign chosen): tiles, the
+request-to-meeting funnel, day-by-day bars and a people table with a stage filter. Every signed-in user can look.

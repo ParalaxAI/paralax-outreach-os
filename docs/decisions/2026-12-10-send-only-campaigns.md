@@ -74,3 +74,46 @@ every send gate still in force. It replaces the laptop sender.
 ## Fix found while checking the DubiCars list
 
 A number inside the prospect's own name ("AK7 Motors", "777 Cars Trading", "4Matic Motors", "A1 Luxury Cars") was read by the evidence check as an unproven number. It is a name, not a claim, so the evidence check now ignores digits inside a prospect name it was given; any other number still needs a finding. All 182 DubiCars notes now pass the platform's note checks.
+
+## Acceptance tracking and campaign LinkedIn analytics (owner, 12 Dec 2026)
+
+The owner wants each send-only campaign's own numbers: requests sent, accepted, then the first message,
+follow-ups, replies and meetings. Who writes after an accept (Harman by hand on LinkedIn, or the platform later)
+is not decided and may differ per campaign, so the numbers count every LinkedIn message whoever sends it. No
+automated first message or follow-up was built.
+
+- **Acceptance check** (`orchestrator/linkedin_acceptance.py`, job `linkedin.acceptance_poll`). The scheduler
+  queues it every 15 minutes; each LinkedIn account with requests from an active or paused send-only campaign is
+  checked when due, every 120–180 minutes (random), any time of day (`SendingAccount.health
+  ["acceptance_next_at"]`). It uses two list calls only, Unipile v2 `GET /{acc}/users/me/relation-requests
+  ?type=sent` (every page) and `GET /{acc}/users/me/relations` (most recent first, paged back to the oldest
+  request still being checked). It never reads a profile and never sends.
+  - Still in the waiting list: waiting.
+  - Gone from the waiting list and among the connections (matched by LinkedIn member id or profile slug):
+    accepted. The contact point gets `linkedin_connected_at` (the connection's `created_at`, else the time it was
+    noticed, marked "about"), events `linkedin.connection_accepted` and `send_only.accepted`, and the rest of the
+    company is held at once (same rule as before). The lead's state is not changed: an accept alone never wakes the
+    Conversation Manager, so no new lead-state transition was needed.
+  - Gone and not connected for 48 hours: `send_only.invite_gone` ("withdrawn or declined"); never counted as
+    accepted, and no longer checked. A request that shows up again before then is waiting again.
+  - Testing mode (go-live hold): no call at all. A LinkedIn refusal pauses the account and raises the critical
+    `sending_paused` alert, as every other LinkedIn call does. Unipile v1 has no such lists: the check is skipped.
+  - The chat poll still marks an accept when a new chat appears; it now also holds the company at once.
+- **Messages after an accept** (`orchestrator/chat_poll.py`). For send-only campaign leads, an outbound LinkedIn
+  chat message Paralax did not send (typed on LinkedIn) is recorded read-only as a sent `message` with
+  `gate_results.sent_by = "person"` (event `message.sent_by_person`); one Paralax sent is matched by id or text
+  and not recorded twice, and the connection note LinkedIn repeats at the top of a new chat is not a message.
+  Chats that existed before the account was connected stay foreign. Conversation Manager behaviour is unchanged.
+- **Counting** (`services/linkedin_analytics.py`): first message = the first LinkedIn message we sent after the
+  request; follow-ups = every later one before their first real reply (1st, 2nd, 3 or more); replied = their first
+  reply (auto-replies and testing traffic excluded). Interested / meeting / won come from the lead's state.
+  Requests imported as already sent count on their own dates. Waiting more than 21 days is shown separately.
+- **Pages.** `/campaigns/<id>/linkedin-analytics` (any signed-in user), linked from the campaign's At a glance
+  block and from Analytics when that campaign is chosen. The general Analytics people funnel gains "Accepted
+  (LinkedIn requests)" between Reached out and Replied when the campaign has LinkedIn requests.
+- **Tests:** `tests/integration/test_linkedin_acceptance.py`, `tests/integration/test_linkedin_analytics.py`,
+  `tests/contract/test_linkedin_relations_contract.py` (fake and Unipile v2), `tests/guardrails/
+  test_linkedin_acceptance_rules.py`, and new cases in `tests/web/test_send_only_pages.py`. No existing test
+  was changed.
+- **Unverified:** the largest page size LinkedIn allows on these two routes (we ask for 50), and whether
+  `relations` lists a connection's `created_at` for every account; without it the accept time is when we noticed.
