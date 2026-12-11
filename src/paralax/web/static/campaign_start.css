@@ -1,0 +1,83 @@
+/* Starting a campaign (owner, 12 Dec 2026): the New campaign card on the Campaigns page and the brief on a new
+   campaign's page. Every rule is scoped to .cs-start or .cs-brief, so no other page or card changes. */
+
+/* ------------------------------------------------------------------ shared */
+.cs-start, .cs-brief { --cs-gap: 1.1rem; }
+.cs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.cs-eyebrow { display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); padding: 0.2rem 0.6rem; border-radius: 999px; margin-bottom: 0.6rem; }
+.cs-head h2 { font-size: 1.45rem; line-height: 1.25; margin: 0 0 0.3rem; letter-spacing: -0.01em; }
+.cs-head p { color: var(--muted); margin: 0; max-width: 46rem; }
+.cs-head { margin-bottom: 1.4rem; }
+.cs-start .hint, .cs-brief .hint { font-size: 0.82rem; }
+
+.cs-actions { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-top: 1.5rem; padding-top: 1.1rem; border-top: 1px solid var(--line); }
+.cs-actions p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+.cs-go { font-size: 1rem; padding: 0.7rem 1.5rem; border-radius: 10px; box-shadow: 0 6px 18px rgba(90, 75, 214, 0.25); }
+.cs-go:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(90, 75, 214, 0.3); }
+.cs-go { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+
+/* ------------------------------------------------------------------ New campaign: pick a kind */
+.cs-kinds { margin: 0 0 1.5rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cs-gap); }
+.cs-kind { position: relative; display: block; cursor: pointer; margin: 0; }
+.cs-kind input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.cs-kind-body { display: flex; flex-direction: column; gap: 0.45rem; height: 100%; padding: 1.2rem 1.25rem 1.1rem; border: 1.5px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease; }
+.cs-kind:hover .cs-kind-body { border-color: var(--accent); }
+.cs-kind input:checked + .cs-kind-body { border-color: var(--accent); background: linear-gradient(180deg, var(--accent-soft), var(--surface) 70%); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.cs-kind input:focus-visible + .cs-kind-body { outline: 3px solid var(--accent); outline-offset: 2px; }
+.cs-kind-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.cs-icon { width: 2.4rem; height: 2.4rem; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.cs-icon svg { width: 1.3rem; height: 1.3rem; }
+.cs-check { width: 1.35rem; height: 1.35rem; border-radius: 50%; border: 1.5px solid var(--line-strong); display: grid; place-items: center; color: transparent; font-size: 0.8rem; font-weight: 800; flex: none; }
+.cs-kind input:checked + .cs-kind-body .cs-check { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.cs-kind-title { font-weight: 700; font-size: 1.05rem; color: var(--ink); }
+.cs-kind-text { color: var(--muted); font-size: 0.9rem; line-height: 1.45; }
+.cs-flow { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: auto; padding-top: 0.4rem; }
+.cs-flow span { font-size: 0.74rem; font-weight: 600; color: var(--accent); background: var(--surface); border: 1px solid var(--accent-soft); padding: 0.15rem 0.55rem; border-radius: 999px; }
+
+.cs-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--cs-gap); }
+.cs-fields .field { margin-bottom: 0.4rem; }
+.cs-fields label { font-weight: 650; }
+.cs-tz { grid-column: 1 / -1; margin-top: 0.2rem; }
+.cs-tz summary { cursor: pointer; color: var(--muted); font-size: 0.88rem; width: fit-content; }
+.cs-tz summary:hover { color: var(--accent); }
+.cs-tz .field { margin-top: 0.6rem; max-width: 24rem; }
+
+/* ------------------------------------------------------------------ the brief: numbered steps */
+.cs-brief > details > summary h2 { display: inline; }
+.cs-steps { counter-reset: cs-step; display: grid; gap: var(--cs-gap); }
+.cs-step { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 1.15rem 1.25rem 0.6rem; margin: 0; min-width: 0; transition: border-color 0.12s ease, box-shadow 0.12s ease; }
+.cs-step:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.cs-step > legend { float: left; width: 100%; display: flex; align-items: center; gap: 0.7rem; padding: 0; margin: 0 0 0.25rem; font-weight: 700; font-size: 1.05rem; color: var(--ink); }
+.cs-step > legend::before { counter-increment: cs-step; content: counter(cs-step); flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center; font-weight: 750; font-size: 0.9rem; background: var(--accent-soft); color: var(--accent); }
+.cs-step:focus-within > legend::before { background: var(--accent); color: var(--accent-ink); }
+.cs-step > legend + * { clear: both; }
+.cs-step .cs-why { color: var(--muted); font-size: 0.86rem; margin: 0 0 0.9rem 2.6rem; }
+.cs-step label, .cs-step .label { font-weight: 600; }
+
+/* the goal reads as one sentence: Aim for [10] [meetings booked] by [date] */
+.cs-goal { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.6rem 0.7rem; }
+.cs-goal .cs-word { align-self: center; font-weight: 650; color: var(--ink); padding-top: 0.05rem; }
+.cs-goal .field { margin: 0; }
+.cs-goal select, .cs-goal input[type="date"], .cs-goal .custom-input { width: auto; min-width: 9rem; }
+.cs-goal .field.has-error select, .cs-goal .field.has-error input { border-color: var(--crit); }
+.cs-goal-hint { flex-basis: 100%; margin: 0.15rem 0 0.6rem; }
+
+/* channels as big toggles */
+.cs-brief .toggles { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cs-brief .toggle { border: 1.5px solid var(--line-strong); border-radius: 999px; padding: 0.4rem 0.9rem; margin: 0; cursor: pointer; font-weight: 600; background: var(--surface); }
+.cs-brief .toggle:hover { border-color: var(--accent); }
+.cs-brief .toggle:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+
+/* the optional extras, folded away */
+.cs-more { border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--bg); padding: 0.85rem 1.25rem; }
+.cs-more[open] { background: var(--surface); }
+.cs-more > summary { cursor: pointer; font-weight: 650; list-style-position: inside; }
+.cs-more > summary .muted { font-weight: 400; }
+.cs-more-body { margin-top: 1rem; display: grid; gap: 0.2rem; }
+
+.cs-brief .cs-actions { position: sticky; bottom: 0; z-index: 2; background: var(--surface); margin: 1.2rem -1.25rem -1.25rem; padding: 0.9rem 1.25rem; border-radius: 0 0 var(--radius) var(--radius); box-shadow: 0 -8px 20px rgba(30, 28, 70, 0.05); }
+
+@media (max-width: 760px) {
+  .cs-kinds, .cs-fields { grid-template-columns: minmax(0, 1fr); }
+  .cs-step .cs-why { margin-left: 0; }
+}

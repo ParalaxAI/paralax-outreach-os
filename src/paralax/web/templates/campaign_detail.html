@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_header, brief_view, field_error %}
 {% block title %}{{ campaign.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/campaign_start.css">{% endblock %}
 {% block content %}
 {% set tz = campaign.timezone %}
 {% set v = values %}
@@ -82,50 +83,44 @@
 {% endif %}
 
 {# ---------------------------------------------------------------- brief form #}
-<section class="card" id="brief-form">
+<section class="card cs-brief" id="brief-form">
 <details class="form-toggle" {% if form_open %}open{% endif %}>
   <summary><h2>{% if brief %}Edit the brief (creates a new version){% else %}Fill in the brief{% endif %}</h2></summary>
-  <p class="muted">The brief tells the agents what problem we solve, for whom, and what counts as success. After you submit, it's checked automatically and then waits for your approval.</p>
+  <header class="cs-head">
+    {% if not brief %}<span class="cs-eyebrow">Step 1 of the campaign</span>{% endif %}
+    <p>Four short steps. It's checked automatically, then waits for your approval: nothing starts before that.</p>
+  </header>
   {% if errors %}<div class="form-errors" role="alert"><strong>Please fix {{ 'this' if errors|length == 1 else 'these ' ~ errors|length ~ ' things' }}:</strong><ul>{% for k, m in errors.items() %}<li><a href="#f-{{ k }}">{{ m }}</a></li>{% endfor %}</ul></div>{% endif %}
 
   <form method="post" action="/campaigns/{{ campaign.id }}/brief" class="form" novalidate>
     {{ csrf_field }}
+    <div class="cs-steps">
 
-    <fieldset>
-      <legend>What we're offering</legend>
+    <fieldset class="cs-step">
+      <legend>What you're offering</legend>
+      <p class="cs-why">The agents research, rank and write against exactly this.</p>
       <div class="field {% if errors.direction %}has-error{% endif %}">
         <label for="f-direction">The problem we solve</label>
-        <textarea id="f-direction" name="direction" rows="3" dir="auto" aria-describedby="h-direction">{{ v.direction }}</textarea>
-        <p class="hint" id="h-direction">The problem these companies have, in their terms. Example: dealers lose leads because WhatsApp enquiries wait hours for a reply.</p>
+        <textarea id="f-direction" name="direction" rows="3" dir="auto" aria-describedby="h-direction" placeholder="Dealers lose leads because WhatsApp enquiries wait hours for a reply.">{{ v.direction }}</textarea>
+        <p class="hint" id="h-direction">The problem these companies have, in their words.</p>
         {{ field_error(errors.direction) }}
       </div>
       <div class="field {% if errors.offer %}has-error{% endif %}">
         <label for="f-offer">Our offer</label>
-        <textarea id="f-offer" name="offer" rows="3" dir="auto" aria-describedby="h-offer">{{ v.offer }}</textarea>
-        <p class="hint" id="h-offer">What we provide, and any numbers we're happy to claim. Example: a WhatsApp system that replies to every enquiry in under 2 minutes.</p>
+        <textarea id="f-offer" name="offer" rows="3" dir="auto" aria-describedby="h-offer" placeholder="A WhatsApp system that replies to every enquiry in under 2 minutes.">{{ v.offer }}</textarea>
+        <p class="hint" id="h-offer">What we provide, and any numbers we're happy to claim.</p>
         {{ field_error(errors.offer) }}
-      </div>
-      <div class="grid-2">
-        <div class="field">
-          <label for="f-price">Price guide <span class="optional">optional</span></label>
-          <input type="text" id="f-price" name="offer_price_hint" maxlength="200" dir="auto" value="{{ v.offer_price_hint }}" aria-describedby="h-price">
-          <p class="hint" id="h-price">Only if we may mention it. Example: from USD 500 a month.</p>
-        </div>
-        <div class="field">
-          <label for="f-geo">Area within the countries <span class="optional">optional</span></label>
-          <input type="text" id="f-geo" name="geography" maxlength="200" dir="auto" value="{{ v.geography }}" aria-describedby="h-geo">
-          <p class="hint" id="h-geo">Narrow it down if you want. Example: Dubai and Sharjah.</p>
-        </div>
       </div>
     </fieldset>
 
-    <fieldset>
-      <legend>Who the messages come from</legend>
+    <fieldset class="cs-step">
+      <legend>Who it's from</legend>
+      <p class="cs-why">The real person the messages are sent as.</p>
       <div class="grid-2">
         <div class="field {% if errors.sender_name %}has-error{% endif %}">
           <label for="f-sender">Sender name</label>
           <input type="text" id="f-sender" name="sender_name" maxlength="120" dir="auto" value="{{ v.sender_name }}" aria-describedby="h-sender" autocomplete="name">
-          <p class="hint" id="h-sender">The real person the messages are sent as. Use your full name or first name.</p>
+          <p class="hint" id="h-sender">Your full name or first name.</p>
           {{ field_error(errors.sender_name) }}
         </div>
         <div class="field">
@@ -134,66 +129,54 @@
           <p class="hint" id="h-company">Shown with the sender's name.</p>
         </div>
       </div>
-      <div class="field {% if errors.sender_signature %}has-error{% endif %}">
-        <label for="f-signature">Email signature</label>
-        <textarea id="f-signature" name="sender_signature" rows="2" dir="auto" aria-describedby="h-signature" data-autofill="{{ 'off' if v.sender_signature else 'on' }}">{{ v.sender_signature }}</textarea>
-        <p class="hint" id="h-signature">Plain text, no links. Filled in as "name, company" once you type the name; change it if you like.</p>
-        {{ field_error(errors.sender_signature) }}
-      </div>
     </fieldset>
 
-    <fieldset>
-      <legend>Goal</legend>
-      <div class="grid-3">
+    <fieldset class="cs-step">
+      <legend>The goal</legend>
+      <p class="cs-why">One line the agents measure themselves against.</p>
+      <div class="cs-goal">
+        <span class="cs-word">Aim for</span>
         <div class="field {% if errors.goal_number %}has-error{% endif %}">
-          <label for="f-goal_number">Number</label>
-          <select id="f-goal_number" name="goal_number_choice" data-custom="f-goal_number_custom" aria-describedby="h-goal_number">
-            <option value="" {% if not v.goal_number_choice %}selected{% endif %}>Choose…</option>
+          <label for="f-goal_number" class="cs-sr">Number</label>
+          <select id="f-goal_number" name="goal_number_choice" data-custom="f-goal_number_custom">
+            <option value="" {% if not v.goal_number_choice %}selected{% endif %}>How many…</option>
             {% for n in goal_numbers %}<option value="{{ n }}" {% if v.goal_number_choice == n|string %}selected{% endif %}>{{ n }}</option>{% endfor %}
             <option value="custom" {% if v.goal_number_choice == 'custom' %}selected{% endif %}>Custom…</option>
           </select>
           <input type="text" inputmode="numeric" id="f-goal_number_custom" name="goal_number_custom" value="{{ v.goal_number_custom }}" class="custom-input" placeholder="Type a number" aria-label="Custom goal number" {% if v.goal_number_choice != 'custom' %}hidden{% endif %}>
-          <p class="hint" id="h-goal_number">How many. Example: 10.</p>
-          {{ field_error(errors.goal_number) }}
         </div>
         <div class="field {% if errors.goal_metric %}has-error{% endif %}">
-          <label for="f-goal_metric">What counts</label>
-          <select id="f-goal_metric" name="goal_metric_choice" data-custom="f-goal_metric_custom" aria-describedby="h-goal_metric">
-            <option value="" {% if not v.goal_metric_choice %}selected{% endif %}>Choose…</option>
+          <label for="f-goal_metric" class="cs-sr">What counts</label>
+          <select id="f-goal_metric" name="goal_metric_choice" data-custom="f-goal_metric_custom">
+            <option value="" {% if not v.goal_metric_choice %}selected{% endif %}>of what…</option>
             {% for m in goal_metrics %}<option value="{{ m }}" {% if v.goal_metric_choice == m %}selected{% endif %}>{{ m }}</option>{% endfor %}
             <option value="custom" {% if v.goal_metric_choice == 'custom' %}selected{% endif %}>Custom…</option>
           </select>
           <input type="text" id="f-goal_metric_custom" name="goal_metric_custom" maxlength="120" dir="auto" value="{{ v.goal_metric_custom }}" class="custom-input" placeholder="Describe what counts" aria-label="Custom goal" {% if v.goal_metric_choice != 'custom' %}hidden{% endif %}>
-          <p class="hint" id="h-goal_metric">What we count towards the goal. Example: Meetings booked.</p>
-          {{ field_error(errors.goal_metric) }}
         </div>
+        <span class="cs-word">by</span>
         <div class="field {% if errors.goal_date %}has-error{% endif %}">
-          <label for="f-goal_date">By date</label>
-          <input type="date" id="f-goal_date" name="goal_date" value="{{ v.goal_date }}" min="{{ today }}" aria-describedby="h-goal_date">
-          <p class="hint" id="h-goal_date">The date you want to reach it by. Example: 31 December.</p>
-          {{ field_error(errors.goal_date) }}
+          <label for="f-goal_date" class="cs-sr">By date</label>
+          <input type="date" id="f-goal_date" name="goal_date" value="{{ v.goal_date }}" min="{{ today }}">
         </div>
+        <p class="hint cs-goal-hint">For example: aim for 10 meetings booked by 31 December.</p>
       </div>
+      {{ field_error(errors.goal_number) }}{{ field_error(errors.goal_metric) }}{{ field_error(errors.goal_date) }}
     </fieldset>
 
-    <fieldset>
-      <legend>Channels and languages</legend>
+    <fieldset class="cs-step">
+      <legend>Where to reach them</legend>
+      <p class="cs-why">Only the channels you tick are ever used.</p>
       <div class="grid-2">
         <div class="field {% if errors.channels %}has-error{% endif %}">
-          <span class="label" id="l-channels">Channels we may use</span>
+          <span class="label" id="l-channels">Channels</span>
           <div class="toggles" role="group" aria-labelledby="l-channels" id="f-channels">
             {% for key, label in channels_all %}
             <label class="toggle"><input type="checkbox" name="channels" value="{{ key }}" {% if key in v.channels %}checked{% endif %}> {{ label }}</label>
             {% endfor %}
           </div>
-          <p class="hint">Only ticked channels are ever used. Email needs a connected inbox on Accounts; WhatsApp needs a connected number.</p>
+          <p class="hint">Email needs a connected inbox on Accounts; WhatsApp a connected number.</p>
           {{ field_error(errors.channels) }}
-          <div class="field {% if errors.emails_per_week %}has-error{% endif %}" id="emails-per-week" data-shown-with="email">
-            <label for="f-emails_per_week">Emails a week</label>
-            <input type="number" inputmode="numeric" id="f-emails_per_week" name="emails_per_week" min="1" max="5000" value="{{ v.emails_per_week }}" aria-describedby="h-emails_per_week">
-            <p class="hint" id="h-emails_per_week">How many emails this campaign sends in a week, first messages and follow-ups together. Email goes out every day, weekends included, so 200 a week is about 29 a day. Each inbox sends at most 50 a day. Only needed when Email is ticked.</p>
-            {{ field_error(errors.emails_per_week) }}
-          </div>
         </div>
         <div class="field {% if errors.languages %}has-error{% endif %}">
           <span class="label" id="l-languages">Languages</span>
@@ -202,50 +185,72 @@
             <label class="toggle"><input type="checkbox" name="languages" value="{{ key }}" {% if key in v.languages %}checked{% endif %}> {{ label }}</label>
             {% endfor %}
           </div>
-          <p class="hint">Languages the messages may be written in. Example: English, plus Arabic for Arabic-speaking companies.</p>
+          <p class="hint">What the messages may be written in.</p>
           {{ field_error(errors.languages) }}
         </div>
       </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Targets</legend>
-      <div class="field {% if errors.good_target %}has-error{% endif %}">
-        <label for="f-good_target">What makes a good target? <span class="optional">optional</span></label>
-        <textarea id="f-good_target" name="good_target" rows="3" maxlength="1000" dir="auto" aria-describedby="h-good_target">{{ v.good_target }}</textarea>
-        <p class="hint" id="h-good_target">One point per line. Hana, the Qualifier, starts her ranking criteria from your words and never drops them; she adds her own from the brief and shows you the full list. A company that clearly fails a must-have is left out. Example: 3- or 4-star hotels, not 5-star; mid-sized, about 50 to 200 rooms; independent, not part of a big chain.</p>
-        {{ field_error(errors.good_target) }}
-      </div>
-    </fieldset>
-
-    <fieldset>
-      <legend>Limits</legend>
-      <div class="grid-2">
-        <div class="field {% if errors.budget %}has-error{% endif %}">
-          <label for="f-budget">Budget in US dollars <span class="optional">optional</span></label>
-          <input type="text" inputmode="decimal" id="f-budget" name="budget" value="{{ v.budget }}" aria-describedby="h-budget">
-          <p class="hint" id="h-budget">The most this campaign may spend on paid tools. Example: 500.</p>
-          {{ field_error(errors.budget) }}
+      <div class="grid-2" id="emails-per-week" data-shown-with="email">
+        <div class="field {% if errors.emails_per_week %}has-error{% endif %}">
+          <label for="f-emails_per_week">Emails a week</label>
+          <input type="number" inputmode="numeric" id="f-emails_per_week" name="emails_per_week" min="1" max="5000" value="{{ v.emails_per_week }}" aria-describedby="h-emails_per_week">
+          <p class="hint" id="h-emails_per_week">First messages and follow-ups together. 200 a week is about 29 a day; each inbox sends at most 50 a day.</p>
+          {{ field_error(errors.emails_per_week) }}
         </div>
-        <div class="field">
-          <label for="f-dnt">Never contact <span class="optional">optional</span></label>
-          <textarea id="f-dnt" name="do_not_target" rows="3" dir="auto" aria-describedby="h-dnt">{{ v.do_not_target }}</textarea>
-          <p class="hint" id="h-dnt">One per line: a company name, website or person. Example: an existing client's company.</p>
+        <div class="field {% if errors.sender_signature %}has-error{% endif %}">
+          <label for="f-signature">Email signature</label>
+          <textarea id="f-signature" name="sender_signature" rows="2" dir="auto" aria-describedby="h-signature" data-autofill="{{ 'off' if v.sender_signature else 'on' }}">{{ v.sender_signature }}</textarea>
+          <p class="hint" id="h-signature">Filled in as "name, company". Plain text, no links.</p>
+          {{ field_error(errors.sender_signature) }}
         </div>
       </div>
     </fieldset>
 
-    <fieldset>
-      <legend>Research</legend>
-      <div class="field {% if errors.research_guidance %}has-error{% endif %}">
-        <label for="f-research_guidance">How should we research? <span class="optional">optional</span></label>
-        <textarea id="f-research_guidance" name="research_guidance" rows="3" maxlength="1500" dir="auto" aria-describedby="h-research_guidance">{{ v.research_guidance }}</textarea>
-        <p class="hint" id="h-research_guidance">Leave empty and the researcher plans it for you. If you have a view, say what to look at and what to avoid; the plan follows it, and tells you if something can't be done (for example, we never record calls or name staff) and what it does instead. Example: message each dealer on WhatsApp from their own listing and check their Google reviews; don't phone them.</p>
-        {{ field_error(errors.research_guidance) }}
+    {% set more_errors = errors.good_target or errors.budget or errors.research_guidance %}
+    <details class="cs-more" {% if more_errors %}open{% endif %}>
+      <summary>Fine-tune <span class="muted">(optional): target type, area, price, budget, who never to contact, research</span></summary>
+      <div class="cs-more-body">
+        <div class="field {% if errors.good_target %}has-error{% endif %}">
+          <label for="f-good_target">What makes a good target?</label>
+          <textarea id="f-good_target" name="good_target" rows="3" maxlength="1000" dir="auto" aria-describedby="h-good_target" placeholder="3- or 4-star hotels, not 5-star&#10;About 50 to 200 rooms&#10;Independent, not part of a big chain">{{ v.good_target }}</textarea>
+          <p class="hint" id="h-good_target">One point per line. The Qualifier starts her ranking from your words and leaves out companies that clearly fail a must-have.</p>
+          {{ field_error(errors.good_target) }}
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="f-geo">Area within the countries</label>
+            <input type="text" id="f-geo" name="geography" maxlength="200" dir="auto" value="{{ v.geography }}" placeholder="Dubai and Sharjah">
+          </div>
+          <div class="field">
+            <label for="f-price">Price guide</label>
+            <input type="text" id="f-price" name="offer_price_hint" maxlength="200" dir="auto" value="{{ v.offer_price_hint }}" placeholder="From USD 500 a month" aria-describedby="h-price">
+            <p class="hint" id="h-price">Only if we may mention it.</p>
+          </div>
+          <div class="field {% if errors.budget %}has-error{% endif %}">
+            <label for="f-budget">Budget in US dollars</label>
+            <input type="text" inputmode="decimal" id="f-budget" name="budget" value="{{ v.budget }}" placeholder="500" aria-describedby="h-budget">
+            <p class="hint" id="h-budget">The most this campaign may spend on paid tools.</p>
+            {{ field_error(errors.budget) }}
+          </div>
+          <div class="field">
+            <label for="f-dnt">Never contact</label>
+            <textarea id="f-dnt" name="do_not_target" rows="2" dir="auto" aria-describedby="h-dnt">{{ v.do_not_target }}</textarea>
+            <p class="hint" id="h-dnt">One per line: a company, website or person.</p>
+          </div>
+        </div>
+        <div class="field {% if errors.research_guidance %}has-error{% endif %}">
+          <label for="f-research_guidance">How should we research?</label>
+          <textarea id="f-research_guidance" name="research_guidance" rows="3" maxlength="1500" dir="auto" aria-describedby="h-research_guidance">{{ v.research_guidance }}</textarea>
+          <p class="hint" id="h-research_guidance">Leave empty and the researcher plans it for you. If you have a view, say what to look at and what to avoid; the plan follows it, and tells you if something can't be done (for example, we never record calls or name staff) and what it does instead. Example: message each dealer on WhatsApp from their own listing and check their Google reviews; don't phone them.</p>
+          {{ field_error(errors.research_guidance) }}
+        </div>
       </div>
-    </fieldset>
+    </details>
 
-    <div class="actions"><button type="submit" class="primary">Submit the brief</button></div>
+    </div>
+    <div class="cs-actions">
+      <p>Checked automatically, then it waits for your approval.</p>
+      <button type="submit" class="primary cs-go">Submit the brief →</button>
+    </div>
   </form>
 </details>
 </section>

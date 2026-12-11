@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_header, field_error %}
 {% block title %}Campaigns{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/campaign_start.css">{% endblock %}
 {% block content %}
 {{ page_header("Campaigns", "Each campaign is one direction, one target market and one goal. Open one to see where it stands.") }}
 
@@ -34,45 +35,78 @@
   {% endif %}
 </section>
 
-<section class="card" id="new-campaign">
-  <h2>New campaign</h2>
-  <p class="muted">Name it, pick where the companies are, and we'll set the time zone for you. You fill in the brief on the next page.</p>
+<section class="card cs-start" id="new-campaign">
+  <header class="cs-head">
+    <span class="cs-eyebrow">New campaign</span>
+    <h2>What do you want to run?</h2>
+    <p>Pick the kind, name it and choose the market. The details come on the next screen.</p>
+  </header>
   {% if errors %}<div class="form-errors" role="alert"><strong>Please fix {{ 'this' if errors|length == 1 else 'these ' ~ errors|length ~ ' things' }}:</strong><ul>{% for k, m in errors.items() %}<li><a href="#f-{{ k }}">{{ m }}</a></li>{% endfor %}</ul></div>{% endif %}
   <form method="post" action="/campaigns" class="form" novalidate>
     {{ csrf_field }}
-    <div class="field {% if errors.name %}has-error{% endif %}">
-      <label for="f-name">Campaign name</label>
-      <input type="text" id="f-name" name="name" maxlength="200" dir="auto" value="{{ values.name }}" aria-describedby="h-name">
-      <p class="hint" id="h-name">A short name you'll recognise, for example "Dubai used-car dealers, December".</p>
-      {{ field_error(errors.name) }}
+
+    <div class="cs-kinds {% if errors.kind %}has-error{% endif %}" id="f-kind" role="radiogroup" aria-label="Kind of campaign">
+      <label class="cs-kind">
+        <input type="radio" name="kind" value="full" {% if values.kind != 'send_only' %}checked{% endif %}>
+        <span class="cs-kind-body">
+          <span class="cs-kind-top">
+            <span class="cs-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>
+            <span class="cs-check" aria-hidden="true">✓</span>
+          </span>
+          <span class="cs-kind-title">Full campaign</span>
+          <span class="cs-kind-text">We find the companies, research each one, pick the right people and write one evidence-backed message each.</span>
+          <span class="cs-flow" aria-hidden="true"><span>Find</span><span>Research</span><span>Message</span><span>Meetings</span></span>
+        </span>
+      </label>
+      <label class="cs-kind">
+        <input type="radio" name="kind" value="send_only" {% if values.kind == 'send_only' %}checked{% endif %}>
+        <span class="cs-kind-body">
+          <span class="cs-kind-top">
+            <span class="cs-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"></path><path d="M22 2 15 22l-4-9-9-4 20-7z"></path></svg></span>
+            <span class="cs-check" aria-hidden="true">✓</span>
+          </span>
+          <span class="cs-kind-title">Sending messages (already existing list)</span>
+          <span class="cs-kind-text">You already have the people. Upload the list and we send the LinkedIn connection requests at your pace. No research.</span>
+          <span class="cs-flow" aria-hidden="true"><span>Upload</span><span>Set the pace</span><span>Send</span></span>
+        </span>
+      </label>
+    </div>
+    {{ field_error(errors.kind) }}
+
+    <div class="cs-fields">
+      <div class="field {% if errors.name %}has-error{% endif %}">
+        <label for="f-name">Name</label>
+        <input type="text" id="f-name" name="name" maxlength="200" dir="auto" value="{{ values.name }}" placeholder="Dubai used-car dealers, December" aria-describedby="h-name">
+        <p class="hint" id="h-name">Something you'll recognise in the list.</p>
+        {{ field_error(errors.name) }}
+      </div>
+
+      <div class="field {% if errors.countries %}has-error{% endif %}">
+        <label for="f-countries">Countries</label>
+        <select id="f-countries" name="countries" multiple size="6" class="country-select" aria-describedby="h-countries">
+          {% for c in countries_all %}<option value="{{ c.code }}" data-tz="{{ c.default_timezone }}" {% if c.code in values.countries %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+        <p class="hint" id="h-countries">Where the companies are. Type to search; pick one or more.</p>
+        {{ field_error(errors.countries) }}
+      </div>
+
+      <details class="cs-tz" {% if errors.timezone %}open{% endif %}>
+        <summary>Time zone: set from the first country you pick. Change it</summary>
+        <div class="field {% if errors.timezone %}has-error{% endif %}">
+          <label for="f-timezone">Time zone</label>
+          <select id="f-timezone" name="timezone" aria-describedby="h-timezone">
+            {% for tz in timezones %}<option value="{{ tz }}" {% if tz == values.timezone %}selected{% endif %}>{{ tz | replace('_', ' ') }}</option>{% endfor %}
+          </select>
+          <p class="hint" id="h-timezone">Sending hours and dates use it.</p>
+          {{ field_error(errors.timezone) }}
+        </div>
+      </details>
     </div>
 
-    <div class="field {% if errors.countries %}has-error{% endif %}">
-      <label for="f-countries">Countries</label>
-      <select id="f-countries" name="countries" multiple size="6" class="country-select" aria-describedby="h-countries">
-        {% for c in countries_all %}<option value="{{ c.code }}" data-tz="{{ c.default_timezone }}" {% if c.code in values.countries %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
-      </select>
-      <p class="hint" id="h-countries">Where the companies you want to reach are. Type to search; you can pick more than one. Example: United Arab Emirates.</p>
-      {{ field_error(errors.countries) }}
+    <div class="cs-actions">
+      <p>Nothing is sent from here: you'll see everything before it starts.</p>
+      <button type="submit" class="primary cs-go">Create campaign →</button>
     </div>
-
-    <div class="field {% if errors.timezone %}has-error{% endif %}">
-      <label for="f-timezone">Time zone</label>
-      <select id="f-timezone" name="timezone" aria-describedby="h-timezone">
-        {% for tz in timezones %}<option value="{{ tz }}" {% if tz == values.timezone %}selected{% endif %}>{{ tz | replace('_', ' ') }}</option>{% endfor %}
-      </select>
-      <p class="hint" id="h-timezone">Set from the first country you pick (United Arab Emirates → Asia/Dubai). Sending hours and dates use it. Change it only if you need to.</p>
-      {{ field_error(errors.timezone) }}
-    </div>
-
-    <fieldset class="field {% if errors.kind %}has-error{% endif %}" id="f-kind">
-      <legend>What kind of campaign?</legend>
-      <label><input type="radio" name="kind" value="full" {% if values.kind != 'send_only' %}checked{% endif %}> Full campaign</label>
-      <label><input type="radio" name="kind" value="send_only" {% if values.kind == 'send_only' %}checked{% endif %}> Sending messages (already existing list)</label>
-      {{ field_error(errors.kind) }}
-    </fieldset>
-
-    <div class="actions"><button type="submit" class="primary">Create campaign</button></div>
   </form>
 </section>
 <script src="/static/forms.js" defer></script>
