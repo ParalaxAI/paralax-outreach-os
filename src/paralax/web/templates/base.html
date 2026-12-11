@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/static/pages.css">
   <link rel="stylesheet" href="/static/ui.css">
   <link rel="stylesheet" href="/static/theme.css">
+  {#- every page but Home (owner, 12 Dec 2026: Home stays exactly as it is) -#}
+  {% if path is not defined or not (path == '/' or path.startswith('/office')) %}<link rel="stylesheet" href="/static/polish.css">{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="{% if user %}has-shell{% if user.role == 'admin' %} is-admin{% endif %}{% else %}no-shell{% endif %}">
