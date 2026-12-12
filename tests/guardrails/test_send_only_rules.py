@@ -302,3 +302,38 @@ def test_d5_go_live_hold_blocks_send_only_requests(session, clock, factory, tmp_
     set_go_live_hold(session, held=False, user=session.get_one(User, world.admin_id), clock=clock)
     session.commit()
     assert "health:go_live_hold" not in _reasons(session, clock, msgs[0])
+
+
+def test_saving_the_form_keeps_the_campaigns_own_hours(session, clock) -> None:
+    """With ``limits.hours.linkedin`` set, the settings form shows and saves the campaign's own send-only
+    settings: changing only the per-day never copies the limits' days and hours into ``options["send_only"]``,
+    and the change log lists only the per-day (fix round 1, Tasks 6+7 review)."""
+    from paralax.db.models import Event
+    from paralax.services import send_only as svc
+
+    world = w.make_world(session, clock, settings={"per_day": 10})  # Mon-Fri 09:00-18:00
+    camp = session.get_one(Campaign, world.campaign_id)
+    camp.options = {
+        **camp.options,
+        "limits": {"hours": {"linkedin": {"days": [0, 1, 2, 3, 4, 5, 6], "first": ["08:00", "21:00"]}}},
+    }
+    session.commit()
+    assert so.settings_of(camp).days == so.DAY_NAMES  # sending follows the limits
+    own = so.own_settings_of(camp).as_dict()
+    assert own["days"] == ["mon", "tue", "wed", "thu", "fri"] and (own["start"], own["end"]) == (
+        "09:00",
+        "18:00",
+    )
+    _s, errors, summary = svc.save_settings(
+        session, camp, {**own, "per_day": 12}, user_id=world.admin_id, clock=clock
+    )
+    session.commit()
+    assert not errors and summary["changed"] == ["per_day"]
+    stored = session.get_one(Campaign, world.campaign_id).options[so.SETTINGS_KEY]
+    assert stored["days"] == ["mon", "tue", "wed", "thu", "fri"] and (stored["start"], stored["end"]) == (
+        "09:00",
+        "18:00",
+    )
+    events = session.scalars(select(Event).where(Event.type == "campaign.send_only_settings_changed")).all()
+    (last,) = [e for e in events if (e.payload["changes"].get("per_day") or {}).get("to") == 12]
+    assert set(last.payload["changes"]) == {"per_day"}

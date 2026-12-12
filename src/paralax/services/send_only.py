@@ -151,7 +151,7 @@ def save_settings(
             errors["account_id"] = "Pick one of the connected LinkedIn accounts."
     if errors:
         return new, errors, {}
-    before = so.settings_of(campaign)
+    before = so.own_settings_of(campaign)  # without the limits overlay: the change log is of what is stored
     stored = dict(campaign.options or {})
     stored[so.SETTINGS_KEY] = new.as_dict()
     campaign.options = stored
@@ -921,7 +921,7 @@ def start(session: Session, campaign: Campaign, *, user: Any, clock: Clock) -> i
             "brief_id": brief.id,
             "account_id": acc.id,
             "requests": len(drafts),
-            "settings": so.settings_of(campaign).as_dict(),
+            "settings": so.own_settings_of(campaign).as_dict(),
         },
         clock=clock,
     )

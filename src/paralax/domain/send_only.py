@@ -137,10 +137,17 @@ def _int(raw: Any, default: int) -> int:
 def settings_of(campaign: Any) -> Settings:
     """The stored settings, with defaults for anything missing or unreadable (never raises). The campaign's
     LinkedIn days and hours from its sending limits replace the stored ones, key by key (see the module
-    docstring)."""
+    docstring). For sending; the settings form and its change log use :func:`own_settings_of`."""
+    return with_limits_hours(own_settings_of(campaign), campaign)
+
+
+def own_settings_of(campaign: Any) -> Settings:
+    """The settings stored on the campaign (``options["send_only"]``) without the limits overlay, with
+    defaults for anything missing or unreadable (never raises). What the settings form shows and saves, so a
+    save never copies the limits' days and hours into the campaign's own."""
     raw = (getattr(campaign, "options", None) or {}).get(SETTINGS_KEY) if campaign is not None else None
     s, _errors = check_settings(raw if isinstance(raw, dict) else {}, lenient=True)
-    return with_limits_hours(s, campaign)
+    return s
 
 
 def with_limits_hours(s: Settings, campaign: Any) -> Settings:
