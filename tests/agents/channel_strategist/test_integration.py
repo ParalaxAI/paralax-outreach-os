@@ -84,6 +84,20 @@ def test_friday_afternoon_first_touch_waits_for_monday(session, qualified) -> No
     assert plan.not_before.isoformat().startswith("2026-11-16T09:00")
 
 
+def test_the_campaigns_whatsapp_hours_set_the_first_touch_time(session, qualified) -> None:
+    """Campaign limits (owner, 12 Dec 2026): WhatsApp all week with no Friday cut -> Friday 13:00 is fine."""
+    fri = FrozenClock(datetime(2026, 11, 13, 9, 0, tzinfo=UTC))  # Fri 13:00 Dubai
+    w = world.build(session, fri)
+    w.campaign.options = {
+        **(w.campaign.options or {}),
+        "limits": {"hours": {"whatsapp": {"days": [0, 1, 2, 3, 4, 5, 6], "friday_end": "none"}}},
+    }
+    session.flush()
+    plan = cs.plan_channels(session, w.lead, clock=fri, qualified=True, persist=False)
+    assert plan.first_touch_channel == "whatsapp"
+    assert plan.not_before.isoformat().startswith("2026-11-13T13:00")
+
+
 def test_paused_pool_holds_the_channel(session, clock, qualified) -> None:
     w = world.build(session, clock)
     w.pools["whatsapp"].status = "paused_for_review"

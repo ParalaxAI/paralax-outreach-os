@@ -427,9 +427,30 @@ def stored_hours(campaign: Campaign | None, channel: str) -> dict[str, Any]:
     """Only the hours keys the campaign stores readably for ``channel``, parsed as :class:`Hours` fields.
     For a caller with its own fallback for the rest (send-only campaigns fall back to their own days and
     hours, and keep 1 January, not the pack's)."""
+    return _read_hours(stored_hours_block(campaign, channel))
+
+
+def stored_hours_block(campaign: Campaign | None, channel: str) -> Mapping[str, Any] | None:
+    """The campaign's stored hours block for ``channel`` as stored (``limits.hours.<channel>``), or None when
+    it has no readable key. For a record that carries it to code without the campaign (agents)."""
     stored = ((campaign.options or {}) if campaign is not None else {}).get(CAMPAIGN_KEY)
     hours = stored.get("hours") if isinstance(stored, Mapping) else None
-    return _read_hours(hours.get(channel)) if isinstance(hours, Mapping) else {}
+    raw = hours.get(channel) if isinstance(hours, Mapping) else None
+    return raw if isinstance(raw, Mapping) and _read_hours(raw) else None
+
+
+def channel_hours(channel: str, raw: Any) -> Hours | None:
+    """A stored hours block read over ``channel``'s defaults; None when it has no readable key (then the
+    caller keeps its own rule, which for some copies differs from the channel default, e.g. Mon-Fri working
+    days for email)."""
+    if channel not in CHANNELS or not _read_hours(raw):
+        return None
+    return _hours_for(channel, raw)
+
+
+def hours_if_set(campaign: Campaign | None, channel: str) -> Hours | None:
+    """The campaign's days and hours for ``channel`` when it sets them readably, else None (today's rule)."""
+    return channel_hours(channel, stored_hours_block(campaign, channel))
 
 
 def campaign_limits(campaign: Campaign | None) -> CampaignLimits:

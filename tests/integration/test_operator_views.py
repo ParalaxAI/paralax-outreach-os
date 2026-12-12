@@ -105,6 +105,18 @@ def test_the_queue_is_laid_against_the_daily_cap_and_skips_the_weekend(session) 
     assert plan["last_message_goes_out_on"] == "2026-11-23" and "6 working day(s)" in plan["text"]
 
 
+def test_the_campaigns_whatsapp_days_decide_the_sending_days(session) -> None:
+    """Campaign limits (owner, 12 Dec 2026): WhatsApp days set all week -> the weekend counts too."""
+    _number(session, volume=10)
+    camp = _queue(session, 55)
+    camp.options = {"limits": {"hours": {"whatsapp": {"days": [0, 1, 2, 3, 4, 5, 6]}}}}
+    session.flush()
+    plan = send_schedule(session, camp.id, clock=CLOCK)
+    got = {d["date"]: d["new_chats"] for d in plan["days"]}
+    assert got["2026-11-20"] == 10 and got["2026-11-21"] == 5  # Saturday counts: done before Monday 23
+    assert plan["last_message_goes_out_on"] == "2026-11-21"
+
+
 def test_messages_not_yet_approved_are_counted_apart(session) -> None:
     _number(session)
     camp = _queue(session, 4, status="in_sample")

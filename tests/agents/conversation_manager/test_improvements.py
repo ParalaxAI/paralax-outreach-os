@@ -168,6 +168,45 @@ def test_whatsapp_at_two_unanswered_says_so(session) -> None:
     assert r["unanswered_messages"] == 2 and "two-unanswered limit" in r["suggested_next_step"]
 
 
+def test_the_campaigns_days_and_unanswered_limit_apply(session) -> None:
+    """Campaign limits (owner, 12 Dec 2026): WhatsApp days all week count Saturday and Sunday as working
+    days, and the campaign's own unanswered limit decides the step."""
+    clock = _monday()
+    w = make_world(session, clock)
+    _sent(session, w, 8, count=2)  # Sunday 15 Nov
+    (r,) = silent_leads(session, w.campaign.id, clock=clock)
+    assert r["working_days_silent"] == 6 and "two-unanswered limit" in r["suggested_next_step"]
+    w.campaign.options = {
+        **(w.campaign.options or {}),
+        "limits": {"hours": {"whatsapp": {"days": [0, 1, 2, 3, 4, 5, 6]}}, "whatsapp_max_unanswered": 3},
+    }
+    session.flush()
+    (r,) = silent_leads(session, w.campaign.id, clock=clock)
+    assert r["working_days_silent"] == 8  # Monday 16 to Monday 23, weekend included
+    assert "unanswered limit" not in r["suggested_next_step"]  # 2 of 3: WhatsApp may still go once more
+
+
+def test_the_record_carries_the_campaigns_hours_for_the_thread(session) -> None:
+    """The live record carries the campaign's ``limits.hours.<channel>`` for the thread's channel, so the
+    reply and follow-up times follow them (``timing.pack_of``); unset, it carries none (the pack's)."""
+    from types import SimpleNamespace
+
+    from paralax.agents.conversation_manager import timing as tm
+    from paralax.agents.conversation_manager.record import load_record
+
+    clock = _monday()
+    w = make_world(session, clock)
+    msg, _ = receive(w, "Thanks, send me more")
+    ctx = SimpleNamespace(session=session, clock=clock, lead_id=None, defaults=None)
+    rec = load_record(ctx, {"message_id": msg.id})
+    assert rec["hours"] is None and tm.pack_of(rec).rules == tm.pack_for("AE").rules
+    w.campaign.options = {**(w.campaign.options or {}), "limits": {"hours": {"whatsapp": {"days": [5, 6]}}}}
+    session.flush()
+    rec = load_record(ctx, {"message_id": msg.id})
+    assert rec["hours"] == {"days": [5, 6]}
+    assert tm.pack_of(rec).rules["reply_hours"]["weekdays"] == [5, 6]
+
+
 # ---------------------------------------------------------------------------- the status report
 
 

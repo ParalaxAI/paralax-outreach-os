@@ -27,7 +27,20 @@ from paralax.agents.contact_finder.engine import (
 from paralax.agents.contact_finder.rules import Source, as_dt, data_regime, map_verifier
 from paralax.domain.normalize import normalize_email, normalize_phone
 
-LI_CAP = 50  # orchestrator.linkedin_budget.PROFILE_READ_DAILY_CAP (owner, locked)
+LI_CAP = 50  # the default profile reads a day = orchestrator.linkedin_budget.PROFILE_READ_DAILY_CAP
+
+
+def read_cap(acct: Mapping[str, Any], now: datetime) -> int:
+    """A recorded reading account's profile reads a day: its own ``limits`` (the account settings shape,
+    campaign limits, owner 12 Dec 2026) through the one resolver, ``LI_CAP`` when unset."""
+    from paralax.db.models import SendingAccount
+    from paralax.services.campaign_limits import ACCOUNT_KEY, account_limits
+
+    limits = acct.get(ACCOUNT_KEY)
+    if not isinstance(limits, Mapping):
+        return LI_CAP
+    account = SendingAccount(channel="linkedin", config={ACCOUNT_KEY: dict(limits)}, health={})
+    return account_limits(account, now).profile_reads_per_day
 
 
 def _company(raw: Mapping[str, Any] | None, base: Mapping[str, Any] | None) -> CompanyInfo:
@@ -161,7 +174,7 @@ class _Recorded:
                 if acct is None:
                     raise LIRefused("no_usable_reading_account")
                 used = int(acct.get("research_lookups_today") or 0) + self.reads.get(acct["id"], 0)
-                if used >= LI_CAP:
+                if used >= read_cap(acct, self.now):
                     raise LIRefused("cap_reached")
                 self.reads[acct["id"]] = self.reads.get(acct["id"], 0) + 1
             if spec is None or spec.get("result", "found") != "found":

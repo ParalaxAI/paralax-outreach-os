@@ -240,6 +240,11 @@ def load_record(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
     headers = dict(intake.get("headers") or {})
     if msg is not None and msg.subject and "Subject" not in headers:
         headers["Subject"] = msg.subject
+    channel = msg.channel if msg is not None else (thread[-1]["channel"] if thread else "email")
+    from paralax.services.campaign_limits import stored_hours_block
+
+    # the campaign's own days and hours for this channel (campaign limits, 12 Dec 2026); None = the pack's
+    hours = stored_hours_block(campaign, channel or "")
     return {
         "message_id": msg.id if msg is not None else None,
         "lead_id": lead.id,
@@ -248,8 +253,9 @@ def load_record(ctx: AgentContext, inp: Mapping[str, Any]) -> dict[str, Any]:
         "campaign_company_id": cc.id if cc is not None else None,
         "campaign_id": lead.campaign_id,
         "now": (arrived or ctx.clock.now()).isoformat() if msg is not None else ctx.clock.now().isoformat(),
-        "channel": msg.channel if msg is not None else (thread[-1]["channel"] if thread else "email"),
+        "channel": channel,
         "country": company.country if company is not None else None,
+        "hours": dict(hours) if hours is not None else None,
         "campaign": {"options": opts, "booking_link": booking},
         "sender": sender,
         "lead": {

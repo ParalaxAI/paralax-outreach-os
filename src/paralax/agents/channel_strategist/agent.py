@@ -104,6 +104,17 @@ def _defaults(session: Session | None, kb: KnowledgeBase, campaign_id: str | Non
     return effective_defaults(session, AGENT, campaign_id=campaign_id, scope={}, kb=kb)
 
 
+def _campaign_hours(session: Session, lead: Any) -> dict[str, Any]:
+    """The lead's campaign's own days and hours per channel, only for the channels it sets (campaign limits,
+    owner 12 Dec 2026); the rest keep A2 + G6. The eval hard checks stay on those defaults."""
+    from paralax.db.models import Campaign
+    from paralax.services.campaign_limits import CHANNELS, hours_if_set
+
+    campaign = session.get(Campaign, lead.campaign_id)
+    out = {ch: hours_if_set(campaign, ch) for ch in CHANNELS}
+    return {ch: h for ch, h in out.items() if h is not None}
+
+
 def build_plan(
     session: Session, lead: Any, *, now: datetime, d: EffectiveDefaults, kb: KnowledgeBase | None = None
 ) -> ChannelPlan:
@@ -132,13 +143,22 @@ def build_plan(
     if decision != "plan":
         ft = None
     if ft is not None:
-        nb = en.first_touch_not_before(now, tz=meta["timezone"], d=d)
+        own = _campaign_hours(session, lead)
+        first_hours = own.get(ft["channel"])
+        nb = en.first_touch_not_before(now, tz=meta["timezone"], d=d, hours=first_hours)
         ft = {
             **ft,
             "not_before": nb.isoformat(),
-            "rule": "A2 Mon-Fri 09:00-18:00; G6 no Sat/Sun, Fri < 11:30",
+            "rule": (
+                "A2 Mon-Fri 09:00-18:00; G6 no Sat/Sun, Fri < 11:30"
+                if first_hours is None
+                else "the campaign's own days and hours: " + en.window_text(first_hours)
+            ),
         }
-        planned["sequence"] = en.touch_dates(planned["sequence"], nb)
+        planned["sequence"] = en.touch_dates(planned["sequence"], nb, hours=own)
+        for t in planned["sequence"]:
+            if t.get("channel") in own and t.get("window"):
+                t["window"] = en.window_text(own[t["channel"]])
         cap = (pi.capacity or {}).get(ft["channel"])
         if cap is not None and cap.room_today <= 0:
             planned["handoffs"].append(
