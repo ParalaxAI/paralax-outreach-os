@@ -18,6 +18,11 @@ Code: `src/paralax/compliance/uae.py` (hours, opt-out, platform rules; Gate 8), 
 
 ### What the code does (unchanged by this pack)
 
+> Owner, 12 Dec 2026 (`docs/decisions/2026-12-12-campaign-limits.md`): the hours, days and per-person limits
+> in these tables are now the **defaults** of each campaign's "Sending limits". A campaign may set its own, but
+> every send stays inside 08:00–21:00 Dubai (TDRA), and first-message hours outside 09:00–18:00
+> (Resolution 56/2024) save only with a warning.
+
 | Message | Allowed | Where |
 |---|---|---|
 | First messages and follow-ups | **Mon–Fri 09:00–18:00 Asia/Dubai** (A2, provisional), plus G6 Friday-before-11:30 in the send planner | `UAE_RULES["allowed_hours"]`, `orchestrator/send_planner.py` |

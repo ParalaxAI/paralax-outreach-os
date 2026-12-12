@@ -113,11 +113,17 @@ These rules are enforced in code, and the guardrail tests lock them:
 - Evidence only: every claim cites a stored finding.
 - Do-not-contact applies on every channel immediately.
 - Agents never negotiate, pay, book or visit, and they say they are automated if asked.
-- No WhatsApp or LinkedIn messages on Saturday or Sunday. Email may also go out at the weekend, 09:00–18:00 Dubai time (owner decision 29 Nov 2026). First messages go Mon–Fri 09:00–18:00 Dubai time (Friday before 11:30), and replies 09:00–21:00. STOP is honoured at any hour. Exception (owner, 10 Dec 2026): a send-only LinkedIn campaign ("Just send LinkedIn connection requests") sends on the days and hours its owner sets, weekends allowed, always inside 08:00–21:00 Dubai, Friday before 11:30, never on 1 January; its profile reads follow the same days and hours (`docs/decisions/2026-12-10-send-only-campaigns.md`).
-- WhatsApp: at most 1 message a day and 2 a week per recipient.
-- LinkedIn (the founder's permanent account; `docs/decisions/2026-12-02-linkedin-guardrails.md`): any platform warning pauses the account; at most 25 invitations a day per account (owner, 10 Dec 2026; was 15), 80 a week, 150 pending; one unanswered message at most; a warm-up for a new account; actions paced minutes apart; profile reads only on weekdays 09:00–18:00 Dubai (send-only campaigns: their own days and hours, above), max 3 people per company a day, none in testing mode.
+- Every send is inside 08:00–21:00 Dubai time, whatever a campaign sets (UAE law). STOP is honoured at any hour.
+- Any platform warning pauses the account (LinkedIn: the founder's permanent account). No LinkedIn profile reads in testing mode. The WhatsApp 24-hour wait after a number (re)connects stays. LinkedIn's own reported limits still apply.
 - No time promises ("today") in automated drafts.
 - Never send from numbers in `PARALAX_NEVER_SEND_FROM`.
+
+Sending limits are owner settings, not locked rules (owner, 12 Dec 2026; `docs/decisions/2026-12-12-campaign-limits.md`). They are read only through `services/campaign_limits.py` and edited in the campaign builder's "Sending limits" card. Account settings (one set per account, shared by every campaign on it): mode warm-up or full sending, daily actions, LinkedIn invitations a day / a week / waiting, profile reads a day and per company, WhatsApp new chats a day, email per inbox a day, the shortest gap between sends. Campaign settings: days and hours per channel, gaps, WhatsApp messages per person, unanswered messages. Counts are shared across campaigns. Unset values are today's defaults, which are also the guardrail tests' pins:
+- First messages Mon–Fri 09:00–18:00 Dubai (Friday before 11:30); replies 09:00–21:00; email also at the weekend 09:00–18:00. A send-only LinkedIn campaign keeps its own days and hours and 1 January off.
+- WhatsApp: 1 message a day and 2 a week per recipient; a new number warms up.
+- LinkedIn: 25 invitations a day, 80 a week, 150 pending; one unanswered message; a warm-up for a new account; actions paced minutes apart; profile reads weekdays 09:00–18:00, 50 a day, 3 people per company a day.
+- Email: an inbox waits for its warm-up date; its daily figure as set when connected.
+Above a known platform danger line the page warns and still saves. Volume raises are no longer Gate 4 decisions (the owner's value is the raise); throttles and rests after a platform problem still hold the lower number.
 
 Rules for working in this repo:
 - **Never change test cases or test data to make a case pass.** Only the owner may do that. Fix the agent, or raise the mismatch with the owner as a decision.
