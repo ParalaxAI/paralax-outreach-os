@@ -257,3 +257,25 @@ def test_recommended_covers_every_field(mode: str) -> None:
                 assert name in cl.RECOMMENDED[(channel, mode)], (channel, name)  # type: ignore[index]
     # every account field belongs to some channel
     assert numeric == {n for names in cl.ACCOUNT_FIELDS.values() for n in names}
+
+
+def test_whatsapp_full_new_chats_lift_the_unset_daily_actions() -> None:
+    """Final review, Important 1: the owner's new chats a day is never silently capped by the daily volume."""
+    from paralax.services import limits_form as lf
+
+    wa = _account("whatsapp", current_daily_volume=15)
+    assert cl.account_limits(wa, NOW).daily_actions == 15  # unset: today's figure
+    wa.config = {cl.ACCOUNT_KEY: {"mode": "full", "whatsapp_new_chats_per_day": 40}}
+    assert cl.account_limits(wa, NOW).daily_actions == 40
+    wa.config = {cl.ACCOUNT_KEY: {"mode": "warmup", "whatsapp_new_chats_per_day": 40}}
+    assert cl.account_limits(wa, NOW).daily_actions == 15  # warm-up: the ramp, unchanged
+    wa.config = {cl.ACCOUNT_KEY: {"mode": "full", "whatsapp_new_chats_per_day": 10}}
+    assert cl.account_limits(wa, NOW).daily_actions == 15  # never below the volume
+    # "Use recommended" in full sending fills actions a day at or above the new chats a day
+    rec = lf.recommended_account_inputs(_account("whatsapp", current_daily_volume=15), "full", NOW)
+    assert int(rec["daily_actions"]) >= int(rec["whatsapp_new_chats_per_day"])
+    # both set by the owner, new chats above actions: a warning names the gap
+    wa.config = {cl.ACCOUNT_KEY: {"mode": "full", "whatsapp_new_chats_per_day": 40, "daily_actions": 25}}
+    assert any("40 new chats a day is more than" in w for w in lf.account_warnings(wa, NOW))
+    wa.config = {cl.ACCOUNT_KEY: {"mode": "full", "whatsapp_new_chats_per_day": 40}}
+    assert not any("is more than" in w for w in lf.account_warnings(wa, NOW))

@@ -486,6 +486,31 @@ def test_full_mode_without_a_new_chats_figure_uses_the_daily_volume(session, clo
 
 
 @guardrail
+def test_full_mode_new_chats_are_not_capped_by_the_old_daily_volume(session, clock) -> None:
+    """Final review, Important 1: in full sending the owner's new chats a day is not silently held to the
+    number's daily volume (15) when the owner set no actions a day; unset = today's numbers exactly."""
+    from paralax.orchestrator.linkedin_budget import daily_cap
+    from paralax.orchestrator.pools import headroom
+
+    w = _world(session, clock, days_ago=12, volume=15)
+    # unset: today's numbers exactly (after week 1 the warm-up holds at 15, the daily volume is 15)
+    assert daily_cap(w.account, clock.now()) == 15
+    assert headroom(session, w.account, clock.now(), new_chat=True) == 15
+    _limits(w.account, mode="full", whatsapp_new_chats_per_day=40)
+    session.flush()
+    assert daily_cap(w.account, clock.now()) == 40
+    assert headroom(session, w.account, clock.now(), new_chat=True) == 40
+    _targets(w, 44)  # + the builder's message = 45 first touches
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}})
+    session.flush()
+    assert _plan(w).planned == 40
+    # the owner's own actions a day still wins when set
+    _limits(w.account, mode="full", whatsapp_new_chats_per_day=40, daily_actions=25)
+    session.flush()
+    assert daily_cap(w.account, clock.now()) == 25
+
+
+@guardrail
 def test_prewarmed_number_with_no_limits_keeps_the_50_ceiling(session, clock) -> None:
     w = _world(session, clock, days_ago=2, volume=80)
     w.account.prewarmed = True

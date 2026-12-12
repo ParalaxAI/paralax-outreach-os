@@ -171,6 +171,7 @@ RECOMMENDED: Mapping[tuple[str, Mode], Mapping[str, Any]] = {
         "hours": _LAW_HOURS,
     },
     ("whatsapp", "full"): {
+        "daily_actions": (30, 60),  # new chats plus follow-ups and replies: never below the new chats
         "whatsapp_new_chats_per_day": (20, 50),
         "min_gap_seconds": 20,
         "whatsapp_per_person_day": 1,
@@ -376,9 +377,14 @@ def account_limits(account: SendingAccount, now: datetime) -> AccountLimits:
     throttled = (account.health or {}).get("state") == "throttled" or (
         rested is not None and rested > (_aware(now) or now)
     )
+    # WhatsApp full sending with the owner's new chats a day and no daily actions of their own: the number's
+    # day is never below its new chats (final review, 13 Dec 2026), else the figure is silently capped.
+    daily_default = volume
+    if account.channel == "whatsapp" and mode == "full" and new_chats is not None:
+        daily_default = max(volume, new_chats)
     return AccountLimits(
         mode=mode,
-        daily_actions=count("daily_actions", volume),
+        daily_actions=count("daily_actions", daily_default),
         invites_per_day=count("invites_per_day", int(li["owner_invites_per_day"])),
         invites_per_week=count("invites_per_week", int(li["owner_invites_per_week"])),
         pending_max=count("pending_max", int(li["owner_pending_invites_max"])),

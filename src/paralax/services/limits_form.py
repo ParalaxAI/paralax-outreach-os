@@ -58,6 +58,7 @@ DAILY_ACTIONS_HINT = {
 REASONS: dict[tuple[str, str], str] = {
     ("daily_actions", "linkedin.warmup"): "the warm-up raises it: 10, 20, then 35 a day over three weeks",
     ("daily_actions", "linkedin.full"): "about 25 requests, each with a profile read",
+    ("daily_actions", "whatsapp.full"): "new chats plus follow-ups and replies; at least the new chats a day",
     ("daily_actions", "whatsapp"): "every message from this number counts; the account's daily volume today",
     ("daily_actions", "email"): "every email from this inbox counts; the inbox's daily volume today",
     ("invites_per_day", "warmup"): "follows the warm-up ramp",
@@ -569,7 +570,21 @@ def account_warnings(account: SendingAccount, now: datetime) -> list[str]:
         ),
         min_gap_seconds=limits.min_gap_seconds if "min_gap_seconds" in stored else float("inf"),
     )
-    return cl.warnings_for(account.channel, neutral, None, account_age_days=_age_days(account, now))
+    out = cl.warnings_for(account.channel, neutral, None, account_age_days=_age_days(account, now))
+    chats = limits.whatsapp_new_chats_per_day
+    if (
+        account.channel == "whatsapp"
+        and cl.account_sets(account, "daily_actions")
+        and chats is not None
+        and cl.account_sets(account, "whatsapp_new_chats_per_day")
+        and chats > limits.daily_actions
+    ):
+        out.append(
+            f"{chats} new chats a day is more than the number's {limits.daily_actions} actions a day: "
+            f"at most {limits.daily_actions} messages go out a day, new chats included. "
+            "Raise the actions a day too."
+        )
+    return out
 
 
 def campaign_warnings(campaign: Campaign, channel: str) -> list[str]:
