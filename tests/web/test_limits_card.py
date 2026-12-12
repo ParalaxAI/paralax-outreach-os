@@ -398,3 +398,57 @@ def test_saving_both_forms_unchanged_stores_nothing(admin_client, factory) -> No
         assert "limits" not in (s.get(Campaign, camp_id).options or {})
         changed = ("sending_account.limits_changed", "campaign.limits_changed")
         assert not s.scalars(select(Event).where(Event.type.in_(changed))).all()
+
+
+# ------------------------------------------------------------- final review (13 Dec 2026): per-campaign share
+
+
+def test_campaign_per_day_share_is_shown_saved_and_cleared(admin_client, factory) -> None:
+    _acc_id, camp_id = _world(factory)
+    card = _card(admin_client.get(f"/campaigns/{camp_id}").text)
+    for ch in cl.CHANNELS:
+        assert f'name="per_day.{ch}"' in card  # no brief yet: every channel
+    assert "its share of the account&#39;s day; the account&#39;s own numbers still cap the total" in card
+    assert "Recommended: 25 - its share" in card and "Recommended: 20 - its share" in card
+    assert "Recommended: empty (no share) - its share" in card  # email: no "Emails a week" on a brief
+    token = get_csrf(admin_client, f"/campaigns/{camp_id}")
+    r = admin_client.post(
+        f"/campaigns/{camp_id}/limits",
+        data={"csrf_token": token, "use_recommended": "linkedin"},
+    )
+    assert r.status_code == 200 and _input_value(r.text, "per_day.linkedin") == "25"
+    r = post(
+        admin_client,
+        f"/campaigns/{camp_id}/limits",
+        {"per_day.linkedin": "3", "per_day.whatsapp": "", "per_day.email": "x"},
+        page=f"/campaigns/{camp_id}",
+    )
+    assert r.status_code == 422 and "Enter a whole number, 0 or more." in r.text
+    r = post(
+        admin_client,
+        f"/campaigns/{camp_id}/limits",
+        {"per_day.linkedin": "3", "per_day.whatsapp": ""},
+        page=f"/campaigns/{camp_id}",
+    )
+    assert r.status_code == 303
+    with factory() as s:
+        camp = s.get(Campaign, camp_id)
+        assert camp.options["limits"] == {"per_day": {"linkedin": 3}}
+        assert cl.campaign_limits(camp).per_day == {"linkedin": 3, "whatsapp": None, "email": None}
+    page = f"/campaigns/{camp_id}"
+    r = post(admin_client, f"/campaigns/{camp_id}/limits", {"per_day.linkedin": ""}, page=page)
+    assert r.status_code == 303
+    with factory() as s:
+        assert "limits" not in (s.get(Campaign, camp_id).options or {})
+
+
+def test_send_only_campaign_keeps_its_own_per_day(admin_client, factory) -> None:
+    _world(factory)
+    with factory() as s:
+        b = s.scalars(select(Campaign).where(Campaign.name == "DubiCars invites")).one()
+        b_id = b.id
+        b.options = {**b.options, "limits": {"per_day": {"linkedin": 2}}}  # hand-stored: still ignored
+        s.commit()
+        assert cl.campaign_limits(s.get(Campaign, b_id)).per_day["linkedin"] is None
+    page = admin_client.get(f"/campaigns/{b_id}").text
+    assert 'id="sending-limits"' in page and 'name="per_day.linkedin"' not in page

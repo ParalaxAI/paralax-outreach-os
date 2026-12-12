@@ -963,3 +963,104 @@ def test_a_message_held_for_hours_is_retried_in_the_campaigns_hours(session, clo
     hours = _campaign_hours(w.campaign, "whatsapp")
     nxt = _next_allowed(pack, fri_1200, channel="whatsapp", hours=hours)
     assert nxt == datetime(2026, 11, 14, 5, 0, tzinfo=UTC)  # Saturday 09:00: the campaign chose weekends
+
+
+# ------------------------------------------------------- a campaign's own per day (final review, 13 Dec)
+# The spec's campaign setting "its own per day (its share of the account's day)": first messages a day per
+# channel, counted from the campaign's own sends; the account's numbers still cap the total. Unset = no share.
+
+
+def _move_to(session, campaign, msg: Message) -> None:
+    """Make ``msg``'s lead (and its company row) another campaign's."""
+    lead = session.get(Lead, msg.lead_id)
+    cc = session.get(CampaignCompany, lead.campaign_company_id)
+    lead.campaign_id = cc.campaign_id = campaign.id
+    session.flush()
+
+
+@guardrail
+def test_two_campaigns_share_one_account_by_their_own_per_day(session, clock) -> None:
+    from paralax.db.models import Campaign
+
+    w = _world(session, clock, days_ago=2)  # day 3 of the warm-up: the account's room is 10 new chats
+    b = Campaign(name="Campaign B", status="active", timezone="Asia/Dubai", target_countries=["AE"])
+    session.add(b)
+    session.flush()
+    _targets(w, 5)  # campaign A: the builder's message + 5
+    for m in [_add_target(w, i) for i in range(6, 14)]:  # campaign B: 8
+        _move_to(session, b, m)
+    _set_limits(w.campaign, {"per_day": {"whatsapp": 3}})
+    session.flush()
+    r = _plan(w)
+    planned = [m for _t, m in _slots(session)]
+    by_campaign = {}
+    for m in planned:
+        cid = session.get(Lead, m.lead_id).campaign_id
+        by_campaign[cid] = by_campaign.get(cid, 0) + 1
+    assert by_campaign == {w.campaign.id: 3, b.id: 7}  # A at most its 3, B the rest of the account's 10
+    assert r.waiting.get(send_planner.SHARE_WAIT) == 3
+    # a later run the same day: A's planned sends count against its share, nothing more is planned
+    assert _plan(w).planned == 0
+
+
+@guardrail
+def test_unset_per_day_plans_as_today(session, clock) -> None:
+    w = _world(session, clock, days_ago=2)
+    _targets(w, 12)
+    _set_limits(w.campaign, {"per_day": {"whatsapp": ""}})  # blank = unset
+    session.flush()
+    r = _plan(w)
+    assert r.planned == 10 and send_planner.SHARE_WAIT not in r.waiting
+
+
+@guardrail
+def test_the_gate_blocks_the_campaigns_first_message_past_its_per_day(session, clock) -> None:
+    w = _world(session, clock, days_ago=12, volume=30)
+    w.message.sending_account_id = w.account.id
+    other = _targets(w, 3)
+    for m in other:  # 3 first messages of campaign A already went out today, from this account
+        m.status, m.sent_at, m.sending_account_id = "sent", clock.now() - timedelta(hours=1), w.account.id
+    session.flush()
+    assert "health:campaign_per_day_reached" not in w.run().reasons("health")  # unset: no share
+    _set_limits(w.campaign, {"per_day": {"whatsapp": 4}})
+    session.flush()
+    assert "health:campaign_per_day_reached" not in w.run().reasons("health")  # the 4th may go
+    _set_limits(w.campaign, {"per_day": {"whatsapp": 3}})
+    session.flush()
+    assert "health:campaign_per_day_reached" in w.run().reasons("health")  # A's 4th is blocked
+    # another campaign's sends never count against A's share
+    from paralax.db.models import Campaign
+
+    b = Campaign(name="Campaign B", status="active", timezone="Asia/Dubai", target_countries=["AE"])
+    session.add(b)
+    session.flush()
+    for m in other:
+        _move_to(session, b, m)
+    assert "health:campaign_per_day_reached" not in w.run().reasons("health")
+
+
+def test_email_past_its_per_day_waits_for_tomorrow(session, factory, clock) -> None:
+    from paralax.orchestrator.sends import _campaign_email_cap
+
+    w = build_world(session, clock)  # email
+    w.message.is_first_touch = True
+    w.add_sent(is_first_touch=True)
+    session.commit()
+    assert _campaign_email_cap(factory, w.message.id, clock) is None  # unset: today's behaviour
+    _set_limits(w.campaign, {"per_day": {"email": 1}})
+    session.commit()
+    retry = _campaign_email_cap(factory, w.message.id, clock)
+    assert retry == datetime(2026, 11, 10, 5, 0, tzinfo=UTC)  # tomorrow 09:00 Dubai: waits, never dropped
+
+
+def test_email_share_recommendation_comes_from_emails_a_week(session, clock) -> None:
+    from paralax.services import limits_form as lf
+
+    w = build_world(session, clock)
+    assert lf.share_recommended(session, w.campaign, "email", "full") is None  # no "Emails a week": empty
+    brief = session.get(lf.Brief, w.campaign.approved_brief_id)
+    brief.limits = {**brief.limits, "emails_per_week": 64}
+    session.flush()
+    assert lf.share_recommended(session, w.campaign, "email", "full") == 10  # 64 / 7, rounded up
+    assert lf.share_recommended(session, w.campaign, "whatsapp", "warmup") == 20
+    assert lf.share_recommended(session, w.campaign, "linkedin", "full") == 25

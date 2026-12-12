@@ -226,6 +226,13 @@ def check(ctx: SendContext) -> list[GateBlock]:
                 d_today = sent_count(s, start=start, end=end, domain_id=dom.id, exclude_message_id=msg.id)
                 if d_today >= domain_cap(s, dom, ctx.now):
                     r.append("health:domain_daily_volume_exhausted")
+    # the campaign's own first messages a day (its share of the account's day; final review, 13 Dec 2026):
+    # counted from this campaign's sends only; the account's numbers above still cap the total
+    if msg.is_first_touch and ctx.campaign is not None:
+        from paralax.orchestrator.pools import campaign_share_reached
+
+        if campaign_share_reached(s, ctx.campaign, msg.channel, ctx.now, exclude_message_id=msg.id):
+            r.append("health:campaign_per_day_reached")
     r += _email_auth_reasons(s, sa, msg.channel)
 
     # Sales Navigator InMail (owner decision 2026-11-09): Priority 1 only, where a connection request isn't

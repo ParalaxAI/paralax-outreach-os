@@ -9,8 +9,9 @@ Every pace limit is an owner-set value. Two stores, both existing JSON columns:
   two sends. Flat keys named after the :class:`AccountLimits` fields.
 - **Campaign settings** in ``Campaign.options[CAMPAIGN_KEY]`` (this campaign only): days and hours per
   channel (``hours.<channel>.days|first|friday_end|reply|holidays``), gaps per channel
-  (``gaps.<key> = [min, max]`` seconds), WhatsApp messages per person, max unanswered, LinkedIn read days,
-  hours and gap. Flat keys named after the :class:`CampaignLimits` fields.
+  (``gaps.<key> = [min, max]`` seconds), its own first messages a day per channel (``per_day.<channel>``,
+  its share of the account's day), WhatsApp messages per person, max unanswered, LinkedIn read days, hours
+  and gap. Flat keys named after the :class:`CampaignLimits` fields.
 
 Unset (absent or ``None``) = today's value, read from where it lives today (the UAE pack, the LinkedIn budget,
 the send planner's pacing, the WhatsApp warm-up, the email inbox), so the numbers have one source. ``0`` means
@@ -27,6 +28,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, time
+from types import MappingProxyType
 from typing import Any, Literal
 
 from paralax.db.models import Campaign, SendingAccount
@@ -82,7 +84,7 @@ _CAMPAIGN_COUNT_FIELDS: tuple[str, ...] = (
     "linkedin_max_unanswered",
 )
 _CAMPAIGN_KEYS = frozenset(
-    {"hours", "gaps", "read_days", "read_hours", "read_gap_seconds", *_CAMPAIGN_COUNT_FIELDS}
+    {"hours", "gaps", "per_day", "read_days", "read_hours", "read_gap_seconds", *_CAMPAIGN_COUNT_FIELDS}
 )
 
 # Danger lines (warn, still save).
@@ -131,13 +133,19 @@ class CampaignLimits:
     read_days: frozenset[int]
     read_hours: tuple[time, time]
     read_gap_seconds: tuple[float, float]
+    # first messages this campaign sends a day per channel, counted from its own sends: its share of the
+    # account's day (the account's own numbers still cap the total). None = no share (today's behaviour). A
+    # send-only campaign's LinkedIn pace is its own ``per_day`` (``domain.send_only``), so None here.
+    per_day: Mapping[str, int | None]
 
 
 # The spec's recommendations table, by (channel, mode). Single numbers, ranges as (min, max). Keys follow the
-# stored shape (account fields flat; campaign ``gaps`` / ``hours`` nested) so a form can apply them directly.
+# stored shape (account fields flat; campaign ``gaps`` / ``hours`` nested) so a form can apply them directly;
+# ``per_day`` is the channel's campaign share (stored as ``per_day.<channel>``).
 _LAW_HOURS: dict[str, Any] = {"days": (0, 1, 2, 3, 4), "first": ("09:00", "18:00"), "friday_end": "11:30"}
 RECOMMENDED: Mapping[tuple[str, Mode], Mapping[str, Any]] = {
     ("linkedin", "warmup"): {
+        "per_day": 25,  # this campaign's share of the account's day (first messages)
         "daily_actions": (10, 35),  # 10, 20, 35 a day over three weeks (the ramp)
         "invites_per_day": (10, 35),  # follows the ramp
         "invites_per_week": 50,
@@ -150,6 +158,7 @@ RECOMMENDED: Mapping[tuple[str, Mode], Mapping[str, Any]] = {
         "hours": _LAW_HOURS,
     },
     ("linkedin", "full"): {
+        "per_day": 25,  # this campaign's share of the account's day (first messages)
         "daily_actions": 50,  # about 25 requests plus reads
         "invites_per_day": (20, 25),
         "invites_per_week": (80, 100),
@@ -162,6 +171,7 @@ RECOMMENDED: Mapping[tuple[str, Mode], Mapping[str, Any]] = {
         "hours": _LAW_HOURS,  # weekends work but look less human
     },
     ("whatsapp", "warmup"): {
+        "per_day": 20,  # this campaign's share of the account's day (first messages)
         "whatsapp_new_chats_per_day": (10, 20),  # 10 (days 1-3), 15 (days 4-7), then 20
         "min_gap_seconds": 20,
         "whatsapp_per_person_day": 1,
@@ -171,6 +181,7 @@ RECOMMENDED: Mapping[tuple[str, Mode], Mapping[str, Any]] = {
         "hours": _LAW_HOURS,
     },
     ("whatsapp", "full"): {
+        "per_day": 20,  # this campaign's share of the account's day (first messages)
         "daily_actions": (30, 60),  # new chats plus follow-ups and replies: never below the new chats
         "whatsapp_new_chats_per_day": (20, 50),
         "min_gap_seconds": 20,
@@ -490,7 +501,17 @@ def campaign_limits(campaign: Campaign | None) -> CampaignLimits:
     read_days = None if _blank(stored.get("read_days")) else _days(stored.get("read_days"))
     read_hours = None if _blank(stored.get("read_hours")) else _span(stored.get("read_hours"))
     read_gap = None if _blank(stored.get("read_gap_seconds")) else _pair(stored.get("read_gap_seconds"))
+    raw_per_day = stored.get("per_day") if isinstance(stored.get("per_day"), Mapping) else {}
+    per_day: dict[str, int | None] = {
+        ch: None if _blank(raw_per_day.get(ch)) else _count(raw_per_day.get(ch)) for ch in CHANNELS
+    }
+    if campaign is not None:
+        from paralax.domain.send_only import is_send_only
+
+        if is_send_only(campaign):
+            per_day["linkedin"] = None  # its own send-only per-day applies
     return CampaignLimits(
+        per_day=MappingProxyType(per_day),
         hours={ch: _hours_for(ch, raw_hours.get(ch)) for ch in CHANNELS},
         gaps=gaps,
         read_days=READ_DAYS if read_days is None else read_days,
@@ -510,6 +531,8 @@ def campaign_sets(campaign: Campaign | None, key: str) -> bool:
         hours = stored.get("hours")
         raw = hours.get(key.split(".", 1)[1]) if isinstance(hours, Mapping) else None
         return isinstance(raw, Mapping) and any(not _blank(raw.get(k)) for k in HOURS_KEYS)
+    if key.startswith("per_day."):
+        return campaign_limits(campaign).per_day.get(key.split(".", 1)[1]) is not None
     raw = stored.get(key)
     return not _blank(raw) and _count(raw) is not None
 
@@ -572,6 +595,8 @@ def check_campaign_values(values: Mapping[str, Any]) -> dict[str, str]:
             _check_hours(errors, raw)
         elif key == "gaps":
             _check_gaps(errors, raw)
+        elif key == "per_day":
+            _check_per_day(errors, raw)
         elif key in _CAMPAIGN_COUNT_FIELDS:
             if _count(raw) is None:
                 errors[key] = "Enter a whole number, 0 or more."
@@ -620,6 +645,18 @@ def _check_hours(errors: dict[str, str], raw: Any) -> None:
                     errors[field] = "The Friday end must be inside 08:00-21:00 Dubai time."
             elif key == "holidays" and _holidays(value) is None:
                 errors[field] = "Enter dates as MM-DD, e.g. 01-01."
+
+
+def _check_per_day(errors: dict[str, str], raw: Any) -> None:
+    if not isinstance(raw, Mapping):
+        errors["per_day"] = "First messages a day are set per channel."
+        return
+    for channel, value in raw.items():
+        field = f"per_day.{channel}"
+        if channel not in CHANNELS:
+            errors[field] = "Not a channel."
+        elif not _blank(value) and _count(value) is None:
+            errors[field] = "Enter a whole number, 0 or more."
 
 
 def _check_gaps(errors: dict[str, str], raw: Any) -> None:

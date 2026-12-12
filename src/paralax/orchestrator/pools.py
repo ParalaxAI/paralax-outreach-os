@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from paralax.db.models import AccountPool, Message, SendingAccount, SendingDomain, Thread
+from paralax.db.models import AccountPool, Campaign, Message, SendingAccount, SendingDomain, Thread
 
 if TYPE_CHECKING:
     from paralax.services.campaign_limits import AccountLimits
@@ -207,6 +207,68 @@ def campaign_email_room(session: Session, lead_id: str, now: datetime) -> int | 
     campaign = session.get(Campaign, lead.campaign_id)
     tz = (campaign.timezone if campaign is not None else "") or "Asia/Dubai"
     return max(0, target - campaign_emails_today(session, lead.campaign_id, now, tz))
+
+
+# a first message that used a slot: on its way or out (the health gate's counted statuses)
+FIRST_COUNTED = ("sending", "sent", "delivered", "bounced")
+
+
+def campaign_day_window(campaign: Campaign, now: datetime) -> tuple[datetime, datetime]:
+    """Today in the campaign's time zone (Dubai when unset): the day its per-day share counts."""
+    return _day_window(now, campaign.timezone or "Asia/Dubai")
+
+
+def campaign_first_messages_today(
+    session: Session,
+    campaign: Campaign,
+    channel: str,
+    now: datetime,
+    *,
+    exclude_message_id: str | None = None,
+) -> int:
+    """First messages the campaign sent today on ``channel``, from any account: what its own per-day share
+    (``campaign_limits.per_day``) counts. Only this campaign's sends count."""
+    from paralax.db.models import Lead
+
+    start, end = campaign_day_window(campaign, now)
+    q = (
+        select(func.count(Message.id))
+        .join(Lead, Lead.id == Message.lead_id)
+        .where(
+            Lead.campaign_id == campaign.id,
+            Message.channel == channel,
+            Message.direction == "out",
+            Message.is_first_touch.is_(True),
+            Message.status.in_(FIRST_COUNTED),
+            Message.sent_at >= start,
+            Message.sent_at < end,
+        )
+    )
+    if exclude_message_id is not None:
+        q = q.where(Message.id != exclude_message_id)
+    return int(session.scalar(q) or 0)
+
+
+def campaign_share_reached(
+    session: Session,
+    campaign: Campaign | None,
+    channel: str,
+    now: datetime,
+    *,
+    exclude_message_id: str | None = None,
+) -> bool:
+    """Has the campaign sent its own first messages for today on ``channel``? False when it sets no share."""
+    from paralax.services.campaign_limits import campaign_limits
+
+    if campaign is None:
+        return False
+    share = campaign_limits(campaign).per_day.get(channel)
+    if share is None:
+        return False
+    sent = campaign_first_messages_today(
+        session, campaign, channel, now, exclude_message_id=exclude_message_id
+    )
+    return sent >= share
 
 
 def choose_account(

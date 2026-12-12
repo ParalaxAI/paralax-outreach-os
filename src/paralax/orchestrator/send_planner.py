@@ -60,6 +60,7 @@ log = logging.getLogger(__name__)
 PLANNED_CHANNELS: tuple[str, ...] = ("whatsapp", "linkedin")
 PLAN_KEY = "send_plan"
 INVITE_WAIT = "LinkedIn invitation limit reached (day, week or waiting for an answer): rolls to the next day"
+SHARE_WAIT = "the campaign's own first messages a day are used: the rest go on its next day"
 PLAN_WAIT_PREFIX = "plan:"
 COUNTED = ("sending", "sent", "delivered", "bounced")
 
@@ -480,6 +481,33 @@ def _account_state(session: Session, acc: SendingAccount, now: datetime) -> Acco
     return plan
 
 
+def _campaign_share_left(session: Session, campaign: Campaign, channel: str, now: datetime) -> int | None:
+    """First messages the campaign may still plan today on ``channel`` under its own per-day share (its
+    sent ones and its planned ones today both count); None = it sets no share."""
+    from paralax.orchestrator.pools import campaign_day_window, campaign_first_messages_today
+
+    share = cl.campaign_limits(campaign).per_day.get(channel)
+    if share is None:
+        return None
+    start, end = campaign_day_window(campaign, now)
+    planned = 0
+    for m in session.scalars(
+        select(Message)
+        .join(Lead, Lead.id == Message.lead_id)
+        .where(
+            Lead.campaign_id == campaign.id,
+            Message.channel == channel,
+            Message.status == "scheduled",
+            Message.is_first_touch.is_(True),
+        )
+    ):
+        raw = _plan(m).get("slot")
+        slot = _aware(datetime.fromisoformat(raw)) if raw else None
+        if slot is not None and start <= slot < end:
+            planned += 1
+    return max(0, share - campaign_first_messages_today(session, campaign, channel, now) - planned)
+
+
 def _candidates(session: Session, channel: str) -> list[Message]:
     q = (
         select(Message)
@@ -575,6 +603,7 @@ def plan_sends(
         )
         plans = {a.id: _account_state(session, a, now) for a in accounts}
         preds: dict[tuple[Any, ...], Allowed] = {}
+        shares: dict[str, int | None] = {}  # campaign id -> its first messages left today (None = no share)
         pred_limits: dict[int, CampaignLimits] = {}  # id(predicate) -> its campaign's limits (gaps)
         immediate: list[Message] = []
 
@@ -606,6 +635,13 @@ def plan_sends(
                 pred_limits[id(preds[key])] = cl.campaign_limits(campaign)
             new_chat = bool(msg.is_first_touch)
             invite = channel == "linkedin" and stored_linkedin_kind(msg) == "connection_note"
+            # the campaign's own per-day share of the account's day (final review, 13 Dec 2026)
+            if new_chat and campaign is not None and campaign.id not in shares:
+                shares[campaign.id] = _campaign_share_left(session, campaign, channel, now)
+            share_left = shares.get(campaign.id) if new_chat and campaign is not None else None
+            if share_left is not None and share_left <= 0:
+                result.wait(SHARE_WAIT)
+                continue
 
             plan = None
             if msg.sending_account_id:
@@ -646,6 +682,8 @@ def plan_sends(
             plan.total_left -= 1
             if new_chat:
                 plan.new_left -= 1
+            if share_left is not None and campaign is not None:
+                shares[campaign.id] = share_left - 1
             plan.queue.append((msg, new_chat, preds[key]))
 
         for plan in plans.values():

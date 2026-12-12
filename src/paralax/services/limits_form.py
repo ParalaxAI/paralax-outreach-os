@@ -36,6 +36,7 @@ DAY_LABELS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 DAY_VALUES = frozenset(str(d) for d in range(7))
 MODE_WORDS = {"warmup": "Warm-up", "full": "Full sending"}
 UNUSABLE = ("retired", "banned")
+NESTED = ("hours.", "gaps.", "per_day.")  # campaign settings stored per channel or per gap
 
 # Account fields: label, per channel where it differs.
 ACCOUNT_LABELS: dict[str, str] = {
@@ -79,6 +80,7 @@ REASONS: dict[tuple[str, str], str] = {
     ("whatsapp_max_unanswered", "*"): "stop after two messages with no answer",
     ("linkedin_max_unanswered", "*"): "one message, then wait for an answer",
     ("gaps", "*"): "a random gap looks like a person",
+    ("per_day", "*"): "its share of the account's day; the account's own numbers still cap the total",
     ("hours", "*"): "the marketing hours of Cabinet Resolution 56/2024; Friday is a half day",
     ("reads", "*"): "reads look like a person browsing in working hours",
     ("default", "*"): "today's figure",
@@ -95,6 +97,11 @@ GAP_LABELS = {
     "whatsapp": ("whatsapp", "Minutes between messages"),
     # no email gap: email has no pacing between sends today (owner review, 13 Dec 2026)
 }
+PER_DAY_LABEL = "First messages a day from this campaign"
+PER_DAY_HINT = (
+    "Counted from this campaign's own sends: its share of the account's day. The account's own numbers still "
+    "cap the total. Empty = no share."
+)
 # Recommendations that fill a value only in full sending; in warm-up the ramp sets them (left empty).
 RAMP_FIELDS = frozenset(
     {"daily_actions", "invites_per_day", "whatsapp_new_chats_per_day", "email_per_inbox_per_day"}
@@ -361,6 +368,10 @@ def parse_campaign(form: Any, channels: list[str]) -> tuple[dict[str, Any], dict
         else:
             values[f"gaps.{key}"] = pair
     for channel in channels:
+        text = _get(form, f"per_day.{channel}")
+        if text is not None:
+            values[f"per_day.{channel}"] = None if text == "" else text
+    for channel in channels:
         choice = _get(form, f"hours.{channel}.mode")
         if choice is None:
             continue
@@ -379,18 +390,18 @@ def parse_campaign(form: Any, channels: list[str]) -> tuple[dict[str, Any], dict
         else:
             values.update(read_days=None, read_hours=None, read_gap_seconds=None)
 
-    check: dict[str, Any] = {"hours": {}, "gaps": {}}
+    check: dict[str, Any] = {"hours": {}, "gaps": {}, "per_day": {}}
     for key, value in values.items():
         if value is None:
             continue
-        if key.startswith(("hours.", "gaps.")):
+        if key.startswith(NESTED):
             group, sub = key.split(".", 1)
             check[group][sub] = value
         else:
             check[key] = value
     for key, message in cl.check_campaign_values(check).items():
         errors.setdefault(key, message)
-    for key in CAMPAIGN_COUNT_LABELS:
+    for key in [*CAMPAIGN_COUNT_LABELS, *(f"per_day.{c}" for c in channels)]:
         if values.get(key) is not None and key not in errors:
             values[key] = int(values[key])
     return values, errors
@@ -437,9 +448,9 @@ def save_campaign(
     """Write the campaign settings; logs ``campaign.limits_changed``. False when nothing changed."""
     before = _stored_campaign(campaign)
     after = dict(before)
-    nested = {g: dict(after.get(g) or {}) for g in ("hours", "gaps")}
+    nested = {g: dict(after.get(g) or {}) for g in ("hours", "gaps", "per_day")}
     for key, value in values.items():
-        if key.startswith(("hours.", "gaps.")):
+        if key.startswith(NESTED):
             group, sub = key.split(".", 1)
             target = nested[group]
         else:
@@ -706,6 +717,9 @@ def campaign_inputs(campaign: Campaign, channels: list[str]) -> dict[str, Any]:
     stored = _stored_campaign(campaign)
     limits = cl.campaign_limits(campaign)
     out: dict[str, Any] = {k: _num(stored.get(k)) for k in CAMPAIGN_COUNT_LABELS}
+    per_day = stored.get("per_day") if isinstance(stored.get("per_day"), Mapping) else {}
+    for channel in channels:
+        out[f"per_day.{channel}"] = _num(per_day.get(channel))
     gaps = stored.get("gaps") if isinstance(stored.get("gaps"), Mapping) else {}
     for key in GAP_LABELS:
         pair = gaps.get(key)
@@ -737,9 +751,43 @@ def form_inputs(form: Any) -> dict[str, Any]:
     return out
 
 
-def recommended_campaign_inputs(channel: str, mode: str) -> dict[str, Any]:
+def email_share_recommended(session: Session, campaign: Campaign) -> int | None:
+    """The campaign's first emails a day to recommend: its brief's "Emails a week" / 7, rounded up; None when
+    the brief sets no number (then the field is left empty)."""
+    brief = session.get(Brief, campaign.approved_brief_id) if campaign.approved_brief_id else None
+    if brief is None:
+        brief = session.scalars(
+            select(Brief).where(Brief.campaign_id == campaign.id).order_by(Brief.version.desc())
+        ).first()
+    try:
+        weekly = int((brief.limits or {}).get("emails_per_week") or 0) if brief is not None else 0
+    except (TypeError, ValueError):
+        weekly = 0
+    return -(-weekly // 7) if weekly > 0 else None
+
+
+def share_recommended(session: Session, campaign: Campaign, channel: str, mode: str) -> int | None:
+    """The recommended per-day share for ``channel`` (None = leave empty)."""
+    if channel == "email":
+        return email_share_recommended(session, campaign)
+    rec = cl.RECOMMENDED.get((channel, mode)) or {}  # type: ignore[call-overload]
+    return rec.get("per_day")
+
+
+def shows_share(campaign: Campaign, channel: str) -> bool:
+    """A send-only campaign keeps its own LinkedIn per-day (its form), so the share field is not shown."""
+    from paralax.domain.send_only import is_send_only
+
+    return not (channel == "linkedin" and is_send_only(campaign))
+
+
+def recommended_campaign_inputs(
+    channel: str, mode: str, *, per_day: int | None = None, share: bool = True
+) -> dict[str, Any]:
     rec = cl.RECOMMENDED.get((channel, mode)) or {}  # type: ignore[call-overload]
     out: dict[str, Any] = {}
+    if share:
+        out[f"per_day.{channel}"] = _num(per_day)
     for key, (ch, _label) in CAMPAIGN_COUNT_LABELS.items():
         if ch == channel and key in rec:
             out[key] = _num(rec[key])
@@ -789,6 +837,21 @@ def campaign_card(
         mode = channel_mode(accounts, channel, now)
         rec = cl.RECOMMENDED.get((channel, mode)) or {}  # type: ignore[call-overload]
         fields = []
+        if shows_share(campaign, channel):
+            share = share_recommended(session, campaign, channel, mode)
+            words = _num(share) if share is not None else "empty (no share)"
+            fields.append(
+                FieldView(
+                    name=f"per_day.{channel}",
+                    label=PER_DAY_LABEL,
+                    value=str(values.get(f"per_day.{channel}") or ""),
+                    placeholder="no share",
+                    default="no share: the account's own numbers only",
+                    recommended=f"Recommended: {words} - {_reason('per_day', mode)}.",
+                    error=errors.get(f"per_day.{channel}", ""),
+                    hint=PER_DAY_HINT,
+                )
+            )
         for key, (ch, label) in CAMPAIGN_COUNT_LABELS.items():
             if ch != channel:
                 continue

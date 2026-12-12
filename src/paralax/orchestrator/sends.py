@@ -209,7 +209,7 @@ def _campaign_email_cap(factory: sessionmaker[Session], message_id: str, clock: 
     from zoneinfo import ZoneInfo
 
     from paralax.db.models import Campaign
-    from paralax.orchestrator.pools import campaign_email_room
+    from paralax.orchestrator.pools import campaign_email_room, campaign_share_reached
 
     with factory() as s:
         msg = s.get(Message, message_id)
@@ -222,10 +222,14 @@ def _campaign_email_cap(factory: sessionmaker[Session], message_id: str, clock: 
             return None
         now = clock.now()
         room = campaign_email_room(s, msg.lead_id, now)
-        if room is None or room > 0:
-            return None
         lead = s.get(Lead, msg.lead_id)
         campaign = s.get(Campaign, lead.campaign_id) if lead is not None else None
+        # the campaign's own first emails a day (its share; final review, 13 Dec 2026) also wait, not block
+        share_used = bool(msg.is_first_touch) and campaign_share_reached(
+            s, campaign, "email", now, exclude_message_id=msg.id
+        )
+        if (room is None or room > 0) and not share_used:
+            return None
         try:
             tz = ZoneInfo((campaign.timezone if campaign is not None else "") or "Asia/Dubai")
         except Exception:  # noqa: BLE001 - a bad zone falls back to Dubai

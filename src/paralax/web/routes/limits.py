@@ -142,7 +142,14 @@ async def campaign_limits_save(
     if group in CAMPAIGN_GROUPS and group in channels:
         mode = lf.channel_mode(lf.campaign_accounts(db, campaign), group, now)
         inputs = lf.form_inputs(form)
-        inputs.update(lf.recommended_campaign_inputs(group, mode))
+        inputs.update(
+            lf.recommended_campaign_inputs(
+                group,
+                mode,
+                per_day=lf.share_recommended(db, campaign, group, mode),
+                share=lf.shows_share(campaign, group),
+            )
+        )
         card = lf.campaign_card(db, campaign, now, inputs=inputs, notice=FILLED)
         return render_campaign(request, db, campaign, card, 200)
     values, errors = lf.parse_campaign(form, channels)
