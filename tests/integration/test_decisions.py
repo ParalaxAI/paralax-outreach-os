@@ -76,6 +76,11 @@ def test_propose_creates_pending_decision_and_approval(session, clock) -> None:
         "platform_limit.linkedin_invites",
         "safety.never_do_x",
         "safety.never_do_x.sub",
+        # sending limits: only the owner sets them, in the Sending limits card (final review, 13 Dec 2026)
+        "account.limits",
+        "account.limits.daily_actions",
+        "account.limits.whatsapp_new_chats_per_day",
+        "limits.per_day.linkedin",
     ],
 )
 def test_locked_key_is_auto_rejected_without_approval(session, clock, key) -> None:
