@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_header, brief_view, field_error %}
+{% from "_limits_card.html" import limits_card with context %}
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/campaign_start.css">{% endblock %}
 {% block content %}
@@ -254,6 +255,8 @@
   </form>
 </details>
 </section>
+
+{% if limits %}{{ limits_card(limits) }}{% endif %}
 
 {# ---------------------------------------------------------------- ranking criteria (QL-039) #}
 <section class="card" id="ranking-criteria" aria-labelledby="ranking-h">

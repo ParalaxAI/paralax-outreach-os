@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func, select
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from paralax.db.models import Approval, Brief, Campaign, ResearchEnquiry, User
 from paralax.domain import countries as country_list
-from paralax.services import ranking_criteria
+from paralax.services import limits_form, ranking_criteria
 from paralax.services.campaign_options import (
     DEFAULT_OPTIONS,
     LABELS,
@@ -194,6 +195,7 @@ def _detail_ctx(
     pilot_cap_error: str = "",
     map_cap_error: str = "",
     ranking_error: str = "",
+    limits: Any = None,
 ) -> dict:
     brief = latest_brief(db, campaign.id)
     briefs = db.scalars(
@@ -242,6 +244,7 @@ def _detail_ctx(
         "map_cap_error": map_cap_error,
         "ranking": ranking_criteria.card_view(campaign, approved_brief or brief),
         "ranking_error": ranking_error,
+        "limits": limits or limits_form.campaign_card(db, campaign, clock.now()),
     }
 
 
@@ -258,7 +261,8 @@ async def campaign_detail(
     if is_send_only(campaign):
         from paralax.web.routes.send_only import render_page
 
-        return render_page(request, db, campaign)
+        card = limits_form.campaign_card(db, campaign, request.app.state.clock.now())
+        return render_page(request, db, campaign, limits=card)
     return render(request, db, "campaign_detail.html", _detail_ctx(db, campaign, request.app.state.clock))
 
 

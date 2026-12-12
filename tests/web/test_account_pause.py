@@ -83,6 +83,8 @@ def test_the_owner_can_resume_an_account_paralax_paused(admin_client, factory) -
 
 
 def test_owner_skips_the_linkedin_warm_up(admin_client, factory, clock) -> None:
+    """The 688857d "Skip warm-up" form became the Mode control (owner, 12 Dec 2026): Full sending, with the
+    account's own actions a day."""
     from paralax.orchestrator import linkedin_budget as lb
 
     acc_id = _linkedin(factory)
@@ -91,21 +93,34 @@ def test_owner_skips_the_linkedin_warm_up(admin_client, factory, clock) -> None:
         acc.current_daily_volume = 10
         acc.health = {lb.WARMUP_KEY: clock.now().isoformat()}
         s.commit()
-    assert 'action="/accounts/linkedin-warmed-up"' in admin_client.get("/accounts").text
-    r = post(admin_client, "/accounts/linkedin-warmed-up", {**LI, "daily_actions": "50"}, page="/accounts")
+    page = admin_client.get("/accounts").text
+    assert 'action="/accounts/limits"' in page and "/accounts/linkedin-warmed-up" not in page
+    r = post(
+        admin_client,
+        "/accounts/limits",
+        {**LI, "mode": "full", "daily_actions": "50", "back": "/accounts"},
+        page="/accounts",
+    )
     assert r.status_code == 303
     with factory() as s:
         acc = s.get(SendingAccount, acc_id)
-        assert acc.current_daily_volume == 50 and lb.daily_cap(acc, clock.now()) == 50
-        assert s.scalars(select(Event).where(Event.type == "sending_account.warmup_waived")).one()
-    assert 'action="/accounts/linkedin-warmed-up"' not in admin_client.get("/accounts").text
+        assert acc.config["limits"] == {"mode": "full", "daily_actions": 50}
+        assert lb.daily_cap(acc, clock.now()) == 50 and not lb.in_warmup(acc, clock.now())
+        assert s.scalars(select(Event).where(Event.type == "sending_account.limits_changed")).one()
 
 
 def test_members_cannot_skip_the_warm_up(member_client, factory) -> None:
+    from tests.web.helpers import get_csrf
+
     acc_id = _linkedin(factory)
-    member_client.post("/accounts/linkedin-warmed-up", data={**LI, "daily_actions": "50"})
+    token = get_csrf(member_client, "/accounts")
+    member_client.post(
+        "/accounts/limits",
+        data={**LI, "csrf_token": token, "mode": "full", "daily_actions": "50"},
+        follow_redirects=False,
+    )
     with factory() as s:
-        assert int(s.get(SendingAccount, acc_id).current_daily_volume or 0) != 50
+        assert "limits" not in (s.get(SendingAccount, acc_id).config or {})
 
 
 def test_members_cannot_pause(member_client, factory) -> None:

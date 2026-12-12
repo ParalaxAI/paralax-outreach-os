@@ -1,0 +1,135 @@
+{# Sending limits (owner, 12 Dec 2026). Import with:
+   {% from "_limits_card.html" import limits_card, account_limits with context %}
+   Admins edit; everyone else sees the same values read-only. "Use recommended" is a submit button of the same
+   form (name="use_recommended"): the server fills the inputs and shows the form again, nothing is saved. #}
+
+{% macro _field(f, admin) -%}
+<div class="field lim-field {% if f.error %}has-error{% endif %}">
+  <label for="lim-{{ f.name }}">{{ f.label }}</label>
+  {% if f.name2 %}
+  <span class="lim-pair">
+    <input id="lim-{{ f.name }}" type="number" inputmode="decimal" min="0" step="any" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}" {% if not admin %}disabled{% endif %}>
+    to
+    <input type="number" inputmode="decimal" min="0" step="any" name="{{ f.name2 }}" value="{{ f.value2 }}" placeholder="{{ f.placeholder2 }}" aria-label="{{ f.label }}: longest" {% if not admin %}disabled{% endif %}>
+  </span>
+  {% else %}
+  <input id="lim-{{ f.name }}" type="number" inputmode="decimal" min="0" step="any" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}" {% if not admin %}disabled{% endif %}>
+  {% endif %}
+  {% if f.hint %}<p class="hint">{{ f.hint }}</p>{% endif %}
+  <p class="hint">Default: {{ f.default }}{% if not f.value %} (used while empty){% endif %}</p>
+  <p class="hint lim-rec">{{ f.recommended }}</p>
+  {% if f.error %}<p class="error-text" role="alert">{{ f.error }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro _days(name, chosen, admin, label) -%}
+<span class="lim-days" role="group" aria-label="{{ label }}">
+{% for d in range(7) %}<label class="inline"><input type="checkbox" name="{{ name }}" value="{{ d }}" {% if d in chosen %}checked{% endif %} {% if not admin %}disabled{% endif %}> {{ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][d] }}</label> {% endfor %}
+</span>
+{%- endmacro %}
+
+{# One account's settings: shared by every campaign on it. `back`: where to return after saving. #}
+{% macro account_limits(b, back) -%}
+{% set admin = user and user.role == 'admin' %}
+{% set a = b.account %}
+<div class="lim-account" id="limits-{{ a.channel }}-{{ a.address }}">
+  <h3>Account: <span dir="auto">{{ a.display_name or a.address }}</span> <span class="muted small">({{ b.channel_name }}, {{ a.address }})</span></h3>
+  <p class="small">{% if b.also_used_by %}Also used by: <span dir="auto">{{ b.also_used_by | join(', ') }}</span>.{% else %}No other campaign uses it.{% endif %}
+    <span class="muted">These numbers belong to the account: changing one changes it for every campaign on it.</span></p>
+  {% if b.notice %}<p class="callout" role="status">{{ b.notice }}</p>{% endif %}
+  {% if b.warnings %}<ul class="warn-text">{% for w in b.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+  {% if b.errors %}<div class="form-errors" role="alert"><strong>Please fix the fields marked below. Nothing was saved.</strong></div>{% endif %}
+  <form method="post" action="/accounts/limits" class="form" novalidate>
+    {{ csrf_field }}<button type="submit" class="lim-default-submit" tabindex="-1" aria-hidden="true">Save</button><input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}">
+    <fieldset class="field lim-mode {% if b.errors.mode %}has-error{% endif %}">
+      <legend>Mode</legend>
+      <label class="inline"><input type="radio" name="mode" value="warmup" {% if b.mode == 'warmup' %}checked{% endif %} {% if not admin %}disabled{% endif %}> Warm-up</label>
+      <label class="inline"><input type="radio" name="mode" value="full" {% if b.mode == 'full' %}checked{% endif %} {% if not admin %}disabled{% endif %}> Full sending</label>
+      <p class="hint">Warm-up raises the numbers slowly for an account new to Paralax. Full sending uses the account's own numbers below from day one. Default: {{ b.mode_default }}.</p>
+      <p class="hint lim-rec">{{ b.mode_recommended }}</p>
+      {% if b.errors.mode %}<p class="error-text" role="alert">{{ b.errors.mode }}</p>{% endif %}
+    </fieldset>
+    <div class="lim-grid">{% for f in b.fields %}{{ _field(f, admin) }}{% endfor %}</div>
+    <p class="hint">Leave a box empty for the default; 0 means none. There is no upper limit: above a known danger line you get a warning, and it still saves.</p>
+    {% if admin %}
+    <div class="actions">
+      <button type="submit" class="primary">Save account settings</button>
+      <button type="submit" name="use_recommended" value="account">Use recommended</button>
+    </div>
+    {% else %}<p class="muted small">Only an admin can change these.</p>{% endif %}
+  </form>
+</div>
+{%- endmacro %}
+
+{% macro _hours(h, admin) -%}
+{% set p = 'hours.' ~ h.channel ~ '.' %}
+<fieldset class="field lim-hours {% if h.errors %}has-error{% endif %}">
+  <legend>Days and hours (Dubai time)</legend>
+  <label class="inline"><input type="radio" name="{{ p }}mode" value="default" {% if not h.custom %}checked{% endif %} {% if not admin %}disabled{% endif %}> Use today's default hours</label>
+  <label class="inline"><input type="radio" name="{{ p }}mode" value="custom" {% if h.custom %}checked{% endif %} {% if not admin %}disabled{% endif %}> This campaign's own days and hours (below)</label>
+  <p class="hint">Default: {{ h.default }}. Choosing your own replaces all of these for this channel, including the send windows (and the Friday prayer gap).</p>
+  <p class="hint lim-rec">{{ h.recommended }}</p>
+  <div class="lim-hours-body">
+    <div>{{ _days(p ~ 'days', h.days, admin, 'Days') }}</div>
+    <label>First messages <input type="time" name="{{ p }}first_start" value="{{ h.first_start }}" {% if not admin %}disabled{% endif %}></label>
+    <label>to <input type="time" name="{{ p }}first_end" value="{{ h.first_end }}" {% if not admin %}disabled{% endif %}></label>
+    <label>Friday until <input type="time" name="{{ p }}friday_end" value="{{ h.friday_end }}" {% if not admin %}disabled{% endif %}></label>
+    <label>Replies <input type="time" name="{{ p }}reply_start" value="{{ h.reply_start }}" {% if not admin %}disabled{% endif %}></label>
+    <label>to <input type="time" name="{{ p }}reply_end" value="{{ h.reply_end }}" {% if not admin %}disabled{% endif %}></label>
+    <label>No sends on (MM-DD, comma between) <input type="text" name="{{ p }}holidays" value="{{ h.holidays }}" placeholder="01-01" size="14" {% if not admin %}disabled{% endif %}></label>
+  </div>
+  <p class="hint">Every send stays inside 08:00-21:00 Dubai time (the law). Leave "Friday until" empty for no Friday cut. STOP is honoured at any hour.</p>
+  {% for m in h.errors %}<p class="error-text" role="alert">{{ m }}</p>{% endfor %}
+</fieldset>
+{%- endmacro %}
+
+{# The whole card for a campaign: its accounts, then this campaign's own settings per channel. #}
+{% macro limits_card(card) -%}
+{% set admin = user and user.role == 'admin' %}
+{% set c = card.campaign %}
+<section class="card limits-card" id="sending-limits" aria-labelledby="sending-limits-h">
+<details {% if card.errors or card.notice or card.accounts | selectattr('errors') | list or card.accounts | selectattr('notice') | list %}open{% endif %}>
+  <summary><h2 id="sending-limits-h">Sending limits</h2> <span class="muted small">how much, when and how fast this campaign sends; each field shows its default and a recommendation</span></summary>
+
+  <h3 class="lim-section">The accounts it sends from</h3>
+  {% for b in card.accounts %}{{ account_limits(b, '/campaigns/' ~ c.id) }}
+  {% else %}<p class="muted">No sending account connected for its channels yet (Accounts page).</p>{% endfor %}
+
+  <h3 class="lim-section">This campaign</h3>
+  {% if card.notice %}<p class="callout" role="status">{{ card.notice }}</p>{% endif %}
+  {% if card.errors %}<div class="form-errors" role="alert"><strong>Please fix the fields marked below. Nothing was saved.</strong></div>{% endif %}
+  <form method="post" action="/campaigns/{{ c.id }}/limits" class="form" novalidate>
+    {{ csrf_field }}<button type="submit" class="lim-default-submit" tabindex="-1" aria-hidden="true">Save</button>
+    {% for ch in card.channels %}
+    <fieldset class="lim-channel">
+      <legend>{{ ch.channel_name }} <span class="muted small">(recommendations for {{ 'warm-up' if ch.mode == 'warmup' else 'full sending' }})</span></legend>
+      {% if ch.warnings %}<ul class="warn-text">{% for w in ch.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
+      <div class="lim-grid">{% for f in ch.fields %}{{ _field(f, admin) }}{% endfor %}</div>
+      {{ _hours(ch.hours, admin) }}
+      {% if admin %}<div class="actions"><button type="submit" name="use_recommended" value="{{ ch.channel }}">Use recommended for {{ ch.channel_name }}</button></div>{% endif %}
+    </fieldset>
+    {% endfor %}
+    {% if card.reads %}{% set r = card.reads %}
+    <fieldset class="lim-channel field {% if r.errors %}has-error{% endif %}">
+      <legend>LinkedIn profile reads</legend>
+      <label class="inline"><input type="radio" name="reads.mode" value="default" {% if not r.custom %}checked{% endif %} {% if not admin %}disabled{% endif %}> Use the default</label>
+      <label class="inline"><input type="radio" name="reads.mode" value="custom" {% if r.custom %}checked{% endif %} {% if not admin %}disabled{% endif %}> This campaign's own (below)</label>
+      <p class="hint">Default: {{ r.default }}.</p>
+      <p class="hint lim-rec">{{ r.recommended }}</p>
+      <div class="lim-hours-body">
+        <div>{{ _days('read_days', r.days, admin, 'Read days') }}</div>
+        <label>From <input type="time" name="read_start" value="{{ r.start }}" {% if not admin %}disabled{% endif %}></label>
+        <label>to <input type="time" name="read_end" value="{{ r.end }}" {% if not admin %}disabled{% endif %}></label>
+        <label>Seconds between reads <input type="number" min="0" name="read_gap_min" value="{{ r.gap_min }}" {% if not admin %}disabled{% endif %}></label>
+        <label>to <input type="number" min="0" name="read_gap_max" value="{{ r.gap_max }}" {% if not admin %}disabled{% endif %}></label>
+      </div>
+      {% for m in r.errors %}<p class="error-text" role="alert">{{ m }}</p>{% endfor %}
+    </fieldset>
+    {% endif %}
+    <p class="hint">Leave a box empty for the default; 0 means none. Counts are shared: what other campaigns already sent from the account, or to the person, counts too.</p>
+    {% if admin %}<div class="actions"><button type="submit" class="primary">Save this campaign's limits</button></div>
+    {% else %}<p class="muted small">Only an admin can change these.</p>{% endif %}
+  </form>
+</details>
+</section>
+{%- endmacro %}

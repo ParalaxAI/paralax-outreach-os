@@ -224,12 +224,24 @@ async def accounts_page(
     return render(request, db, "accounts.html", _accounts_ctx(request, db))
 
 
-def _accounts_ctx(request: Request, db: Session, **extra: Any) -> dict[str, Any]:
+def _accounts_ctx(
+    request: Request, db: Session, *, limits_override: Any = None, **extra: Any
+) -> dict[str, Any]:
     from paralax.services.email_inboxes import PRESETS, inbox_rows
+    from paralax.services.limits_form import UNUSABLE, account_block
 
     now = request.app.state.clock.now()
+    overview = accounts_overview(db, now)
+    blocks = {
+        r.account.id: account_block(db, r.account, now)
+        for r in overview["rows"]
+        if r.account.status not in UNUSABLE
+    }
+    if limits_override is not None:
+        blocks[limits_override.account.id] = limits_override
     return {
-        **accounts_overview(db, now),
+        **overview,
+        "limits_blocks": blocks,
         "email_domains": _email_domains(db),
         "email_inboxes": inbox_rows(db, now),
         "inbox_presets": PRESETS,
@@ -499,32 +511,4 @@ async def account_resume(
         return redirect("/accounts")
     db.commit()
     flash(request, f"{acc.address} resumed.", "info")
-    return redirect("/accounts")
-
-
-@router.post("/accounts/linkedin-warmed-up")
-async def account_linkedin_warmed_up(
-    request: Request,
-    db: Session = Depends(get_db),  # noqa: B008
-    user: User = Depends(require_admin),  # noqa: B008
-):
-    """Owner (12 Dec 2026): this LinkedIn account is already in use, so skip its warm-up."""
-    from paralax.services.account_controls import ControlRefused, mark_linkedin_warmed_up
-
-    form = await request.form()
-    acc = _account_from_form(db, form)
-    try:
-        daily = int(str(form.get("daily_actions") or "").strip())
-    except ValueError:
-        flash(request, "Daily actions must be a whole number.", "error")
-        return redirect("/accounts")
-    try:
-        mark_linkedin_warmed_up(
-            db, acc, user_id=user.id, daily_actions=daily, clock=request.app.state.clock
-        )
-    except ControlRefused as exc:
-        flash(request, str(exc), "error")
-        return redirect("/accounts")
-    db.commit()
-    flash(request, f"{acc.address}: warm-up skipped, up to {daily} LinkedIn actions a day.", "info")
     return redirect("/accounts")

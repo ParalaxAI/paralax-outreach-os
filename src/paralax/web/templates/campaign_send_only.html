@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_header, field_error %}
+{% from "_limits_card.html" import limits_card with context %}
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block content %}
 {% set tz = campaign.timezone %}
 {% set c = g.counts %}
-{% set sv = settings_values or s.as_dict() %}
+{% set sv = settings_values %}
 {% set admin = user and user.role == 'admin' %}
 <p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>
 {{ page_header(campaign.name, "Send-only: LinkedIn connection requests to your own list, at the pace you set. No research, no brief.") }}
@@ -93,7 +94,7 @@
       <legend>Days</legend>
       {% for d, label in day_names %}<label class="inline"><input type="checkbox" name="days" value="{{ d }}" {% if d in sv.days %}checked{% endif %}> {{ label }}</label> {% endfor %}
       <p class="hint">Weekends are allowed for this campaign. Friday stops at 11:30 and nothing goes out on 1 January, unless the campaign's sending limits change them.</p>
-      {% if s.hours_from_limits %}<p class="warn-text">The campaign's sending limits set its LinkedIn days and hours; they are used instead of the ones here.</p>{% endif %}
+      {% if s.hours_from_limits %}<p class="warn-text">This campaign's <a href="#sending-limits">Sending limits</a> set its LinkedIn days and hours, so they are used instead of the days and hours here. The Pace line above shows what applies.</p>{% endif %}
       {{ field_error(settings_errors.days) }}
     </fieldset>
     <div class="field {% if settings_errors.hours %}has-error{% endif %}">
@@ -130,6 +131,8 @@
   {% else %}<p class="muted">Only an admin can change these settings.</p>{% endif %}
   </details>
 </section>
+
+{% if limits %}{{ limits_card(limits) }}{% endif %}
 
 {# ------------------------------------------------------------------ upload #}
 {% if admin %}
