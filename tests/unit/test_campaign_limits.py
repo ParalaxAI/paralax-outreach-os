@@ -279,3 +279,10 @@ def test_whatsapp_full_new_chats_lift_the_unset_daily_actions() -> None:
     assert any("40 new chats a day is more than" in w for w in lf.account_warnings(wa, NOW))
     wa.config = {cl.ACCOUNT_KEY: {"mode": "full", "whatsapp_new_chats_per_day": 40}}
     assert not any("is more than" in w for w in lf.account_warnings(wa, NOW))
+
+
+def test_recommended_hours_are_read_only() -> None:
+    hours = cl.RECOMMENDED[("whatsapp", "full")]["hours"]  # type: ignore[index]
+    with pytest.raises(TypeError):
+        hours["first"] = ("07:00", "23:00")  # type: ignore[index]
+    assert cl.RECOMMENDED[("email", "full")]["hours"]["days"] == (0, 1, 2, 3, 4, 5, 6)  # type: ignore[index]

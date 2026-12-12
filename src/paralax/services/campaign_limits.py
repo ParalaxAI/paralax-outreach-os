@@ -142,7 +142,11 @@ class CampaignLimits:
 # The spec's recommendations table, by (channel, mode). Single numbers, ranges as (min, max). Keys follow the
 # stored shape (account fields flat; campaign ``gaps`` / ``hours`` nested) so a form can apply them directly;
 # ``per_day`` is the channel's campaign share (stored as ``per_day.<channel>``).
-_LAW_HOURS: dict[str, Any] = {"days": (0, 1, 2, 3, 4), "first": ("09:00", "18:00"), "friday_end": "11:30"}
+# read-only: every recommendation below shares it (final review, 13 Dec 2026)
+_LAW_HOURS: Mapping[str, Any] = MappingProxyType(
+    {"days": (0, 1, 2, 3, 4), "first": ("09:00", "18:00"), "friday_end": "11:30"}
+)
+_LAW_HOURS_EVERY_DAY: Mapping[str, Any] = MappingProxyType({**_LAW_HOURS, "days": (0, 1, 2, 3, 4, 5, 6)})
 RECOMMENDED: Mapping[tuple[str, Mode], Mapping[str, Any]] = {
     ("linkedin", "warmup"): {
         "per_day": 25,  # this campaign's share of the account's day (first messages)
@@ -194,12 +198,12 @@ RECOMMENDED: Mapping[tuple[str, Mode], Mapping[str, Any]] = {
     ("email", "warmup"): {
         "email_per_inbox_per_day": (10, 20),  # none before the inbox's warm-up date, then 10-20
         "min_gap_seconds": 20,
-        "hours": {**_LAW_HOURS, "days": (0, 1, 2, 3, 4, 5, 6)},
+        "hours": _LAW_HOURS_EVERY_DAY,
     },
     ("email", "full"): {
         "email_per_inbox_per_day": (30, 50),
         "min_gap_seconds": 20,
-        "hours": {**_LAW_HOURS, "days": (0, 1, 2, 3, 4, 5, 6)},
+        "hours": _LAW_HOURS_EVERY_DAY,
     },
 }
 
