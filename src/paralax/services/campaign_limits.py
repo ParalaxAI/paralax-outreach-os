@@ -332,9 +332,9 @@ def _default_gaps() -> dict[str, tuple[float, float]]:
 def _default_mode(account: SendingAccount, now: datetime) -> Mode:
     channel = account.channel
     if channel == "linkedin":
-        from paralax.orchestrator.linkedin_budget import in_warmup
+        from paralax.orchestrator.linkedin_budget import ramp_running
 
-        return "warmup" if in_warmup(account, now) else "full"
+        return "warmup" if ramp_running(account, now) else "full"
     if channel == "whatsapp":
         # warmup.py ramps a number (10/15 steps, then holds until a raise) unless it is pre-warmed or a raise
         # was applied.

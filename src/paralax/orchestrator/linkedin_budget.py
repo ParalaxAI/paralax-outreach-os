@@ -32,7 +32,7 @@ Callers own the transaction: nothing here commits.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -124,6 +124,7 @@ class AccountRoom:
     account: SendingAccount
     reads_left: int
     budget_left: int
+    read_cap: int = PROFILE_READ_DAILY_CAP  # the account's profile reads a day
 
     @property
     def room(self) -> int:
@@ -168,76 +169,94 @@ def warmup_waived(account: SendingAccount) -> bool:
     return isinstance((account.health or {}).get(WARMUP_WAIVED_KEY), dict)
 
 
-def in_warmup(account: SendingAccount, now: datetime) -> bool:
-    """A LinkedIn account still inside its warm-up weeks (and not marked already warmed up by the owner)."""
-    if account.channel != "linkedin" or warmup_waived(account):
-        return False
+def _ramp_step(account: SendingAccount, now: datetime) -> int | None:
+    """The warm-up step's most actions a day for a LinkedIn account inside its warm-up weeks (counted from
+    ``health[WARMUP_KEY]``), else None. An unreadable start date is the strictest step."""
+    if account.channel != "linkedin":
+        return None
     raw = (account.health or {}).get(WARMUP_KEY)
     if not raw:
-        return False
+        return None
     try:
         since = datetime.fromisoformat(str(raw))
     except ValueError:
-        return True
-    return (now - since).days < WARMUP_STEPS[-1][0]
-
-
-def daily_cap(account: SendingAccount, now: datetime) -> int:
-    """Most LinkedIn actions today: the account's daily volume, held lower while it warms up."""
-    volume = int(account.current_daily_volume or 0)
-    if account.channel != "linkedin" or warmup_waived(account):
-        return volume
-    raw = (account.health or {}).get(WARMUP_KEY)
-    if not raw:
-        return volume
-    try:
-        since = datetime.fromisoformat(str(raw))
-    except ValueError:
-        return min(volume, WARMUP_STEPS[0][1])  # unreadable: the strictest step
+        return WARMUP_STEPS[0][1]
     days = (now - since).days
     for until_day, cap in WARMUP_STEPS:
         if days < until_day:
-            return min(volume, cap)
-    return volume
+            return cap
+    return None
+
+
+def ramp_running(account: SendingAccount, now: datetime) -> bool:
+    """A LinkedIn account inside its warm-up weeks and not marked already warmed up: the account's default
+    mode (``campaign_limits``) is "warmup" while this holds."""
+    return not warmup_waived(account) and _ramp_step(account, now) is not None
+
+
+def in_warmup(account: SendingAccount, now: datetime) -> bool:
+    """A LinkedIn account still inside its warm-up weeks, with its mode set (or defaulting) to warm-up and
+    not marked already warmed up by the owner."""
+    from paralax.services.campaign_limits import account_limits
+
+    return ramp_running(account, now) and account_limits(account, now).mode == "warmup"
+
+
+def daily_cap(account: SendingAccount, now: datetime) -> int:
+    """Most actions today: the account's daily actions (owner-set; default its daily volume), held to the
+    warm-up step while it warms up, and never above its daily volume while throttled or resting."""
+    from paralax.services.campaign_limits import account_limits
+
+    limits = account_limits(account, now)
+    cap = limits.daily_actions
+    if limits.mode == "warmup" and not warmup_waived(account):
+        step = _ramp_step(account, now)
+        if step is not None:
+            cap = min(cap, step)
+    if limits.throttled:
+        cap = min(cap, int(account.current_daily_volume or 0))
+    return cap
 
 
 def invites_left(session: Session, account: SendingAccount, now: datetime) -> int:
     """How many more connection requests this account may send now: the lowest of what is left today, this
-    week and under the waiting-for-an-answer cap (the owner's caps in the UAE pack, or LinkedIn's own figure
-    when lower). The send planner keeps the rest ``approved`` so they roll to the next day; the compliance
-    gate checks the same caps again at send time. No caps known: none left (fail closed)."""
+    week and under the waiting-for-an-answer cap (the account's own settings, default the UAE pack's figures,
+    or LinkedIn's own figure when lower). The send planner keeps the rest ``approved`` so they roll to the
+    next day; the compliance gate checks the caps again at send time."""
     from paralax.compliance.base import get_pack
     from paralax.orchestrator.gates.runner import _linkedin_invite_counts, _linkedin_pending_invites
+    from paralax.services.campaign_limits import account_limits
 
     pack = get_pack("AE")
     rules = dict(((pack.rules if pack is not None else None) or {}).get("linkedin") or {})
+    own = account_limits(account, now)
     limits = account.platform_limit or {}
     today, week = _linkedin_invite_counts(session, account, now)
     room: list[int] = []
     remaining = limits.get("remaining_invites")
     if isinstance(remaining, int | float):
         room.append(int(remaining))
-    for keys, owner_key, used in (
-        (("daily_invites", "invites_per_day"), "owner_invites_per_day", today),
-        (("weekly_invites", "invites_per_week"), "owner_invites_per_week", week),
+    for keys, owner_cap, used in (
+        (("daily_invites", "invites_per_day"), own.invites_per_day, today),
+        (("weekly_invites", "invites_per_week"), own.invites_per_week, week),
     ):
-        found = (*(limits.get(k) for k in keys), rules.get(owner_key))
-        caps = [c for c in found if isinstance(c, int | float)]
-        if caps:
-            room.append(int(min(caps)) - used)
-    pending_max = rules.get("owner_pending_invites_max")
-    if isinstance(pending_max, int):
-        days = int(rules.get("pending_window_days") or 21)
-        room.append(pending_max - _linkedin_pending_invites(session, account, now, days))
-    return max(0, min(room)) if room else 0
+        caps = [c for c in (*(limits.get(k) for k in keys), owner_cap) if isinstance(c, int | float)]
+        room.append(int(min(caps)) - used)
+    days = int(rules.get("pending_window_days") or 21)
+    room.append(own.pending_max - _linkedin_pending_invites(session, account, now, days))
+    return max(0, min(room))
 
 
 def account_room(session: Session, account: SendingAccount, now: datetime) -> AccountRoom:
+    from paralax.services.campaign_limits import account_limits
+
     budget = daily_cap(account, now)
+    read_cap = account_limits(account, now).profile_reads_per_day
     return AccountRoom(
         account=account,
-        reads_left=max(0, PROFILE_READ_DAILY_CAP - reads_today(session, account, now)),
+        reads_left=max(0, read_cap - reads_today(session, account, now)),
         budget_left=max(0, budget - activity_today(session, account, now)),
+        read_cap=read_cap,
     )
 
 
@@ -289,7 +308,9 @@ def _check_lead(session: Session, *, campaign_id: str, lead_id: str) -> Lead:
     return lead
 
 
-# Owner, 2 Dec 2026 (LOCKED: the account is permanent). Profile reads look like a person browsing:
+# Owner, 2 Dec 2026. Profile reads look like a person browsing. Since 12 Dec 2026 (campaign-limits design)
+# these are the defaults: the account's settings (reads a day, per company) and the campaign's (read days,
+# hours, gap) override them through ``services/campaign_limits``.
 READ_DAYS = frozenset({0, 1, 2, 3, 4})  # Monday-Friday, Dubai time
 READ_HOURS = (9, 18)  # 09:00-18:00 Dubai
 READS_PER_COMPANY_PER_DAY = 3  # never a sweep of one company's staff
@@ -299,17 +320,24 @@ READS_IN_TESTING_KEY = "linkedin_reads_in_testing"  # campaign option; off: no r
 
 def _sleep(seconds: float) -> None:  # tests replace this
     import os
-    import time
+    import time as _time
 
     if os.environ.get("PARALAX_ENV", "") != "test":
-        time.sleep(seconds)
+        _time.sleep(seconds)
 
 
-def _reading_window_ok(now: datetime) -> bool:
+def _reading_window_ok(now: datetime, days: frozenset[int], hours: tuple[time, time]) -> bool:
+    """Inside the read days and hours (Dubai time; start inclusive, end exclusive)."""
     from zoneinfo import ZoneInfo
 
     local = now.astimezone(ZoneInfo("Asia/Dubai"))
-    return local.weekday() in READ_DAYS and READ_HOURS[0] <= local.hour < READ_HOURS[1]
+    return local.weekday() in days and hours[0] <= local.time().replace(tzinfo=None) < hours[1]
+
+
+def _window_text(days: frozenset[int], hours: tuple[time, time]) -> str:
+    names = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    which = ", ".join(names[d] for d in sorted(days)) or "no day"
+    return f"{which} {hours[0].strftime('%H:%M')}-{hours[1].strftime('%H:%M')} Dubai time"
 
 
 def _dubai_day_start(now: datetime) -> datetime:
@@ -320,8 +348,18 @@ def _dubai_day_start(now: datetime) -> datetime:
 
 
 def _company_reads_today(session: Session, lead: Lead, now: datetime) -> int:
+    """Profile reads today (Dubai day) of people at the lead's company, through any campaign (owner, 12 Dec
+    2026: counts are shared across campaigns)."""
     start = _dubai_day_start(now)
-    same_company = select(Lead.id).where(Lead.campaign_company_id == lead.campaign_company_id)
+    cc = session.get(CampaignCompany, lead.campaign_company_id)
+    if cc is None:
+        same_company = select(Lead.id).where(Lead.campaign_company_id == lead.campaign_company_id)
+    else:
+        same_company = (
+            select(Lead.id)
+            .join(CampaignCompany, CampaignCompany.id == Lead.campaign_company_id)
+            .where(CampaignCompany.company_id == cc.company_id)
+        )
     return int(
         session.scalar(
             select(func.count(AccountAction.id)).where(
@@ -335,8 +373,11 @@ def _company_reads_today(session: Session, lead: Lead, now: datetime) -> int:
     )
 
 
-def _pace_reads(session: Session, account: SendingAccount, now: datetime) -> None:
-    """Wait out a random 30-90 s since this account's previous read (never two reads back to back)."""
+def _pace_reads(
+    session: Session, account: SendingAccount, now: datetime, gap_seconds: tuple[float, float]
+) -> None:
+    """Wait out a random gap (the campaign's read gap, default 30-90 s) since this account's previous read
+    (never two reads back to back)."""
     import random
 
     last = session.scalar(
@@ -352,7 +393,7 @@ def _pace_reads(session: Session, account: SendingAccount, now: datetime) -> Non
         from datetime import UTC
 
         last = last.replace(tzinfo=UTC)
-    gap = random.uniform(*READ_GAP_SECONDS)  # noqa: S311 - pacing jitter, not security
+    gap = random.uniform(*gap_seconds)  # noqa: S311 - pacing jitter, not security
     wait = gap - (now - last).total_seconds()
     if wait > 0:
         _sleep(wait)
@@ -383,19 +424,28 @@ def reserve_profile_read(
         )
     lead = _check_lead(session, campaign_id=campaign_id, lead_id=lead_id)
     from paralax.services import ops
+    from paralax.services.campaign_limits import account_limits, campaign_limits
 
     campaign = session.get(Campaign, campaign_id)
     reads_in_testing = (getattr(campaign, "options", None) or {}).get(READS_IN_TESTING_KEY) is True
     if ops.is_held(session) and not reads_in_testing:
         raise ProfileReadRefused("testing_mode_no_reads", "LinkedIn profiles are read only after GO LIVE")
-    if not _reading_window_ok(now):
-        raise ProfileReadRefused("outside_reading_hours", "Monday-Friday 09:00-18:00 Dubai time")
-    if _company_reads_today(session, lead, now) >= READS_PER_COMPANY_PER_DAY:
+    camp_limits = campaign_limits(campaign)
+    if not _reading_window_ok(now, camp_limits.read_days, camp_limits.read_hours):
         raise ProfileReadRefused(
-            "company_daily_read_cap", f"at most {READS_PER_COMPANY_PER_DAY} people per company a day"
+            "outside_reading_hours", _window_text(camp_limits.read_days, camp_limits.read_hours)
         )
-
     usable = _reading_accounts(session, now, campaign_id)
+    # the account the read would use decides how many people per company a day (none usable: the default)
+    preferred = next((r for r in usable if r.room > 0), usable[0] if usable else None)
+    per_company = (
+        account_limits(preferred.account, now).reads_per_company_per_day
+        if preferred is not None
+        else READS_PER_COMPANY_PER_DAY
+    )
+    if _company_reads_today(session, lead, now) >= per_company:
+        raise ProfileReadRefused("company_daily_read_cap", f"at most {per_company} people per company a day")
+
     if not usable:
         # resting, banned, paused, kill-switched or no account at all: not a cap wait, so no deferral
         raise ProfileReadRefused("no_usable_reading_account")
@@ -421,7 +471,10 @@ def reserve_profile_read(
             actor_type="system",
             actor_id=agent,
             campaign_id=campaign_id,
-            payload={"cap": PROFILE_READ_DAILY_CAP, "why": "every reading account is at its cap or budget"},
+            payload={
+                "cap": max(r.read_cap for r in usable),
+                "why": "every reading account is at its cap or budget",
+            },
             job_id=job_id,
             clock=clock,
         )
@@ -429,11 +482,12 @@ def reserve_profile_read(
         at_read_cap = all(r.reads_left == 0 for r in usable)
         raise ProfileReadRefused(
             "daily_read_cap_reached" if at_read_cap else "daily_activity_budget_reached",
-            f"{PROFILE_READ_DAILY_CAP} reads a day per account, inside one daily budget; wait for tomorrow",
+            f"{max(r.read_cap for r in usable)} reads a day per account, inside one daily budget; "
+            "wait for tomorrow",
         )
 
     chosen = rooms[0].account
-    _pace_reads(session, chosen, now)
+    _pace_reads(session, chosen, now, camp_limits.read_gap_seconds)
     session.add(
         AccountAction(
             sending_account_id=chosen.id,

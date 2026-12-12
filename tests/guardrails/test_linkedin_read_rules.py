@@ -139,3 +139,114 @@ def test_the_acceptance_rate_is_measured_from_our_own_invitations(li) -> None:
     li.session.flush()
     refresh_linkedin_acceptance(li.session, li.account, li.clock.now())
     assert linkedin_acceptance(li.account) == (1, 1)
+
+
+# --- Sending limits as account and campaign settings (owner, 12 Dec 2026; campaign-limits design) ---
+
+
+def test_full_mode_has_no_ramp(li) -> None:
+    acc = li.account
+    start = li.clock.now()
+    acc.health = {**(acc.health or {}), lb.WARMUP_KEY: start.isoformat()}
+    acc.config = {**(acc.config or {}), "limits": {"mode": "full", "daily_actions": 50}}
+    assert not lb.in_warmup(acc, start)
+    assert lb.daily_cap(acc, start) == 50
+
+
+def test_warmup_mode_ramps_the_account_value(li) -> None:
+    acc = li.account
+    start = li.clock.now()
+    acc.health = {**(acc.health or {}), lb.WARMUP_KEY: start.isoformat()}
+    acc.config = {**(acc.config or {}), "limits": {"mode": "warmup", "daily_actions": 50}}
+    assert lb.in_warmup(acc, start) and lb.daily_cap(acc, start) == 10
+    assert lb.daily_cap(acc, start + timedelta(days=21)) == 50
+
+
+def test_a_throttled_account_keeps_the_lower_number(li) -> None:
+    acc = li.account
+    start = li.clock.now()
+    acc.current_daily_volume = 12
+    acc.health = {**(acc.health or {}), lb.WARMUP_KEY: start.isoformat(), "state": "throttled"}
+    acc.config = {**(acc.config or {}), "limits": {"mode": "full", "daily_actions": 50}}
+    assert lb.daily_cap(acc, start) == 12
+
+
+def test_profile_reads_a_day_come_from_the_account(li) -> None:
+    li.account.config = {**(li.account.config or {}), "limits": {"profile_reads_per_day": 0}}
+    li.session.flush()
+    _refused(li, "daily_read_cap_reached")
+
+
+def test_company_reads_count_across_campaigns(li) -> None:
+    """Owner, 12 Dec 2026: counts shared across campaigns. Reads of the same company through another
+    campaign count towards the company's people a day."""
+    from paralax.db.models import AccountAction, Campaign, CampaignCompany, Lead
+
+    other = Campaign(name="Another campaign", status="active", timezone="Asia/Dubai", target_countries=["AE"])
+    li.session.add(other)
+    li.session.flush()
+    occ = CampaignCompany(
+        campaign_id=other.id,
+        company_id=li.cc.company_id,
+        priority=1,
+        in_approved_target_list=True,
+        status="qualified",
+    )
+    li.session.add(occ)
+    li.session.flush()
+    olead = Lead(campaign_id=other.id, person_id=li.person.id, campaign_company_id=occ.id, state="new")
+    li.session.add(olead)
+    li.session.flush()
+    for _ in range(3):
+        li.session.add(
+            AccountAction(
+                sending_account_id=li.account.id,
+                kind="profile_read",
+                status="done",
+                agent="person_profiler",
+                campaign_id=other.id,
+                lead_id=olead.id,
+                occurred_at=li.clock.now() - timedelta(minutes=30),
+            )
+        )
+    li.session.flush()
+    _refused(li, "company_daily_read_cap")
+
+
+def test_reads_per_company_come_from_the_account(li) -> None:
+    from paralax.db.models import AccountAction
+
+    li.account.config = {**(li.account.config or {}), "limits": {"reads_per_company_per_day": 4}}
+    for _ in range(3):
+        li.session.add(
+            AccountAction(
+                sending_account_id=li.account.id,
+                kind="profile_read",
+                status="done",
+                agent="person_profiler",
+                campaign_id=li.campaign.id,
+                lead_id=li.lead.id,
+                occurred_at=li.clock.now() - timedelta(minutes=30),
+            )
+        )
+    li.session.flush()
+    assert _read(li) is not None
+    _refused(li, "company_daily_read_cap")
+
+
+def test_campaign_read_hours(li) -> None:
+    li.clock.set(datetime(2026, 11, 14, 8, 0, tzinfo=UTC))  # Saturday 12:00 Dubai
+    _refused(li, "outside_reading_hours")
+    li.campaign.options = {**(li.campaign.options or {}), "limits": {"read_days": [0, 1, 2, 3, 4, 5, 6]}}
+    li.session.flush()
+    assert _read(li) is not None
+
+
+def test_campaign_read_gap(li, monkeypatch) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr(lb, "_sleep", waits.append)
+    li.campaign.options = {**(li.campaign.options or {}), "limits": {"read_gap_seconds": [200, 200]}}
+    li.session.flush()
+    _read(li)
+    _read(li)
+    assert waits == [200.0]

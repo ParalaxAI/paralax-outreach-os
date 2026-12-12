@@ -385,15 +385,18 @@ def _back(session: Session, msg: Message, why: str) -> Step:
 
 
 def _reads_room(session: Session, acc: SendingAccount, lead: Lead, now: datetime) -> str | None:
-    """Why a profile read can't happen now (None = it can). The account's 50 reads a day, at most 3 people per
-    company a day, and room in the one daily budget for the read AND the request after it."""
+    """Why a profile read can't happen now (None = it can). The account's profile reads a day (default 50),
+    its people per company a day (default 3, counted across campaigns), and room in the one daily budget for
+    the read AND the request after it."""
     from paralax.orchestrator import linkedin_budget as lb
     from paralax.orchestrator.gates.health import day_window_utc, sent_count
+    from paralax.services.campaign_limits import account_limits
 
-    if lb.reads_today(session, acc, now) >= lb.PROFILE_READ_DAILY_CAP:
-        return f"the account's {lb.PROFILE_READ_DAILY_CAP} profile reads for today are used"
-    if lb._company_reads_today(session, lead, now) >= lb.READS_PER_COMPANY_PER_DAY:
-        return f"{lb.READS_PER_COMPANY_PER_DAY} people at this company already read today"
+    limits = account_limits(acc, now)
+    if lb.reads_today(session, acc, now) >= limits.profile_reads_per_day:
+        return f"the account's {limits.profile_reads_per_day} profile reads for today are used"
+    if lb._company_reads_today(session, lead, now) >= limits.reads_per_company_per_day:
+        return f"{limits.reads_per_company_per_day} people at this company already read today"
     start, end = day_window_utc(now, acc.timezone or "Asia/Dubai")
     used = sent_count(session, start=start, end=end, account_id=acc.id) + lb.actions_today(session, acc, now)
     if used + 2 > lb.daily_cap(acc, now):
