@@ -188,6 +188,22 @@ def check_form(form: Mapping[str, Any], *, today: date) -> InboxForm:
     return f
 
 
+def platform_daily(account: SendingAccount) -> int | None:
+    """The account's ``platform_limit["daily"]`` as a hard cap. For an email inbox that figure is our own
+    form's "most per day" (:func:`add_inbox`), not a provider's, so it gives way once the owner sets the
+    inbox's emails per inbox a day or daily actions (owner, 12 Dec 2026: no hidden ceiling). Unset: it applies
+    as today. Other channels' figures come from the provider and always apply."""
+    raw = (account.platform_limit or {}).get("daily")
+    if not isinstance(raw, int | float) or isinstance(raw, bool):
+        return None
+    if account.channel == "email":
+        from paralax.services.campaign_limits import account_sets
+
+        if account_sets(account, "email_per_inbox_per_day") or account_sets(account, "daily_actions"):
+            return None
+    return int(raw)
+
+
 def domain_cap(session: Session, domain: SendingDomain, now: datetime) -> int:
     """The domain's emails a day. Unset (no inbox on it has its own emails per inbox a day): the domain's
     current volume, as before 12 Dec 2026. Otherwise the sum of its inboxes' figures (owner, 12 Dec 2026),

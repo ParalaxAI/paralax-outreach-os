@@ -208,6 +208,10 @@ def check(ctx: SendContext) -> list[GateBlock]:
             if today + actions_today(s, sa, ctx.now) >= volume:
                 r.append("health:daily_activity_budget_exhausted")
         daily_cap = (sa.platform_limit or {}).get("daily")
+        if sa.channel == "email":
+            from paralax.services.email_inboxes import platform_daily
+
+            daily_cap = platform_daily(sa)  # our own form's figure: gives way to the owner's (12 Dec 2026)
         if daily_cap is not None and today >= daily_cap:
             r.append("health:platform_daily_limit")
         if sa.domain_id:

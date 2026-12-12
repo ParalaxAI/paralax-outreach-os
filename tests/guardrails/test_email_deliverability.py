@@ -252,3 +252,40 @@ def test_full_sending_inbox_gets_capacity_before_its_warm_up_date(w):
     _limits(w, mode="full")
     assert headroom(w.session, w.account, w.now) == 25
     assert_passes(w.run())
+
+
+def _form_added_inbox(w):  # type: ignore[no-untyped-def]
+    """An inbox connected through the 'Connect an email inbox' form (``add_inbox``), carrying the message."""
+    from paralax.services.email_inboxes import add_inbox, check_form
+
+    form = check_form(
+        {"address": "ronit@paralax-out.com", "sender_name": "Ronit Pahuja",
+         "secret_ref": "INBOX_RONIT_PASSWORD", "cold_sends_from": w.now.date().isoformat()},
+        today=w.now.date(),
+    )  # fmt: skip
+    acc = add_inbox(w.session, form, clock=w.clock)
+    dom = w.session.get(SendingDomain, acc.domain_id)
+    dom.spf_ok = dom.dkim_ok = dom.dmarc_ok = True
+    w.message.sending_account_id = acc.id
+    w.thread.sending_account_id = acc.id
+    w.session.flush()
+    return acc
+
+
+def test_owner_figure_above_50_lifts_a_form_added_inbox(w):
+    """The form's 'most per day' (``platform_limit.daily`` = 50) is our own figure, not a provider's: it holds
+    an inbox with nothing set, as today, and gives way to the owner's emails per inbox a day (12 Dec 2026)."""
+    from paralax.orchestrator.pools import headroom
+
+    acc = _form_added_inbox(w)
+    assert acc.platform_limit == {"daily": 50} and acc.current_daily_volume == 50
+    for i in range(50):
+        w.add_sent(account=acc, lead=w.other_lead, body=f"Note {i}, a different wording.")
+    report = w.run()
+    assert not report.allowed  # unset: blocked at 50, as today
+    assert "health:platform_daily_limit" in report.reasons("health")
+    assert headroom(w.session, acc, w.now) == 0
+    acc.config = {**acc.config, "limits": {"email_per_inbox_per_day": 80}}
+    w.session.flush()
+    assert_passes(w.run())  # the 51st send today
+    assert headroom(w.session, acc, w.now) == 30

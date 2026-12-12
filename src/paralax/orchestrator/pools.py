@@ -136,6 +136,10 @@ def headroom(
 
         room = max(0, room - actions_today(session, account, now))  # reads share the one budget
     daily_platform = (account.platform_limit or {}).get("daily")
+    if account.channel == "email":
+        from paralax.services.email_inboxes import platform_daily
+
+        daily_platform = platform_daily(account)  # our own form's figure: gives way to the owner's (12 Dec)
     if isinstance(daily_platform, int | float):
         room = min(room, max(0, int(daily_platform) - used))
     if account.domain_id:
