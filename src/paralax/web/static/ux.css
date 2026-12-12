@@ -1,0 +1,83 @@
+/* Usability pass for every page except Home (owner, 12 Dec 2026: "improve the overall ui-ux of the platform;
+   don't touch the home page office layout"). Loaded with polish.css, so never on Home or its agent panels.
+   Readability, keyboard focus, tap sizes, press feedback, phones. Plain CSS (CSP 'self'). */
+
+/* ---------------------------------------------------------------- skip link (keyboard users) */
+.skip-link {
+  position: absolute; left: 0.75rem; top: -3rem; z-index: 100; padding: 0.55rem 0.9rem; border-radius: 10px;
+  background: var(--ink); color: #fff; font-weight: 650; font-size: 0.9rem; transition: top 0.15s ease;
+}
+.skip-link:focus { top: 0.6rem; color: #fff; text-decoration: none; }
+#main:focus { outline: none; }
+
+/* ---------------------------------------------------------------- readability */
+/* table headers were 3.8:1 against white; this is 6:1 */
+.page th, .page thead th { color: #5c5f7a; }
+.page td { font-variant-numeric: tabular-nums; }
+.page p, .page li { max-width: 78ch; }
+.page td p, .page td li, .page .card-grid p, .page .grid p { max-width: none; }
+
+/* ---------------------------------------------------------------- keyboard focus: always visible, one style */
+.page :is(a, button, summary, select, [tabindex]):focus-visible,
+.sidebar a:focus-visible {
+  outline: 3px solid rgba(90, 75, 214, 0.5); outline-offset: 2px; border-radius: 8px;
+}
+.page label.toggle:has(input:focus-visible), .page .cs-kind:has(input:focus-visible) .cs-kind-body {
+  outline: 3px solid rgba(90, 75, 214, 0.5); outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- things you can click look clickable */
+.page :is(summary, label.toggle, select, button, input[type=checkbox], input[type=radio], input[type=file]) { cursor: pointer; }
+.page details > summary { padding-block: 0.3rem; border-radius: 8px; }
+.page details > summary:hover { color: var(--accent); }
+
+/* ---------------------------------------------------------------- press feedback and the busy state */
+.page :is(button, a.button):active:not(:disabled) { transform: scale(0.98); }
+.page .is-busy { position: relative; pointer-events: none; cursor: progress; }
+.page .is-busy::after {
+  content: ""; display: inline-block; width: 0.85em; height: 0.85em; margin-left: 0.5em; vertical-align: -0.1em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; opacity: 0.85;
+  animation: ux-spin 0.7s linear infinite;
+}
+@keyframes ux-spin { to { transform: rotate(360deg); } }
+
+/* ---------------------------------------------------------------- forms */
+.page .is-required::after { content: " *"; color: var(--crit); font-weight: 700; }
+.page .form-errors:focus { outline: 3px solid rgba(180, 38, 45, 0.35); outline-offset: 3px; }
+.page .form-errors a { color: var(--crit); font-weight: 600; }
+
+/* messages after an action can be closed */
+.page .flash { display: flex; align-items: flex-start; gap: 0.75rem; }
+.page .flash > .flash-text { flex: 1; min-width: 0; }
+.page .flash-close {
+  flex: none; margin: -0.2rem -0.35rem -0.2rem 0; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; box-shadow: none; color: currentColor; opacity: 0.6; font-size: 1.15rem; line-height: 1;
+}
+.page .flash-close:hover { opacity: 1; background: rgba(0, 0, 0, 0.05); transform: none; }
+
+/* ---------------------------------------------------------------- phones and touch screens */
+@media (pointer: coarse) {
+  .page :is(button:not(.link):not(.flash-close), a.button, select, input[type=text], input[type=email],
+            input[type=number], input[type=date], input[type=url], input[type=password]) { min-height: 44px; }
+  .page details > summary { padding-block: 0.6rem; }
+  .page label.toggle { min-height: 40px; }
+}
+@media (max-width: 760px) {
+  /* wide tables scroll sideways inside their card instead of running off the screen */
+  .page table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .page thead th:first-child, .page thead th:last-child { border-radius: 0; }
+  .page { padding-left: 0.85rem; padding-right: 0.85rem; }
+  .page > .page-head { padding: 1.05rem 1.1rem; }
+  .page .page-head h1 { font-size: 1.45rem; }
+  .page .card { padding: 1rem; }
+  /* buttons in a row wrap with room between them */
+  .page .actions, .page .button-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+}
+
+/* ---------------------------------------------------------------- people who ask for less motion get none */
+@media (prefers-reduced-motion: reduce) {
+  .page *, .page *::before, .page *::after, .skip-link {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important;
+  }
+  .page :is(button, a.button):active { transform: none; }
+}

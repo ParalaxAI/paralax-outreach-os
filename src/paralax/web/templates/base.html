@@ -10,10 +10,14 @@
   <link rel="stylesheet" href="/static/ui.css">
   <link rel="stylesheet" href="/static/theme.css">
   {#- every page but Home (owner, 12 Dec 2026: Home stays exactly as it is) -#}
-  {% if path is not defined or not (path == '/' or path.startswith('/office')) %}<link rel="stylesheet" href="/static/polish.css">{% endif %}
+  {% set not_home = path is not defined or not (path == '/' or path.startswith('/office')) %}
+  {% if not_home %}<link rel="stylesheet" href="/static/polish.css">
+  <link rel="stylesheet" href="/static/ux.css">
+  <script src="/static/ux.js" defer></script>{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="{% if user %}has-shell{% if user.role == 'admin' %} is-admin{% endif %}{% else %}no-shell{% endif %}">
+{% if user and not_home %}<a class="skip-link" href="#main">Skip to the main content</a>{% endif %}
 {% if user %}
 {# Simplified sidebar (owner, 5 Dec 2026): Pipeline, Research, Agents, Leads and Results are no longer separate
    menu items. Their pages still open from links (campaign page, agent panel, a person's name); Results now
@@ -83,7 +87,7 @@
   </div>
   {% endif %}
 
-  <main class="page">
+  <main class="page"{% if not_home %} id="main" tabindex="-1"{% endif %}>
     {% for f in flashes %}
       <div class="flash flash-{{ f.category }}" role="status" dir="auto">{{ f.message }}</div>
     {% endfor %}

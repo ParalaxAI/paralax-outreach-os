@@ -35,15 +35,12 @@
 }
 .page .card h3 { color: #34364d; }
 
-/* gentle entrance; nothing moves for people who ask for less motion */
+/* a short entrance for the header only: content is there at once (12 Dec: the staggered cards made pages
+   look washed out for a moment); nothing moves for people who ask for less motion */
 @media (prefers-reduced-motion: no-preference) {
-  .page > .card, .page > section, .page > .page-head { animation: px-rise 0.32s ease both; }
-  .page > :nth-child(3) { animation-delay: 0.03s; }
-  .page > :nth-child(4) { animation-delay: 0.06s; }
-  .page > :nth-child(5) { animation-delay: 0.09s; }
-  .page > :nth-child(n + 6) { animation-delay: 0.12s; }
+  .page > .page-head { animation: px-rise 0.2s ease-out both; }
 }
-@keyframes px-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes px-rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* ---------------------------------------------------------------- tables */
 .page table { border-collapse: separate; border-spacing: 0; width: 100%; }
