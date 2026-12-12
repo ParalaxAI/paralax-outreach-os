@@ -11,12 +11,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from paralax.db.models import AccountPool, Message, SendingAccount, SendingDomain, Thread
+
+if TYPE_CHECKING:
+    from paralax.services.campaign_limits import AccountLimits
 
 USABLE = ("active", "warming")
 SENT = ("sent", "delivered")
@@ -70,9 +74,18 @@ def _domain_sent_today(session: Session, domain_id: str, now: datetime, tz: str)
     )
 
 
-def headroom(session: Session, account: SendingAccount, now: datetime, *, new_chat: bool = False) -> int:
+def headroom(
+    session: Session,
+    account: SendingAccount,
+    now: datetime,
+    *,
+    new_chat: bool = False,
+    limits: AccountLimits | None = None,
+) -> int:
     """Sends this account may still make today. ``new_chat=True`` (a WhatsApp first touch) also applies the
-    new-number warm-up cap (``orchestrator.warmup``, owner decision 10 Nov 2026)."""
+    new-number warm-up cap (``orchestrator.warmup``, owner decision 10 Nov 2026). ``limits``: the account's
+    limits already resolved for ``now`` (``services.campaign_limits.account_limits``; None = resolve here).
+    The day's count is over every campaign on the account."""
     if account.status not in USABLE or (account.subscription_status or "") != "active":  # as the health gate
         return 0
     if account.rested_until is not None and account.rested_until > now:
@@ -110,7 +123,8 @@ def headroom(session: Session, account: SendingAccount, now: datetime, *, new_ch
     used = sent_today(session, account, now)
     from paralax.orchestrator.linkedin_budget import daily_cap
 
-    room = max(0, daily_cap(account, now) - used)  # a new LinkedIn account's warm-up holds it lower
+    # the account's daily actions; a LinkedIn account in warm-up mode is held to its ramp
+    room = max(0, daily_cap(account, now, limits=limits) - used)
     if account.channel == "linkedin":
         from paralax.orchestrator.linkedin_budget import actions_today
 
@@ -190,6 +204,12 @@ def campaign_email_room(session: Session, lead_id: str, now: datetime) -> int | 
 def choose_account(
     session: Session, *, channel: str, lead_id: str, now: datetime, new_chat: bool = False
 ) -> Choice | None:
+    """The account for a lead's next send on ``channel``: its thread's account, else the one with the most
+    room today. Each account's room uses its own limits (``services.campaign_limits``), shared by every
+    campaign on it."""
+    from paralax.orchestrator.waha_events import timelock_active
+    from paralax.services.campaign_limits import account_limits
+
     # Continuity: a lead already in a thread stays on that thread's account while it is usable.
     thread = session.scalars(
         select(Thread)
@@ -199,19 +219,17 @@ def choose_account(
     if thread is not None and thread.sending_account_id:
         acc = session.get(SendingAccount, thread.sending_account_id)
         if acc is not None:
-            room = headroom(session, acc, now, new_chat=new_chat)
+            room = headroom(session, acc, now, new_chat=new_chat, limits=account_limits(acc, now))
             if room > 0:
                 return Choice(acc, room)
             # CO-014: a resting, paused or busy account's thread WAITS for it (no hop: it looks like rotation
             # spam and splits the conversation); a banned account's thread is never continued elsewhere.
             return None
     best: Choice | None = None
-    from paralax.orchestrator.waha_events import timelock_active
-
     for acc in session.scalars(select(SendingAccount).where(SendingAccount.channel == channel)):
         if timelock_active(acc, now):
             continue  # WhatsApp reach-out timelock: this number can't start NEW chats right now
-        room = headroom(session, acc, now, new_chat=new_chat)
+        room = headroom(session, acc, now, new_chat=new_chat, limits=account_limits(acc, now))
         if room <= 0:
             continue
         if best is None or (room, -acc.risk_score) > (best.headroom, -best.account.risk_score):

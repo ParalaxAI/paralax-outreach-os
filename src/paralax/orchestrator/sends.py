@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from paralax.adapters.capabilities.email_sender import EmailSender, OutboundEmail
 from paralax.core.clock import Clock
 from paralax.db.events import record_event, transition_lead
-from paralax.db.models import CampaignCompany, Company, ContactPoint, Lead, Message, SendingAccount
+from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, SendingAccount
 from paralax.domain.lead_states import LeadState
 from paralax.orchestrator import sandbox
 from paralax.orchestrator.chat_sends import (
@@ -61,19 +61,37 @@ def _sender_for(account: SendingAccount) -> EmailSender:
     raise Permanent(f"no sender registered for provider {account.provider!r}")
 
 
-def _next_allowed(pack: Any, start: datetime, *, is_reply: bool = False) -> datetime | None:
+def _next_allowed(
+    pack: Any, start: datetime, *, is_reply: bool = False, channel: str = "", hours: Any = None
+) -> datetime | None:
+    """The next time the gate's hours allow this send. ``hours``: the campaign's own days and hours for
+    ``channel`` (``services.campaign_limits``, set by the owner), which replace the pack's, held inside the
+    legal floor (08:00-21:00 Dubai) by the pack; None = the pack's own hours, as before."""
     t = start
     # the gate's own rule (with the Friday cut-off) when the pack has one
     check = getattr(pack, "send_allowed_now", None) or pack.allowed_now
     for _ in range(4 * 24 * 8):  # look ahead up to 8 days in 15-minute steps
         t = t + timedelta(minutes=15)
         try:
-            ok = check(t, is_reply=is_reply)
+            if hours is not None:
+                ok = check(t, is_reply=is_reply, channel=channel, hours=hours)
+            else:
+                ok = check(t, is_reply=is_reply)
         except TypeError:  # a pack without a reply window
             ok = check(t)
         if ok:
             return t
     return None
+
+
+def _campaign_hours(campaign: Campaign | None, channel: str) -> Any:
+    """The campaign's own days and hours for ``channel`` when it sets them (owner, 12 Dec 2026), so a message
+    held for hours is retried when the gate will allow it; None = the pack's hours."""
+    from paralax.services.campaign_limits import campaign_limits, campaign_sets
+
+    if not campaign_sets(campaign, f"hours.{channel}"):
+        return None
+    return campaign_limits(campaign).hours.get(channel)
 
 
 def run_gates_committed(
@@ -395,9 +413,15 @@ def handle_message_send(ctx: JobContext, job) -> dict[str, Any]:  # type: ignore
                 cp = s.get(ContactPoint, msg.contact_point_id) if msg.contact_point_id else None
                 pack = get_pack(resolve_country(company, cp) or "")
                 is_reply = bool((msg.gate_results or {}).get("is_reply"))
+                channel = msg.channel or ""
+                hours = _campaign_hours(s.get(Campaign, lead.campaign_id), channel)
                 msg.status = "scheduled"
                 s.commit()
-            nxt = _next_allowed(pack, ctx.clock.now(), is_reply=is_reply) if pack else None
+            nxt = (
+                _next_allowed(pack, ctx.clock.now(), is_reply=is_reply, channel=channel, hours=hours)
+                if pack
+                else None
+            )
             if nxt is not None:
                 enqueue(
                     ctx.session,

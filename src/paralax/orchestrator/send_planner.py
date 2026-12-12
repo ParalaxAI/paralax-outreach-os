@@ -51,6 +51,8 @@ from paralax.db.models import (
     SendingAccount,
     Thread,
 )
+from paralax.services import campaign_limits as cl
+from paralax.services.campaign_limits import AccountLimits, CampaignLimits
 
 log = logging.getLogger(__name__)
 
@@ -102,6 +104,8 @@ _FALLBACK_WINDOWS: dict[str, list[dict[str, Any]]] = {
 # planned sends never fall on Saturday or Sunday, and on Friday only before 11:30, whatever a campaign's
 # own windows say. Recipient's local time. Owner decision 29 Nov 2026: EMAIL may go out on Saturday and
 # Sunday too (the pack's ``weekend_channels``); WhatsApp and LinkedIn keep the weekend ban.
+# Since 12 Dec 2026 the planner reads days and the Friday end from the campaign's limits
+# (``services/campaign_limits``), whose defaults are these values; the constants stay for other readers.
 WEEKEND_DAYS = frozenset({5, 6})
 FRIDAY = 4
 FRIDAY_LAST = time(11, 30)
@@ -115,6 +119,39 @@ def pacing(channel: str) -> dict[str, Any]:
     p = dict(PACING.get(channel) or PACING["whatsapp"])
     p["min_any_gap_seconds"] = max(MIN_ANY_GAP_FLOOR_SECONDS, float(p["min_any_gap_seconds"]))
     return p
+
+
+# the campaign gap (``CampaignLimits.gaps``) for new chats / follow-ups on each channel; a channel without a
+# follow-up key keeps ``PACING``'s follow-up gap
+_NEW_GAP_KEY = {"linkedin": "linkedin_invite", "whatsapp": "whatsapp", "email": "email"}
+_FOLLOW_UP_GAP_KEY = {"linkedin": "linkedin_message"}
+
+
+@dataclass(frozen=True)
+class Gaps:
+    any_gap: float  # between any two sends from the account
+    new_chat: tuple[float, float]  # between two new chats (first touches, LinkedIn invitations)
+    follow_up: tuple[float, float]  # between follow-ups in an existing chat
+
+
+def gaps_for(channel: str, campaign_limits: CampaignLimits, account_limits: AccountLimits | None) -> Gaps:
+    """The gaps for one campaign's sends from one account (owner, 12 Dec 2026): the campaign's ranges, never
+    below the account's minimum gap between any two sends. Unset = ``PACING``, as before."""
+    p = pacing(channel)
+    any_gap = float(
+        account_limits.min_gap_seconds if account_limits is not None else p["min_any_gap_seconds"]
+    )
+
+    def floored(key: str | None, fallback: Any) -> tuple[float, float]:
+        lo, hi = campaign_limits.gaps.get(key or "") or (float(fallback[0]), float(fallback[1]))
+        lo = max(float(lo), any_gap)
+        return lo, max(float(hi), lo)
+
+    return Gaps(
+        any_gap=any_gap,
+        new_chat=floored(_NEW_GAP_KEY.get(channel), p["new_chat_gap_seconds"]),
+        follow_up=floored(_FOLLOW_UP_GAP_KEY.get(channel), p["follow_up_gap_seconds"]),
+    )
 
 
 # ------------------------------------------------------------------------------------------ windows
@@ -178,33 +215,61 @@ def _in(local: datetime, wins: list[dict[str, Any]]) -> bool:
 Allowed = Callable[[datetime], bool]
 
 
-def _weekend_ok(pack: Any, channel: str) -> bool:
-    """Owner decision 29 Nov 2026: email may go out on Saturday and Sunday (the pack says which channels)."""
-    fn = getattr(pack, "weekend_allowed", None)
-    return bool(channel) and callable(fn) and bool(fn(channel))
-
-
 def allowed_predicate(
-    pack: Any, windows: list[dict[str, Any]], avoid: list[dict[str, Any]], channel: str = ""
+    pack: Any,
+    windows: list[dict[str, Any]],
+    avoid: list[dict[str, Any]],
+    channel: str = "",
+    campaign_limits: CampaignLimits | None = None,
+    *,
+    own_hours: bool = False,
 ) -> Allowed:
+    """When may a planned send go out (recipient's local time)? ``campaign_limits``: the campaign's resolved
+    limits (None = the defaults); their days and Friday end replace the old weekend/Friday constants (the
+    defaults are the same values). ``own_hours``: the campaign sets its own days and hours for ``channel``,
+    which then replace the pack's hours (held inside the legal floor, 08:00-21:00 Dubai); pass the all-day
+    window and no avoid list with it (``campaign_predicate`` does)."""
     tz = ZoneInfo(str((getattr(pack, "rules", {}) or {}).get("timezone") or "Asia/Dubai"))
-    weekend_ok = _weekend_ok(pack, channel)
+    limits = campaign_limits if campaign_limits is not None else cl.campaign_limits(None)
+    # no channel (older callers): the WhatsApp/LinkedIn days, i.e. no weekend
+    hours = limits.hours.get(channel) or limits.hours["whatsapp"]
 
     def ok(t: datetime) -> bool:
         from paralax.orchestrator import sandbox
 
         if sandbox.DEMO_ANYTIME:
             return True
-        if not (pack.allowed_now(t, channel=channel) if channel else pack.allowed_now(t)):
+        if own_hours:
+            if not pack.allowed_now(t, channel=channel, hours=hours):
+                return False
+        elif not (pack.allowed_now(t, channel=channel) if channel else pack.allowed_now(t)):
             return False
         local = t.astimezone(tz)
-        if local.weekday() in WEEKEND_DAYS and not weekend_ok:
+        if local.weekday() not in hours.days:
             return False
-        if local.weekday() == FRIDAY and local.time().replace(tzinfo=None) >= FRIDAY_LAST:
+        if (
+            hours.friday_end is not None
+            and local.weekday() == FRIDAY
+            and local.time().replace(tzinfo=None) >= hours.friday_end
+        ):
             return False
         return _in(local, windows) and not _in(local, avoid)
 
     return ok
+
+
+ALL_DAY: list[dict[str, Any]] = [{"days": set(range(7)), "from": time(0, 0), "to": time(23, 59)}]
+
+
+def campaign_predicate(pack: Any, campaign: Campaign | None, channel: str) -> Allowed:
+    """The planner's allowed-time check for one campaign and channel. The campaign's own days and hours for
+    the channel (``limits.hours.<channel>``), when set, replace both the pack's hours and the send windows
+    (``Campaign.send_windows`` / CO-006); unset keeps the pack hours ∩ those windows, as before."""
+    limits = cl.campaign_limits(campaign)
+    if cl.campaign_sets(campaign, f"hours.{channel}"):
+        return allowed_predicate(pack, ALL_DAY, [], channel, limits, own_hours=True)
+    win, avoid = windows_for(campaign, channel)
+    return allowed_predicate(pack, win, avoid, channel, limits)
 
 
 def allowed_intervals(ok: Allowed, start: datetime, end: datetime) -> list[tuple[datetime, datetime]]:
@@ -359,6 +424,7 @@ class AccountPlan:
     queue: list[tuple[Message, bool, Allowed | None]] = field(default_factory=list)
     # LinkedIn: connection requests left now (day / week / waiting caps), minus the ones already planned today
     invites_left: int = 10**9
+    limits: AccountLimits | None = None  # the account's resolved limits (shared by every campaign on it)
 
 
 @dataclass
@@ -375,6 +441,7 @@ def _account_state(session: Session, acc: SendingAccount, now: datetime) -> Acco
     from paralax.orchestrator.pools import _day_window, headroom
     from paralax.orchestrator.warmup import new_chats_left
 
+    limits = cl.account_limits(acc, now)
     today = _local_date(now, acc.timezone)
     start, end = _day_window(now, acc.timezone)
     planned = [
@@ -385,7 +452,8 @@ def _account_state(session: Session, acc: SendingAccount, now: datetime) -> Acco
         if _plan(m).get("day") == today
     ]
     planned_new = sum(1 for m in planned if _plan(m).get("new_chat"))
-    total_left = max(0, headroom(session, acc, now) - len(planned))
+    # one shared planned counter per account: every campaign's planned sends count against its headroom
+    total_left = max(0, headroom(session, acc, now, limits=limits) - len(planned))
     new_left = max(0, min(total_left, new_chats_left(session, acc, now) - planned_new))
     occ: list[tuple[datetime, bool]] = []
     for m in session.scalars(
@@ -402,7 +470,7 @@ def _account_state(session: Session, acc: SendingAccount, now: datetime) -> Acco
         slot = _aware(datetime.fromisoformat(_plan(m)["slot"])) if _plan(m).get("slot") else None
         if slot is not None:
             occ.append((slot, bool(_plan(m).get("new_chat"))))
-    plan = AccountPlan(acc, total_left, new_left, today, end, occ)
+    plan = AccountPlan(acc, total_left, new_left, today, end, occ, limits=limits)
     if acc.channel == "linkedin":
         from paralax.orchestrator.gates.runner import stored_linkedin_kind
         from paralax.orchestrator.linkedin_budget import invites_left
@@ -507,6 +575,7 @@ def plan_sends(
         )
         plans = {a.id: _account_state(session, a, now) for a in accounts}
         preds: dict[tuple[Any, ...], Allowed] = {}
+        pred_limits: dict[int, CampaignLimits] = {}  # id(predicate) -> its campaign's limits (gaps)
         immediate: list[Message] = []
 
         for msg in cands:
@@ -532,8 +601,9 @@ def plan_sends(
             if so_window is not None:
                 preds[key] = so_window
             elif key not in preds:
-                win, avoid = windows_for(campaign, channel)
-                preds[key] = allowed_predicate(pack, win, avoid, channel)
+                preds[key] = campaign_predicate(pack, campaign, channel)
+            if id(preds[key]) not in pred_limits:
+                pred_limits[id(preds[key])] = cl.campaign_limits(campaign)
             new_chat = bool(msg.is_first_touch)
             invite = channel == "linkedin" and stored_linkedin_kind(msg) == "connection_note"
 
@@ -581,7 +651,7 @@ def plan_sends(
         for plan in plans.values():
             if not plan.queue:
                 continue
-            _slot_account(session, plan, p, rng, now, result, clock)
+            _slot_account(session, plan, p, rng, now, result, clock, pred_limits=pred_limits)
 
         for msg in immediate:
             _queue_job(session, msg, now, clock, slot=None)
@@ -597,11 +667,13 @@ def _slot_account(
     now: datetime,
     result: PlanResult,
     clock: Clock,
+    *,
+    pred_limits: dict[int, CampaignLimits] | None = None,
 ) -> None:
-    any_gap = float(p["min_any_gap_seconds"])
-    new_lo, new_hi = (float(x) for x in p["new_chat_gap_seconds"])
-    fu_lo, fu_hi = (float(x) for x in p["follow_up_gap_seconds"])
-    new_lo, fu_lo = max(new_lo, any_gap), max(fu_lo, any_gap)
+    """Place the account's queued sends. Gaps per campaign (``gaps_for``: the campaign's ranges, never below
+    the account's minimum gap); every campaign's slots share the account's ``occupied`` list."""
+    channel = plan.account.channel
+    default_limits = cl.campaign_limits(None)
     run_size = (int(p["run_size"][0]), int(p["run_size"][1]))
     start = now + timedelta(seconds=1)
     # follow-ups first (people already talking to us), then new chats; grouped by recipient window
@@ -612,6 +684,9 @@ def _slot_account(
                 groups.setdefault(id(ok), []).append((msg, ok))
         for items in groups.values():
             ok = items[0][1]
+            g = gaps_for(channel, (pred_limits or {}).get(id(ok)) or default_limits, plan.limits)
+            any_gap = g.any_gap
+            new_lo = g.new_chat[0]
             if getattr(ok, "send_only", False):
                 # owner, 10 Dec 2026: one after another, each a random gap_min..gap_max (minutes) after this
                 # campaign's previous request; the account's own minimum gaps still apply below (fit)
@@ -620,7 +695,7 @@ def _slot_account(
                 times = slot_times(ok, len(items), start, plan.horizon, rng)  # type: ignore[arg-type]
             else:
                 ivs = allowed_intervals(ok, start, plan.horizon)
-                gap = (new_lo, new_hi) if want_new else (fu_lo, fu_hi)
+                gap = g.new_chat if want_new else g.follow_up
                 times = spread(ivs, len(items), rng, gap, run_size)
             for i, (msg, _ok) in enumerate(items):
                 if i >= len(times):
@@ -733,8 +808,9 @@ def before_send(
     """Pacing check right before a paced-channel send. None = go ahead.
 
     * a planned slot missed by more than the grace (worker down, backlog): back to the planner;
-    * closer than the minimum gap to this number's previous message (any: 20 s; new chats: the new-chat
-      minimum): wait until the gap has passed (plus a little jitter).
+    * closer than the minimum gap to this number's previous message (any: the account's minimum gap, default
+      20 s; new chats: the campaign's new-chat minimum, ``gaps_for``): wait until the gap has passed (plus a
+      little jitter).
     """
     if msg.channel not in PLANNED_CHANNELS or not msg.sending_account_id:
         return None
@@ -761,12 +837,13 @@ def before_send(
             )
             session.flush()
             return Hold("missed", None, "planned time passed; re-planned in the next open window")
+    g = _message_gaps(session, msg, now)
     if (msg.gate_results or {}).get("is_reply"):
-        held = _reply_backlog_hold(session, msg, now, rng, p)
+        held = _reply_backlog_hold(session, msg, now, rng, g)
         if held is not None:
             return held
-    any_gap = float(p["min_any_gap_seconds"])
-    new_lo = max(any_gap, float(p["new_chat_gap_seconds"][0]))
+    any_gap = g.any_gap
+    new_lo = g.new_chat[0]
     base = select(func.max(Message.sent_at)).where(
         Message.sending_account_id == msg.sending_account_id,
         Message.direction == "out",
@@ -811,8 +888,17 @@ def _recipient_pack(session: Session, msg: Message) -> Any:
     return get_pack(resolve_country(co, cp) or "")
 
 
+def _message_gaps(session: Session, msg: Message, now: datetime) -> Gaps:
+    """``gaps_for`` this message: its campaign's gaps, its sending account's minimum gap."""
+    acc = session.get(SendingAccount, msg.sending_account_id) if msg.sending_account_id else None
+    lead = session.get(Lead, msg.lead_id)
+    campaign = session.get(Campaign, lead.campaign_id) if lead is not None else None
+    acc_limits = cl.account_limits(acc, now) if acc is not None else None
+    return gaps_for(msg.channel or "", cl.campaign_limits(campaign), acc_limits)
+
+
 def _reply_backlog_hold(
-    session: Session, msg: Message, now: datetime, rng: random.Random, p: dict[str, Any]
+    session: Session, msg: Message, now: datetime, rng: random.Random, g: Gaps
 ) -> Hold | None:
     """Replies that piled up while replies were not allowed (weekend, night; owner decision 10 Nov 2026) go
     out when the reply window opens OLDEST FIRST (by when the person wrote, across the channel's numbers) and
@@ -826,8 +912,7 @@ def _reply_backlog_hold(
     pack = _recipient_pack(session, msg)
     if pack is None or pack.allowed_now(written, is_reply=True, channel=msg.channel or ""):
         return None  # not a backlog reply
-    lo, hi = (float(x) for x in p["follow_up_gap_seconds"])
-    lo = max(lo, float(p["min_any_gap_seconds"]))
+    lo, hi = g.follow_up
     # an older backlog reply still waiting (on any number of this channel) -> it goes first: the person who
     # wrote earliest is answered first; the gaps below are per number
     for other in session.scalars(

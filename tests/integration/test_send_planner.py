@@ -783,3 +783,90 @@ def test_replies_are_not_counted_or_capped(session, clock) -> None:
     w.message.gate_results = {"is_reply": True}
     session.flush()
     assert not set(caps) & set(w.run().reasons("compliance"))
+
+
+# --------------------------------------------------------------------------- campaign limits (12 Dec 2026)
+# Owner, 12 Dec 2026 (docs/superpowers/specs/2026-12-12-campaign-limits-design.md): a campaign's own days and
+# hours replace the pack hours AND the CO-006 windows for that channel; its gaps replace the planner's pacing,
+# never below the account's minimum gap. Unset = today's behaviour.
+
+
+def _set_limits(campaign, limits: dict) -> None:
+    campaign.options = {**(campaign.options or {}), "limits": limits}
+
+
+ALL_WEEK_9_TO_8 = {"days": [0, 1, 2, 3, 4, 5, 6], "first": ["09:00", "20:00"]}
+
+
+@guardrail
+def test_campaign_hours_replace_co006_windows(session, clock) -> None:
+    w = _world(session, clock)
+    tue_1300 = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)  # Tuesday 13:00 Dubai: between CO-006's two windows
+    pack = compliance_base.get_pack("AE")
+    assert not send_planner.campaign_predicate(pack, w.campaign, "whatsapp")(tue_1300)  # unset: CO-006
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}})
+    session.flush()
+    ok = send_planner.campaign_predicate(pack, w.campaign, "whatsapp")
+    assert ok(tue_1300)
+    assert ok(datetime(2026, 11, 14, 15, 30, tzinfo=UTC))  # Saturday 19:30: the campaign chose weekends
+    assert not ok(datetime(2026, 11, 10, 16, 0, tzinfo=UTC))  # Tuesday 20:00: its own end
+    assert not ok(datetime(2026, 11, 10, 4, 30, tzinfo=UTC))  # Tuesday 08:30: before its start
+    # the legal floor holds whatever is stored (a hand-edited 07:00-23:00 is clamped to 08:00-21:00)
+    _set_limits(w.campaign, {"hours": {"whatsapp": {"days": [1], "first": ["07:00", "23:00"]}}})
+    session.flush()
+    ok = send_planner.campaign_predicate(pack, w.campaign, "whatsapp")
+    assert ok(datetime(2026, 11, 10, 4, 0, tzinfo=UTC)) and ok(datetime(2026, 11, 10, 16, 59, tzinfo=UTC))
+    assert not ok(datetime(2026, 11, 10, 3, 59, tzinfo=UTC))
+    assert not ok(datetime(2026, 11, 10, 17, 0, tzinfo=UTC))
+    # the planner itself: Monday 12:00 Dubai, campaign hours 09:00-20:00 -> slots before 16:00 too
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}})
+    session.flush()
+    _targets(w, 7)
+    assert _plan(w).planned == 8
+    local_hours = [t.astimezone(DUBAI).hour for t, _m in _slots(session)]
+    assert any(12 <= h < 16 for h in local_hours), local_hours
+    assert all(12 <= h < 20 for h in local_hours), local_hours
+
+
+@guardrail
+@pytest.mark.parametrize("account_min_gap", [None, 75])
+def test_campaign_gaps(session, clock, account_min_gap) -> None:
+    w = _world(session, clock)
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}, "gaps": {"whatsapp": [60, 90]}})
+    if account_min_gap is not None:
+        w.account.config = {**(w.account.config or {}), "limits": {"min_gap_seconds": account_min_gap}}
+    session.flush()
+    _targets(w, 1)  # + the builder's message = 2 new chats
+    assert _plan(w).planned == 2
+    (t1, m1), (t2, m2) = _slots(session)
+    gap = (t2 - t1).total_seconds()
+    floor = max(60, account_min_gap or 0)
+    assert floor <= gap <= 90 + 60, gap  # the campaign's range; a pushed slot gets at most a minute extra
+    if account_min_gap is None:
+        assert gap <= 90
+    # at send time the same gaps apply: the second slot is not held back to the old 3-minute pacing
+    m1.status, m1.sent_at, m1.sending_account_id = "sent", t1, w.account.id
+    session.flush()
+    payload = {"message_id": m2.id, "slot": t2.isoformat()}
+    assert send_planner.before_send(session, m2, payload, t2, rng=_rng(1)) is None
+    early = t1 + timedelta(seconds=floor - 5)
+    held = send_planner.before_send(session, m2, {"message_id": m2.id}, early, rng=_rng(1))
+    assert held is not None and held.action == "wait"
+
+
+@guardrail
+def test_a_message_held_for_hours_is_retried_in_the_campaigns_hours(session, clock) -> None:
+    """sends._next_allowed (a send the gate held for hours) follows the campaign's own days and hours when it
+    sets them, so it isn't pushed to the pack's next window; unset = the pack's hours, as before."""
+    from paralax.orchestrator.sends import _campaign_hours, _next_allowed
+
+    w = _world(session, clock)
+    pack = compliance_base.get_pack("AE")
+    fri_1200 = datetime(2026, 11, 13, 8, 0, tzinfo=UTC)  # Friday 12:00 Dubai (after the 11:30 cut)
+    assert _campaign_hours(w.campaign, "whatsapp") is None
+    assert _next_allowed(pack, fri_1200) == datetime(2026, 11, 16, 5, 0, tzinfo=UTC)  # Monday 09:00
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}})
+    session.flush()
+    hours = _campaign_hours(w.campaign, "whatsapp")
+    nxt = _next_allowed(pack, fri_1200, channel="whatsapp", hours=hours)
+    assert nxt == datetime(2026, 11, 14, 5, 0, tzinfo=UTC)  # Saturday 09:00: the campaign chose weekends
