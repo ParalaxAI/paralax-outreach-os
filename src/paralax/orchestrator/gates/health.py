@@ -153,15 +153,20 @@ def check(ctx: SendContext) -> list[GateBlock]:
 
     if is_test_sender_on_server(sa.provider):
         r.append(TEST_SENDER_REASON)  # a fake/seed account on the server: the lead would look contacted
+    # the account's owner-set limits (12 Dec 2026); unset = today's values
+    from paralax.services.campaign_limits import account_limits
+
+    limits = ctx.account_limits if ctx.account_limits is not None else account_limits(sa, ctx.now)
     if sa.channel == "email":
         from paralax.domain.never_send import EMAIL_GATE_REASON, is_never_send_email
         from paralax.services.email_inboxes import warming_until
 
         if is_never_send_email(sa.address):
             r.append(EMAIL_GATE_REASON)  # CO-020: never cold email from the company's main domain
-        until = warming_until(sa, ctx.now)
+        # CO-024: no cold email before the inbox's warm-up date, unless the owner set it to full sending
+        until = warming_until(sa, ctx.now) if limits.mode == "warmup" else None
         if until is not None:
-            r.append(f"health:email_warming_up_until:{until.isoformat()}")  # CO-024
+            r.append(f"health:email_warming_up_until:{until.isoformat()}")
     if msg.channel == "whatsapp":
         from paralax.orchestrator.waha_events import TIMELOCK_GATE_REASON, timelock_active
 
@@ -191,7 +196,9 @@ def check(ctx: SendContext) -> list[GateBlock]:
         today = sent_count(s, start=start, end=end, account_id=sa.id, exclude_message_id=msg.id)
         from paralax.orchestrator.linkedin_budget import daily_cap
 
-        volume = daily_cap(sa, ctx.now)  # a new LinkedIn account's warm-up holds it lower (2 Dec 2026)
+        # every channel: the account's daily actions (owner-set, default its daily volume), never above the
+        # daily volume while throttled or resting; a new LinkedIn account's warm-up holds it lower (2 Dec)
+        volume = daily_cap(sa, ctx.now, limits=limits)
         if today >= volume:
             r.append("health:daily_volume_exhausted")
         elif sa.channel == "linkedin":

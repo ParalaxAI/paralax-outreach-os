@@ -33,7 +33,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -51,6 +51,9 @@ from paralax.db.models import (
     Person,
     SendingAccount,
 )
+
+if TYPE_CHECKING:
+    from paralax.services.campaign_limits import AccountLimits
 
 PROFILE_READ_DAILY_CAP = 50  # owner decision 2026-11-09: per account per day, shared by three agents
 READING_AGENTS = frozenset({"buyer_mapper", "contact_finder", "person_profiler"})
@@ -202,12 +205,13 @@ def in_warmup(account: SendingAccount, now: datetime) -> bool:
     return ramp_running(account, now) and account_limits(account, now).mode == "warmup"
 
 
-def daily_cap(account: SendingAccount, now: datetime) -> int:
+def daily_cap(account: SendingAccount, now: datetime, *, limits: AccountLimits | None = None) -> int:
     """Most actions today: the account's daily actions (owner-set; default its daily volume), held to the
-    warm-up step while it warms up, and never above its daily volume while throttled or resting."""
+    warm-up step while it warms up, and never above its daily volume while throttled or resting. Every
+    channel's daily volume (the health gate, ``pools.headroom``). ``limits``: already resolved for ``now``."""
     from paralax.services.campaign_limits import account_limits
 
-    limits = account_limits(account, now)
+    limits = limits if limits is not None else account_limits(account, now)
     cap = limits.daily_actions
     if limits.mode == "warmup" and not warmup_waived(account):
         step = _ramp_step(account, now)

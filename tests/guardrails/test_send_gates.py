@@ -863,3 +863,190 @@ def test_go_live_hold_blocks_every_gated_send(w):
     """Owner, 10 Nov 2026: campaigns run in testing mode; nothing reaches a real company until Go live."""
     w.session.add(KillSwitch(scope="go_live_hold", engaged=True, reason="testing"))
     assert_blocked(w.run(), "health", "health:go_live_hold")
+
+
+# ---- owner-set limits (owner, 12 Dec 2026; docs/superpowers/specs/2026-12-12-campaign-limits-design.md) ----
+# Unset = today's numbers (every test above). Set on the campaign (options["limits"]) or the account
+# (config["limits"]) = the owner's numbers, always inside the legal floor and the locked rules.
+
+SAT_10_DUBAI = datetime(2026, 11, 14, 6, 0, tzinfo=UTC)  # Saturday 10:00 Dubai
+MON_22_DUBAI = datetime(2026, 11, 9, 18, 0, tzinfo=UTC)  # Monday 22:00 Dubai
+ALL_WEEK = [0, 1, 2, 3, 4, 5, 6]
+
+
+def _campaign_limits(world, **values):
+    world.campaign.options = {**(world.campaign.options or {}), "limits": values}
+
+
+def _account_limits(world, account=None, **values):
+    acc = account or world.account
+    acc.config = {**(acc.config or {}), "limits": values}
+
+
+def test_campaign_hours_allow_a_saturday_whatsapp_first_message(wa):
+    wa.clock.set(SAT_10_DUBAI)
+    assert_blocked(wa.run(), "compliance", "compliance:outside_allowed_hours")  # unset: today's rule
+    _campaign_limits(wa, hours={"whatsapp": {"days": ALL_WEEK}})
+    assert_passes(wa.run())
+
+
+def test_legal_floor_holds_even_if_stored_values_are_wrong(wa):
+    """TDRA: nothing after 21:00 Dubai, whatever a hand-written campaign setting says."""
+    _campaign_limits(wa, hours={"whatsapp": {"days": ALL_WEEK, "first": ["06:00", "23:00"]}})
+    wa.clock.set(MON_22_DUBAI)
+    assert_blocked(wa.run(), "compliance", "compliance:outside_allowed_hours")
+    wa.clock.set(datetime(2026, 11, 9, 3, 30, tzinfo=UTC))  # Monday 07:30 Dubai
+    assert_blocked(wa.run(), "compliance", "compliance:outside_allowed_hours")
+    wa.clock.set(datetime(2026, 11, 9, 16, 30, tzinfo=UTC))  # Monday 20:30 Dubai: inside both
+    assert_passes(wa.run())
+
+
+def _message_to_the_same_number_from_another_campaign(wa, sent_at):
+    from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person
+
+    camp = Campaign(name="Another campaign", status="active", target_countries=["AE"])
+    company = Company(name="Elsewhere Trading", normalized_domain="elsewhere.ae", country="AE")
+    wa.session.add_all([camp, company])
+    wa.session.flush()
+    cc = CampaignCompany(campaign_id=camp.id, company_id=company.id, in_approved_target_list=True)
+    person = Person(company_id=company.id, full_name="Feras Haddad")
+    wa.session.add_all([cc, person])
+    wa.session.flush()
+    lead = Lead(campaign_id=camp.id, person_id=person.id, campaign_company_id=cc.id)
+    cp = ContactPoint(
+        person_id=person.id,
+        company_id=company.id,
+        channel="whatsapp",
+        value_normalized=wa.cp.value_normalized,
+    )
+    wa.session.add_all([lead, cp])
+    wa.session.flush()
+    m = Message(
+        lead_id=lead.id,
+        channel="whatsapp",
+        direction="out",
+        sending_account_id=wa.account.id,
+        contact_point_id=cp.id,
+        body="A note from another campaign, worded differently.",
+        status="sent",
+        sent_at=sent_at,
+    )
+    wa.session.add(m)
+    wa.session.flush()
+    return m
+
+
+def test_whatsapp_per_person_from_campaign(wa):
+    """The sending campaign's per-person numbers decide; the count is over every message to the number."""
+    _message_to_the_same_number_from_another_campaign(wa, wa.now - timedelta(hours=2))
+    assert_blocked(wa.run(), "compliance", "compliance:whatsapp_recipient_daily_cap")  # unset: 1 a day
+    _campaign_limits(wa, whatsapp_per_person_day=2)
+    assert_passes(wa.run())  # the second message today
+    m = wa.add_sent(sent_at=wa.now - timedelta(hours=1))
+    m.contact_point_id = wa.cp.id
+    wa.session.flush()
+    assert_blocked(wa.run(), "compliance", "compliance:whatsapp_recipient_daily_cap")  # the third
+
+
+def test_whatsapp_campaign_max_unanswered_wins_over_the_policy(wa):
+    _wa_follow_up(wa, 2)
+    wa.session.add(Policy(campaign_id=wa.campaign.id, default_key="whatsapp.max_unanswered", value=3))
+    assert_passes(wa.run())  # the policy still works when the campaign sets nothing
+    _campaign_limits(wa, whatsapp_max_unanswered=2)
+    assert_blocked(wa.run(), "compliance", "compliance:whatsapp_max_unanswered")
+
+
+def test_linkedin_unanswered_from_campaign(li):
+    li.add_sent(sent_at=li.now - timedelta(days=2), step=1)  # one LinkedIn message, no answer yet
+    li.message.is_first_touch = False
+    li.message.sequence_step = 2
+    follow_up = {"linkedin_kind": "message", "linkedin_connected": True}
+    assert_blocked(li.run(**follow_up), "compliance", "compliance:linkedin_max_unanswered")  # unset: 1
+    _campaign_limits(li, linkedin_max_unanswered=2)
+    assert_passes(li.run(**follow_up))
+
+
+def test_account_invites_a_week_is_what_the_gate_and_the_planner_count(li):
+    """invites_left (planner) and the compliance gate read the same account value: 100 a week, 85 sent."""
+    from paralax.orchestrator.linkedin_budget import invites_left
+
+    for i in range(85):
+        m = li.add_sent(
+            lead=li.other_lead,
+            body=f"Invite {i}",
+            sent_at=li.now - timedelta(days=1 + i % 6, minutes=i),
+            is_first_touch=True,
+        )
+        m.linkedin_kind = "connection_note"
+    li.session.flush()
+    assert_blocked(li.run(), "compliance", "compliance:linkedin_invite_limit")  # unset: 80 a week
+    assert invites_left(li.session, li.account, li.now) == 0
+    _account_limits(li, mode="full", invites_per_week=100)
+    assert_passes(li.run())
+    assert invites_left(li.session, li.account, li.now) == 15
+
+
+@pytest.mark.parametrize("channel", CHANNELS)
+def test_health_gate_uses_account_daily_actions(session, clock, channel):
+    """Every channel: the account's daily actions (owner-set) replace its daily volume at the health gate."""
+    world = build_world(session, clock, channel=channel)
+    world.account.current_daily_volume = 10
+    for i in range(10):
+        world.add_sent(lead=world.other_lead, body=f"Note {i} to Zenith, a different wording.")
+    assert_blocked(world.run(), "health", "health:daily_volume_exhausted")  # unset: the daily volume
+    _account_limits(world, mode="full", daily_actions=40)
+    assert_passes(world.run())  # the 11th send today
+
+
+def test_a_throttled_account_keeps_its_daily_volume_at_the_gate(wa):
+    wa.account.current_daily_volume = 10
+    wa.account.health = {"state": "throttled"}
+    _account_limits(wa, mode="full", daily_actions=40)
+    for i in range(10):
+        wa.add_sent(lead=wa.other_lead, body=f"Note {i} to Zenith, a different wording.")
+    assert_blocked(wa.run(), "health", "health:daily_volume_exhausted")
+
+
+def test_email_inbox_warmup_off(w):
+    w.account.config = {"cold_sends_from": (w.now + timedelta(days=5)).date().isoformat()}
+    assert_blocked(w.run(), "health", "health:email_warming_up_until")  # default: the inbox waits
+    _account_limits(w, mode="full")
+    assert_passes(w.run())
+
+
+def _every_limit_off(world):
+    _account_limits(
+        world,
+        mode="full",
+        daily_actions=100000,
+        whatsapp_new_chats_per_day=100000,
+        email_per_inbox_per_day=100000,
+        invites_per_day=100000,
+        invites_per_week=100000,
+        pending_max=100000,
+        min_gap_seconds=0,
+    )
+    _campaign_limits(
+        world,
+        hours={ch: {"days": ALL_WEEK, "first": ["08:00", "21:00"], "friday_end": "none"} for ch in CHANNELS},
+        whatsapp_per_person_day=100000,
+        whatsapp_per_person_week=100000,
+        whatsapp_max_unanswered=100000,
+        linkedin_max_unanswered=100000,
+    )
+
+
+@pytest.mark.parametrize("locked", ["dnc", "stop", "never_send_from"])
+def test_locked_rules_hold_with_every_limit_off(wa, monkeypatch, locked):
+    _every_limit_off(wa)
+    wa.clock.set(SAT_10_DUBAI)  # a Saturday: only the campaign's own hours allow it, so the limits are live
+    assert_passes(wa.run())
+    if locked == "dnc":
+        suppress(wa.session, type="phone", value=wa.cp.value_normalized, reason="manual", clock=wa.clock)
+        assert_blocked(wa.run(), "dnc", "dnc:suppressed:phone:manual")
+    elif locked == "stop":
+        suppress_person_everywhere(wa.session, wa.person.id, "opt_out", source="inbound:STOP", clock=wa.clock)
+        assert_blocked(wa.run(), "dnc", "dnc:suppressed:")
+    else:
+        monkeypatch.setenv("PARALAX_NEVER_SEND_FROM", wa.account.address)
+        assert_blocked(wa.run(), "health", "health:never_send_from_this_number")

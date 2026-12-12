@@ -457,6 +457,20 @@ def campaign_limits(campaign: Campaign | None) -> CampaignLimits:
     )
 
 
+def campaign_sets(campaign: Campaign | None, key: str) -> bool:
+    """Does the campaign store a readable value for ``key`` (a count field, or ``hours.<channel>``)? For the
+    few places where a campaign value must win over another override only when the owner set it."""
+    stored = ((campaign.options or {}) if campaign is not None else {}).get(CAMPAIGN_KEY)
+    if not isinstance(stored, Mapping):
+        return False
+    if key.startswith("hours."):
+        hours = stored.get("hours")
+        raw = hours.get(key.split(".", 1)[1]) if isinstance(hours, Mapping) else None
+        return isinstance(raw, Mapping) and any(not _blank(raw.get(k)) for k in HOURS_KEYS)
+    raw = stored.get(key)
+    return not _blank(raw) and _count(raw) is not None
+
+
 # ------------------------------------------------------------------------------------------ checks
 
 
