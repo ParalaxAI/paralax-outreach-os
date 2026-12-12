@@ -64,6 +64,7 @@ class AccountRow:
     roles_label: str = ""
     warmup: Any = None  # orchestrator.warmup.WarmupStage for WhatsApp sending numbers
     inmail: dict[str, Any] | None = None
+    warming_up: bool = False  # LinkedIn: still inside its warm-up weeks (the owner may skip it)
     domain: SendingDomain | None = None
     pool: AccountPool | None = None
     notes: list[str] = field(default_factory=list)
@@ -152,6 +153,7 @@ def _row(db: Session, acc: SendingAccount, now: datetime) -> AccountRow:
         row.used = lb.activity_today(db, acc, now)
         row.usage_label = "messages and profile reads today"
         row.limit = lb.daily_cap(acc, now)
+        row.warming_up = lb.in_warmup(acc, now)
         if row.limit < int(acc.current_daily_volume or 0):
             row.notes = [
                 f"Warming up: at most {row.limit} actions a day for now, rising to "
@@ -495,4 +497,32 @@ async def account_resume(
         return redirect("/accounts")
     db.commit()
     flash(request, f"{acc.address} resumed.", "info")
+    return redirect("/accounts")
+
+
+@router.post("/accounts/linkedin-warmed-up")
+async def account_linkedin_warmed_up(
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(require_admin),  # noqa: B008
+):
+    """Owner (12 Dec 2026): this LinkedIn account is already in use, so skip its warm-up."""
+    from paralax.services.account_controls import ControlRefused, mark_linkedin_warmed_up
+
+    form = await request.form()
+    acc = _account_from_form(db, form)
+    try:
+        daily = int(str(form.get("daily_actions") or "").strip())
+    except ValueError:
+        flash(request, "Daily actions must be a whole number.", "error")
+        return redirect("/accounts")
+    try:
+        mark_linkedin_warmed_up(
+            db, acc, user_id=user.id, daily_actions=daily, clock=request.app.state.clock
+        )
+    except ControlRefused as exc:
+        flash(request, str(exc), "error")
+        return redirect("/accounts")
+    db.commit()
+    flash(request, f"{acc.address}: warm-up skipped, up to {daily} LinkedIn actions a day.", "info")
     return redirect("/accounts")

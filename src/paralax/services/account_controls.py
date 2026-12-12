@@ -82,6 +82,45 @@ def resume_by_owner(session: Session, account: SendingAccount, *, user_id: str, 
     )
 
 
+MAX_LINKEDIN_DAILY_ACTIONS = 50  # 25 requests (the locked daily invite cap) + a profile read before each
+
+
+def mark_linkedin_warmed_up(
+    session: Session, account: SendingAccount, *, user_id: str, daily_actions: int, clock: Clock
+) -> None:
+    """The owner says this LinkedIn account is not new (owner, 12 Dec 2026): skip the warm-up and set its
+    daily budget (messages, requests and profile reads together). The invite caps (25 a day, 80 in 7 days, 150
+    waiting), the 50 reads a day, the pacing and the pause-on-warning rule all still apply."""
+    from paralax.orchestrator.linkedin_budget import WARMUP_WAIVED_KEY
+
+    if account.channel != "linkedin":
+        raise ControlRefused("Only a LinkedIn account has a warm-up to skip.")
+    if account.status in NOT_PAUSABLE:
+        raise ControlRefused(f"This account is {account.status}.")
+    if not 1 <= daily_actions <= MAX_LINKEDIN_DAILY_ACTIONS:
+        raise ControlRefused(f"Daily actions must be 1 to {MAX_LINKEDIN_DAILY_ACTIONS}.")
+    before = int(account.current_daily_volume or 0)
+    account.current_daily_volume = daily_actions
+    account.health = {
+        **(account.health or {}),
+        WARMUP_WAIVED_KEY: {
+            "at": clock.now().isoformat(timespec="seconds"),
+            "by": user_id,
+            "reason": "the owner says the account is already warmed up",
+        },
+    }
+    record_event(
+        session,
+        entity_type="sending_account",
+        entity_id=account.id,
+        type="sending_account.warmup_waived",
+        actor_type="user",
+        actor_id=user_id,
+        payload={"daily_actions_from": before, "daily_actions_to": daily_actions},
+        clock=clock,
+    )
+
+
 def pause_for_platform_problem(
     session: Session, account: SendingAccount, *, reason: str, clock: Clock, actor_id: str
 ) -> None:

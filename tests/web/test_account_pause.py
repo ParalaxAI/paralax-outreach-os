@@ -82,6 +82,32 @@ def test_the_owner_can_resume_an_account_paralax_paused(admin_client, factory) -
         assert s.get(SendingAccount, acc_id).status == "active"
 
 
+def test_owner_skips_the_linkedin_warm_up(admin_client, factory, clock) -> None:
+    from paralax.orchestrator import linkedin_budget as lb
+
+    acc_id = _linkedin(factory)
+    with factory() as s:
+        acc = s.get(SendingAccount, acc_id)
+        acc.current_daily_volume = 10
+        acc.health = {lb.WARMUP_KEY: clock.now().isoformat()}
+        s.commit()
+    assert 'action="/accounts/linkedin-warmed-up"' in admin_client.get("/accounts").text
+    r = post(admin_client, "/accounts/linkedin-warmed-up", {**LI, "daily_actions": "50"}, page="/accounts")
+    assert r.status_code == 303
+    with factory() as s:
+        acc = s.get(SendingAccount, acc_id)
+        assert acc.current_daily_volume == 50 and lb.daily_cap(acc, clock.now()) == 50
+        assert s.scalars(select(Event).where(Event.type == "sending_account.warmup_waived")).one()
+    assert 'action="/accounts/linkedin-warmed-up"' not in admin_client.get("/accounts").text
+
+
+def test_members_cannot_skip_the_warm_up(member_client, factory) -> None:
+    acc_id = _linkedin(factory)
+    member_client.post("/accounts/linkedin-warmed-up", data={**LI, "daily_actions": "50"})
+    with factory() as s:
+        assert int(s.get(SendingAccount, acc_id).current_daily_volume or 0) != 50
+
+
 def test_members_cannot_pause(member_client, factory) -> None:
     acc_id = _linkedin(factory)
     r = member_client.post("/accounts/pause", data=LI)

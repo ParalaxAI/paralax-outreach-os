@@ -52,6 +52,13 @@
             <form method="post" action="/accounts/pause" class="inline">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Pause</button></form>
           {% endif %}
           {% if a.channel == 'linkedin' %}<form method="get" action="/accounts/merge" class="inline"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Merge into…</button></form>{% endif %}
+          {% if a.channel == 'linkedin' and r.warming_up %}
+            <form method="post" action="/accounts/linkedin-warmed-up" class="small">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}">
+              <label>Already in use on LinkedIn? Skip the warm-up, actions a day <input type="number" name="daily_actions" min="1" max="50" value="50" required></label>
+              <button type="submit" class="small">Skip warm-up</button>
+              <div class="muted">A request to a new person also uses a profile read, so 50 actions is about 25 requests. The 25 a day, 80 in 7 days and 150 waiting caps still apply.</div>
+            </form>
+          {% endif %}
         {% endif %}
       </td>
       <td class="usage">

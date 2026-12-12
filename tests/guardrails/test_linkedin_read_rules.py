@@ -105,6 +105,26 @@ def test_a_new_account_warms_up(li) -> None:
     assert lb.daily_cap(acc, start) == 60  # an account without the marker (older test worlds): no ramp
 
 
+def test_only_the_owner_skips_the_warm_up_and_only_up_to_50_actions(li) -> None:
+    """Owner, 12 Dec 2026: an account already in use on LinkedIn may skip the warm-up; nothing else
+    changes."""
+    from paralax.services.account_controls import ControlRefused, mark_linkedin_warmed_up
+
+    acc = li.account
+    start = li.clock.now()
+    acc.health = {**(acc.health or {}), lb.WARMUP_KEY: start.isoformat()}
+    assert lb.in_warmup(acc, start) and lb.daily_cap(acc, start) == 10
+    with pytest.raises(ControlRefused):
+        mark_linkedin_warmed_up(li.session, acc, user_id="owner", daily_actions=51, clock=li.clock)
+    mark_linkedin_warmed_up(li.session, acc, user_id="owner", daily_actions=50, clock=li.clock)
+    assert not lb.in_warmup(acc, start) and lb.daily_cap(acc, start) == 50
+    # the invite caps are untouched: 80 in 7 days and 150 waiting come from the UAE pack, not the budget
+    from paralax.compliance.base import get_pack
+
+    rules = get_pack("AE").rules["linkedin"]
+    assert rules["owner_invites_per_week"] == 80 and rules["owner_pending_invites_max"] == 150
+
+
 def test_the_acceptance_rate_is_measured_from_our_own_invitations(li) -> None:
     from paralax.orchestrator.account_health import linkedin_acceptance, refresh_linkedin_acceptance
 

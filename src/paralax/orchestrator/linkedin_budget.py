@@ -158,12 +158,34 @@ def _kill_switched(session: Session, account: SendingAccount, campaign_id: str |
 # (messages, invitations and profile reads together). From day 21 the account's own daily volume applies.
 WARMUP_KEY = "linkedin_warmup_from"
 WARMUP_STEPS: tuple[tuple[int, int], ...] = ((7, 10), (14, 20), (21, 35))
+# Owner, 12 Dec 2026: an account that is NOT new (already in daily use on LinkedIn, e.g. Harman's) can be
+# marked "already warmed up" by an admin on Accounts. Then no warm-up step applies; every other cap still
+# does.
+WARMUP_WAIVED_KEY = "linkedin_warmup_waived"  # in health: {"at", "by", "reason"}
+
+
+def warmup_waived(account: SendingAccount) -> bool:
+    return isinstance((account.health or {}).get(WARMUP_WAIVED_KEY), dict)
+
+
+def in_warmup(account: SendingAccount, now: datetime) -> bool:
+    """A LinkedIn account still inside its warm-up weeks (and not marked already warmed up by the owner)."""
+    if account.channel != "linkedin" or warmup_waived(account):
+        return False
+    raw = (account.health or {}).get(WARMUP_KEY)
+    if not raw:
+        return False
+    try:
+        since = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return True
+    return (now - since).days < WARMUP_STEPS[-1][0]
 
 
 def daily_cap(account: SendingAccount, now: datetime) -> int:
     """Most LinkedIn actions today: the account's daily volume, held lower while it warms up."""
     volume = int(account.current_daily_volume or 0)
-    if account.channel != "linkedin":
+    if account.channel != "linkedin" or warmup_waived(account):
         return volume
     raw = (account.health or {}).get(WARMUP_KEY)
     if not raw:
