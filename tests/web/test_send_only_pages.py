@@ -102,13 +102,18 @@ def test_create_set_upload_preview_add_start_pause_resume(admin_client, factory)
     page = admin_client.get(f"/campaigns/{cid}").text
     assert "At a glance" in page and "Upload" in page
 
-    bad = post(
+    # owner, 12 Dec 2026 (campaign limits): above the account's 25 a day saves with a warning, no ceiling
+    high = post(
         admin_client,
         f"/campaigns/{cid}/send-only/settings",
         _settings(acc_id, per_day="40"),
         page=f"/campaigns/{cid}",
     )
-    assert bad.status_code == 422 and "25" in bad.text
+    assert high.status_code == 303
+    with factory() as s:
+        assert s.get_one(Campaign, cid).options["send_only"]["per_day"] == 40
+    page = admin_client.get(f"/campaigns/{cid}").text
+    assert "40 requests a day is above the account&#39;s 25 invitations a day" in page
     ok = post(
         admin_client, f"/campaigns/{cid}/send-only/settings", _settings(acc_id), page=f"/campaigns/{cid}"
     )

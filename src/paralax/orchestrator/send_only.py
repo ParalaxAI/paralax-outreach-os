@@ -7,7 +7,8 @@ campaign's own pace on top of the account's caps:
   one person per company a day, the campaign's days and hours (D2), top order first, a running campaign only,
   nothing while the go-live hold is on (the health gate would block it for good). A company where someone
   accepted or replied is held: the rest of its people are not asked. Slots are spaced by the campaign's own
-  random gap (never below the locked LinkedIn floor) and still respect the account's own pacing;
+  random gap and still respect the account's own pacing and limits (``services.campaign_limits``). Days and
+  hours are ``domain.send_only.settings_of``: the campaign's LinkedIn hours from its limits, else its own;
 * **before the send** (``sends.handle_message_send`` calls ``before_send``): the same checks again at the
   slot, the gap since this campaign's previous request, then a paced profile read when we don't know the
   person's LinkedIn id yet: already connected or a request already waiting -> skipped; not found -> skipped;

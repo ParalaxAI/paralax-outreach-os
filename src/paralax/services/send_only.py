@@ -130,6 +130,15 @@ def campaign_account(session: Session, campaign: Campaign) -> SendingAccount | N
     return acc if acc is not None and acc.channel == "linkedin" else None
 
 
+def settings_warnings(session: Session, s: so.Settings, *, now: datetime) -> list[str]:
+    """Warnings for the settings (never block saving), against the chosen account's own invitations a day."""
+    from paralax.services.campaign_limits import account_limits
+
+    acc = session.get(SendingAccount, s.account_id) if s.account_id else None
+    per_day = account_limits(acc, now).invites_per_day if acc is not None else None
+    return so.settings_warnings(s, invites_per_day=per_day)
+
+
 def save_settings(
     session: Session, campaign: Campaign, raw: dict[str, Any], *, user_id: str, clock: Clock
 ) -> tuple[so.Settings, dict[str, str], dict[str, Any]]:
@@ -148,7 +157,10 @@ def save_settings(
     campaign.options = stored
     old_d, new_d = before.as_dict(), new.as_dict()
     diff = {k: {"from": old_d[k], "to": new_d[k]} for k in new_d if old_d.get(k) != new_d[k]}
-    summary: dict[str, Any] = {"changed": sorted(diff)}
+    summary: dict[str, Any] = {
+        "changed": sorted(diff),
+        "warnings": settings_warnings(session, new, now=clock.now()),
+    }
     if new.account_id != before.account_id:
         summary["repinned"] = _repin(session, campaign, new.account_id)
     if new.template != before.template or new.note_max != before.note_max:
@@ -1102,10 +1114,12 @@ def sent_today(session: Session, campaign_id: str, now: datetime) -> int:
 def projection(session: Session, campaign: Campaign, now: datetime, remaining: int) -> so.Projection:
     from paralax.compliance.uae import UAE_RULES
     from paralax.orchestrator.linkedin_budget import daily_cap
+    from paralax.services.campaign_limits import account_limits
 
     s = so.settings_of(campaign)
     acc = campaign_account(session, campaign)
     rules = UAE_RULES["linkedin"]
+    caps = account_limits(acc, now) if acc is not None else None
     warm = None
     if acc is not None:
 
@@ -1120,8 +1134,9 @@ def projection(session: Session, campaign: Campaign, now: datetime, remaining: i
         now=now,
         sent_days=_account_sent_days(session, acc, now) if acc is not None else [],
         sent_today=sent_today(session, campaign.id, now),
-        week_cap=int(rules["owner_invites_per_week"]),
-        pending_max=int(rules["owner_pending_invites_max"]),
+        day_cap=caps.invites_per_day if caps is not None else None,
+        week_cap=caps.invites_per_week if caps is not None else int(rules["owner_invites_per_week"]),
+        pending_max=caps.pending_max if caps is not None else int(rules["owner_pending_invites_max"]),
         pending_days=int(rules["pending_window_days"]),
         warmup_cap=warm,
     )

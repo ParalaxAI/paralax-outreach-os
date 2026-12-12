@@ -295,14 +295,12 @@ class UAEPack(CompliancePack):
         """Owner, 10 Dec 2026 (D2): a send-only campaign's LinkedIn requests follow ITS days and hours (inside
         08:00-21:00 Dubai, weekends allowed if chosen; Friday before 11:30; never 1 January). None = not a
         send-only LinkedIn send: the pack's own hours apply. A send-only campaign that sets LinkedIn hours in
-        its limits (12 Dec 2026) follows those instead, like any campaign (also None here)."""
+        its limits (12 Dec 2026) follows those, key by key, through ``settings_of`` (its own settings for a
+        key not set or not readable; 1 January stays a holiday unless the limits remove it)."""
         from paralax.domain.send_only import allowed_at, is_send_only, settings_of
-        from paralax.services.campaign_limits import campaign_sets
 
         campaign = getattr(ctx, "campaign", None)
         if channel != "linkedin" or is_reply or not is_send_only(campaign):
-            return None
-        if getattr(ctx, "campaign_limits", None) is not None and campaign_sets(campaign, "hours.linkedin"):
             return None
         from paralax.orchestrator import sandbox
 

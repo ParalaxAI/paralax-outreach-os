@@ -25,7 +25,7 @@ through this one.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, time
 from typing import Any, Literal
 
@@ -393,27 +393,43 @@ def account_limits(account: SendingAccount, now: datetime) -> AccountLimits:
     )
 
 
-def _hours_for(channel: str, raw: Any) -> Hours:
-    base = _default_hours(channel)
+def _read_hours(raw: Any) -> dict[str, Any]:
+    """The readable keys of one stored hours block, parsed (``days``, ``first``, ``reply`` clamped to the
+    legal floor, ``friday_end`` (None = no Friday cut), ``holidays``). Blank or unreadable keys are left out,
+    so the caller keeps its own value for them."""
     if not isinstance(raw, Mapping):
-        return base
+        return {}
+    out: dict[str, Any] = {}
     days = None if _blank(raw.get("days")) else _days(raw.get("days"))
-    first = None if _blank(raw.get("first")) else _span(raw.get("first"))
-    reply = None if _blank(raw.get("reply")) else _span(raw.get("reply"))
-    holidays = None if _blank(raw.get("holidays")) else _holidays(raw.get("holidays"))
-    friday_end = base.friday_end
+    if days is not None:
+        out["days"] = days
+    for key in ("first", "reply"):
+        span = None if _blank(raw.get(key)) else _span(raw.get(key))
+        if span is not None:
+            out[key] = _clamp(span)
     raw_friday = raw.get("friday_end")
     if raw_friday is False or (isinstance(raw_friday, str) and raw_friday.strip().lower() in NO_FRIDAY_CUT):
-        friday_end = None
+        out["friday_end"] = None
     elif not _blank(raw_friday) and _hhmm(raw_friday) is not None:
-        friday_end = _hhmm(raw_friday)
-    return Hours(
-        days=base.days if days is None else days,
-        first=_clamp(first or base.first),
-        friday_end=friday_end,
-        reply=_clamp(reply or base.reply),
-        holidays=base.holidays if holidays is None else holidays,
-    )
+        out["friday_end"] = _hhmm(raw_friday)
+    holidays = None if _blank(raw.get("holidays")) else _holidays(raw.get("holidays"))
+    if holidays is not None:
+        out["holidays"] = holidays
+    return out
+
+
+def _hours_for(channel: str, raw: Any) -> Hours:
+    base = _default_hours(channel)
+    return replace(base, **_read_hours(raw))
+
+
+def stored_hours(campaign: Campaign | None, channel: str) -> dict[str, Any]:
+    """Only the hours keys the campaign stores readably for ``channel``, parsed as :class:`Hours` fields.
+    For a caller with its own fallback for the rest (send-only campaigns fall back to their own days and
+    hours, and keep 1 January, not the pack's)."""
+    stored = ((campaign.options or {}) if campaign is not None else {}).get(CAMPAIGN_KEY)
+    hours = stored.get("hours") if isinstance(stored, Mapping) else None
+    return _read_hours(hours.get(channel)) if isinstance(hours, Mapping) else {}
 
 
 def campaign_limits(campaign: Campaign | None) -> CampaignLimits:
