@@ -194,7 +194,7 @@
         <div class="field {% if errors.emails_per_week %}has-error{% endif %}">
           <label for="f-emails_per_week">Emails a week</label>
           <input type="number" inputmode="numeric" id="f-emails_per_week" name="emails_per_week" min="1" max="5000" value="{{ v.emails_per_week }}" aria-describedby="h-emails_per_week">
-          <p class="hint" id="h-emails_per_week">First messages and follow-ups together. 200 a week is about 29 a day; each inbox sends at most 50 a day.</p>
+          <p class="hint" id="h-emails_per_week">First messages and follow-ups together. 200 a week is about 29 a day. Each inbox's own sending limits set its most a day; we recommend at most 50.</p>
           {{ field_error(errors.emails_per_week) }}
         </div>
         <div class="field {% if errors.sender_signature %}has-error{% endif %}">

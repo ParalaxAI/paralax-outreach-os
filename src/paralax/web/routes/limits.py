@@ -85,12 +85,12 @@ async def _save_account(request: Request, db: Session, user: User, account: Send
     back = _back(form.get("back"))
     clock = request.app.state.clock
     now = clock.now()
-    mode = str(form.get("mode") or "")
-    if mode not in lf.cl.MODES:
-        mode = lf.cl.account_limits(account, now).mode
+    # the Mode choice as posted ("" = automatic; None = not in the form, keep what is stored)
+    mode = None if "mode" not in form else str(form.get("mode") or "")
     if form.get("use_recommended") == "account":
+        effective = mode if mode in lf.cl.MODES else lf.cl.account_limits(account, now).mode
         inputs = lf.form_inputs(form)
-        inputs.update(lf.recommended_account_inputs(account, mode, now))
+        inputs.update(lf.recommended_account_inputs(account, effective, now))
         block = lf.account_block(
             db, account, now, inputs=inputs, mode=mode, notice=FILLED, exclude_campaign=_campaign_id(back)
         )

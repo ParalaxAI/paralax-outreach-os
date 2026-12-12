@@ -80,7 +80,7 @@
     <tr class="lim-row">
       <td colspan="6">
         <details {% if lb_.errors or lb_.notice %}open{% endif %}>
-          <summary>Sending limits: <strong>{{ 'Warm-up' if lb_.mode == 'warmup' else 'Full sending' }}</strong> <span class="muted small">(mode, daily numbers and gaps for this account)</span></summary>
+          <summary>Sending limits: <strong>{{ 'Warm-up' if lb_.mode == 'warmup' else 'Full sending' }}</strong>{% if not lb_.mode_choice %} <span class="muted small">(automatic)</span>{% endif %} <span class="muted small">(mode, daily numbers and gaps for this account)</span></summary>
           {{ account_limits(lb_, '/accounts') }}
         </details>
       </td>
@@ -97,7 +97,7 @@
 {% set iv = inbox_values %}{% set ie = inbox_errors %}
 <section class="card" id="email-inboxes" aria-labelledby="email-inboxes-h">
   <h2 id="email-inboxes-h">Email inboxes</h2>
-  <p class="muted">Paralax sends cold email itself from these inboxes and reads the replies. A new inbox sends nothing until its warm-up date. After that, each campaign's "Emails a week" decides how many go out, never more than 50 a day per inbox.</p>
+  <p class="muted">Paralax sends cold email itself from these inboxes and reads the replies. A new inbox sends nothing until its warm-up date. After that, each campaign's "Emails a week" and the inbox's own sending limits (below each inbox in the list above) decide how many go out. We recommend at most 50 a day per inbox.</p>
   {% if email_inboxes %}
   <div class="table-wrap">
   <table class="compact">
@@ -167,7 +167,7 @@
         <p class="hint">When warm-up is done. Leave empty for 14 days from today. Use the date your warm-up service says it is done.</p>
         {{ field_error(ie.cold_sends_from) }}
       </div>
-      <p class="hint">How many emails go out is set per campaign ("Emails a week", asked when you tick Email). An inbox never sends more than 50 a day.</p>
+      <p class="hint">How many emails go out is set per campaign ("Emails a week", asked when you tick Email). Its own sending limits set its most a day; we recommend at most 50.</p>
       <details>
         <summary>Mail servers (only for "Other")</summary>
         <div class="field {% if ie.host %}has-error{% endif %}"><label for="in-host">Sending server (SMTP)</label><input type="text" id="in-host" name="host" value="{{ iv.host if iv.preset == 'custom' else '' }}" placeholder="smtp.example.com">{{ field_error(ie.host) }}</div>

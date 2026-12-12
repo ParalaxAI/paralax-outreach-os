@@ -254,3 +254,147 @@ def _encode(pairs: list[tuple[str, str]]) -> str:
     from urllib.parse import urlencode
 
     return urlencode(pairs)
+
+
+# ------------------------------------------------------------------ fix round 1 (owner review, 13 Dec 2026)
+
+
+def _inbox(factory) -> str:
+    with factory() as s:
+        pool = AccountPool(channel="email", name="Email pool")
+        s.add(pool)
+        s.flush()
+        acc = SendingAccount(
+            pool_id=pool.id,
+            channel="email",
+            provider="own_smtp",
+            address="ali@paralax.si",
+            display_name="Ali",
+            status="active",
+            current_daily_volume=25,
+        )
+        s.add(acc)
+        s.commit()
+        return acc.id
+
+
+def _card(html: str) -> str:
+    return html[html.index('id="sending-limits"') :]
+
+
+def test_email_reasons_are_about_email_and_there_is_no_email_gap(admin_client, factory) -> None:
+    _acc_id, camp_id = _world(factory)
+    _inbox(factory)
+    card = _card(admin_client.get(f"/campaigns/{camp_id}").text)
+    inbox = card[card.index("ali@paralax.si") :]
+    inbox = inbox[: inbox.index("</form>")]
+    assert "every email from this inbox counts" in inbox
+    assert "profile read" not in inbox and "requests" not in inbox
+    assert "Minutes between emails" not in card and "gaps.email" not in card
+
+
+def test_defaults_never_warn_only_stored_values_do(admin_client, factory) -> None:
+    acc_id, camp_id = _world(factory)
+    _inbox(factory)
+    card = _card(admin_client.get(f"/campaigns/{camp_id}").text)
+    assert 'class="warn-text"' not in card  # nothing set: no warning, even on an inbox connected today
+    with factory() as s:
+        acc = s.get(SendingAccount, acc_id)
+        acc.config = {"limits": {"mode": "full", "invites_per_week": 120}}
+        camp = s.get(Campaign, camp_id)
+        camp.options = {"limits": {"whatsapp_per_person_day": 3}}
+        s.commit()
+    card = _card(admin_client.get(f"/campaigns/{camp_id}").text)
+    assert "Full sending on an account connected" in card
+    assert "120 invitations a week is above LinkedIn" in card
+    assert "3 WhatsApp messages a day to one person reads as spam." in card
+    assert "invitations a day is above" not in card  # its default (25) is not a value the owner set
+
+
+def test_unparseable_digits_are_a_field_error_not_a_crash(admin_client, factory) -> None:
+    acc_id, camp_id = _world(factory)
+    r = post(
+        admin_client,
+        f"/accounts/{acc_id}/limits",
+        {"invites_per_day": "²", "back": f"/campaigns/{camp_id}"},
+        page=f"/campaigns/{camp_id}",
+    )
+    assert r.status_code == 422 and "Enter a whole number, 0 or more." in r.text
+    token = get_csrf(admin_client, f"/campaigns/{camp_id}")
+    data = [
+        ("csrf_token", token),
+        ("whatsapp_per_person_day", "²"),
+        ("gaps.whatsapp.min", "³"),
+        ("gaps.whatsapp.max", "5"),
+        ("hours.whatsapp.mode", "custom"),
+        ("hours.whatsapp.days", "²"),
+        ("hours.whatsapp.days", "0"),
+        ("hours.whatsapp.first_start", "²:00"),
+        ("hours.whatsapp.first_end", "18:00"),
+        ("hours.whatsapp.reply_start", "09:00"),
+        ("hours.whatsapp.reply_end", "21:00"),
+        ("hours.whatsapp.holidays", "0²-01"),
+    ]
+    r = admin_client.post(
+        f"/campaigns/{camp_id}/limits", content=_encode(data), headers=_FORM, follow_redirects=False
+    )
+    assert r.status_code == 422
+    assert "Enter a whole number, 0 or more." in r.text and "Enter a start and an end as HH:MM." in r.text
+    with factory() as s:
+        assert "limits" not in (s.get(SendingAccount, acc_id).config or {})
+        assert "limits" not in (s.get(Campaign, camp_id).options or {})
+
+
+def test_ids_are_unique_with_several_accounts(admin_client, factory) -> None:
+    _acc_id, camp_id = _world(factory)
+    _inbox(factory)
+    for path in (f"/campaigns/{camp_id}", "/accounts"):
+        ids = re.findall(r'\sid="([^"]+)"', admin_client.get(path).text)
+        assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
+
+
+def test_automatic_mode_removes_the_stored_mode(admin_client, factory) -> None:
+    acc_id, camp_id = _world(factory)
+    with factory() as s:
+        s.get(SendingAccount, acc_id).config = {"limits": {"mode": "full", "pending_max": 120}}
+        s.commit()
+    page = admin_client.get(f"/campaigns/{camp_id}").text
+    assert "Automatic (warm-up while new, then full)" in page
+    r = post(
+        admin_client,
+        f"/accounts/{acc_id}/limits",
+        {"mode": "", "back": f"/campaigns/{camp_id}"},
+        page=f"/campaigns/{camp_id}",
+    )
+    assert r.status_code == 303
+    with factory() as s:
+        assert s.get(SendingAccount, acc_id).config["limits"] == {"pending_max": 120}
+
+
+def test_saving_both_forms_unchanged_stores_nothing(admin_client, factory) -> None:
+    acc_id, camp_id = _world(factory)
+    account_form = {f: "" for f in cl.ACCOUNT_FIELDS["linkedin"]}
+    r = post(
+        admin_client,
+        f"/accounts/{acc_id}/limits",
+        {**account_form, "mode": "", "back": f"/campaigns/{camp_id}"},
+        page=f"/campaigns/{camp_id}",
+    )
+    assert r.status_code == 303
+    token = get_csrf(admin_client, f"/campaigns/{camp_id}")
+    data = [("csrf_token", token), ("reads.mode", "default")]
+    for ch in cl.CHANNELS:
+        data += [(f"hours.{ch}.mode", "default"), (f"hours.{ch}.first_start", "09:00")]
+    data += [
+        (k, "") for k in ("whatsapp_per_person_day", "whatsapp_max_unanswered", "linkedin_max_unanswered")
+    ]
+    data += [("gaps.whatsapp.min", ""), ("gaps.whatsapp.max", "")]
+    r = admin_client.post(
+        f"/campaigns/{camp_id}/limits", content=_encode(data), headers=_FORM, follow_redirects=False
+    )
+    assert r.status_code == 303
+    with factory() as s:
+        assert "limits" not in (s.get(SendingAccount, acc_id).config or {})
+        assert "limits" not in (s.get(Campaign, camp_id).options or {})
+        changed = ("sending_account.limits_changed", "campaign.limits_changed")
+        assert not s.scalars(select(Event).where(Event.type.in_(changed))).all()

@@ -19,7 +19,7 @@ All checks are ``campaign_limits.check_account_values`` / ``check_campaign_value
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, time
 from typing import Any
 
@@ -33,6 +33,7 @@ from paralax.services import campaign_limits as cl
 
 CHANNEL_NAMES = {"whatsapp": "WhatsApp", "linkedin": "LinkedIn", "email": "Email"}
 DAY_LABELS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+DAY_VALUES = frozenset(str(d) for d in range(7))
 MODE_WORDS = {"warmup": "Warm-up", "full": "Full sending"}
 UNUSABLE = ("retired", "banned")
 
@@ -55,8 +56,10 @@ DAILY_ACTIONS_HINT = {
 }
 # One line on why, by field and mode ("*" = either mode).
 REASONS: dict[tuple[str, str], str] = {
-    ("daily_actions", "warmup"): "the warm-up raises it by itself: 10, 20, then 35 a day over three weeks",
-    ("daily_actions", "full"): "about 25 requests, each with a profile read",
+    ("daily_actions", "linkedin.warmup"): "the warm-up raises it: 10, 20, then 35 a day over three weeks",
+    ("daily_actions", "linkedin.full"): "about 25 requests, each with a profile read",
+    ("daily_actions", "whatsapp"): "every message from this number counts; the account's daily volume today",
+    ("daily_actions", "email"): "every email from this inbox counts; the inbox's daily volume today",
     ("invites_per_day", "warmup"): "follows the warm-up ramp",
     ("invites_per_day", "full"): "LinkedIn watches daily bursts",
     ("invites_per_week", "warmup"): "a new account stays well under LinkedIn's weekly figure",
@@ -89,7 +92,7 @@ GAP_LABELS = {
     "linkedin_invite": ("linkedin", "Minutes between connection requests"),
     "linkedin_message": ("linkedin", "Minutes between messages"),
     "whatsapp": ("whatsapp", "Minutes between messages"),
-    "email": ("email", "Minutes between emails"),
+    # no email gap: email has no pacing between sends today (owner review, 13 Dec 2026)
 }
 # Recommendations that fill a value only in full sending; in warm-up the ramp sets them (left empty).
 RAMP_FIELDS = frozenset(
@@ -148,7 +151,8 @@ class ReadsView:
 class AccountBlock:
     account: SendingAccount
     channel_name: str
-    mode: str
+    mode: str  # what it does now (the chosen mode, or the automatic one)
+    mode_choice: str  # "warmup" | "full" as stored, "" = automatic (warm-up while new, then full)
     mode_default: str
     mode_recommended: str
     fields: list[FieldView]
@@ -223,8 +227,9 @@ def _hours_words(h: cl.Hours) -> str:
 
 def _reason(key: str, mode: str, channel: str = "") -> str:
     return (
-        REASONS.get((key, mode))
+        REASONS.get((key, f"{channel}.{mode}"))
         or REASONS.get((key, channel))
+        or REASONS.get((key, mode))
         or REASONS.get((key, "*"))
         or REASONS[("default", "*")]
     )
@@ -265,7 +270,10 @@ def _get(form: Any, name: str) -> str | None:
     if name not in form:
         return None
     raw = form.get(name)
-    return "" if raw is None else str(raw).strip()
+    text = "" if raw is None else str(raw).strip()
+    # Python's isdigit() accepts digits such as "²" that int() refuses: anything not ASCII is made a value
+    # every check refuses, so it becomes a field error, never a crash.
+    return text if text.isascii() else "?"
 
 
 def _getlist(form: Any, name: str) -> list[str]:
@@ -321,7 +329,7 @@ def _minutes_pair(form: Any, low_name: str, high_name: str, *, scale: float) -> 
 
 def _hours_block(form: Any, channel: str, errors: dict[str, str]) -> dict[str, Any] | None:
     p = f"hours.{channel}."
-    days = sorted({int(d) for d in _getlist(form, p + "days") if d.isdigit() and int(d) <= 6})
+    days = sorted({int(d) for d in _getlist(form, p + "days") if d in DAY_VALUES})
     if not days:
         errors[p + "days"] = "Pick at least one day."
     holidays = [h for h in (_get(form, p + "holidays") or "").replace(",", " ").split() if h]
@@ -358,7 +366,7 @@ def parse_campaign(form: Any, channels: list[str]) -> tuple[dict[str, Any], dict
         values[f"hours.{channel}"] = _hours_block(form, channel, errors) if choice == "custom" else None
     if "linkedin" in channels and _get(form, "reads.mode") is not None:
         if _get(form, "reads.mode") == "custom":
-            days = sorted({int(d) for d in _getlist(form, "read_days") if d.isdigit() and int(d) <= 6})
+            days = sorted({int(d) for d in _getlist(form, "read_days") if d in DAY_VALUES})
             if not days:
                 errors["read_days"] = "Pick at least one day."
             values["read_days"] = days
@@ -397,8 +405,6 @@ def save_account(
     before = _stored_account(account)
     after = dict(before)
     for key, value in values.items():
-        if key == "mode" and "mode" not in before and value == cl.account_limits(account, clock.now()).mode:
-            continue  # choosing what it already does by default stores nothing: unset stays today's behaviour
         if value is None:
             after.pop(key, None)
         else:
@@ -542,6 +548,50 @@ def _age_days(account: SendingAccount, now: datetime) -> int | None:
     return None if created is None else max(0, (now - created).days)
 
 
+def account_warnings(account: SendingAccount, now: datetime) -> list[str]:
+    """``warnings_for`` over the values the owner stored only: a default never warns (owner review, 13 Dec
+    2026). Unset fields take values no danger line catches."""
+    stored = _stored_account(account)
+    if not stored:
+        return []
+    limits = cl.account_limits(account, now)
+    neutral = replace(
+        limits,
+        mode=limits.mode if stored.get("mode") in cl.MODES else "warmup",
+        invites_per_day=limits.invites_per_day if cl.account_sets(account, "invites_per_day") else 0,
+        invites_per_week=limits.invites_per_week if cl.account_sets(account, "invites_per_week") else 0,
+        pending_max=limits.pending_max if cl.account_sets(account, "pending_max") else 0,
+        whatsapp_new_chats_per_day=(
+            limits.whatsapp_new_chats_per_day if cl.account_sets(account, "whatsapp_new_chats_per_day") else 0
+        ),
+        email_per_inbox_per_day=(
+            limits.email_per_inbox_per_day if cl.account_sets(account, "email_per_inbox_per_day") else 0
+        ),
+        min_gap_seconds=limits.min_gap_seconds if "min_gap_seconds" in stored else float("inf"),
+    )
+    return cl.warnings_for(account.channel, neutral, None, account_age_days=_age_days(account, now))
+
+
+def campaign_warnings(campaign: Campaign, channel: str) -> list[str]:
+    """``warnings_for`` over the campaign values the owner stored only (a default never warns)."""
+    stored = _stored_campaign(campaign)
+    if not stored:
+        return []
+    limits = cl.campaign_limits(campaign)
+    gaps = stored.get("gaps") if isinstance(stored.get("gaps"), Mapping) else {}
+    inf = float("inf")
+    neutral = replace(
+        limits,
+        hours={channel: limits.hours[channel]} if cl.campaign_sets(campaign, f"hours.{channel}") else {},
+        gaps={k: v if k in gaps else (inf, inf) for k, v in limits.gaps.items()},
+        **{
+            key: getattr(limits, key) if cl.campaign_sets(campaign, key) else 0
+            for key in ("whatsapp_per_person_day", "whatsapp_per_person_week")
+        },
+    )
+    return cl.warnings_for(channel, None, neutral, account_age_days=None)
+
+
 def _rec_value(key: str, rec: Any, mode: str, default: Any) -> str:
     """The value "Use recommended" fills: a single number as is; a range: in warm-up the ramp decides
     (empty) for the ramp fields, else the value in the range nearest today's default."""
@@ -582,7 +632,10 @@ def account_block(
 ) -> AccountBlock:
     limits = cl.account_limits(account, now)
     defaults = account_defaults(account, now)
-    mode = mode if mode in cl.MODES else limits.mode
+    stored_mode = _stored_account(account).get("mode")
+    choice = (stored_mode if stored_mode in cl.MODES else "") if mode is None else mode
+    choice = choice if choice in cl.MODES else ""
+    mode = choice or limits.mode  # the mode the recommendations are for
     rec = cl.RECOMMENDED.get((account.channel, mode)) or {}  # type: ignore[call-overload]
     values = dict(account_inputs(account) if inputs is None else inputs)
     errors = dict(errors or {})
@@ -614,6 +667,7 @@ def account_block(
         account=account,
         channel_name=CHANNEL_NAMES.get(account.channel, account.channel),
         mode=mode,
+        mode_choice=choice,
         mode_default=MODE_WORDS[defaults.mode],
         mode_recommended=(
             f"Recommended: {MODE_WORDS[rec_mode]} - "
@@ -626,7 +680,7 @@ def account_block(
         ),
         fields=fields,
         also_used_by=used_by(session, account, exclude=exclude_campaign),
-        warnings=cl.warnings_for(account.channel, limits, None, account_age_days=age),
+        warnings=account_warnings(account, now),
         errors=errors,
         notice=notice,
     )
@@ -714,7 +768,6 @@ def campaign_card(
     values = campaign_inputs(campaign, channels)
     values.update(inputs or {})
     errors = dict(errors or {})
-    limits = cl.campaign_limits(campaign)
     defaults = cl.campaign_limits(None)
     out = []
     for channel in channels:
@@ -763,7 +816,7 @@ def campaign_card(
         hours = HoursView(
             channel=channel,
             custom=values.get(p + "mode") == "custom",
-            days={int(d) for d in values.get(p + "days") or [] if str(d).isdigit()},
+            days={int(d) for d in values.get(p + "days") or [] if str(d) in DAY_VALUES},
             first_start=str(values.get(p + "first_start") or ""),
             first_end=str(values.get(p + "first_end") or ""),
             friday_end=str(values.get(p + "friday_end") or ""),
@@ -781,7 +834,7 @@ def campaign_card(
                 mode=mode,
                 fields=fields,
                 hours=hours,
-                warnings=cl.warnings_for(channel, None, limits, account_age_days=None),
+                warnings=campaign_warnings(campaign, channel),
             )
         )
     reads = None
@@ -793,7 +846,7 @@ def campaign_card(
         )
         reads = ReadsView(
             custom=values.get("reads.mode") == "custom",
-            days={int(x) for x in values.get("read_days") or [] if str(x).isdigit()},
+            days={int(x) for x in values.get("read_days") or [] if str(x) in DAY_VALUES},
             start=str(values.get("read_start") or ""),
             end=str(values.get("read_end") or ""),
             gap_min=str(values.get("read_gap_min") or ""),

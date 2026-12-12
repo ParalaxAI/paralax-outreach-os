@@ -3,17 +3,17 @@
    Admins edit; everyone else sees the same values read-only. "Use recommended" is a submit button of the same
    form (name="use_recommended"): the server fills the inputs and shows the form again, nothing is saved. #}
 
-{% macro _field(f, admin) -%}
+{% macro _field(f, admin, prefix) -%}
 <div class="field lim-field {% if f.error %}has-error{% endif %}">
-  <label for="lim-{{ f.name }}">{{ f.label }}</label>
+  <label for="{{ prefix }}{{ f.name }}">{{ f.label }}</label>
   {% if f.name2 %}
   <span class="lim-pair">
-    <input id="lim-{{ f.name }}" type="number" inputmode="decimal" min="0" step="any" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}" {% if not admin %}disabled{% endif %}>
+    <input id="{{ prefix }}{{ f.name }}" type="number" inputmode="decimal" min="0" step="any" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}" {% if not admin %}disabled{% endif %}>
     to
     <input type="number" inputmode="decimal" min="0" step="any" name="{{ f.name2 }}" value="{{ f.value2 }}" placeholder="{{ f.placeholder2 }}" aria-label="{{ f.label }}: longest" {% if not admin %}disabled{% endif %}>
   </span>
   {% else %}
-  <input id="lim-{{ f.name }}" type="number" inputmode="decimal" min="0" step="any" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}" {% if not admin %}disabled{% endif %}>
+  <input id="{{ prefix }}{{ f.name }}" type="number" inputmode="decimal" min="0" step="any" name="{{ f.name }}" value="{{ f.value }}" placeholder="{{ f.placeholder }}" {% if not admin %}disabled{% endif %}>
   {% endif %}
   {% if f.hint %}<p class="hint">{{ f.hint }}</p>{% endif %}
   <p class="hint">Default: {{ f.default }}{% if not f.value %} (used while empty){% endif %}</p>
@@ -43,13 +43,14 @@
     {{ csrf_field }}<button type="submit" class="lim-default-submit" tabindex="-1" aria-hidden="true">Save</button><input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}">
     <fieldset class="field lim-mode {% if b.errors.mode %}has-error{% endif %}">
       <legend>Mode</legend>
-      <label class="inline"><input type="radio" name="mode" value="warmup" {% if b.mode == 'warmup' %}checked{% endif %} {% if not admin %}disabled{% endif %}> Warm-up</label>
-      <label class="inline"><input type="radio" name="mode" value="full" {% if b.mode == 'full' %}checked{% endif %} {% if not admin %}disabled{% endif %}> Full sending</label>
-      <p class="hint">Warm-up raises the numbers slowly for an account new to Paralax. Full sending uses the account's own numbers below from day one. Default: {{ b.mode_default }}.</p>
+      <label class="inline"><input type="radio" name="mode" value="" {% if not b.mode_choice %}checked{% endif %} {% if not admin %}disabled{% endif %}> Automatic (warm-up while new, then full)</label>
+      <label class="inline"><input type="radio" name="mode" value="warmup" {% if b.mode_choice == 'warmup' %}checked{% endif %} {% if not admin %}disabled{% endif %}> Warm-up</label>
+      <label class="inline"><input type="radio" name="mode" value="full" {% if b.mode_choice == 'full' %}checked{% endif %} {% if not admin %}disabled{% endif %}> Full sending</label>
+      <p class="hint">Warm-up raises the numbers slowly for an account new to Paralax. Full sending uses the account's own numbers below from day one. Automatic: it is on {{ b.mode_default }} now.</p>
       <p class="hint lim-rec">{{ b.mode_recommended }}</p>
       {% if b.errors.mode %}<p class="error-text" role="alert">{{ b.errors.mode }}</p>{% endif %}
     </fieldset>
-    <div class="lim-grid">{% for f in b.fields %}{{ _field(f, admin) }}{% endfor %}</div>
+    <div class="lim-grid">{% for f in b.fields %}{{ _field(f, admin, 'lim-' ~ a.channel ~ '-' ~ (a.address | replace(' ', '')) ~ '-') }}{% endfor %}</div>
     <p class="hint">Leave a box empty for the default; 0 means none. There is no upper limit: above a known danger line you get a warning, and it still saves.</p>
     {% if admin %}
     <div class="actions">
@@ -104,7 +105,7 @@
     <fieldset class="lim-channel">
       <legend>{{ ch.channel_name }} <span class="muted small">(recommendations for {{ 'warm-up' if ch.mode == 'warmup' else 'full sending' }})</span></legend>
       {% if ch.warnings %}<ul class="warn-text">{% for w in ch.warnings %}<li>{{ w }}</li>{% endfor %}</ul>{% endif %}
-      <div class="lim-grid">{% for f in ch.fields %}{{ _field(f, admin) }}{% endfor %}</div>
+      <div class="lim-grid">{% for f in ch.fields %}{{ _field(f, admin, 'lim-campaign-') }}{% endfor %}</div>
       {{ _hours(ch.hours, admin) }}
       {% if admin %}<div class="actions"><button type="submit" name="use_recommended" value="{{ ch.channel }}">Use recommended for {{ ch.channel_name }}</button></div>{% endif %}
     </fieldset>
