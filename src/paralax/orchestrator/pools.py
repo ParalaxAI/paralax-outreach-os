@@ -114,12 +114,18 @@ def headroom(
 
     if is_test_sender_on_server(account.provider):
         return 0  # a fake/seed account on the server reaches no one: never picked
+    if limits is None:
+        from paralax.services.campaign_limits import account_limits
+
+        limits = account_limits(account, now)
     if account.channel == "email":
         from paralax.domain.never_send import is_never_send_email
         from paralax.services.email_inboxes import warming_until
 
-        if is_never_send_email(account.address) or warming_until(account, now) is not None:
-            return 0  # the main domain never sends (CO-020); an inbox still warming up waits (CO-024)
+        if is_never_send_email(account.address):
+            return 0  # the main domain never sends (CO-020)
+        if limits.mode == "warmup" and warming_until(account, now) is not None:
+            return 0  # an inbox still warming up waits (CO-024), unless set to full sending (as the gate)
     used = sent_today(session, account, now)
     from paralax.orchestrator.linkedin_budget import daily_cap
 
@@ -136,16 +142,14 @@ def headroom(
         dom = session.get(SendingDomain, account.domain_id)
         if dom is None or dom.status != "active":
             return 0
-        room = min(
-            room,
-            max(
-                0, int(dom.current_daily_volume) - _domain_sent_today(session, dom.id, now, account.timezone)
-            ),
-        )
+        from paralax.services.email_inboxes import domain_cap
+
+        cap = domain_cap(session, dom, now)
+        room = min(room, max(0, cap - _domain_sent_today(session, dom.id, now, account.timezone)))
     if new_chat and account.channel == "whatsapp" and room > 0:
         from paralax.orchestrator.warmup import new_chats_left
 
-        room = min(room, new_chats_left(session, account, now))
+        room = min(room, new_chats_left(session, account, now, limits=limits))
     return room
 
 

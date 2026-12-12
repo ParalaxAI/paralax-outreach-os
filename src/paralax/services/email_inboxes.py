@@ -10,10 +10,12 @@ password, which needs 2-Step Verification on the account).
 New inboxes start slow and hold until warm-up is done (CO-024, CO-025):
 - ``cold_sends_from`` (in ``config``): no email at all leaves the inbox before this date. Warm-up (a separate
   service, e.g. Mailpool's add-on) runs on its own meanwhile. Default: 14 days after the inbox is added.
-- the inbox itself sits at the 50-a-day ceiling (its hard daily cap); how many emails actually go out is the
-  campaign's "Emails a week" (weekly / 7, ``orchestrator.pools.campaign_email_room``; owner, 29 Nov 2026,
-  which
-  replaced the start-at-5 ramp). The domain's cap grows with its inboxes (50 each).
+- the inbox starts at 50 a day; how many emails actually go out is the campaign's "Emails a week" (weekly / 7,
+  ``orchestrator.pools.campaign_email_room``; owner, 29 Nov 2026, which replaced the start-at-5 ramp).
+- Owner, 12 Dec 2026: the inbox's emails a day are its own account setting (``services.campaign_limits``
+  ``email_per_inbox_per_day``, default its daily volume). 50 is no longer a ceiling: above it the form saves
+  with a warning. Full sending (the account's ``mode``) skips the warm-up date. Once any inbox on a domain
+  has its own figure, the domain's cap is the sum of its inboxes' figures (:func:`domain_cap`).
 """
 
 from __future__ import annotations
@@ -58,10 +60,9 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
     "custom": {"label": "Other (enter the mail servers)", "provider": "own_smtp"},
 }
-INBOX_CEILING = 50  # the most one inbox ever sends in a day (owner, 29 Nov 2026)
-# Owner, 29 Nov 2026: the inbox form no longer asks for volumes; the campaign's "Emails a week" decides,
-# inside
-# the ceiling. The CLI may still set lower numbers.
+INBOX_CEILING = 50  # the default inbox volume (owner, 29 Nov 2026); above it = a warning since 12 Dec 2026
+# Owner, 29 Nov 2026: the inbox form no longer asks for volumes; the campaign's "Emails a week" decides.
+# The CLI may still set other numbers.
 DEFAULT_START = INBOX_CEILING
 DEFAULT_TARGET = INBOX_CEILING
 DEFAULT_WARMUP_DAYS = 14  # CO-024: 14-21 days; Mailpool warm-up set to 14 (27 Nov 2026)
@@ -101,6 +102,7 @@ def warming_until(account: SendingAccount, now: datetime) -> date | None:
 class InboxForm:
     values: dict[str, Any] = field(default_factory=dict)
     errors: dict[str, str] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)  # saves anyway (danger lines, owner 12 Dec 2026)
 
     @property
     def ok(self) -> bool:
@@ -161,12 +163,20 @@ def check_form(form: Mapping[str, Any], *, today: date) -> InboxForm:
     start = _int(form.get("start_per_day"), DEFAULT_START)
     target = _int(form.get("max_per_day"), DEFAULT_TARGET)
     v["start_per_day"], v["max_per_day"] = start, target
-    if start is None or not 1 <= start <= INBOX_CEILING:
-        e["start_per_day"] = f"Start between 1 and {INBOX_CEILING} a day."
-    if target is None or not 1 <= target <= INBOX_CEILING:
-        e["max_per_day"] = f"Keep an inbox at {INBOX_CEILING} a day or fewer."
+    if start is None or start < 1:
+        e["start_per_day"] = "Start at 1 a day or more."
+    if target is None or target < 1:
+        e["max_per_day"] = "Enter the most per day: 1 or more."
     elif start is not None and target < start:
         e["max_per_day"] = "The most per day can't be lower than the starting number."
+    from paralax.services.campaign_limits import EMAIL_PER_INBOX_DANGER
+
+    top = max((n for n in (start, target) if n is not None), default=0)
+    if top > EMAIL_PER_INBOX_DANGER:
+        f.warnings.append(
+            f"{top} emails a day from one inbox is above {EMAIL_PER_INBOX_DANGER}; inbox providers start "
+            "sending more of it to spam. Saved anyway."
+        )
     raw_from = str(form.get("cold_sends_from") or "").strip()
     try:
         v["cold_sends_from"] = (
@@ -176,6 +186,24 @@ def check_form(form: Mapping[str, Any], *, today: date) -> InboxForm:
         v["cold_sends_from"] = raw_from
         e["cold_sends_from"] = "Pick the date warm-up ends."
     return f
+
+
+def domain_cap(session: Session, domain: SendingDomain, now: datetime) -> int:
+    """The domain's emails a day. Unset (no inbox on it has its own emails per inbox a day): the domain's
+    current volume, as before 12 Dec 2026. Otherwise the sum of its inboxes' figures (owner, 12 Dec 2026),
+    so a domain never holds an inbox below what the owner set for it."""
+    from paralax.services.campaign_limits import account_limits, account_sets
+
+    inboxes = list(
+        session.scalars(
+            select(SendingAccount).where(
+                SendingAccount.channel == "email", SendingAccount.domain_id == domain.id
+            )
+        )
+    )
+    if not any(account_sets(a, "email_per_inbox_per_day") for a in inboxes):
+        return int(domain.current_daily_volume or 0)
+    return sum(account_limits(a, now).email_per_inbox_per_day for a in inboxes)
 
 
 def _pool(session: Session) -> AccountPool:

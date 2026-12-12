@@ -208,11 +208,19 @@ def in_warmup(account: SendingAccount, now: datetime) -> bool:
 def daily_cap(account: SendingAccount, now: datetime, *, limits: AccountLimits | None = None) -> int:
     """Most actions today: the account's daily actions (owner-set; default its daily volume), held to the
     warm-up step while it warms up, and never above its daily volume while throttled or resting. Every
-    channel's daily volume (the health gate, ``pools.headroom``). ``limits``: already resolved for ``now``."""
-    from paralax.services.campaign_limits import account_limits
+    channel's daily volume (the health gate, ``pools.headroom``). An email inbox: the lower of its daily
+    actions and its emails per inbox a day, of those the owner set (neither set: both are its daily volume,
+    so today's figure). ``limits``: already resolved for ``now``."""
+    from paralax.services.campaign_limits import account_limits, account_sets
 
     limits = limits if limits is not None else account_limits(account, now)
     cap = limits.daily_actions
+    if account.channel == "email" and account_sets(account, "email_per_inbox_per_day"):
+        cap = (
+            min(cap, limits.email_per_inbox_per_day)
+            if account_sets(account, "daily_actions")
+            else limits.email_per_inbox_per_day
+        )
     if limits.mode == "warmup" and not warmup_waived(account):
         step = _ramp_step(account, now)
         if step is not None:

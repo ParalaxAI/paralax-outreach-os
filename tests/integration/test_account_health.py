@@ -1,5 +1,6 @@
 """Account health (Channel Operator playbook): provider status, throttling by halving, resting, the pool pause
-on a complaint spike, bans, and raises only through a Gate 4 proposal."""
+on a complaint spike, bans; no raise proposals (owner, 12 Dec 2026: the campaign/account value is the raise),
+while a raise approved before still applies."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from sqlalchemy import select
 
 from paralax.adapters.capabilities.chat import AccountHealth
 from paralax.adapters.impl.chat_fake import FakeChatProvider
-from paralax.db.models import Alert, Approval, Decision, Event, HumanTask, Message
+from paralax.db.models import Alert, Decision, Event, HumanTask, Message
 from paralax.orchestrator import account_health as ah
 from paralax.orchestrator.pools import choose_account, headroom
 from tests.guardrails.builders import build_world
@@ -234,21 +235,35 @@ def _qualify_email(w, clean_days=14):
     w.session.flush()
 
 
-def test_raise_is_only_a_pending_decision(session, clock) -> None:
+def test_no_volume_raise_proposals(session, clock) -> None:
+    """Owner, 12 Dec 2026: the campaign/account value is the raise. The conditions that raised a CO-016
+    proposal (14 clean days with the channel evidence) or a ramp-step proposal (below the default after the
+    clean days) raise none now; a raise approved before still applies."""
     w = _world(session, clock)
     _qualify_email(w)
     res = _check(w)
-    assert res["proposals"] == 1
-    assert w.account.current_daily_volume == 25  # nothing changes until a human approves
-    d = session.scalars(select(Decision).where(Decision.default_key == ah.RAISE_KEY)).one()
-    assert d.status == "pending" and d.scope_ref["sending_account_id"] == w.account.id
-    assert d.proposed_value == {"daily_volume": 31, "from": 25}  # +25 % at most (CO-016)
-    assert session.get(Approval, d.approval_id).status == "pending"
+    assert res["proposals"] == 0
+    assert ah.maybe_propose_raise(session, w.account, clock=clock) is None
+    assert session.scalars(select(Decision)).all() == []
+    assert w.account.current_daily_volume == 25  # nothing changes on its own
 
-    _check(w)  # one open proposal per account
-    assert len(session.scalars(select(Decision)).all()) == 1
+    w.account.current_daily_volume = 10  # below the default, past the ramp's clean days
+    w.account.health = {"clean_days": 3, "state": "healthy", "clean_day_checked": "2026-11-09"}
+    _check(w)
+    assert session.scalars(select(Decision)).all() == []
+    assert w.account.current_daily_volume == 10
 
-    d.status = "approved"
+    d = Decision(
+        agent="channel_operator",
+        default_key=ah.RAISE_KEY,
+        proposed_value={"daily_volume": 31, "from": 10},
+        scope_type="global",
+        scope_ref={"sending_account_id": w.account.id},
+        default_value={"daily_volume": 10},
+        reasoning="approved before 12 Dec 2026",
+        status="approved",
+    )
+    session.add(d)
     session.flush()
     _check(w)
     assert w.account.current_daily_volume == 31
@@ -263,15 +278,6 @@ def test_no_raise_without_clean_days_or_evidence(session, clock) -> None:
     _check(w)
     assert session.scalars(select(Decision)).all() == []
     assert w.account.current_daily_volume == 25
-
-
-def test_below_default_ramp_step_is_also_a_proposal(session, clock) -> None:
-    w = _world(session, clock, volume=10)
-    w.account.health = {"clean_days": 3, "state": "healthy", "clean_day_checked": "2026-11-09"}
-    _check(w)
-    d = session.scalars(select(Decision)).one()
-    assert d.proposed_value["daily_volume"] == 15 and d.status == "pending"
-    assert w.account.current_daily_volume == 10
 
 
 def test_clean_day_counting(session, clock) -> None:

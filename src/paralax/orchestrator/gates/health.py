@@ -217,8 +217,10 @@ def check(ctx: SendContext) -> list[GateBlock]:
             else:
                 if dom.status != "active":
                     r.append(f"health:domain_{dom.status or 'unknown'}")
+                from paralax.services.email_inboxes import domain_cap
+
                 d_today = sent_count(s, start=start, end=end, domain_id=dom.id, exclude_message_id=msg.id)
-                if d_today >= (dom.current_daily_volume or 0):
+                if d_today >= domain_cap(s, dom, ctx.now):
                     r.append("health:domain_daily_volume_exhausted")
     r += _email_auth_reasons(s, sa, msg.channel)
 
@@ -263,10 +265,11 @@ def check(ctx: SendContext) -> list[GateBlock]:
             r.append("health:lead_thread_on_banned_account")
 
     # ---- WhatsApp new-number warm-up (owner decision 10 Nov 2026) — owned by orchestrator/warmup.py ----
-    # first touches only: no new chats within 24 h of a (re)connect; week-1 cap 10/15 new chats a day
+    # first touches only: no new chats within 24 h of a (re)connect (both modes); week-1 cap 10/15 new chats a
+    # day in warm-up; full sending (the account's limits, 12 Dec 2026) has no steps, hold or 50 ceiling
     if msg.channel == "whatsapp" and ctx.is_first_touch:
         from paralax.orchestrator.warmup import gate_reasons as warmup_reasons
 
-        r += warmup_reasons(s, sa, msg, ctx.now)
+        r += warmup_reasons(s, sa, msg, ctx.now, limits=limits)
     # ---- end warm-up block ----
     return blocks(NAME, r)

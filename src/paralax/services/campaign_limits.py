@@ -471,6 +471,18 @@ def campaign_sets(campaign: Campaign | None, key: str) -> bool:
     return not _blank(raw) and _count(raw) is not None
 
 
+def account_sets(account: SendingAccount, key: str) -> bool:
+    """Does the account store a readable value for ``key`` (``mode`` or a count field)? For the places where
+    an unset account must keep today's behaviour exactly (the WhatsApp warm-up's pre-warmed path)."""
+    stored = (account.config or {}).get(ACCOUNT_KEY)
+    if not isinstance(stored, Mapping):
+        return False
+    raw = stored.get(key)
+    if key == "mode":
+        return raw in MODES
+    return not _blank(raw) and _count(raw) is not None
+
+
 # ------------------------------------------------------------------------------------------ checks
 
 

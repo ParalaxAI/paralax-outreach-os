@@ -270,6 +270,8 @@ async def email_inbox_add(
         f"that each campaign's \"Emails a week\" decides, at most {acc.current_daily_volume} a day.",
         "info",
     )
+    for warning in form.warnings:  # danger lines save anyway (owner, 12 Dec 2026)
+        flash(request, warning, "warning")
     return redirect("/accounts#email-inboxes")
 
 

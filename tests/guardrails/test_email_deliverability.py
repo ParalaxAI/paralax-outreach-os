@@ -177,3 +177,78 @@ def test_friday_cut_off_reschedules_to_monday() -> None:
     assert nxt is not None and nxt.astimezone(UAEPack()._tz).weekday() == 0  # Monday
     reply = _next_allowed(UAEPack(), datetime(2026, 11, 13, 8, 0, tzinfo=UTC), is_reply=True)
     assert reply is not None and reply.astimezone(UAEPack()._tz).weekday() == 4  # replies keep Friday
+
+
+# ---- inbox volumes are the account's own settings (owner, 12 Dec 2026) ----------------------------------
+
+
+def _limits(w, **values):  # type: ignore[no-untyped-def]
+    w.account.config = {**(w.account.config or {}), "limits": values}
+
+
+def test_inbox_above_50_saves_with_a_warning():
+    from datetime import date
+
+    from paralax.services.email_inboxes import check_form
+
+    form = check_form(
+        {
+            "address": "ali@paralax.si",
+            "sender_name": "Aliasger Bhanpurawala",
+            "secret_ref": "INBOX_ALI_PASSWORD",
+            "start_per_day": "80",
+            "max_per_day": "80",
+        },
+        today=date(2026, 12, 14),
+    )
+    assert form.ok, form.errors
+    assert (form.values["start_per_day"], form.values["max_per_day"]) == (80, 80)
+    assert form.warnings and "50" in form.warnings[0]
+    assert not check_form({"max_per_day": "50"}, today=date(2026, 12, 14)).warnings
+    assert "max_per_day" in check_form({"max_per_day": "0"}, today=date(2026, 12, 14)).errors
+
+
+def test_inbox_daily_figure_is_the_lower_of_daily_actions_and_per_inbox(w):
+    from paralax.orchestrator.pools import headroom
+
+    _limits(w, daily_actions=40, email_per_inbox_per_day=3)
+    for _ in range(3):
+        w.add_sent()
+    assert headroom(w.session, w.account, w.now) == 0
+    assert_blocked(w.run(), "health", "health:daily_volume_exhausted")
+    _limits(w, daily_actions=3, email_per_inbox_per_day=40)
+    assert headroom(w.session, w.account, w.now) == 0
+    _limits(w, daily_actions=40, email_per_inbox_per_day=40)
+    assert headroom(w.session, w.account, w.now) == 37
+    assert_passes(w.run())
+    _limits(w, email_per_inbox_per_day=60)  # only one set: it decides (the daily volume is 25)
+    assert headroom(w.session, w.account, w.now) == 57
+    _limits(w, daily_actions=2)
+    assert headroom(w.session, w.account, w.now) == 0
+
+
+def test_domain_cap_is_the_sum_of_its_inboxes(w):
+    from paralax.orchestrator.pools import headroom
+    from paralax.services.email_inboxes import domain_cap
+
+    dom = _real_smtp(w, spf_ok=True, dkim_ok=True, dmarc_ok=True)
+    dom.current_daily_volume = 2
+    for _ in range(2):
+        w.add_sent()
+    assert domain_cap(w.session, dom, w.now) == 2  # unset: the domain's own volume, as today
+    assert_blocked(w.run(), "health", "health:domain_daily_volume_exhausted")
+    assert headroom(w.session, w.account, w.now) == 0
+    _limits(w, email_per_inbox_per_day=60)
+    assert domain_cap(w.session, dom, w.now) == 60
+    assert_passes(w.run())
+    assert headroom(w.session, w.account, w.now) == 58  # the inbox's own 60 a day, 2 used
+
+
+def test_full_sending_inbox_gets_capacity_before_its_warm_up_date(w):
+    from paralax.orchestrator.pools import headroom
+
+    w.account.config = {"cold_sends_from": (w.now.date() + timedelta(days=3)).isoformat()}
+    assert headroom(w.session, w.account, w.now) == 0
+    _limits(w, mode="full")
+    assert headroom(w.session, w.account, w.now) == 25
+    assert_passes(w.run())

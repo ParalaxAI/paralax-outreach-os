@@ -3,8 +3,9 @@ dry run. All on the fake chat provider and a frozen clock.
 
 Locked rules (guardrail marker): planned sends stay inside the recipient's allowed hours with at least the
 minimum gaps; never more than headroom or the warm-up cap; no catch-up burst after downtime; week-1 caps
-10/15; no new chats in the first 24 h after a (re)connect; a raise only through a pending Gate 4 decision;
-batch release never bypasses the gates; the dry run refuses real transports.
+10/15; no new chats in the first 24 h after a (re)connect, in warm-up and full sending alike; no raise
+proposals (owner, 12 Dec 2026: the account's new chats a day is the raise; already-approved raises still
+apply); batch release never bypasses the gates; the dry run refuses real transports.
 """
 
 from __future__ import annotations
@@ -417,25 +418,92 @@ def test_warmup_cap_enforced_at_send_time(session, clock) -> None:
 
 
 @guardrail
-def test_raise_after_week1_only_via_a_pending_decision(session, clock) -> None:
+def test_no_warmup_raise_proposal_an_approved_raise_still_applies(session, clock) -> None:
+    """Owner, 12 Dec 2026: the campaign/account value is the raise. After week 1 nothing is proposed and the
+    number holds at the last step; a raise the owner already approved still applies."""
     w = _world(session, clock, days_ago=9, volume=15)
-    assert warmup.review_warmups(session, clock) == 1
-    d = session.scalars(select(Decision).where(Decision.default_key == "volume.raise")).one()
-    assert d.status == "pending" and d.scope_ref["sending_account_id"] == w.account.id
-    assert d.proposed_value == {"daily_volume": 20, "from": 15}
+    assert warmup.review_warmups(session, clock) == 0
+    assert warmup.maybe_propose_warmup_raise(session, w.account, clock=clock) is None
+    assert ah.maybe_propose_raise(session, w.account, clock=clock) is None
+    assert session.scalars(select(Decision)).all() == []
     assert w.account.current_daily_volume == 15  # nothing changes on its own
     st = warmup.warmup_stage(session, w.account, clock.now())
-    assert (st.stage, st.new_chat_cap) == ("Ramp waiting for your approval", 15)
+    assert (st.stage, st.new_chat_cap) == ("Warm-up done: holding at 15 a day", 15)
+    assert "proposed" not in st.next_step
 
-    assert warmup.review_warmups(session, clock) == 0  # one open proposal per account
-    assert ah.maybe_propose_raise(session, w.account, clock=clock) is None
-    assert len(session.scalars(select(Decision)).all()) == 1
-
-    d.status = "approved"
+    d = Decision(
+        agent="channel_operator",
+        default_key="volume.raise",
+        proposed_value={"daily_volume": 20, "from": 15},
+        scope_type="global",
+        scope_ref={"sending_account_id": w.account.id},
+        default_value={"daily_volume": 15},
+        reasoning="approved before 12 Dec 2026",
+        status="approved",
+    )
+    session.add(d)
     session.flush()
     ah.apply_approved_raises(session, w.account, clock=clock)
     st = warmup.warmup_stage(session, w.account, clock.now())
     assert (st.stage, st.new_chat_cap) == ("Established", 20)
+
+
+def _limits(account: SendingAccount, **values) -> None:
+    account.config = {**(account.config or {}), "limits": values}
+
+
+@guardrail
+def test_full_mode_number_has_no_ramp_but_keeps_the_reconnect_wait(session, clock) -> None:
+    w = _world(session, clock, days_ago=2, volume=80)  # week 1: the ramp would say 10
+    _limits(w.account, mode="full", whatsapp_new_chats_per_day=60)
+    st = warmup.warmup_stage(session, w.account, clock.now())
+    assert st.new_chat_cap == 60  # no step, no hold, no 50 ceiling
+    assert warmup.new_chats_left(session, w.account, clock.now()) == 60
+    from paralax.orchestrator.pools import headroom
+
+    assert headroom(session, w.account, clock.now(), new_chat=True) == 60
+    w.message.sending_account_id = w.account.id
+    session.flush()
+    assert not [r for r in w.run().reasons() if r.startswith("health:warmup")]
+
+    # reconnected 2 h ago: the 24 h wait stays in full sending
+    st_ = dict(w.account.warmup_state)
+    st_["last_connected_at"] = (clock.now() - timedelta(hours=2)).isoformat()
+    w.account.warmup_state = st_
+    session.flush()
+    assert warmup.gate_reasons(session, w.account, w.message, clock.now()) == [
+        "health:warmup_wait_after_connect"
+    ]
+    assert warmup.new_chats_left(session, w.account, clock.now()) == 0
+    assert "health:warmup_wait_after_connect" in w.run().reasons("health")
+
+
+@guardrail
+def test_full_mode_without_a_new_chats_figure_uses_the_daily_volume(session, clock) -> None:
+    w = _world(session, clock, days_ago=2, volume=80)
+    _limits(w.account, mode="full")
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 80
+
+
+@guardrail
+def test_prewarmed_number_with_no_limits_keeps_the_50_ceiling(session, clock) -> None:
+    w = _world(session, clock, days_ago=2, volume=80)
+    w.account.prewarmed = True
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 50  # unset = today
+
+
+@guardrail
+def test_warmup_mode_new_chats_figure_is_the_raise_after_week1(session, clock) -> None:
+    w = _world(session, clock, days_ago=2, volume=80)
+    _limits(w.account, whatsapp_new_chats_per_day=30)
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 10  # week 1 still ramps
+    _limits(w.account, whatsapp_new_chats_per_day=5)
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 5  # lower than the step
+    _connected(w.account, clock.now(), 9)  # past week 1
+    _limits(w.account, mode="warmup", whatsapp_new_chats_per_day=30)
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 30  # no hold, no proposal
+    _limits(w.account, mode="warmup", whatsapp_new_chats_per_day=70)
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 50  # warm-up keeps 50
 
 
 @guardrail
