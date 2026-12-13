@@ -49,23 +49,60 @@ _MONTH_WORDS = {**{m: i + 1 for i, m in enumerate(MONTHS)}, **{m[:3]: i + 1 for 
 _MONTH_WORDS["sept"] = 9
 
 
-def pack_for(country: str | None) -> Any:
+class _CampaignPack:
+    """The country's pack with a campaign's days and hours for one channel in place of the pack's (campaign
+    limits, owner 12 Dec 2026). Everything else is the pack's own."""
+
+    def __init__(self, pack: Any, hours: Any) -> None:
+        self._pack = pack
+        rules = dict(getattr(pack, "rules", {}) or {})
+        days = sorted(hours.days)
+        for key, span in (("allowed_hours", hours.first), ("reply_hours", hours.reply)):
+            rules[key] = {
+                "weekdays": days,
+                "start": span[0].strftime("%H:%M"),
+                "end": span[1].strftime("%H:%M"),
+            }
+        self.rules = rules
+        self.holidays = frozenset(hours.holidays)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._pack, name)
+
+
+def pack_for(country: str | None, hours: Any = None) -> Any:
+    """The country's compliance pack; with ``hours`` (a ``campaign_limits.Hours``) the campaign's days and
+    hours replace the pack's."""
     pack = get_pack(country or "AE")
     if pack is None:
         from paralax.compliance.uae import UAEPack
 
         pack = UAEPack()  # the conservative default (Mon-Fri 09:00-18:00 Dubai)
-    return pack
+    return pack if hours is None else _CampaignPack(pack, hours)
+
+
+def pack_of(record: Any) -> Any:
+    """The pack for a Conversation Manager record: its country, with the campaign's days and hours for the
+    thread's channel when the campaign sets them (``record["hours"]``, the stored ``limits.hours.<channel>``
+    block); without them, today's pack."""
+    from paralax.services.campaign_limits import channel_hours
+
+    hours = channel_hours(str(record.get("channel") or ""), record.get("hours"))
+    return pack_for(record.get("country"), hours)
 
 
 def tz_of(pack: Any) -> ZoneInfo:
     return ZoneInfo(str(getattr(pack, "rules", {}).get("timezone") or "Asia/Dubai"))
 
 
+def _holidays(pack: Any) -> frozenset[tuple[int, int]]:
+    return frozenset(getattr(pack, "holidays", None) or ())
+
+
 def _hours(pack: Any, *, is_reply: bool = False) -> tuple[list[int], time, time]:
     rules = getattr(pack, "rules", {}) or {}
     ah = (rules.get("reply_hours") if is_reply else None) or rules.get("allowed_hours") or {}
-    days = list(ah.get("weekdays") or [0, 1, 2, 3, 4])
+    days = list(ah["weekdays"]) if ah.get("weekdays") is not None else [0, 1, 2, 3, 4]
     h1, m1 = (int(x) for x in str(ah.get("start") or "09:00").split(":"))
     h2, m2 = (int(x) for x in str(ah.get("end") or "18:00").split(":"))
     return days, time(h1, m1), time(h2, m2)
@@ -87,7 +124,7 @@ def as_dt(v: Any) -> datetime | None:
 
 def is_working_day(d: date, pack: Any) -> bool:
     days, _, _ = _hours(pack)
-    return d.weekday() in days and (d.month, d.day) not in FIXED_HOLIDAYS
+    return d.weekday() in days and (d.month, d.day) not in FIXED_HOLIDAYS | _holidays(pack)
 
 
 def next_working_day(d: date, pack: Any, *, inclusive: bool = False) -> date:
@@ -118,10 +155,11 @@ def next_allowed(dt: datetime, pack: Any, *, is_reply: bool = False) -> datetime
     first use the pack's reply window (owner decisions G8 + L3: Mon-Fri 09:00-21:00 in the UAE)."""
     tz = tz_of(pack)
     days, start, end = _hours(pack, is_reply=is_reply)
+    holidays = _holidays(pack)  # the campaign's own holidays (the pack has none)
     local = dt.astimezone(tz)
     for k in range(0, 15):
         day = (local + timedelta(days=k)).date()
-        if day.weekday() not in days:
+        if day.weekday() not in days or (day.month, day.day) in holidays:
             continue
         open_at = datetime.combine(day, start, tzinfo=tz)
         close_at = datetime.combine(day, end, tzinfo=tz)

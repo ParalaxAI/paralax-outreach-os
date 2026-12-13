@@ -4,9 +4,15 @@ A brand-new WhatsApp number opens few new chats while WhatsApp gets used to it:
 
 * **No new chats for 24 h after any (re)connect** (CO-043; Unipile advises waiting up to 24 h [S34]).
 * **Week 1:** 10 new chats a day on days 1-3, 15 on days 4-7 (owner decision 10 Nov 2026, Day-4 brief).
-* **After week 1** the number stays at the last week-1 step until the owner approves a raise. The step up
-  toward 20-50 a day is ONLY a Gate 4 proposal (``volume.raise``, the same key and scope as
-  ``account_health.maybe_propose_raise``; one open proposal per account). Nothing here raises a volume.
+* **After week 1** the number stays at the last week-1 step unless the owner set its new chats a day on the
+  account (``services.campaign_limits``, at most 50 in warm-up) or approved a raise before 12 Dec 2026. Raise
+  proposals are retired (owner, 12 Dec 2026: the campaign/account value is the raise); nothing here raises a
+  volume.
+* **Full sending** (the account's ``mode`` set to ``"full"``, or a new chats figure set on a pre-warmed or
+  raised number): no steps, no hold, no 50 ceiling; the account's new chats a day applies, else its daily
+  volume. Unset limits keep today's behaviour exactly (a pre-warmed number: its volume, at most 50).
+* The 24 h wait after a (re)connect, and the WhatsApp timelock (``waha_events``, in the health gate), stay
+  in both modes.
 
 The age of a number is counted from its first connect: ``account.warmup_state["connected_at"]`` (written by
 :func:`record_connected`), else ``health["connected_at"]`` (the WAHA connect flow), else ``created_at``. The
@@ -24,13 +30,16 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 
 from paralax.core.clock import Clock
 from paralax.db.events import record_event
 from paralax.db.models import Decision, Message, SendingAccount
+
+if TYPE_CHECKING:
+    from paralax.services.campaign_limits import AccountLimits
 
 DECISION_REF = "Owner decision 10 Nov 2026 (docs/BUILD_PLAN_REVISED_2026-11-10.md, Day 4 'Pacing')"
 
@@ -43,8 +52,8 @@ WARMUP_DEFAULTS: dict[str, Any] = {
         {"from_day": 4, "to_day": 7, "new_chats_per_day": 15},  # owner decision 10 Nov 2026
     ],
     "post_connect_wait_hours": 24,  # CO-043 · Unipile "up to 24 h" after (re)connecting [S34]
-    "first_raise_to": 20,  # CO-044 default, the low end of the owner's 20-50 range
-    "max_new_chats_per_day": 50,  # owner decision 10 Nov 2026: 20-50 per number, never more
+    "first_raise_to": 20,  # CO-044 default; no longer proposed (owner, 12 Dec 2026)
+    "max_new_chats_per_day": 50,  # owner decision 10 Nov 2026: 20-50 per number; warm-up only since 12 Dec
 }
 
 COUNTED = ("sending", "sent", "delivered", "bounced")  # statuses that used a new-chat slot
@@ -168,18 +177,27 @@ def _week1_last_cap(cfg: dict[str, Any]) -> int:
     return int(stages[-1]["new_chats_per_day"]) if stages else 0
 
 
-def _week1_days(cfg: dict[str, Any]) -> int:
-    stages = cfg["stages"]
-    return int(stages[-1]["to_day"]) if stages else 0
-
-
 # ------------------------------------------------------------------------------------------ the stage
 
 
-def warmup_stage(session: Any, account: SendingAccount, now: datetime) -> WarmupStage:
+def _full_sending(account: SendingAccount, limits: AccountLimits) -> bool:
+    """Full sending from the account's own settings: ``mode`` "full" set by the owner, or a new chats figure
+    set on a number whose default mode is full (pre-warmed, or a raise applied). With nothing set, a
+    pre-warmed or raised number keeps today's path (its volume, at most 50)."""
+    from paralax.services.campaign_limits import account_sets
+
+    if limits.mode != "full":
+        return False
+    return account_sets(account, "mode") or limits.whatsapp_new_chats_per_day is not None
+
+
+def warmup_stage(
+    session: Any, account: SendingAccount, now: datetime, *, limits: AccountLimits | None = None
+) -> WarmupStage:
     """Where this number is in its warm-up, its new-chat cap today and what happens next (plain English).
 
     ``new_chat_cap`` is the warm-up cap only; the daily volume and platform limit still apply on top.
+    ``limits``: the account's limits already resolved for ``now`` (None = resolve here).
     """
     if account.channel != "whatsapp":
         return WarmupStage(None, "No warm-up (not a WhatsApp number)", int(account.current_daily_volume), "")
@@ -215,52 +233,51 @@ def warmup_stage(session: Any, account: SendingAccount, now: datetime) -> Warmup
             f"New chats can start after {until.astimezone(UTC):%d %b %H:%M} UTC.",
         )
 
-    pending = raise_decisions(session, account, ("pending",))
-    if account.prewarmed:
+    if limits is None:
+        from paralax.services.campaign_limits import account_limits
+
+        limits = account_limits(account, now)
+    chats = limits.whatsapp_new_chats_per_day  # the owner's new chats a day, None = not set
+    setting = "Set the number's new chats a day on its account to change this."
+    if _full_sending(account, limits):
+        cap = chats if chats is not None else int(account.current_daily_volume)
+        return WarmupStage(day, "Full sending", cap, f"No warm-up: {cap} new chats a day. {setting}")
+    from paralax.services.campaign_limits import account_sets
+
+    if account.prewarmed and not account_sets(account, "mode"):
         cap = min(int(account.current_daily_volume), ceiling)
-        return WarmupStage(day, "Established", cap, "Any raise above this needs your approval.")
+        return WarmupStage(day, "Established", cap, setting)
 
     for i, st in enumerate(cfg["stages"]):
         if int(st["from_day"]) <= day <= int(st["to_day"]):
             cap = int(st["new_chats_per_day"])
+            if chats is not None:
+                cap = min(cap, chats)  # the owner's figure never lifts a week-1 step
             if i + 1 < len(cfg["stages"]):
                 nxt = cfg["stages"][i + 1]
                 step = f"{nxt['new_chats_per_day']} new chats a day from day {nxt['from_day']}."
             else:
                 step = (
-                    f"After day {st['to_day']} a raise to {cfg['first_raise_to']} a day is proposed "
-                    "for your approval; it never goes up on its own."
+                    f"After day {st['to_day']} it holds at {cap} a day unless you set more on the account; "
+                    "it never goes up on its own."
                 )
             return WarmupStage(day, f"Week 1: warming up (day {day})", cap, step)
 
-    # after week 1: only an approved raise lifts the cap
-    approved = raise_decisions(session, account, ("approved",))
+    # after week 1: the owner's figure is the raise (owner, 12 Dec 2026), at most the warm-up's ceiling
+    if chats is not None:
+        return WarmupStage(day, "Established", min(chats, ceiling), setting)
+    approved = raise_decisions(session, account, ("approved",))  # raises approved before 12 Dec 2026
     if approved:
         vols = [v for v in (_decision_volume(d) for d in approved) if v is not None]
         applied = int(account.current_daily_volume) if account.approved_raise_decision_id else None
         cap = min(applied if applied is not None else max(vols or [_week1_last_cap(cfg)]), ceiling)
-        nxt = (
-            f"A further raise (up to {ceiling} a day) is proposed only after clean days; "
-            "you approve every step."
-            if not pending
-            else "A further raise is waiting for your approval on the Decisions page."
-        )
-        return WarmupStage(day, "Established", cap, nxt)
+        return WarmupStage(day, "Established", cap, setting)
     hold = _week1_last_cap(cfg)
-    if pending:
-        vol = _decision_volume(pending[0])
-        return WarmupStage(
-            day,
-            "Ramp waiting for your approval",
-            hold,
-            f"Approve the raise to {vol if vol is not None else '?'} a day on the Decisions page; "
-            f"until then it stays at {hold}.",
-        )
     return WarmupStage(
         day,
         f"Warm-up done: holding at {hold} a day",
         hold,
-        f"A raise to {cfg['first_raise_to']} a day will be proposed for your approval.",
+        f"It stays at {hold} until you set more new chats a day, or full sending, on the account.",
     )
 
 
@@ -292,22 +309,35 @@ def new_chats_today(
     return int(session.scalar(q) or 0)
 
 
-def new_chats_left(session: Any, account: SendingAccount, now: datetime) -> int:
-    """How many more new chats the warm-up allows today (sent ones only; the planner subtracts its plan)."""
+def new_chats_left(
+    session: Any, account: SendingAccount, now: datetime, *, limits: AccountLimits | None = None
+) -> int:
+    """How many more new chats the warm-up allows today (sent ones only; the planner subtracts its plan).
+    ``limits``: the account's limits already resolved for ``now`` (None = resolve here)."""
     if account.channel != "whatsapp":
         return 10**9
-    return max(0, warmup_stage(session, account, now).new_chat_cap - new_chats_today(session, account, now))
+    cap = warmup_stage(session, account, now, limits=limits).new_chat_cap
+    return max(0, cap - new_chats_today(session, account, now))
 
 
-def gate_reasons(session: Any, account: SendingAccount, message: Any, now: datetime) -> list[str]:
-    """Send-time check for a WhatsApp first touch (called from the health gate). Fail closed."""
+def gate_reasons(
+    session: Any,
+    account: SendingAccount,
+    message: Any,
+    now: datetime,
+    *,
+    limits: AccountLimits | None = None,
+) -> list[str]:
+    """Send-time check for a WhatsApp first touch (called from the health gate). Fail closed. The 24 h wait
+    after a (re)connect applies in warm-up and full sending alike. ``limits``: the account's limits already
+    resolved for ``now`` (``SendContext.account_limits``; None = resolve here)."""
     if account.channel != "whatsapp":
         return []
     cfg = config()
     last = last_connected_at(account, session)
     if last is not None and now < last + timedelta(hours=float(cfg["post_connect_wait_hours"])):
         return ["health:warmup_wait_after_connect"]
-    cap = warmup_stage(session, account, now).new_chat_cap
+    cap = warmup_stage(session, account, now, limits=limits).new_chat_cap
     used = new_chats_today(session, account, now, exclude_message_id=getattr(message, "id", None))
     if used >= cap:
         return ["health:warmup_new_chat_cap"]
@@ -323,9 +353,11 @@ def record_connected(
     """Call when a number is connected or reconnected (QR scanned / session WORKING again).
 
     First connect: the warm-up starts now, and the number's daily volume is LOWERED to the last week-1 step
-    if it was higher (lowering is allowed on our own; raising is not). Every connect starts a 24 h wait
-    before new chats.
+    if it was higher (lowering is allowed on our own; raising is not), unless the owner set the account to
+    full sending. Every connect starts a 24 h wait before new chats, in both modes.
     """
+    from paralax.services.campaign_limits import account_limits, account_sets
+
     now = clock.now()
     st = dict(account.warmup_state or {})
     first = not st.get("connected_at")
@@ -335,7 +367,8 @@ def record_connected(
     st["connections"] = [*list(st.get("connections") or [])[-9:], _iso(now)]
     account.warmup_state = st
     lowered = None
-    if first and account.channel == "whatsapp" and not account.prewarmed:
+    owner_full = account_sets(account, "mode") and account_limits(account, now).mode == "full"
+    if first and account.channel == "whatsapp" and not account.prewarmed and not owner_full:
         cap = _week1_last_cap(config())
         if int(account.current_daily_volume) > cap:
             lowered = (int(account.current_daily_volume), cap)
@@ -358,60 +391,19 @@ def record_connected(
     session.flush()
 
 
-# ------------------------------------------------------------------------------------------ raise (Gate 4)
+# ------------------------------------------------------------------------------------------ raise (retired)
 
 
 def maybe_propose_warmup_raise(session: Any, account: SendingAccount, *, clock: Clock) -> Decision | None:
-    """After week 1: propose the first step up (Gate 4, ``volume.raise``). Never changes a volume.
-
-    Only for an active, untroubled WhatsApp number past week 1 with no approved raise and no open proposal.
-    """
-    if account.channel != "whatsapp" or account.prewarmed or account.status != "active":
-        return None
-    now = clock.now()
-    rested = _aware(account.rested_until)
-    if rested is not None and rested > now:
-        return None
-    if (account.health or {}).get("state") in ("throttled", "resting", "banned", "suspended"):
-        return None
-    cfg = config()
-    day = age_days(account, now)
-    if day <= _week1_days(cfg):
-        return None
-    if raise_decisions(session, account, ("pending", "approved")):
-        return None  # one open proposal per account; an approved raise means the warm-up is over
-    last = last_connected_at(account, session)
-    if last is not None and now < last + timedelta(hours=float(cfg["post_connect_wait_hours"])):
-        return None
-    hold = _week1_last_cap(cfg)
-    proposed = min(int(cfg["first_raise_to"]), int(cfg["max_new_chats_per_day"]))
-    lim = (account.platform_limit or {}).get("daily")
-    if isinstance(lim, int | float) and lim > 0:
-        proposed = min(proposed, int(lim))
-    if proposed <= hold:
-        return None
-    from paralax.agents.base import ProposedDecision
-    from paralax.services.decisions import propose
-
-    label = account.display_name or account.address
-    proposal = ProposedDecision(
-        default_key=RAISE_KEY,
-        proposed_value={"daily_volume": proposed, "from": hold},
-        scope_type="global",
-        scope_ref={"sending_account_id": account.id, "channel": account.channel, "address": account.address},
-        reasoning=(
-            f"{label} finished its week-1 warm-up (day {day}) at {hold} new chats a day with no account "
-            f"trouble. {DECISION_REF}: step up toward 20-50 a day only with your approval."
-        ),
-        expected_effect=f"Up to {proposed - hold} more new chats a day from this number.",
-        risk="More new chats a day draws more WhatsApp scrutiny; any warning sign throttles or rests it.",
-        confidence=0.6,
-    )
-    return propose(session, agent=AGENT, proposal=proposal, campaign_id=None, clock=clock)
+    """Retired (owner, 12 Dec 2026): the post-week-1 raise is no longer proposed; the account's new chats a
+    day (``services.campaign_limits``) is the raise. Raises approved before still apply (``warmup_stage``,
+    ``account_health.apply_approved_raises``). Always None."""
+    return None
 
 
 def review_warmups(session: Any, clock: Clock) -> int:
-    """Scheduler hook: propose the post-week-1 raise for every eligible WhatsApp number. Returns proposals."""
+    """Scheduler hook, kept for its callers: raise proposals are retired (owner, 12 Dec 2026), so it proposes
+    nothing and returns 0."""
     n = 0
     for acc in list(session.scalars(select(SendingAccount).where(SendingAccount.channel == "whatsapp"))):
         try:

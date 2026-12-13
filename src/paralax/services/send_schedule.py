@@ -2,9 +2,10 @@
 
 A queue of approved messages is easy to mistake for a stuck one. The real limits are the new-chat caps of
 the connected WhatsApp numbers (warm-up: 10 a day on days 1-3, 15 on days 4-7, then held until you
-approve a raise), the testing-mode cap on redirected messages, and the weekend (nothing goes out on
-Saturday or Sunday). This lays the waiting messages against those caps, day by day, and says on which
-date the last one goes out. It changes nothing and sends nothing."""
+approve a raise), the testing-mode cap on redirected messages, and the campaign's WhatsApp days (by default
+nothing goes out on Saturday or Sunday; campaign limits, owner 12 Dec 2026). This lays the waiting messages
+against those caps, day by day, and says on which date the last one goes out. It changes nothing and sends
+nothing."""
 
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.core.clock import Clock, SystemClock
-from paralax.db.models import Lead, Message, SendingAccount
+from paralax.db.models import Campaign, Lead, Message, SendingAccount
 
 DUBAI = ZoneInfo("Asia/Dubai")
 WAITING = ("approved", "scheduled")  # released: only the cap holds them back
@@ -45,8 +46,10 @@ def send_schedule(session: Session, campaign_id: str, *, clock: Clock | None = N
     from paralax.orchestrator import pools, sandbox
     from paralax.orchestrator.warmup import warmup_stage
     from paralax.services import ops
+    from paralax.services.campaign_limits import campaign_limits
 
     now = (clock or SystemClock()).now()
+    hours = campaign_limits(session.get(Campaign, campaign_id)).hours["whatsapp"]
     lead_ids = list(session.scalars(select(Lead.id).where(Lead.campaign_id == campaign_id)))
     first_touches = (
         list(
@@ -105,8 +108,8 @@ def send_schedule(session: Session, campaign_id: str, *, clock: Clock | None = N
         if queue <= 0:
             break
         day: date = today + timedelta(days=offset)
-        if day.weekday() >= 5:  # nothing goes out on Saturday or Sunday
-            continue
+        if day.weekday() not in hours.days or (day.month, day.day) in hours.holidays:
+            continue  # not one of the campaign's WhatsApp days (by default Monday to Friday)
         when = datetime.combine(day, datetime.min.time(), tzinfo=DUBAI).replace(hour=12)
         if offset == 0:
             room = sum(r["left_today"] for r in rows)

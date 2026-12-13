@@ -155,3 +155,23 @@ def test_whatsapp_number_with_no_checker_is_not_verified() -> None:
     )
     r = Finder(env).run_person(p, [c])[0]
     assert (r["verification"], r["reason"]) == ("unverified", "wa_check_unavailable")
+
+
+def test_recorded_linkedin_reads_stop_at_the_accounts_read_limit() -> None:
+    """Campaign limits (owner, 12 Dec 2026): the reading account's profile reads a day come from its limits
+    (``limits.profile_reads_per_day``), 50 when unset."""
+    import pytest
+
+    from paralax.agents.contact_finder.engine import LIRefused
+    from paralax.agents.contact_finder.inline import _Recorded
+
+    url = "https://www.linkedin.com/in/someone"
+
+    def read(acct: dict) -> object:
+        return _Recorded({"accounts": [acct]}, [], NOW).reader("unipile")(url)
+
+    assert read({"id": "li-1", "research_lookups_today": 20}) is None  # read, nothing recorded
+    with pytest.raises(LIRefused):
+        read({"id": "li-1", "research_lookups_today": 50})
+    with pytest.raises(LIRefused):
+        read({"id": "li-1", "research_lookups_today": 20, "limits": {"profile_reads_per_day": 20}})

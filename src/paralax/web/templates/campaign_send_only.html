@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_header, field_error %}
+{% from "_limits_card.html" import limits_card with context %}
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block content %}
 {% set tz = campaign.timezone %}
 {% set c = g.counts %}
-{% set sv = settings_values or s.as_dict() %}
+{% set sv = settings_values %}
 {% set admin = user and user.role == 'admin' %}
 <p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>
 {{ page_header(campaign.name, "Send-only: LinkedIn connection requests to your own list, at the pace you set. No research, no brief.") }}
@@ -34,7 +35,7 @@
       {% elif g.projection and g.projection.finish %}{{ g.projection.finish.strftime('%a %d %b %Y') }} <span class="muted small">({{ c.to_send }} left, if nobody accepts)</span>
       {% else %}<span class="muted">more than two years at this pace</span>{% endif %}
       {% if g.projection and g.projection.finish_by_reachable == false %}
-        <div class="error-text" role="alert">The finish-by date can't be met at {{ s.per_day }} a day.{% if g.projection.per_day_needed %} It needs about {{ g.projection.per_day_needed }} a day.{% else %} Not even at {{ per_day_max }} a day (the account's cap): more days, longer hours or a later date would help.{% endif %}</div>
+        <div class="error-text" role="alert">The finish-by date can't be met at {{ s.per_day }} a day.{% if g.projection.per_day_needed %} It needs about {{ g.projection.per_day_needed }} a day.{% else %} Not even at the account's own invitations a day: more days, longer hours or a later date would help.{% endif %}</div>
       {% endif %}
       {% if g.projection %}{% for n in g.projection.notes %}<div class="hint">{{ n }}</div>{% endfor %}{% endif %}</dd>
   </dl>
@@ -71,6 +72,7 @@
   <details {% if settings_errors or not g.account %}open{% endif %}>
   <summary><h2 id="settings-h" class="inline">Edit settings</h2> <span class="muted small">change any time; applies from the next plan</span></summary>
   {% if admin %}
+  {% if settings_warnings %}<ul class="warn-text">{% for m in settings_warnings %}<li>{{ m }}</li>{% endfor %}</ul>{% endif %}
   {% if settings_errors %}<div class="form-errors" role="alert"><strong>Please fix:</strong><ul>{% for k, m in settings_errors.items() %}<li>{{ m }}</li>{% endfor %}</ul></div>{% endif %}
   <form method="post" action="/campaigns/{{ campaign.id }}/send-only/settings" class="form" novalidate>
     {{ csrf_field }}
@@ -84,14 +86,15 @@
     </div>
     <div class="field {% if settings_errors.per_day %}has-error{% endif %}">
       <label for="so-per-day">Requests a day</label>
-      <input id="so-per-day" type="number" name="per_day" min="1" max="{{ per_day_max }}" value="{{ sv.per_day }}">
-      <p class="hint">1 to {{ per_day_max }}. The account's own caps always apply on top: {{ per_day_max }} a day, 80 in 7 days, 150 waiting for an answer, and the warm-up of a new account.</p>
+      <input id="so-per-day" type="number" name="per_day" min="1" value="{{ sv.per_day }}">
+      <p class="hint">This campaign's own pace. The account's own limits always apply on top (by default {{ per_day_warn }} invitations a day, 80 in 7 days, 150 waiting for an answer, and the warm-up of a new account), counted over every campaign on the account.</p>
       {{ field_error(settings_errors.per_day) }}
     </div>
     <fieldset class="field {% if settings_errors.days %}has-error{% endif %}">
       <legend>Days</legend>
       {% for d, label in day_names %}<label class="inline"><input type="checkbox" name="days" value="{{ d }}" {% if d in sv.days %}checked{% endif %}> {{ label }}</label> {% endfor %}
-      <p class="hint">Weekends are allowed for this campaign. Friday always stops at 11:30, and nothing goes out on 1 January.</p>
+      <p class="hint">Weekends are allowed for this campaign. Friday stops at 11:30 and nothing goes out on 1 January, unless the campaign's sending limits change them.</p>
+      {% if s.hours_from_limits %}<p class="warn-text">This campaign's <a href="#sending-limits">Sending limits</a> set its LinkedIn days and hours, so they are used instead of the days and hours here. The Pace line above shows what applies.</p>{% endif %}
       {{ field_error(settings_errors.days) }}
     </fieldset>
     <div class="field {% if settings_errors.hours %}has-error{% endif %}">
@@ -102,8 +105,8 @@
     </div>
     <div class="field {% if settings_errors.gaps %}has-error{% endif %}">
       <label for="so-gap-min">Minutes between requests</label>
-      <input id="so-gap-min" type="number" name="gap_min" min="{{ gap_floor }}" max="240" value="{{ sv.gap_min }}"> to <input type="number" name="gap_max" min="{{ gap_floor }}" max="240" value="{{ sv.gap_max }}" aria-label="Largest gap">
-      <p class="hint">A random gap in this range, never under {{ gap_floor }} minutes.</p>
+      <input id="so-gap-min" type="number" name="gap_min" min="0" max="240" value="{{ sv.gap_min }}"> to <input type="number" name="gap_max" min="0" max="240" value="{{ sv.gap_max }}" aria-label="Largest gap">
+      <p class="hint">A random gap in this range. Under {{ gap_floor }} minutes looks like a machine to LinkedIn; the account's own gap always applies.</p>
       {{ field_error(settings_errors.gaps) }}
     </div>
     <div class="field {% if settings_errors.finish_by %}has-error{% endif %}">
@@ -128,6 +131,8 @@
   {% else %}<p class="muted">Only an admin can change these settings.</p>{% endif %}
   </details>
 </section>
+
+{% if limits %}{{ limits_card(limits) }}{% endif %}
 
 {# ------------------------------------------------------------------ upload #}
 {% if admin %}

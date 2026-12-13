@@ -362,7 +362,7 @@ def decide(record: Mapping[str, Any], c: Classification, defaults: Any) -> Decis
         d.state_after = "replied" if lead_state not in ("replied",) else "replied"
 
     # ---- follow-ups (CM-008, CM-022)
-    pack = tm.pack_for(record.get("country"))
+    pack = tm.pack_of(record)
     now = tm.as_dt(record.get("now")) or tm.as_dt(reply.get("at"))
     if now is not None:
         today = now.astimezone(tm.tz_of(pack)).date()
@@ -459,7 +459,7 @@ def send_times(
 ) -> tuple[datetime | None, datetime | None, int]:
     """(send_not_before, send_at, delay seconds): the next allowed moment from the reply's arrival (CM-035),
     plus a random human-pace delay on chat channels (CM-034; >= the 20 s floor)."""
-    pack = tm.pack_for(record.get("country"))
+    pack = tm.pack_of(record)
     arrived = tm.as_dt((record.get("reply") or {}).get("at")) or tm.as_dt(record.get("now"))
     if arrived is None:
         return None, None, 0
@@ -481,7 +481,7 @@ def followup_plan(record: Mapping[str, Any], defaults: Any) -> dict[str, Any]:
     """CM-038 + CM-036: nudges on days 2, 5, 10 after our last message (nearest working day, never drifting
     before the previous one); WhatsApp never more than ``whatsapp.max_unanswered`` unanswered nudges, then the
     next verified channel, else none; then warm with a check-in ``followup.warm_checkin_days`` later."""
-    pack = tm.pack_for(record.get("country"))
+    pack = tm.pack_of(record)
     thread = list(record.get("thread") or [])
     outs = [t for t in thread if str(t.get("dir")) == "out" and t.get("at")]
     last = tm.as_dt(outs[-1]["at"]) if outs else tm.as_dt(record.get("now"))

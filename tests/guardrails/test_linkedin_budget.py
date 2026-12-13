@@ -282,3 +282,22 @@ def test_send_gate_blocks_inmail_outside_the_rules(li) -> None:
     li.cc.priority = 2
     li.session.flush()
     assert "health:inmail:priority_1_only" in reasons(connection_request_suitable=False)
+
+
+def test_invite_caps_come_from_the_account(li) -> None:
+    """Owner, 12 Dec 2026 (campaign-limits design): the invites a day / a week / waiting are the account's
+    settings; unset = the UAE pack's 25 / 80 / 150."""
+    from datetime import timedelta
+
+    for i in range(85):
+        m = li.add_sent(sent_at=li.now - timedelta(days=1 + i % 5), channel="linkedin")
+        m.linkedin_kind = "connection_note"
+    li.session.flush()
+    assert lb.invites_left(li.session, li.account, li.now) == 0  # the default 80 a week
+    li.account.config = {**(li.account.config or {}), "limits": {"invites_per_week": 100}}
+    li.session.flush()
+    assert lb.invites_left(li.session, li.account, li.now) == 15
+    own = {"invites_per_week": 100, "invites_per_day": 4}
+    li.account.config = {**(li.account.config or {}), "limits": own}
+    li.session.flush()
+    assert lb.invites_left(li.session, li.account, li.now) == 4

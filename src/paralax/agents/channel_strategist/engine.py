@@ -12,7 +12,7 @@ import math
 import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -681,37 +681,69 @@ FIRST_WINDOW = "Mon-Thu 09:00-18:00, Fri 09:00-11:30 Asia/Dubai (A2, G6)"
 FOLLOW_WINDOW = "Mon-Fri 09:00-18:00 Asia/Dubai (A2; no message of any kind at the weekend, owner L3/Q3)"
 
 
-def touch_dates(sequence: list[dict[str, Any]], first: datetime) -> list[dict[str, Any]]:
+def _sending_day(day: date, hours: Any) -> bool:
+    if hours is None:
+        from paralax.orchestrator.send_planner import WEEKEND_DAYS
+
+        return day.weekday() not in WEEKEND_DAYS
+    return day.weekday() in hours.days and (day.month, day.day) not in hours.holidays
+
+
+def touch_dates(
+    sequence: list[dict[str, Any]], first: datetime, *, hours: Mapping[str, Any] | None = None
+) -> list[dict[str, Any]]:
     """Each touch's earliest local date: the first touch's date + its day offset, a Saturday or Sunday
-    rolled to Monday (owner L3/Q3: no messages of any kind at the weekend). The send planner still picks
-    the minute inside the window."""
+    rolled to Monday (owner L3/Q3: no messages of any kind at the weekend). ``hours``: the campaign's own
+    days and hours per channel (``campaign_limits.Hours``, only the channels it sets; campaign limits, owner
+    12 Dec 2026), whose days replace Monday-Friday for that channel. The send planner still picks the minute
+    inside the window."""
     out = []
     day0 = int(sequence[0]["day"]) if sequence else 0
     for t in sequence:
         d = first.date() + timedelta(days=int(t["day"]) - day0)
-        while d.weekday() >= 5:
+        own = (hours or {}).get(str(t.get("channel") or ""))
+        for _ in range(14):
+            if _sending_day(d, own):
+                break
             d += timedelta(days=1)
         out.append({**t, "not_before_date": d.isoformat()})
     return out
 
 
-def first_touch_not_before(now: datetime, *, tz: str = "Asia/Dubai", d: Any = None) -> datetime:
+def first_touch_not_before(
+    now: datetime, *, tz: str = "Asia/Dubai", d: Any = None, hours: Any = None
+) -> datetime:
     """The first instant a planned FIRST touch may go out (A2 Mon-Fri 09:00-18:00; owner decision G6: never
-    Saturday or Sunday, Friday only before 11:30, recipient's local time). Returns an aware datetime."""
-    from paralax.orchestrator.send_planner import FRIDAY, FRIDAY_LAST, WEEKEND_DAYS
+    Saturday or Sunday, Friday only before 11:30, recipient's local time). ``hours``: the campaign's own days
+    and hours for the channel (``campaign_limits.Hours``; campaign limits, owner 12 Dec 2026) in their place.
+    Returns an aware datetime."""
+    from paralax.orchestrator.send_planner import FRIDAY, FRIDAY_LAST
 
     zone = ZoneInfo(tz)
     local = now.astimezone(zone)
-    start, end = time(9, 0), time(18, 0)
+    start, end = (time(9, 0), time(18, 0)) if hours is None else hours.first
+    friday_end = FRIDAY_LAST if hours is None else hours.friday_end
     for _ in range(14):
-        day_end = FRIDAY_LAST if local.weekday() == FRIDAY else end
+        day_end = min(end, friday_end) if local.weekday() == FRIDAY and friday_end is not None else end
         t = local.time().replace(tzinfo=None)
-        if local.weekday() not in WEEKEND_DAYS and t < day_end:
+        if _sending_day(local.date(), hours) and t < day_end:
             if t < start:
                 local = local.replace(hour=start.hour, minute=start.minute, second=0, microsecond=0)
             return local
-        local = (local + timedelta(days=1)).replace(hour=start.hour, minute=0, second=0, microsecond=0)
+        local = (local + timedelta(days=1)).replace(
+            hour=start.hour, minute=start.minute, second=0, microsecond=0
+        )
     return local
+
+
+def window_text(hours: Any) -> str:
+    """A touch's window in words from the campaign's own days and hours (campaign limits)."""
+    days = (
+        ", ".join(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[i] for i in sorted(hours.days)) or "none"
+    )
+    span = f"{hours.first[0].strftime('%H:%M')}-{hours.first[1].strftime('%H:%M')}"
+    friday = f", Fri until {hours.friday_end.strftime('%H:%M')}" if hours.friday_end is not None else ""
+    return f"{days} {span}{friday} Asia/Dubai (the campaign's own hours)"
 
 
 # =============================================================================================== segments

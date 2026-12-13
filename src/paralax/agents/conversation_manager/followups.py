@@ -59,7 +59,7 @@ def unanswered_on(record: Mapping[str, Any], channel: str) -> int:
 def run_event(ctx: AgentContext, record: dict[str, Any]) -> AgentResult:
     event = str(record.get("event"))
     data = record.get("event_data") or {}
-    pack = tm.pack_for(record.get("country"))
+    pack = tm.pack_of(record)
     out: dict[str, Any] = {
         "agent": "conversation_manager",
         "event": event,

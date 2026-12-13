@@ -70,6 +70,30 @@ def test_first_touch_never_weekend_and_friday_only_before_1130(utc, want_local) 
     assert got.strftime("%Y-%m-%d %H:%M") == want_local
 
 
+def test_campaign_hours_move_the_first_touch_and_touch_dates() -> None:
+    """Campaign limits (owner, 12 Dec 2026): the campaign's days and hours replace Mon-Fri 09:00-18:00."""
+    from paralax.services.campaign_limits import channel_hours
+
+    week = channel_hours("whatsapp", {"days": [0, 1, 2, 3, 4, 5, 6], "first": ["10:00", "20:00"]})
+    sat = datetime(2026, 11, 14, 6, 0, tzinfo=UTC)  # Sat 10:00 Dubai
+    assert en.first_touch_not_before(sat, hours=week).strftime("%Y-%m-%d %H:%M") == "2026-11-14 10:00"
+    fri_noon = datetime(2026, 11, 13, 8, 0, tzinfo=UTC)  # Fri 12:00 Dubai: the Friday cut still applies
+    assert en.first_touch_not_before(fri_noon, hours=week).strftime("%Y-%m-%d %H:%M") == "2026-11-14 10:00"
+    seq = [
+        {"day": 0, "channel": "whatsapp"},
+        {"day": 1, "channel": "whatsapp"},
+        {"day": 2, "channel": "email"},
+    ]
+    first = datetime(2026, 11, 13, 10, 0, tzinfo=UTC)  # a Friday
+    dates = [t["not_before_date"] for t in en.touch_dates(seq, first, hours={"whatsapp": week})]
+    assert dates == ["2026-11-13", "2026-11-14", "2026-11-16"]  # WhatsApp on Saturday; email keeps Mon-Fri
+    assert [t["not_before_date"] for t in en.touch_dates(seq, first)] == [
+        "2026-11-13",
+        "2026-11-16",
+        "2026-11-16",
+    ]
+
+
 # ------------------------------------------------------------------------------------------- sequence
 
 

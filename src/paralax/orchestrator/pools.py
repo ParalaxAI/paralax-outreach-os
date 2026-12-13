@@ -11,12 +11,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from paralax.db.models import AccountPool, Message, SendingAccount, SendingDomain, Thread
+from paralax.db.models import AccountPool, Campaign, Message, SendingAccount, SendingDomain, Thread
+
+if TYPE_CHECKING:
+    from paralax.services.campaign_limits import AccountLimits
 
 USABLE = ("active", "warming")
 SENT = ("sent", "delivered")
@@ -70,9 +74,18 @@ def _domain_sent_today(session: Session, domain_id: str, now: datetime, tz: str)
     )
 
 
-def headroom(session: Session, account: SendingAccount, now: datetime, *, new_chat: bool = False) -> int:
+def headroom(
+    session: Session,
+    account: SendingAccount,
+    now: datetime,
+    *,
+    new_chat: bool = False,
+    limits: AccountLimits | None = None,
+) -> int:
     """Sends this account may still make today. ``new_chat=True`` (a WhatsApp first touch) also applies the
-    new-number warm-up cap (``orchestrator.warmup``, owner decision 10 Nov 2026)."""
+    new-number warm-up cap (``orchestrator.warmup``, owner decision 10 Nov 2026). ``limits``: the account's
+    limits already resolved for ``now`` (``services.campaign_limits.account_limits``; None = resolve here).
+    The day's count is over every campaign on the account."""
     if account.status not in USABLE or (account.subscription_status or "") != "active":  # as the health gate
         return 0
     if account.rested_until is not None and account.rested_until > now:
@@ -101,37 +114,46 @@ def headroom(session: Session, account: SendingAccount, now: datetime, *, new_ch
 
     if is_test_sender_on_server(account.provider):
         return 0  # a fake/seed account on the server reaches no one: never picked
+    if limits is None:
+        from paralax.services.campaign_limits import account_limits
+
+        limits = account_limits(account, now)
     if account.channel == "email":
         from paralax.domain.never_send import is_never_send_email
         from paralax.services.email_inboxes import warming_until
 
-        if is_never_send_email(account.address) or warming_until(account, now) is not None:
-            return 0  # the main domain never sends (CO-020); an inbox still warming up waits (CO-024)
+        if is_never_send_email(account.address):
+            return 0  # the main domain never sends (CO-020)
+        if limits.mode == "warmup" and warming_until(account, now) is not None:
+            return 0  # an inbox still warming up waits (CO-024), unless set to full sending (as the gate)
     used = sent_today(session, account, now)
     from paralax.orchestrator.linkedin_budget import daily_cap
 
-    room = max(0, daily_cap(account, now) - used)  # a new LinkedIn account's warm-up holds it lower
+    # the account's daily actions; a LinkedIn account in warm-up mode is held to its ramp
+    room = max(0, daily_cap(account, now, limits=limits) - used)
     if account.channel == "linkedin":
         from paralax.orchestrator.linkedin_budget import actions_today
 
         room = max(0, room - actions_today(session, account, now))  # reads share the one budget
     daily_platform = (account.platform_limit or {}).get("daily")
+    if account.channel == "email":
+        from paralax.services.email_inboxes import platform_daily
+
+        daily_platform = platform_daily(account)  # our own form's figure: gives way to the owner's (12 Dec)
     if isinstance(daily_platform, int | float):
         room = min(room, max(0, int(daily_platform) - used))
     if account.domain_id:
         dom = session.get(SendingDomain, account.domain_id)
         if dom is None or dom.status != "active":
             return 0
-        room = min(
-            room,
-            max(
-                0, int(dom.current_daily_volume) - _domain_sent_today(session, dom.id, now, account.timezone)
-            ),
-        )
+        from paralax.services.email_inboxes import domain_cap
+
+        cap = domain_cap(session, dom, now)
+        room = min(room, max(0, cap - _domain_sent_today(session, dom.id, now, account.timezone)))
     if new_chat and account.channel == "whatsapp" and room > 0:
         from paralax.orchestrator.warmup import new_chats_left
 
-        room = min(room, new_chats_left(session, account, now))
+        room = min(room, new_chats_left(session, account, now, limits=limits))
     return room
 
 
@@ -187,9 +209,77 @@ def campaign_email_room(session: Session, lead_id: str, now: datetime) -> int | 
     return max(0, target - campaign_emails_today(session, lead.campaign_id, now, tz))
 
 
+# a first message that used a slot: on its way or out (the health gate's counted statuses)
+FIRST_COUNTED = ("sending", "sent", "delivered", "bounced")
+
+
+def campaign_day_window(campaign: Campaign, now: datetime) -> tuple[datetime, datetime]:
+    """Today in the campaign's time zone (Dubai when unset): the day its per-day share counts."""
+    return _day_window(now, campaign.timezone or "Asia/Dubai")
+
+
+def campaign_first_messages_today(
+    session: Session,
+    campaign: Campaign,
+    channel: str,
+    now: datetime,
+    *,
+    exclude_message_id: str | None = None,
+) -> int:
+    """First messages the campaign sent today on ``channel``, from any account: what its own per-day share
+    (``campaign_limits.per_day``) counts. Only this campaign's sends count."""
+    from paralax.db.models import Lead
+
+    start, end = campaign_day_window(campaign, now)
+    q = (
+        select(func.count(Message.id))
+        .join(Lead, Lead.id == Message.lead_id)
+        .where(
+            Lead.campaign_id == campaign.id,
+            Message.channel == channel,
+            Message.direction == "out",
+            Message.is_first_touch.is_(True),
+            Message.status.in_(FIRST_COUNTED),
+            Message.sent_at >= start,
+            Message.sent_at < end,
+        )
+    )
+    if exclude_message_id is not None:
+        q = q.where(Message.id != exclude_message_id)
+    return int(session.scalar(q) or 0)
+
+
+def campaign_share_reached(
+    session: Session,
+    campaign: Campaign | None,
+    channel: str,
+    now: datetime,
+    *,
+    exclude_message_id: str | None = None,
+) -> bool:
+    """Has the campaign sent its own first messages for today on ``channel``? False when it sets no share."""
+    from paralax.services.campaign_limits import campaign_limits
+
+    if campaign is None:
+        return False
+    share = campaign_limits(campaign).per_day.get(channel)
+    if share is None:
+        return False
+    sent = campaign_first_messages_today(
+        session, campaign, channel, now, exclude_message_id=exclude_message_id
+    )
+    return sent >= share
+
+
 def choose_account(
     session: Session, *, channel: str, lead_id: str, now: datetime, new_chat: bool = False
 ) -> Choice | None:
+    """The account for a lead's next send on ``channel``: its thread's account, else the one with the most
+    room today. Each account's room uses its own limits (``services.campaign_limits``), shared by every
+    campaign on it."""
+    from paralax.orchestrator.waha_events import timelock_active
+    from paralax.services.campaign_limits import account_limits
+
     # Continuity: a lead already in a thread stays on that thread's account while it is usable.
     thread = session.scalars(
         select(Thread)
@@ -199,19 +289,17 @@ def choose_account(
     if thread is not None and thread.sending_account_id:
         acc = session.get(SendingAccount, thread.sending_account_id)
         if acc is not None:
-            room = headroom(session, acc, now, new_chat=new_chat)
+            room = headroom(session, acc, now, new_chat=new_chat, limits=account_limits(acc, now))
             if room > 0:
                 return Choice(acc, room)
             # CO-014: a resting, paused or busy account's thread WAITS for it (no hop: it looks like rotation
             # spam and splits the conversation); a banned account's thread is never continued elsewhere.
             return None
     best: Choice | None = None
-    from paralax.orchestrator.waha_events import timelock_active
-
     for acc in session.scalars(select(SendingAccount).where(SendingAccount.channel == channel)):
         if timelock_active(acc, now):
             continue  # WhatsApp reach-out timelock: this number can't start NEW chats right now
-        room = headroom(session, acc, now, new_chat=new_chat)
+        room = headroom(session, acc, now, new_chat=new_chat, limits=account_limits(acc, now))
         if room <= 0:
             continue
         if best is None or (room, -acc.risk_score) > (best.headroom, -best.account.risk_score):

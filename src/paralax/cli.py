@@ -656,6 +656,8 @@ def _cmd_add_email_inbox(args: argparse.Namespace) -> int:
         for k, m in form.errors.items():
             print(f"{k}: {m}", file=sys.stderr)
         return 2
+    for warning in form.warnings:  # danger lines save anyway (owner, 12 Dec 2026)
+        print(f"Warning: {warning}", file=sys.stderr)
     with session_scope() as s:
         try:
             acc = add_inbox(s, form, clock=clock, user_id="cli")

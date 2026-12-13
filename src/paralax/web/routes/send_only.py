@@ -106,12 +106,14 @@ def page_ctx(db: Session, campaign, request: Request, **extra: Any) -> dict[str,
         "s": g.settings,
         "rows": _rows(db, campaign.id),
         "day_names": [(d, so.DAY_WORDS[d]) for d in so.DAY_NAMES],
-        "per_day_max": so.per_day_max(),
+        "per_day_warn": so.PER_DAY_WARN,
         "gap_floor": so.GAP_FLOOR_MINUTES,
+        "settings_warnings": svc.settings_warnings(db, g.settings, now=now),
         "note_max_limit": so.NOTE_MAX_LIMIT,
         "pending": pending,
         "preview": None,
-        "settings_values": None,
+        # the form shows and saves the campaign's own settings, never the limits' overlay (``g.settings``)
+        "settings_values": so.own_settings_of(campaign).as_dict(),
         "settings_errors": {},
         "upload_error": "",
         **extra,
@@ -255,6 +257,8 @@ async def send_only_settings(
     if summary.get("kept"):
         msg += f" {summary['kept']} kept their old text (the new text failed a check)."
     flash(request, msg, "info")
+    for warning in summary.get("warnings") or []:
+        flash(request, f"Saved, but note: {warning}", "warning")
     return redirect(f"/campaigns/{campaign.id}")
 
 

@@ -101,6 +101,27 @@ def test_dates_from_their_words() -> None:
     assert tm.next_working_day(d, UAE, inclusive=True) == date(2026, 11, 16)
 
 
+def test_campaign_hours_change_the_dates_and_hours() -> None:
+    """Campaign limits (owner, 12 Dec 2026): a campaign's days and hours for the thread's channel replace the
+    pack's; a record without them keeps today's rule."""
+    sat = datetime(2026, 11, 14, 6, 0, tzinfo=UTC)  # Saturday 10:00 Dubai
+    plain = tm.pack_of({"country": "AE", "channel": "whatsapp"})
+    assert tm.next_allowed(sat, plain).isoformat() == "2026-11-16T09:00:00+04:00"  # unset: Monday
+    assert not tm.is_working_day(date(2026, 11, 14), plain)
+    week = tm.pack_of(
+        {
+            "country": "AE",
+            "channel": "whatsapp",
+            "hours": {"days": [0, 1, 2, 3, 4, 5, 6], "holidays": ["11-15"]},
+        }
+    )
+    assert tm.next_allowed(sat, week).isoformat() == "2026-11-14T10:00:00+04:00"
+    assert tm.is_working_day(date(2026, 11, 14), week)
+    assert not tm.is_working_day(date(2026, 11, 15), week)  # the campaign's own holiday
+    assert not tm.is_working_day(date(2027, 1, 1), week)  # New Year stays off for follow-up dates
+    assert tm.working_minutes(sat, sat.replace(hour=7), week) == 60.0
+
+
 # --------------------------------------------------------------------------------------------- decide
 
 

@@ -1,5 +1,8 @@
 # Skip the LinkedIn warm-up for an account already in use (owner, 12 Dec 2026)
 
+> Superseded the same day by `2026-12-12-campaign-limits.md`: the Skip warm-up button became the account's Mode
+> setting (warm-up / full sending / automatic) in the campaign builder and on Accounts.
+
 **Decision.** The owner wants the DubiCars send-only campaign to run at its own pace (25 a day, every day,
 08:00-21:00 Dubai, 20-40 minutes apart) from Harman's account, which is a long-used personal account, not a new
 one ("harman's acc is already warmed up"). The locked warm-up (10, 20, 35 actions a day over three weeks) is

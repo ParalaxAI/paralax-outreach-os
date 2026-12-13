@@ -153,7 +153,7 @@ def build_reply(ctx: AgentContext, record: Mapping[str, Any], d: Decision) -> di
         return out
     text = str((record.get("reply") or {}).get("text") or "")
     now = tm.as_dt(record.get("now")) or datetime.now(UTC)
-    pack = tm.pack_for(record.get("country"))
+    pack = tm.pack_of(record)
     today = now.astimezone(tm.tz_of(pack)).date()
     claims: list[dict[str, Any]] = []
     body: str | None = None
@@ -400,7 +400,7 @@ class ConversationManager:
             tasks.append(_handover_task(record, d, reply, cls))
 
         now = tm.as_dt(record.get("now")) or datetime.now(UTC)
-        pack = tm.pack_for(record.get("country"))
+        pack = tm.pack_of(record)
         arrived = tm.as_dt(reply_in.get("at")) or now
         sent_at = tm.as_dt(reply.get("send_at")) if reply.get("body") else None
         first_response = sent_at or (now if tasks else None)

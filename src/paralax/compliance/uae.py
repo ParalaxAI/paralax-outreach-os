@@ -33,7 +33,7 @@ import copy
 import re
 from collections.abc import Mapping
 from datetime import datetime, time, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from paralax.compliance.base import CompliancePack, OutboundContext
@@ -48,6 +48,9 @@ from paralax.domain.optout import (
     has_english_opt_out,
     opt_out_lines_text,
 )
+
+if TYPE_CHECKING:
+    from paralax.services.campaign_limits import Hours
 
 UAE_RULES: dict[str, Any] = {
     "country": "AE",
@@ -150,6 +153,18 @@ def _hhmm(s: str) -> time:
     return time(int(h), int(m))
 
 
+def _inside(hours: Hours, local: datetime, *, is_reply: bool) -> bool:
+    """Is ``local`` (Dubai time) inside the campaign's days and hours? The window is clamped to the legal
+    floor here too (TDRA: 08:00-21:00 Dubai), so no stored or hand-built value can open the night."""
+    from paralax.services.campaign_limits import LEGAL_EARLIEST, LEGAL_LATEST
+
+    if (local.month, local.day) in hours.holidays or local.weekday() not in hours.days:
+        return False
+    start, end = hours.reply if is_reply else hours.first
+    start, end = max(start, LEGAL_EARLIEST), min(end, LEGAL_LATEST)
+    return start <= local.time().replace(tzinfo=None) < end
+
+
 class UAEPack(CompliancePack):
     country = "AE"
 
@@ -162,7 +177,11 @@ class UAEPack(CompliancePack):
         """Owner decision 29 Nov 2026: may this channel send on Saturday and Sunday (email only)?"""
         return (channel or "").lower() in {str(c).lower() for c in self.rules.get("weekend_channels") or []}
 
-    def allowed_now(self, dt_utc: datetime, *, is_reply: bool = False, channel: str = "") -> bool:
+    def allowed_now(
+        self, dt_utc: datetime, *, is_reply: bool = False, channel: str = "", hours: Hours | None = None
+    ) -> bool:
+        """``hours``: the campaign's days and hours for this channel (``services.campaign_limits``), which
+        replace the pack's; always held inside the legal floor (08:00-21:00 Dubai). None = the pack's."""
         if dt_utc is None or dt_utc.tzinfo is None:
             return False
         from paralax.orchestrator import sandbox
@@ -172,6 +191,8 @@ class UAEPack(CompliancePack):
         ):  # demo runner on a held database only: every message goes to the owner's phone
             return True
         local = dt_utc.astimezone(self._tz)
+        if hours is not None:
+            return _inside(hours, local, is_reply=is_reply)
         ah = (self.rules.get("reply_hours") if is_reply else None) or self.rules["allowed_hours"]
         days = set(ah["weekdays"])
         if self.weekend_allowed(channel):
@@ -180,18 +201,24 @@ class UAEPack(CompliancePack):
             return False
         return _hhmm(ah["start"]) <= local.time().replace(tzinfo=None) < _hhmm(ah["end"])
 
-    def send_allowed_now(self, dt_utc: datetime, *, is_reply: bool = False, channel: str = "") -> bool:
-        """What the send gate enforces: ``allowed_now`` plus the locked Friday rule for first messages and
-        follow-ups (before ``friday_end`` only). Replies keep the reply window."""
-        if not self.allowed_now(dt_utc, is_reply=is_reply, channel=channel):
+    def send_allowed_now(
+        self, dt_utc: datetime, *, is_reply: bool = False, channel: str = "", hours: Hours | None = None
+    ) -> bool:
+        """What the send gate enforces: ``allowed_now`` plus the Friday rule for first messages and
+        follow-ups (before ``friday_end`` only; the campaign's own Friday end when ``hours`` is given).
+        Replies keep the reply window."""
+        if not self.allowed_now(dt_utc, is_reply=is_reply, channel=channel, hours=hours):
             return False
         from paralax.orchestrator import sandbox
 
-        friday_end = self.rules.get("friday_end")
-        if is_reply or not friday_end or sandbox.DEMO_ANYTIME:
+        if hours is not None:
+            friday_end = hours.friday_end
+        else:
+            friday_end = _hhmm(self.rules["friday_end"]) if self.rules.get("friday_end") else None
+        if is_reply or friday_end is None or sandbox.DEMO_ANYTIME:
             return True
         local = dt_utc.astimezone(self._tz)
-        return not (local.weekday() == 4 and local.time().replace(tzinfo=None) >= _hhmm(friday_end))
+        return not (local.weekday() == 4 and local.time().replace(tzinfo=None) >= friday_end)
 
     # ---- opt-out -----------------------------------------------------------------------------------
     def opt_out_line(self, language: str) -> str:
@@ -233,11 +260,14 @@ class UAEPack(CompliancePack):
                 if any(LINK_RE.search(line) for line in opt_out_lines_text(body)):
                     out.append("compliance:opt_out_not_text_only")
 
-        # allowed hours
+        # allowed hours: the campaign's days and hours for this channel when the context carries them (the
+        # send gates always do; unset = the pack's own), else the pack's
         is_reply = bool(getattr(ctx, "is_reply", False))
+        camp_limits = getattr(ctx, "campaign_limits", None)
+        hours = camp_limits.hours.get(channel) if camp_limits is not None else None
         own_hours = self._send_only_hours(ctx, channel, is_reply)
         if own_hours is None:
-            if not self.send_allowed_now(ctx.now, is_reply=is_reply, channel=channel):
+            if not self.send_allowed_now(ctx.now, is_reply=is_reply, channel=channel, hours=hours):
                 out.append("compliance:outside_allowed_hours")
         elif not own_hours:
             out.append("compliance:outside_allowed_hours")
@@ -264,7 +294,9 @@ class UAEPack(CompliancePack):
     def _send_only_hours(ctx: OutboundContext, channel: str, is_reply: bool) -> bool | None:
         """Owner, 10 Dec 2026 (D2): a send-only campaign's LinkedIn requests follow ITS days and hours (inside
         08:00-21:00 Dubai, weekends allowed if chosen; Friday before 11:30; never 1 January). None = not a
-        send-only LinkedIn send: the pack's own hours apply."""
+        send-only LinkedIn send: the pack's own hours apply. A send-only campaign that sets LinkedIn hours in
+        its limits (12 Dec 2026) follows those, key by key, through ``settings_of`` (its own settings for a
+        key not set or not readable; 1 January stays a holiday unless the limits remove it)."""
         from paralax.domain.send_only import allowed_at, is_send_only, settings_of
 
         campaign = getattr(ctx, "campaign", None)
@@ -296,6 +328,13 @@ class UAEPack(CompliancePack):
         limit = ctx.policies.get("whatsapp.max_unanswered", r["max_unanswered"])
         if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
             limit = r["max_unanswered"]
+        # the campaign's own value (owner-set, 12 Dec 2026) wins over the policy, but only when it is set
+        from paralax.services.campaign_limits import campaign_sets
+
+        camp_limits = getattr(ctx, "campaign_limits", None)
+        campaign = getattr(ctx, "campaign", None)
+        if camp_limits is not None and campaign_sets(campaign, "whatsapp_max_unanswered"):
+            limit = camp_limits.whatsapp_max_unanswered
         last_in = ctx.last_inbound_at
         unanswered = [m for m in prior if last_in is None or (m.sent_at is not None and m.sent_at > last_in)]
         if len(unanswered) >= limit:
@@ -313,8 +352,16 @@ class UAEPack(CompliancePack):
         """Owner decision 10 Nov 2026: at most N WhatsApp messages a (Dubai) day and M a rolling week to the
         same number, counting first messages and follow-ups from ANY lead/campaign/account. A reply to someone
         who wrote to us is neither counted nor capped. Fail closed: no recipient known -> nothing to count
-        (the target gate blocks that)."""
-        cap = self.rules.get("whatsapp_recipient_cap") or {}
+        (the target gate blocks that). N and M are the sending campaign's (owner-set, 12 Dec 2026) when the
+        context carries its limits; the count stays over every campaign and account."""
+        camp_limits = getattr(ctx, "campaign_limits", None)
+        if camp_limits is not None:
+            cap = {
+                "per_day": camp_limits.whatsapp_per_person_day,
+                "per_rolling_week": camp_limits.whatsapp_per_person_week,
+            }
+        else:
+            cap = self.rules.get("whatsapp_recipient_cap") or {}
         if not cap or bool(getattr(ctx, "is_reply", False)):
             return []
         msg, cp = ctx.message, ctx.contact_point
@@ -395,7 +442,13 @@ class UAEPack(CompliancePack):
                 unanswered = [
                     m for m in prior if last_in is None or (m.sent_at is not None and m.sent_at > last_in)
                 ]
-                if len(unanswered) >= int(r.get("max_unanswered_messages", 1)):
+                camp_limits = getattr(ctx, "campaign_limits", None)
+                most = (
+                    camp_limits.linkedin_max_unanswered
+                    if camp_limits is not None
+                    else int(r.get("max_unanswered_messages", 1))
+                )
+                if len(unanswered) >= most:
                     out.append("compliance:linkedin_max_unanswered")
         elif kind == "inmail":
             pass  # Sales Navigator InMail reaches non-connections; who and how many: the health gate
@@ -404,23 +457,25 @@ class UAEPack(CompliancePack):
         return out
 
     def _invite_limits(self, ctx: OutboundContext) -> list[str]:
+        """The lower of the owner's caps and LinkedIn's own figures. The owner's caps are the sending
+        account's (owner-set, 12 Dec 2026; the same values ``linkedin_budget.invites_left`` plans with) when
+        the context carries them, else the pack's."""
         out: list[str] = []
         r = self.rules["linkedin"]
+        acc_limits = getattr(ctx, "account_limits", None)
+        if acc_limits is not None:
+            per_day, per_week = acc_limits.invites_per_day, acc_limits.invites_per_week
+            pending_max = acc_limits.pending_max
+        else:
+            per_day, per_week = r.get("owner_invites_per_day"), r.get("owner_invites_per_week")
+            pending_max = r.get("owner_pending_invites_max")
         limits = getattr(ctx.sending_account, "platform_limit", None) or {}
         remaining = limits.get("remaining_invites")
         if remaining is not None and remaining <= 0:
             out.append("compliance:linkedin_invite_limit")
         for keys, owner_cap, count in (
-            (
-                ("daily_invites", "invites_per_day"),
-                r.get("owner_invites_per_day"),
-                ctx.linkedin_invites_today,
-            ),
-            (
-                ("weekly_invites", "invites_per_week"),
-                r.get("owner_invites_per_week"),
-                ctx.linkedin_invites_week,
-            ),
+            (("daily_invites", "invites_per_day"), per_day, ctx.linkedin_invites_today),
+            (("weekly_invites", "invites_per_week"), per_week, ctx.linkedin_invites_week),
         ):
             caps = [c for c in (*(limits.get(k) for k in keys), owner_cap) if isinstance(c, int | float)]
             cap = min(caps) if caps else None
@@ -431,7 +486,6 @@ class UAEPack(CompliancePack):
             elif count >= cap:
                 out.append("compliance:linkedin_invite_limit")
         pending = getattr(ctx, "linkedin_pending_invites", None)
-        pending_max = r.get("owner_pending_invites_max")
         if pending is not None and isinstance(pending_max, int) and pending >= pending_max:
             out.append("compliance:linkedin_too_many_pending_invites")
         return sorted(set(out), key=out.index)

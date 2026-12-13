@@ -8,9 +8,12 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session
+
+if TYPE_CHECKING:
+    from paralax.services.campaign_limits import AccountLimits, CampaignLimits
 
 
 @dataclass(frozen=True)
@@ -77,6 +80,10 @@ class SendContext:
     is_group: bool = False
     provider_thread_id: str | None = None  # the platform chat id the adapter would send into, if any
     extras: Mapping[str, Any] = field(default_factory=dict)
+    # owner-set limits (services/campaign_limits.py, 12 Dec 2026): the sending account's and the campaign's.
+    # None (a context built outside the runner) = today's defaults.
+    account_limits: AccountLimits | None = None
+    campaign_limits: CampaignLimits | None = None
 
 
 def blocks(gate: str, reasons: Sequence[str]) -> list[GateBlock]:

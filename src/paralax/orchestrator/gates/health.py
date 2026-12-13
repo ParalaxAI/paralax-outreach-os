@@ -153,15 +153,20 @@ def check(ctx: SendContext) -> list[GateBlock]:
 
     if is_test_sender_on_server(sa.provider):
         r.append(TEST_SENDER_REASON)  # a fake/seed account on the server: the lead would look contacted
+    # the account's owner-set limits (12 Dec 2026); unset = today's values
+    from paralax.services.campaign_limits import account_limits
+
+    limits = ctx.account_limits if ctx.account_limits is not None else account_limits(sa, ctx.now)
     if sa.channel == "email":
         from paralax.domain.never_send import EMAIL_GATE_REASON, is_never_send_email
         from paralax.services.email_inboxes import warming_until
 
         if is_never_send_email(sa.address):
             r.append(EMAIL_GATE_REASON)  # CO-020: never cold email from the company's main domain
-        until = warming_until(sa, ctx.now)
+        # CO-024: no cold email before the inbox's warm-up date, unless the owner set it to full sending
+        until = warming_until(sa, ctx.now) if limits.mode == "warmup" else None
         if until is not None:
-            r.append(f"health:email_warming_up_until:{until.isoformat()}")  # CO-024
+            r.append(f"health:email_warming_up_until:{until.isoformat()}")
     if msg.channel == "whatsapp":
         from paralax.orchestrator.waha_events import TIMELOCK_GATE_REASON, timelock_active
 
@@ -191,7 +196,9 @@ def check(ctx: SendContext) -> list[GateBlock]:
         today = sent_count(s, start=start, end=end, account_id=sa.id, exclude_message_id=msg.id)
         from paralax.orchestrator.linkedin_budget import daily_cap
 
-        volume = daily_cap(sa, ctx.now)  # a new LinkedIn account's warm-up holds it lower (2 Dec 2026)
+        # every channel: the account's daily actions (owner-set, default its daily volume), never above the
+        # daily volume while throttled or resting; a new LinkedIn account's warm-up holds it lower (2 Dec)
+        volume = daily_cap(sa, ctx.now, limits=limits)
         if today >= volume:
             r.append("health:daily_volume_exhausted")
         elif sa.channel == "linkedin":
@@ -201,6 +208,10 @@ def check(ctx: SendContext) -> list[GateBlock]:
             if today + actions_today(s, sa, ctx.now) >= volume:
                 r.append("health:daily_activity_budget_exhausted")
         daily_cap = (sa.platform_limit or {}).get("daily")
+        if sa.channel == "email":
+            from paralax.services.email_inboxes import platform_daily
+
+            daily_cap = platform_daily(sa)  # our own form's figure: gives way to the owner's (12 Dec 2026)
         if daily_cap is not None and today >= daily_cap:
             r.append("health:platform_daily_limit")
         if sa.domain_id:
@@ -210,9 +221,18 @@ def check(ctx: SendContext) -> list[GateBlock]:
             else:
                 if dom.status != "active":
                     r.append(f"health:domain_{dom.status or 'unknown'}")
+                from paralax.services.email_inboxes import domain_cap
+
                 d_today = sent_count(s, start=start, end=end, domain_id=dom.id, exclude_message_id=msg.id)
-                if d_today >= (dom.current_daily_volume or 0):
+                if d_today >= domain_cap(s, dom, ctx.now):
                     r.append("health:domain_daily_volume_exhausted")
+    # the campaign's own first messages a day (its share of the account's day; final review, 13 Dec 2026):
+    # counted from this campaign's sends only; the account's numbers above still cap the total
+    if msg.is_first_touch and ctx.campaign is not None:
+        from paralax.orchestrator.pools import campaign_share_reached
+
+        if campaign_share_reached(s, ctx.campaign, msg.channel, ctx.now, exclude_message_id=msg.id):
+            r.append("health:campaign_per_day_reached")
     r += _email_auth_reasons(s, sa, msg.channel)
 
     # Sales Navigator InMail (owner decision 2026-11-09): Priority 1 only, where a connection request isn't
@@ -256,10 +276,11 @@ def check(ctx: SendContext) -> list[GateBlock]:
             r.append("health:lead_thread_on_banned_account")
 
     # ---- WhatsApp new-number warm-up (owner decision 10 Nov 2026) — owned by orchestrator/warmup.py ----
-    # first touches only: no new chats within 24 h of a (re)connect; week-1 cap 10/15 new chats a day
+    # first touches only: no new chats within 24 h of a (re)connect (both modes); week-1 cap 10/15 new chats a
+    # day in warm-up; full sending (the account's limits, 12 Dec 2026) has no steps, hold or 50 ceiling
     if msg.channel == "whatsapp" and ctx.is_first_touch:
         from paralax.orchestrator.warmup import gate_reasons as warmup_reasons
 
-        r += warmup_reasons(s, sa, msg, ctx.now)
+        r += warmup_reasons(s, sa, msg, ctx.now, limits=limits)
     # ---- end warm-up block ----
     return blocks(NAME, r)

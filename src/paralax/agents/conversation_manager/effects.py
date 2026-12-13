@@ -325,7 +325,12 @@ def apply(jctx: Any, job: Any, result: Any, applied: dict[str, Any]) -> dict[str
     # 7. follow-ups (CM-008, CM-022)
     fu = out.get("followup") or {}
     if fu.get("kind") == "resume_after_ooo" and fu.get("on"):
-        done["postponed_jobs"] = _postpone(s, lead, fu["on"], clock, company.country if company else None)
+        from paralax.db.models import Campaign
+        from paralax.services.campaign_limits import hours_if_set
+
+        hours = hours_if_set(s.get(Campaign, lead.campaign_id), inbound.channel or "")
+        country = company.country if company else None
+        done["postponed_jobs"] = _postpone(s, lead, fu["on"], clock, country, hours=hours)
     elif fu.get("kind") == "not_now" and fu.get("on"):
         hh = str(fu.get("window_start") or "09:00")
         from paralax.agents.conversation_manager import timing as tm
@@ -711,13 +716,15 @@ def _other_person(
     return {"matched_people": [p.id for p in hits]}
 
 
-def _postpone(s: Any, lead: Any, on: str, clock: Clock, country: str | None = None) -> int:
+def _postpone(
+    s: Any, lead: Any, on: str, clock: Clock, country: str | None = None, *, hours: Any = None
+) -> int:
     """CM-008: the person's pending touches wait until the resume date (first allowed working day after
-    return), from the opening of allowed hours there."""
+    return), from the opening of allowed hours there (the campaign's own hours when ``hours`` is given)."""
     from paralax.agents.conversation_manager import timing as tm
     from paralax.db.models import Job
 
-    pack = tm.pack_for(country)
+    pack = tm.pack_for(country, hours)
     day = datetime.fromisoformat(on)
     at = tm.next_allowed(day.replace(hour=0, minute=0, tzinfo=tm.tz_of(pack)), pack).astimezone(UTC)
     lead.next_action_at = at

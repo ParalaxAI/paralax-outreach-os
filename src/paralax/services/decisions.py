@@ -55,6 +55,9 @@ LOCKED_KEYS: frozenset[str] = frozenset(
 )
 LOCKED_PREFIXES: tuple[str, ...] = (
     "campaign.",  # owner switches (services.campaign_options): never agent-proposable
+    # sending limits (services.campaign_limits): only the owner sets them, in the Sending limits card
+    "account.limits",
+    "limits.",
     "evidence.",
     "dnc.",
     "compliance.",

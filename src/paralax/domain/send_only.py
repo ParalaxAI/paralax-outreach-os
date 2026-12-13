@@ -10,6 +10,13 @@ planning and the step before each send: ``orchestrator.send_only``.
 Owner decisions (10 Dec 2026, ``docs/decisions/2026-12-10-send-only-campaigns.md``):
 - D2: a send-only campaign chooses its own days (weekends allowed) and hours inside 08:00-21:00 Dubai.
   Friday still ends at 11:30 and nothing goes out on 1 January. Other campaigns keep Mon-Fri 09:00-18:00.
+
+Campaign limits (owner, 12 Dec 2026, ``docs/superpowers/specs/2026-12-12-campaign-limits-design.md``): no
+fixed ceiling on the per-day or the gap (above 25 a day or under 3 minutes the page warns and still saves; the
+account's own limits still apply). When the campaign's sending limits set LinkedIn days and hours
+(``limits.hours.linkedin``), those are this campaign's days and hours, key by key; a key that is not set or
+can't be read falls back to the settings stored here. 1 January stays a default holiday and the Friday cut
+stays 11:30 unless those limits change them. Everything stays inside the legal floor (08:00-21:00 Dubai).
 - D4: the "too similar to another message to the same company" check does not apply (the owner's template).
 """
 
@@ -22,6 +29,8 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
+
+from paralax.services.campaign_limits import LEGAL_EARLIEST, LEGAL_LATEST, stored_hours
 
 DUBAI = ZoneInfo("Asia/Dubai")
 MODE_KEY = "mode"
@@ -38,24 +47,18 @@ DAY_WORDS = {
     "sat": "Sat",
     "sun": "Sun",
 }
-EARLIEST = time(8, 0)  # owner, 10 Dec 2026 (D2): send-only hours fit inside 08:00-21:00 Dubai
-LATEST = time(21, 0)
-FRIDAY_END = time(11, 30)  # locked (owner decision G6): Friday is a half day for every campaign
-HOLIDAYS: frozenset[tuple[int, int]] = frozenset({(1, 1)})  # (month, day): never on 1 January (D2)
+EARLIEST = LEGAL_EARLIEST  # the legal floor: every send inside 08:00-21:00 Dubai, whatever is set
+LATEST = LEGAL_LATEST
+FRIDAY_END = time(11, 30)  # default (owner decision G6): Friday is a half day; campaign limits may change it
+HOLIDAYS: frozenset[tuple[int, int]] = frozenset({(1, 1)})  # (month, day): 1 January by default (D2)
 
 PER_DAY_DEFAULT = 15
-GAP_FLOOR_MINUTES = 3  # = send_planner.PACING["linkedin"]["new_chat_gap_seconds"][0] / 60 (LOCKED floor)
+PER_DAY_WARN = 25  # above this the page warns (the account's default invitations a day); still saves
+GAP_FLOOR_MINUTES = 3  # the old locked LinkedIn floor (send_planner PACING): under it the page warns
 GAP_MAX_MINUTES = 240
 NOTE_MAX_DEFAULT = 200  # a free LinkedIn account's note limit
 NOTE_MAX_LIMIT = 300  # never above the UAE pack's note_max_chars
 TEMPLATE_MAX = 600
-
-
-def per_day_max() -> int:
-    """The most invitations a day per account (owner, 10 Dec 2026, D1: 25): the UAE pack's cap."""
-    from paralax.compliance.uae import UAE_RULES
-
-    return int(UAE_RULES["linkedin"]["owner_invites_per_day"])
 
 
 # ------------------------------------------------------------------------------------------ settings
@@ -73,6 +76,10 @@ class Settings:
     account_id: str | None = None
     template: str = ""
     note_max: int = NOTE_MAX_DEFAULT
+    # From the campaign's limits only (``limits.hours.linkedin``), never stored in these settings:
+    friday_end: time | None = FRIDAY_END  # None = no Friday cut
+    holidays: frozenset[tuple[int, int]] = HOLIDAYS
+    hours_from_limits: bool = False  # days or hours come from the campaign's sending limits
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -128,10 +135,57 @@ def _int(raw: Any, default: int) -> int:
 
 
 def settings_of(campaign: Any) -> Settings:
-    """The stored settings, with defaults for anything missing or unreadable (never raises)."""
+    """The stored settings, with defaults for anything missing or unreadable (never raises). The campaign's
+    LinkedIn days and hours from its sending limits replace the stored ones, key by key (see the module
+    docstring). For sending; the settings form and its change log use :func:`own_settings_of`."""
+    return with_limits_hours(own_settings_of(campaign), campaign)
+
+
+def own_settings_of(campaign: Any) -> Settings:
+    """The settings stored on the campaign (``options["send_only"]``) without the limits overlay, with
+    defaults for anything missing or unreadable (never raises). What the settings form shows and saves, so a
+    save never copies the limits' days and hours into the campaign's own."""
     raw = (getattr(campaign, "options", None) or {}).get(SETTINGS_KEY) if campaign is not None else None
     s, _errors = check_settings(raw if isinstance(raw, dict) else {}, lenient=True)
     return s
+
+
+def with_limits_hours(s: Settings, campaign: Any) -> Settings:
+    """``s`` with the campaign's ``limits.hours.linkedin`` days, first-message hours, Friday end and holidays
+    where they are set and readable; the rest stay as stored (not the pack's)."""
+    if campaign is None or not isinstance(getattr(campaign, "options", None), dict):
+        return s
+    hours = stored_hours(campaign, "linkedin")
+    changes: dict[str, Any] = {}
+    if "days" in hours:
+        changes["days"] = tuple(DAY_NAMES[i] for i in sorted(hours["days"]))
+    if "first" in hours:
+        start, end = hours["first"]
+        if start < end:
+            changes["start"], changes["end"] = start.strftime("%H:%M"), end.strftime("%H:%M")
+    for key in ("friday_end", "holidays"):
+        if key in hours:
+            changes[key] = hours[key]
+    if not changes:
+        return s
+    return replace(s, **changes, hours_from_limits=True)
+
+
+def settings_warnings(s: Settings, *, invites_per_day: int | None = None) -> list[str]:
+    """Plain-English warnings for values past the known danger lines; they never block saving (owner, 12 Dec
+    2026). ``invites_per_day``: the account's own invitations a day, when known."""
+    out: list[str] = []
+    cap = PER_DAY_WARN if invites_per_day is None else invites_per_day
+    if s.per_day > cap:
+        out.append(
+            f"{s.per_day} requests a day is above the account's {cap} invitations a day: the account's limit "
+            "stops the sends at that number."
+        )
+    if s.gap_min < GAP_FLOOR_MINUTES:
+        out.append(
+            f"A gap under {GAP_FLOOR_MINUTES} minutes between two requests looks like a machine to LinkedIn."
+        )
+    return out
 
 
 def check_settings(raw: dict[str, Any], *, lenient: bool = False) -> tuple[Settings, dict[str, str]]:
@@ -139,12 +193,12 @@ def check_settings(raw: dict[str, Any], *, lenient: bool = False) -> tuple[Setti
     to its default instead of being an error (used when reading what is stored)."""
     d = Settings()
     errors: dict[str, str] = {}
-    cap = per_day_max()
 
+    # no ceiling (owner, 12 Dec 2026): above the account's invitations a day, settings_warnings() warns
     per_day = _int(raw.get("per_day"), d.per_day) if raw.get("per_day") not in (None, "") else d.per_day
-    if not 1 <= per_day <= cap:
-        errors["per_day"] = f"Per day is a whole number from 1 to {cap} (the account's daily cap)."
-        per_day = min(max(per_day, 1), cap)
+    if per_day < 1:
+        errors["per_day"] = "Per day is a whole number, 1 or more."
+        per_day = 1
 
     days_raw = raw.get("days")
     if isinstance(days_raw, str):
@@ -169,12 +223,13 @@ def check_settings(raw: dict[str, Any], *, lenient: bool = False) -> tuple[Setti
 
     gap_min = _int(raw.get("gap_min"), d.gap_min) if raw.get("gap_min") not in (None, "") else d.gap_min
     gap_max = _int(raw.get("gap_max"), d.gap_max) if raw.get("gap_max") not in (None, "") else d.gap_max
-    if gap_min < GAP_FLOOR_MINUTES or gap_max > GAP_MAX_MINUTES or gap_min > gap_max:
+    # under GAP_FLOOR_MINUTES settings_warnings() warns (owner, 12 Dec 2026); the account's gap still applies
+    if gap_min < 0 or gap_max > GAP_MAX_MINUTES or gap_min > gap_max:
         errors["gaps"] = (
-            f"The gap is in minutes: at least {GAP_FLOOR_MINUTES} (the locked LinkedIn floor), at most "
-            f"{GAP_MAX_MINUTES}, and the smallest gap can't be bigger than the largest."
+            f"The gap is in minutes: 0 or more, at most {GAP_MAX_MINUTES}, and the smallest gap can't be "
+            "bigger than the largest."
         )
-        gap_min = max(gap_min, GAP_FLOOR_MINUTES)
+        gap_min = max(gap_min, 0)
         gap_max = min(max(gap_max, gap_min), GAP_MAX_MINUTES)
         gap_min = min(gap_min, gap_max)
 
@@ -222,11 +277,12 @@ def check_settings(raw: dict[str, Any], *, lenient: bool = False) -> tuple[Setti
 
 def allowed_at(s: Settings, t: datetime) -> bool:
     """May this campaign send (or read a profile for a send) at ``t``? Its own days and hours, inside
-    08:00-21:00 Dubai; Friday only before 11:30; never on 1 January (owner, 10 Dec 2026, D2)."""
+    08:00-21:00 Dubai; Friday only before its Friday end (11:30 by default); never on a holiday (1 January by
+    default) (owner, 10 Dec 2026, D2; the campaign's limits may change the Friday end and holidays)."""
     if t is None or t.tzinfo is None:
         return False
     local = t.astimezone(DUBAI)
-    if (local.month, local.day) in HOLIDAYS:
+    if (local.month, local.day) in s.holidays:
         return False
     if DAY_NAMES[local.weekday()] not in s.days:
         return False
@@ -234,17 +290,17 @@ def allowed_at(s: Settings, t: datetime) -> bool:
     start, end = max(s.start_time, EARLIEST), min(s.end_time, LATEST)
     if not start <= now_t < end:
         return False
-    return not (local.weekday() == 4 and now_t >= FRIDAY_END)
+    return not (local.weekday() == 4 and s.friday_end is not None and now_t >= s.friday_end)
 
 
 def window_minutes(s: Settings, day: date, *, after: datetime | None = None) -> float:
     """Minutes this campaign may send on ``day`` (Dubai), from ``after`` when it falls on that day."""
-    if (day.month, day.day) in HOLIDAYS or DAY_NAMES[day.weekday()] not in s.days:
+    if (day.month, day.day) in s.holidays or DAY_NAMES[day.weekday()] not in s.days:
         return 0.0
     start = datetime.combine(day, max(s.start_time, EARLIEST), tzinfo=DUBAI)
     end_t = min(s.end_time, LATEST)
-    if day.weekday() == 4:
-        end_t = min(end_t, FRIDAY_END)
+    if day.weekday() == 4 and s.friday_end is not None:
+        end_t = min(end_t, s.friday_end)
     end = datetime.combine(day, end_t, tzinfo=DUBAI)
     if after is not None:
         start = max(start, after.astimezone(DUBAI))
@@ -618,10 +674,15 @@ def project(
     horizon_days: int = 730,
 ) -> Projection:
     """When the last request would go, simulating day by day: this campaign's per-day, days and hours, the
-    gaps, the account's caps (25 a day, 80 in 7 days, 150 waiting for an answer over 21 days, assuming nobody
-    accepts), the warm-up, the Friday cut-off and 1 January. ``sent_days`` are the account's earlier requests
-    (Dubai dates; the laptop run's included), ``sent_today`` this campaign's requests already sent today."""
-    cap = per_day_max() if day_cap is None else day_cap
+    gaps, the account's caps (by default 25 a day, 80 in 7 days, 150 waiting for an answer over 21 days,
+    assuming nobody accepts; the caller passes the account's own), the warm-up, the Friday cut-off and the
+    holidays. ``sent_days`` are the account's earlier requests (Dubai dates; the laptop run's included),
+    ``sent_today`` this campaign's requests already sent today."""
+    if day_cap is None:
+        from paralax.compliance.uae import UAE_RULES
+
+        day_cap = int(UAE_RULES["linkedin"]["owner_invites_per_day"])  # the account's default
+    cap = day_cap
     kw = dict(
         day_cap=cap,
         week_cap=week_cap,

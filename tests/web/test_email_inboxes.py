@@ -64,7 +64,7 @@ def test_admin_connects_a_google_workspace_inbox(admin_client, factory, clock, d
         ({"address": "not-an-email"}, "address"),
         ({"sender_name": ""}, "sender_name"),
         ({"secret_ref": "my password"}, "secret_ref"),
-        ({"max_per_day": "200"}, "max_per_day"),
+        ({"max_per_day": "0"}, "max_per_day"),
         ({"start_per_day": "10", "max_per_day": "5"}, "max_per_day"),
     ],
 )
@@ -73,6 +73,17 @@ def test_bad_input_is_refused(admin_client, factory, dns, change, field) -> None
     assert r.status_code == 422 and f'href="#in-{field}"' in r.text
     with factory() as s:
         assert s.scalars(select(SendingAccount).where(SendingAccount.channel == "email")).first() is None
+
+
+def test_inbox_above_50_a_day_saves_with_a_warning(admin_client, factory, dns) -> None:
+    """Owner, 12 Dec 2026: 50 a day is no longer a ceiling (it was refused before); it saves with a
+    warning."""
+    r = post(admin_client, "/accounts/email-inboxes", {**FORM, "max_per_day": "200"}, page="/accounts")
+    assert r.status_code == 303
+    with factory() as s:
+        acc = s.scalars(select(SendingAccount).where(SendingAccount.channel == "email")).one()
+        assert acc.default_daily_volume == 200
+    assert "200 emails a day from one inbox is above 50" in admin_client.get("/accounts").text
 
 
 def test_same_inbox_twice_is_refused(admin_client, dns) -> None:

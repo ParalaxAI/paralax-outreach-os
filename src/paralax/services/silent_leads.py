@@ -9,11 +9,15 @@ The next step follows how the contact was made:
 - a company-level contact (a general line or inbox): ask the company for the right person or number, in
   a short follow-up (which still needs your sample approval);
 - a named person with another verified channel: try that channel;
-- WhatsApp is already at two unanswered messages: no more there (the cap is locked);
-- otherwise: wait, then mark the lead cold."""
+- WhatsApp is already at the campaign's unanswered limit (two by default): no more there;
+- otherwise: wait, then mark the lead cold.
+
+Working days are the campaign's own days for the first message's channel when it sets them (campaign limits,
+owner 12 Dec 2026), else Monday to Friday."""
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import date, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -22,20 +26,29 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from paralax.core.clock import Clock, SystemClock
-from paralax.db.models import CampaignCompany, Company, ContactPoint, Lead, Message, Person
+from paralax.db.models import Campaign, CampaignCompany, Company, ContactPoint, Lead, Message, Person
 
 DUBAI = ZoneInfo("Asia/Dubai")
 SENT = ("sent", "delivered")
 DEFAULT_WORKING_DAYS = 5
-WHATSAPP_UNANSWERED_CAP = 2
+WHATSAPP_UNANSWERED_CAP = 2  # the default; the campaign's ``whatsapp_max_unanswered`` decides
+WORKING_DAYS = frozenset({0, 1, 2, 3, 4})
+_NUMBER_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five"}
 
 
-def working_days_between(start: date, end: date) -> int:
-    """Monday-Friday days after ``start`` up to and including ``end``."""
+def working_days_between(
+    start: date,
+    end: date,
+    *,
+    days: Collection[int] = WORKING_DAYS,
+    holidays: Collection[tuple[int, int]] = (),
+) -> int:
+    """Working days (Monday-Friday unless ``days`` says otherwise) after ``start`` up to and including
+    ``end``."""
     n, d = 0, start
     while d < end:
         d += timedelta(days=1)
-        if d.weekday() < 5:
+        if d.weekday() in days and (d.month, d.day) not in holidays:
             n += 1
     return n
 
@@ -47,7 +60,11 @@ def silent_leads(
     clock: Clock | None = None,
     working_days: int = DEFAULT_WORKING_DAYS,
 ) -> list[dict[str, Any]]:
+    from paralax.services.campaign_limits import campaign_limits, hours_if_set
+
     today = (clock or SystemClock()).now().astimezone(DUBAI).date()
+    campaign = session.get(Campaign, campaign_id)
+    unanswered_cap = campaign_limits(campaign).whatsapp_max_unanswered
     leads = list(session.scalars(select(Lead).where(Lead.campaign_id == campaign_id)))
     by_company: dict[str, list[Lead]] = {}
     for lead in leads:
@@ -62,7 +79,13 @@ def silent_leads(
         if not sent:
             continue
         first = min(sent, key=lambda m: m.sent_at)
-        silent_for = working_days_between(first.sent_at.astimezone(DUBAI).date(), today)
+        hours = hours_if_set(campaign, first.channel or "")
+        silent_for = working_days_between(
+            first.sent_at.astimezone(DUBAI).date(),
+            today,
+            days=hours.days if hours is not None else WORKING_DAYS,
+            holidays=hours.holidays if hours is not None else (),
+        )
         if silent_for < working_days:
             continue
         lead = next(x for x in group if x.id == first.lead_id)
@@ -89,8 +112,9 @@ def silent_leads(
             step = "Ask the company for the right person or number in a short follow-up (needs approval)."
         elif others:
             step = f"Try {others[0]}, which is verified for this person."
-        elif channel == "whatsapp" and unanswered >= WHATSAPP_UNANSWERED_CAP:
-            step = "WhatsApp is at its two-unanswered limit. Wait, then mark the lead cold."
+        elif channel == "whatsapp" and unanswered >= unanswered_cap:
+            word = _NUMBER_WORDS.get(unanswered_cap, str(unanswered_cap))
+            step = f"WhatsApp is at its {word}-unanswered limit. Wait, then mark the lead cold."
         else:
             step = "Wait a little longer, then mark the lead cold."
         out.append(

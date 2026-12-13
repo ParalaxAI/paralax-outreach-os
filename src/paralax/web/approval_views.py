@@ -138,6 +138,7 @@ GATE_REASON_TEXT = {
     "evidence:prospect_number_without_finding": "a number about the prospect has no finding behind it",
     "health:no_sending_account": "no sending account assigned yet",
     "health:daily_volume_exhausted": "the sending account's daily volume is used up",
+    "health:campaign_per_day_reached": "the campaign's own first messages for today are used up",
     "health:kill_switch": "a kill switch is engaged",
     "health:sandbox_daily_cap": "testing mode: today's limit of test messages to your phone is used up",
     "health:go_live_hold": "held: nothing reaches a real company until you switch on Go live (Home)",

@@ -102,13 +102,18 @@ def test_create_set_upload_preview_add_start_pause_resume(admin_client, factory)
     page = admin_client.get(f"/campaigns/{cid}").text
     assert "At a glance" in page and "Upload" in page
 
-    bad = post(
+    # owner, 12 Dec 2026 (campaign limits): above the account's 25 a day saves with a warning, no ceiling
+    high = post(
         admin_client,
         f"/campaigns/{cid}/send-only/settings",
         _settings(acc_id, per_day="40"),
         page=f"/campaigns/{cid}",
     )
-    assert bad.status_code == 422 and "25" in bad.text
+    assert high.status_code == 303
+    with factory() as s:
+        assert s.get_one(Campaign, cid).options["send_only"]["per_day"] == 40
+    page = admin_client.get(f"/campaigns/{cid}").text
+    assert "40 requests a day is above the account&#39;s 25 invitations a day" in page
     ok = post(
         admin_client, f"/campaigns/{cid}/send-only/settings", _settings(acc_id), page=f"/campaigns/{cid}"
     )
@@ -295,3 +300,24 @@ def test_linkedin_analytics_needs_sign_in_and_a_send_only_campaign(app, admin_cl
     r = anon.get(f"/campaigns/{world.campaign_id}/linkedin-analytics", follow_redirects=False)
     assert r.status_code in (302, 303, 401)
     assert admin_client.get("/campaigns/nope/linkedin-analytics").status_code == 404
+
+
+def test_the_settings_form_shows_the_campaigns_own_hours(admin_client, factory) -> None:
+    """With ``limits.hours.linkedin`` set, the form is pre-filled with the campaign's own send-only days and
+    hours, not the limits' overlay, so saving it never copies them over (fix round 1, Tasks 6+7 review)."""
+    acc_id = _account(factory)
+    cid = _create(admin_client)
+    ok = post(
+        admin_client, f"/campaigns/{cid}/send-only/settings", _settings(acc_id), page=f"/campaigns/{cid}"
+    )
+    assert ok.status_code == 303
+    with factory() as s:
+        camp = s.get_one(Campaign, cid)
+        camp.options = {
+            **camp.options,
+            "limits": {"hours": {"linkedin": {"days": [5, 6], "first": ["08:00", "21:00"]}}},
+        }
+        s.commit()
+    page = admin_client.get(f"/campaigns/{cid}").text
+    assert 'name="start" min="08:00" max="21:00" value="09:00"' in page
+    assert 'value="sat" checked' not in page and 'value="mon" checked' in page

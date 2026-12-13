@@ -3,8 +3,9 @@ dry run. All on the fake chat provider and a frozen clock.
 
 Locked rules (guardrail marker): planned sends stay inside the recipient's allowed hours with at least the
 minimum gaps; never more than headroom or the warm-up cap; no catch-up burst after downtime; week-1 caps
-10/15; no new chats in the first 24 h after a (re)connect; a raise only through a pending Gate 4 decision;
-batch release never bypasses the gates; the dry run refuses real transports.
+10/15; no new chats in the first 24 h after a (re)connect, in warm-up and full sending alike; no raise
+proposals (owner, 12 Dec 2026: the account's new chats a day is the raise; already-approved raises still
+apply); batch release never bypasses the gates; the dry run refuses real transports.
 """
 
 from __future__ import annotations
@@ -417,25 +418,117 @@ def test_warmup_cap_enforced_at_send_time(session, clock) -> None:
 
 
 @guardrail
-def test_raise_after_week1_only_via_a_pending_decision(session, clock) -> None:
+def test_no_warmup_raise_proposal_an_approved_raise_still_applies(session, clock) -> None:
+    """Owner, 12 Dec 2026: the campaign/account value is the raise. After week 1 nothing is proposed and the
+    number holds at the last step; a raise the owner already approved still applies."""
     w = _world(session, clock, days_ago=9, volume=15)
-    assert warmup.review_warmups(session, clock) == 1
-    d = session.scalars(select(Decision).where(Decision.default_key == "volume.raise")).one()
-    assert d.status == "pending" and d.scope_ref["sending_account_id"] == w.account.id
-    assert d.proposed_value == {"daily_volume": 20, "from": 15}
+    assert warmup.review_warmups(session, clock) == 0
+    assert warmup.maybe_propose_warmup_raise(session, w.account, clock=clock) is None
+    assert ah.maybe_propose_raise(session, w.account, clock=clock) is None
+    assert session.scalars(select(Decision)).all() == []
     assert w.account.current_daily_volume == 15  # nothing changes on its own
     st = warmup.warmup_stage(session, w.account, clock.now())
-    assert (st.stage, st.new_chat_cap) == ("Ramp waiting for your approval", 15)
+    assert (st.stage, st.new_chat_cap) == ("Warm-up done: holding at 15 a day", 15)
+    assert "proposed" not in st.next_step
 
-    assert warmup.review_warmups(session, clock) == 0  # one open proposal per account
-    assert ah.maybe_propose_raise(session, w.account, clock=clock) is None
-    assert len(session.scalars(select(Decision)).all()) == 1
-
-    d.status = "approved"
+    d = Decision(
+        agent="channel_operator",
+        default_key="volume.raise",
+        proposed_value={"daily_volume": 20, "from": 15},
+        scope_type="global",
+        scope_ref={"sending_account_id": w.account.id},
+        default_value={"daily_volume": 15},
+        reasoning="approved before 12 Dec 2026",
+        status="approved",
+    )
+    session.add(d)
     session.flush()
     ah.apply_approved_raises(session, w.account, clock=clock)
     st = warmup.warmup_stage(session, w.account, clock.now())
     assert (st.stage, st.new_chat_cap) == ("Established", 20)
+
+
+def _limits(account: SendingAccount, **values) -> None:
+    account.config = {**(account.config or {}), "limits": values}
+
+
+@guardrail
+def test_full_mode_number_has_no_ramp_but_keeps_the_reconnect_wait(session, clock) -> None:
+    w = _world(session, clock, days_ago=2, volume=80)  # week 1: the ramp would say 10
+    _limits(w.account, mode="full", whatsapp_new_chats_per_day=60)
+    st = warmup.warmup_stage(session, w.account, clock.now())
+    assert st.new_chat_cap == 60  # no step, no hold, no 50 ceiling
+    assert warmup.new_chats_left(session, w.account, clock.now()) == 60
+    from paralax.orchestrator.pools import headroom
+
+    assert headroom(session, w.account, clock.now(), new_chat=True) == 60
+    w.message.sending_account_id = w.account.id
+    session.flush()
+    assert not [r for r in w.run().reasons() if r.startswith("health:warmup")]
+
+    # reconnected 2 h ago: the 24 h wait stays in full sending
+    st_ = dict(w.account.warmup_state)
+    st_["last_connected_at"] = (clock.now() - timedelta(hours=2)).isoformat()
+    w.account.warmup_state = st_
+    session.flush()
+    assert warmup.gate_reasons(session, w.account, w.message, clock.now()) == [
+        "health:warmup_wait_after_connect"
+    ]
+    assert warmup.new_chats_left(session, w.account, clock.now()) == 0
+    assert "health:warmup_wait_after_connect" in w.run().reasons("health")
+
+
+@guardrail
+def test_full_mode_without_a_new_chats_figure_uses_the_daily_volume(session, clock) -> None:
+    w = _world(session, clock, days_ago=2, volume=80)
+    _limits(w.account, mode="full")
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 80
+
+
+@guardrail
+def test_full_mode_new_chats_are_not_capped_by_the_old_daily_volume(session, clock) -> None:
+    """Final review, Important 1: in full sending the owner's new chats a day is not silently held to the
+    number's daily volume (15) when the owner set no actions a day; unset = today's numbers exactly."""
+    from paralax.orchestrator.linkedin_budget import daily_cap
+    from paralax.orchestrator.pools import headroom
+
+    w = _world(session, clock, days_ago=12, volume=15)
+    # unset: today's numbers exactly (after week 1 the warm-up holds at 15, the daily volume is 15)
+    assert daily_cap(w.account, clock.now()) == 15
+    assert headroom(session, w.account, clock.now(), new_chat=True) == 15
+    _limits(w.account, mode="full", whatsapp_new_chats_per_day=40)
+    session.flush()
+    assert daily_cap(w.account, clock.now()) == 40
+    assert headroom(session, w.account, clock.now(), new_chat=True) == 40
+    _targets(w, 44)  # + the builder's message = 45 first touches
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}})
+    session.flush()
+    assert _plan(w).planned == 40
+    # the owner's own actions a day still wins when set
+    _limits(w.account, mode="full", whatsapp_new_chats_per_day=40, daily_actions=25)
+    session.flush()
+    assert daily_cap(w.account, clock.now()) == 25
+
+
+@guardrail
+def test_prewarmed_number_with_no_limits_keeps_the_50_ceiling(session, clock) -> None:
+    w = _world(session, clock, days_ago=2, volume=80)
+    w.account.prewarmed = True
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 50  # unset = today
+
+
+@guardrail
+def test_warmup_mode_new_chats_figure_is_the_raise_after_week1(session, clock) -> None:
+    w = _world(session, clock, days_ago=2, volume=80)
+    _limits(w.account, whatsapp_new_chats_per_day=30)
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 10  # week 1 still ramps
+    _limits(w.account, whatsapp_new_chats_per_day=5)
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 5  # lower than the step
+    _connected(w.account, clock.now(), 9)  # past week 1
+    _limits(w.account, mode="warmup", whatsapp_new_chats_per_day=30)
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 30  # no hold, no proposal
+    _limits(w.account, mode="warmup", whatsapp_new_chats_per_day=70)
+    assert warmup.warmup_stage(session, w.account, clock.now()).new_chat_cap == 50  # warm-up keeps 50
 
 
 @guardrail
@@ -783,3 +876,191 @@ def test_replies_are_not_counted_or_capped(session, clock) -> None:
     w.message.gate_results = {"is_reply": True}
     session.flush()
     assert not set(caps) & set(w.run().reasons("compliance"))
+
+
+# --------------------------------------------------------------------------- campaign limits (12 Dec 2026)
+# Owner, 12 Dec 2026 (docs/superpowers/specs/2026-12-12-campaign-limits-design.md): a campaign's own days and
+# hours replace the pack hours AND the CO-006 windows for that channel; its gaps replace the planner's pacing,
+# never below the account's minimum gap. Unset = today's behaviour.
+
+
+def _set_limits(campaign, limits: dict) -> None:
+    campaign.options = {**(campaign.options or {}), "limits": limits}
+
+
+ALL_WEEK_9_TO_8 = {"days": [0, 1, 2, 3, 4, 5, 6], "first": ["09:00", "20:00"]}
+
+
+@guardrail
+def test_campaign_hours_replace_co006_windows(session, clock) -> None:
+    w = _world(session, clock)
+    tue_1300 = datetime(2026, 11, 10, 9, 0, tzinfo=UTC)  # Tuesday 13:00 Dubai: between CO-006's two windows
+    pack = compliance_base.get_pack("AE")
+    assert not send_planner.campaign_predicate(pack, w.campaign, "whatsapp")(tue_1300)  # unset: CO-006
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}})
+    session.flush()
+    ok = send_planner.campaign_predicate(pack, w.campaign, "whatsapp")
+    assert ok(tue_1300)
+    assert ok(datetime(2026, 11, 14, 15, 30, tzinfo=UTC))  # Saturday 19:30: the campaign chose weekends
+    assert not ok(datetime(2026, 11, 10, 16, 0, tzinfo=UTC))  # Tuesday 20:00: its own end
+    assert not ok(datetime(2026, 11, 10, 4, 30, tzinfo=UTC))  # Tuesday 08:30: before its start
+    # the legal floor holds whatever is stored (a hand-edited 07:00-23:00 is clamped to 08:00-21:00)
+    _set_limits(w.campaign, {"hours": {"whatsapp": {"days": [1], "first": ["07:00", "23:00"]}}})
+    session.flush()
+    ok = send_planner.campaign_predicate(pack, w.campaign, "whatsapp")
+    assert ok(datetime(2026, 11, 10, 4, 0, tzinfo=UTC)) and ok(datetime(2026, 11, 10, 16, 59, tzinfo=UTC))
+    assert not ok(datetime(2026, 11, 10, 3, 59, tzinfo=UTC))
+    assert not ok(datetime(2026, 11, 10, 17, 0, tzinfo=UTC))
+    # the planner itself: Monday 12:00 Dubai, campaign hours 09:00-20:00 -> slots before 16:00 too
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}})
+    session.flush()
+    _targets(w, 7)
+    assert _plan(w).planned == 8
+    local_hours = [t.astimezone(DUBAI).hour for t, _m in _slots(session)]
+    assert any(12 <= h < 16 for h in local_hours), local_hours
+    assert all(12 <= h < 20 for h in local_hours), local_hours
+
+
+@guardrail
+@pytest.mark.parametrize("account_min_gap", [None, 75])
+def test_campaign_gaps(session, clock, account_min_gap) -> None:
+    w = _world(session, clock)
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}, "gaps": {"whatsapp": [60, 90]}})
+    if account_min_gap is not None:
+        w.account.config = {**(w.account.config or {}), "limits": {"min_gap_seconds": account_min_gap}}
+    session.flush()
+    _targets(w, 1)  # + the builder's message = 2 new chats
+    assert _plan(w).planned == 2
+    (t1, m1), (t2, m2) = _slots(session)
+    gap = (t2 - t1).total_seconds()
+    floor = max(60, account_min_gap or 0)
+    assert floor <= gap <= 90 + 60, gap  # the campaign's range; a pushed slot gets at most a minute extra
+    if account_min_gap is None:
+        assert gap <= 90
+    # at send time the same gaps apply: the second slot is not held back to the old 3-minute pacing
+    m1.status, m1.sent_at, m1.sending_account_id = "sent", t1, w.account.id
+    session.flush()
+    payload = {"message_id": m2.id, "slot": t2.isoformat()}
+    assert send_planner.before_send(session, m2, payload, t2, rng=_rng(1)) is None
+    early = t1 + timedelta(seconds=floor - 5)
+    held = send_planner.before_send(session, m2, {"message_id": m2.id}, early, rng=_rng(1))
+    assert held is not None and held.action == "wait"
+
+
+@guardrail
+def test_a_message_held_for_hours_is_retried_in_the_campaigns_hours(session, clock) -> None:
+    """sends._next_allowed (a send the gate held for hours) follows the campaign's own days and hours when it
+    sets them, so it isn't pushed to the pack's next window; unset = the pack's hours, as before."""
+    from paralax.orchestrator.sends import _campaign_hours, _next_allowed
+
+    w = _world(session, clock)
+    pack = compliance_base.get_pack("AE")
+    fri_1200 = datetime(2026, 11, 13, 8, 0, tzinfo=UTC)  # Friday 12:00 Dubai (after the 11:30 cut)
+    assert _campaign_hours(w.campaign, "whatsapp") is None
+    assert _next_allowed(pack, fri_1200) == datetime(2026, 11, 16, 5, 0, tzinfo=UTC)  # Monday 09:00
+    _set_limits(w.campaign, {"hours": {"whatsapp": ALL_WEEK_9_TO_8}})
+    session.flush()
+    hours = _campaign_hours(w.campaign, "whatsapp")
+    nxt = _next_allowed(pack, fri_1200, channel="whatsapp", hours=hours)
+    assert nxt == datetime(2026, 11, 14, 5, 0, tzinfo=UTC)  # Saturday 09:00: the campaign chose weekends
+
+
+# ------------------------------------------------------- a campaign's own per day (final review, 13 Dec)
+# The spec's campaign setting "its own per day (its share of the account's day)": first messages a day per
+# channel, counted from the campaign's own sends; the account's numbers still cap the total. Unset = no share.
+
+
+def _move_to(session, campaign, msg: Message) -> None:
+    """Make ``msg``'s lead (and its company row) another campaign's."""
+    lead = session.get(Lead, msg.lead_id)
+    cc = session.get(CampaignCompany, lead.campaign_company_id)
+    lead.campaign_id = cc.campaign_id = campaign.id
+    session.flush()
+
+
+@guardrail
+def test_two_campaigns_share_one_account_by_their_own_per_day(session, clock) -> None:
+    from paralax.db.models import Campaign
+
+    w = _world(session, clock, days_ago=2)  # day 3 of the warm-up: the account's room is 10 new chats
+    b = Campaign(name="Campaign B", status="active", timezone="Asia/Dubai", target_countries=["AE"])
+    session.add(b)
+    session.flush()
+    _targets(w, 5)  # campaign A: the builder's message + 5
+    for m in [_add_target(w, i) for i in range(6, 14)]:  # campaign B: 8
+        _move_to(session, b, m)
+    _set_limits(w.campaign, {"per_day": {"whatsapp": 3}})
+    session.flush()
+    r = _plan(w)
+    planned = [m for _t, m in _slots(session)]
+    by_campaign = {}
+    for m in planned:
+        cid = session.get(Lead, m.lead_id).campaign_id
+        by_campaign[cid] = by_campaign.get(cid, 0) + 1
+    assert by_campaign == {w.campaign.id: 3, b.id: 7}  # A at most its 3, B the rest of the account's 10
+    assert r.waiting.get(send_planner.SHARE_WAIT) == 3
+    # a later run the same day: A's planned sends count against its share, nothing more is planned
+    assert _plan(w).planned == 0
+
+
+@guardrail
+def test_unset_per_day_plans_as_today(session, clock) -> None:
+    w = _world(session, clock, days_ago=2)
+    _targets(w, 12)
+    _set_limits(w.campaign, {"per_day": {"whatsapp": ""}})  # blank = unset
+    session.flush()
+    r = _plan(w)
+    assert r.planned == 10 and send_planner.SHARE_WAIT not in r.waiting
+
+
+@guardrail
+def test_the_gate_blocks_the_campaigns_first_message_past_its_per_day(session, clock) -> None:
+    w = _world(session, clock, days_ago=12, volume=30)
+    w.message.sending_account_id = w.account.id
+    other = _targets(w, 3)
+    for m in other:  # 3 first messages of campaign A already went out today, from this account
+        m.status, m.sent_at, m.sending_account_id = "sent", clock.now() - timedelta(hours=1), w.account.id
+    session.flush()
+    assert "health:campaign_per_day_reached" not in w.run().reasons("health")  # unset: no share
+    _set_limits(w.campaign, {"per_day": {"whatsapp": 4}})
+    session.flush()
+    assert "health:campaign_per_day_reached" not in w.run().reasons("health")  # the 4th may go
+    _set_limits(w.campaign, {"per_day": {"whatsapp": 3}})
+    session.flush()
+    assert "health:campaign_per_day_reached" in w.run().reasons("health")  # A's 4th is blocked
+    # another campaign's sends never count against A's share
+    from paralax.db.models import Campaign
+
+    b = Campaign(name="Campaign B", status="active", timezone="Asia/Dubai", target_countries=["AE"])
+    session.add(b)
+    session.flush()
+    for m in other:
+        _move_to(session, b, m)
+    assert "health:campaign_per_day_reached" not in w.run().reasons("health")
+
+
+def test_email_past_its_per_day_waits_for_tomorrow(session, factory, clock) -> None:
+    from paralax.orchestrator.sends import _campaign_email_cap
+
+    w = build_world(session, clock)  # email
+    w.message.is_first_touch = True
+    w.add_sent(is_first_touch=True)
+    session.commit()
+    assert _campaign_email_cap(factory, w.message.id, clock) is None  # unset: today's behaviour
+    _set_limits(w.campaign, {"per_day": {"email": 1}})
+    session.commit()
+    retry = _campaign_email_cap(factory, w.message.id, clock)
+    assert retry == datetime(2026, 11, 10, 5, 0, tzinfo=UTC)  # tomorrow 09:00 Dubai: waits, never dropped
+
+
+def test_email_share_recommendation_comes_from_emails_a_week(session, clock) -> None:
+    from paralax.services import limits_form as lf
+
+    w = build_world(session, clock)
+    assert lf.share_recommended(session, w.campaign, "email", "full") is None  # no "Emails a week": empty
+    brief = session.get(lf.Brief, w.campaign.approved_brief_id)
+    brief.limits = {**brief.limits, "emails_per_week": 64}
+    session.flush()
+    assert lf.share_recommended(session, w.campaign, "email", "full") == 10  # 64 / 7, rounded up
+    assert lf.share_recommended(session, w.campaign, "whatsapp", "warmup") == 20
+    assert lf.share_recommended(session, w.campaign, "linkedin", "full") == 25

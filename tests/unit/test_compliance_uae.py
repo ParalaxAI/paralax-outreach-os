@@ -414,3 +414,114 @@ def test_reply_window_weekdays_until_21_first_messages_unchanged() -> None:
     assert not pack.allowed_now(dubai(18, 20, 30))  # first message after 18:00: no
     assert not pack.allowed_now(dubai(18, 21, 0), is_reply=True)  # 21:00 closes replies too
     assert not pack.allowed_now(dubai(22, 8, 59), is_reply=True)  # before 09:00: no
+
+
+# ---- owner-set limits on the context (owner, 12 Dec 2026) -----------------------------------------------
+
+
+def _hours(**kw):
+    from datetime import time
+
+    from paralax.services.campaign_limits import Hours
+
+    base = dict(
+        days=frozenset(range(7)),
+        first=(time(9, 0), time(18, 0)),
+        friday_end=time(11, 30),
+        reply=(time(9, 0), time(21, 0)),
+        holidays=frozenset(),
+    )
+    base.update(kw)
+    return Hours(**base)
+
+
+def _with_hours(hours, channel="whatsapp"):
+    from dataclasses import replace
+
+    from paralax.services.campaign_limits import campaign_limits
+
+    lim = campaign_limits(None)
+    return replace(lim, hours={**lim.hours, channel: hours})
+
+
+def test_no_limits_on_the_context_keeps_the_packs_own_rules():
+    assert not hasattr(octx(), "campaign_limits")
+    sat_noon = datetime(2026, 11, 14, 8, 0, tzinfo=UTC)
+    assert "compliance:outside_allowed_hours" in PACK.check_outbound(octx(message=wa_msg(), now=sat_noon))
+
+
+def test_campaign_hours_on_the_context_decide():
+    sat_noon = datetime(2026, 11, 14, 8, 0, tzinfo=UTC)
+    lim = _with_hours(_hours())
+    assert "compliance:outside_allowed_hours" not in PACK.check_outbound(
+        octx(message=wa_msg(), now=sat_noon, campaign_limits=lim)
+    )
+    weekdays = _with_hours(_hours(days=frozenset(range(5))))
+    assert "compliance:outside_allowed_hours" in PACK.check_outbound(
+        octx(message=wa_msg(), now=sat_noon, campaign_limits=weekdays)
+    )
+
+
+def test_the_pack_clamps_hours_to_the_legal_floor_itself():
+    """Even Hours built by hand outside 08:00-21:00 (never through the resolver) can't open the night."""
+    from datetime import time
+
+    wide = _with_hours(_hours(first=(time(6, 0), time(23, 0)), reply=(time(6, 0), time(23, 0))))
+    mon_22 = datetime(2026, 11, 9, 18, 0, tzinfo=UTC)  # Monday 22:00 Dubai
+    mon_0730 = datetime(2026, 11, 9, 3, 30, tzinfo=UTC)  # Monday 07:30 Dubai
+    for at in (mon_22, mon_0730):
+        for is_reply in (False, True):
+            assert "compliance:outside_allowed_hours" in PACK.check_outbound(
+                octx(message=wa_msg(), now=at, is_reply=is_reply, campaign_limits=wide)
+            )
+    assert "compliance:outside_allowed_hours" not in PACK.check_outbound(
+        octx(message=wa_msg(), now=datetime(2026, 11, 9, 16, 30, tzinfo=UTC), campaign_limits=wide)  # 20:30
+    )
+
+
+def test_campaign_friday_cut_and_holidays():
+    from datetime import time
+
+    fri_2pm = datetime(2026, 11, 13, 10, 0, tzinfo=UTC)
+    cut = _with_hours(_hours())
+    assert "compliance:outside_allowed_hours" in PACK.check_outbound(
+        octx(message=wa_msg(), now=fri_2pm, campaign_limits=cut)
+    )
+    no_cut = _with_hours(_hours(friday_end=None))
+    assert "compliance:outside_allowed_hours" not in PACK.check_outbound(
+        octx(message=wa_msg(), now=fri_2pm, campaign_limits=no_cut)
+    )
+    holiday = _with_hours(_hours(holidays=frozenset({(11, 9)}), friday_end=time(11, 30)))
+    assert "compliance:outside_allowed_hours" in PACK.check_outbound(
+        octx(message=wa_msg(), now=MON_NOON, campaign_limits=holiday)
+    )
+
+
+def test_account_invite_caps_on_the_context():
+    from paralax.services.campaign_limits import account_limits
+
+    acc = NS(
+        channel="linkedin",
+        config={"limits": {"invites_per_day": 40, "invites_per_week": 100, "pending_max": 200}},
+        health={},
+        rested_until=None,
+        current_daily_volume=50,
+        prewarmed=False,
+        approved_raise_decision_id=None,
+        display_name="Ronit",
+        platform_limit={},
+    )
+    lim = account_limits(acc, MON_NOON)
+    note = dict(message=li_msg(), linkedin_kind="connection_note", sending_account=acc, account_limits=lim)
+    assert PACK.check_outbound(octx(**note, linkedin_invites_today=30, linkedin_invites_week=85)) == []
+    assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
+        octx(**note, linkedin_invites_today=40, linkedin_invites_week=85)
+    )
+    assert "compliance:linkedin_too_many_pending_invites" not in PACK.check_outbound(
+        octx(**note, linkedin_invites_today=0, linkedin_invites_week=0, linkedin_pending_invites=150)
+    )
+    # LinkedIn's own figure still wins when lower (locked)
+    acc.platform_limit = {"weekly_invites": 90}
+    assert "compliance:linkedin_invite_limit" in PACK.check_outbound(
+        octx(**note, linkedin_invites_today=0, linkedin_invites_week=90)
+    )

@@ -306,6 +306,13 @@ def build_context(
     if recipients is None:
         recipients = [cp.value_normalized] if cp is not None else []
 
+    # owner-set limits (12 Dec 2026): the sending account's (shared by every campaign on it) and this
+    # campaign's; unset values are today's. A failure here fails the whole context: a block, never a pass.
+    from paralax.services.campaign_limits import account_limits, campaign_limits
+
+    acc_limits = account_limits(sa, now) if sa is not None else None
+    camp_limits = campaign_limits(campaign)
+
     return SendContext(
         message=message,
         now=now,
@@ -343,6 +350,8 @@ def build_context(
         is_group=bool(ex.get("is_group", False)),
         provider_thread_id=ex.get("provider_thread_id"),
         extras=ex,
+        account_limits=acc_limits,
+        campaign_limits=camp_limits,
     )
 
 

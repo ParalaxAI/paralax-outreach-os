@@ -15,9 +15,8 @@ Per account, in order:
    (CO-055). A throttle halves the volume, never below 5 (CO-010); a second trigger while throttled rests
    the account (CO-010 → CO-011); rests resume at half volume (CO-012).
 4. **Clean days** (CO-027): one evaluation per local day.
-5. **Raise**: NEVER automatic. After the clean-day criteria, a Gate 4 proposal (``volume.raise``, scoped to
-   the account) via ``services.decisions.propose`` (CO-016; ramp steps CO-027/044/052). Approved proposals
-   are applied here.
+5. **Raise**: NEVER automatic, and no longer proposed (owner, 12 Dec 2026: the campaign/account value in
+   ``services.campaign_limits`` is the raise). ``volume.raise`` decisions approved before are applied here.
 Per pool: a complaint spike (email ≥3 complaints / 7 d or a measurable rate ≥0.3 %; WhatsApp ≥3
 blocks/reports / 7 d) → pool ``paused_for_review`` + critical alert; no accounts may be added (CO-005).
 
@@ -857,145 +856,11 @@ def apply_approved_raises(session: Any, account: SendingAccount, *, clock: Clock
     return applied
 
 
-def raise_evidence(session: Any, account: SendingAccount, now: datetime) -> tuple[bool, dict[str, Any]]:
-    """CO-016 channel evidence. Returns (ok, evidence quoted with numerators and denominators)."""
-    ev: dict[str, Any] = {}
-    month = now - timedelta(days=30)
-    if account.channel == "email":
-        sent = _sent_count(session, account.id, month)
-        bounced = int(
-            session.scalar(
-                select(func.count(Message.id)).where(
-                    Message.sending_account_id == account.id,
-                    Message.status == "bounced",
-                    Message.sent_at >= month,
-                )
-            )
-            or 0
-        )
-        complaints = len(_signals(session, [account.id], ("complaint",), month))
-        placement = (account.health or {}).get("placement") or {}
-        p_rate, p_at = placement.get("rate"), placement.get("at")
-        fresh = bool(p_at) and now - datetime.fromisoformat(p_at) <= timedelta(
-            days=int(setting("raise.email.placement_test_max_age_days"))
-        )
-        ev = {"sent_30d": sent, "bounced_30d": bounced, "complaints_30d": complaints, "placement": placement}
-        ok = (
-            sent > 0
-            and bounced / sent < float(setting("raise.email.max_bounce_rate_30d"))
-            and complaints == 0
-            and isinstance(p_rate, int | float)
-            and p_rate >= float(setting("raise.email.placement_min"))
-            and fresh
-            and not (account.health or {}).get("blocklisted")
-        )
-        return ok, ev
-    warnings = len(_signals(session, [account.id], ("warning", "restriction"), month))
-    if account.channel == "whatsapp":
-        br = len(_signals(session, [account.id], ("block", "report"), month))
-        q = whatsapp_quality(session, account)
-        rate = q["replied"] / q["first_touches"] if q["first_touches"] else 0.0
-        ev = {"blocks_reports_30d": br, "warnings_30d": warnings, **q, "reply_rate": round(rate, 4)}
-        ok = (
-            br == 0
-            and warnings == 0
-            and q["first_touches"] >= q["sample"]
-            and rate >= float(setting("raise.whatsapp.min_first_touch_reply_rate"))
-        )
-        return ok, ev
-    acc = linkedin_acceptance(account)
-    accepted, invited = acc if acc else (0, 0)
-    rate = accepted / invited if invited else 0.0
-    ev = {"accepted": accepted, "invited": invited, "acceptance": round(rate, 4), "warnings_30d": warnings}
-    ok = (
-        invited >= 100
-        and rate >= float(setting("raise.linkedin.min_acceptance_rate_last_100"))
-        and warnings == 0
-    )
-    return ok, ev
-
-
-def _ramp(channel: str) -> tuple[int, int, str]:
-    if channel == "email":
-        return (
-            int(setting("email.inbox.ramp_step")),
-            int(setting("email.inbox.ramp_clean_days_per_step")),
-            "CO-027",
-        )
-    if channel == "whatsapp":
-        return (
-            int(setting("whatsapp.number.ramp_step")),
-            int(setting("whatsapp.number.ramp_clean_days_per_step")),
-            "CO-044",
-        )
-    return (
-        int(setting("linkedin.account.ramp_step")),
-        int(setting("linkedin.account.ramp_clean_days_per_step")),
-        "CO-052",
-    )
-
-
-def _platform_daily_cap(account: SendingAccount) -> int | None:
-    lim = account.platform_limit or {}
-    for k in ("daily", "invites_per_day", "new_chats_per_day"):
-        v = lim.get(k)
-        if isinstance(v, int | float) and v > 0:
-            return int(v)
-    return None
-
-
 def maybe_propose_raise(session: Any, account: SendingAccount, *, clock: Clock) -> Decision | None:
-    """Gate 4 only: never changes the volume. Below the default → a ramp step after the channel's clean days;
-    at/above the default → +≤25 % after 14 clean days with the CO-016 channel evidence."""
-    now = clock.now()
-    h = _health(account)
-    if account.status != "active" or h.get("state") in ("throttled", "resting", "banned", "suspended"):
-        return None
-    if account.rested_until is not None and account.rested_until > now:
-        return None
-    if _account_decisions(session, account, ("pending",)):
-        return None  # one open proposal per account
-    clean = int(h.get("clean_days", 0))
-    current = int(account.current_daily_volume)
-    default = int(account.default_daily_volume)
-    step, days_per_step, ramp_rule = _ramp(account.channel)
-    if current < default:
-        if clean < days_per_step:
-            return None
-        proposed, rule, ev = min(default, current + step), ramp_rule, {"clean_days": clean}
-    else:
-        if clean < int(setting("raise.min_clean_days")):
-            return None
-        ok, ev = raise_evidence(session, account, now)
-        if not ok:
-            h["raise_blocked_by"] = ev
-            account.health = h
-            return None
-        proposed = current + max(1, int(current * float(setting("raise.max_step_fraction"))))
-        rule = "CO-016"
-        ev = {"clean_days": clean, **ev}
-    cap = _platform_daily_cap(account)
-    if cap is not None:
-        proposed = min(proposed, cap)
-    if proposed <= current:
-        return None
-    from paralax.agents.base import ProposedDecision
-    from paralax.services.decisions import propose
-
-    proposal = ProposedDecision(
-        default_key=RAISE_KEY,
-        proposed_value={"daily_volume": proposed, "from": current},
-        scope_type="global",
-        scope_ref={"sending_account_id": account.id, "channel": account.channel, "address": account.address},
-        reasoning=(
-            f"{_label(account)} has had {clean} clean sending days at {current}/day with no trigger fired "
-            f"({rule}). Evidence: {ev}."
-        ),
-        expected_effect=f"Estimate: up to {proposed - current} more sends a day from this account.",
-        risk="A larger daily volume raises platform scrutiny; any trigger throttles it back (CO-010).",
-        confidence=0.6,
-    )
-    return propose(session, agent=AGENT, proposal=proposal, campaign_id=None, clock=clock)
+    """Retired (owner, 12 Dec 2026): no ``volume.raise`` proposals (CO-016, ramp steps CO-027/044/052). The
+    campaign/account value is the raise (``services.campaign_limits``); raises approved before still apply
+    (:func:`apply_approved_raises`). Throttles and rests are unchanged. Always None."""
+    return None
 
 
 # ------------------------------------------------------------------------------------------ provider checks

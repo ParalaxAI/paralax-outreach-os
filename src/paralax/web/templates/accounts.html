@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import page_header, field_error %}
+{% from "_limits_card.html" import account_limits with context %}
 {% block title %}Accounts{% endblock %}
 {% block content %}
 {{ page_header("Accounts", "The email inboxes, WhatsApp numbers and LinkedIn accounts we send from: their state, today's use and health.") }}
@@ -52,13 +53,6 @@
             <form method="post" action="/accounts/pause" class="inline">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Pause</button></form>
           {% endif %}
           {% if a.channel == 'linkedin' %}<form method="get" action="/accounts/merge" class="inline"><input type="hidden" name="address" value="{{ a.address }}"><button type="submit" class="small">Merge into…</button></form>{% endif %}
-          {% if a.channel == 'linkedin' and r.warming_up %}
-            <form method="post" action="/accounts/linkedin-warmed-up" class="small">{{ csrf_field }}<input type="hidden" name="channel" value="{{ a.channel }}"><input type="hidden" name="address" value="{{ a.address }}">
-              <label>Already in use on LinkedIn? Skip the warm-up, actions a day <input type="number" name="daily_actions" min="1" max="50" value="50" required></label>
-              <button type="submit" class="small">Skip warm-up</button>
-              <div class="muted">A request to a new person also uses a profile read, so 50 actions is about 25 requests. The 25 a day, 80 in 7 days and 150 waiting caps still apply.</div>
-            </form>
-          {% endif %}
         {% endif %}
       </td>
       <td class="usage">
@@ -82,6 +76,16 @@
         {% else %}<div class="muted small">No problems noted</div>{% endif %}
       </td>
     </tr>
+    {% set lb_ = limits_blocks.get(a.id) %}{% if lb_ %}
+    <tr class="lim-row">
+      <td colspan="6">
+        <details {% if lb_.errors or lb_.notice %}open{% endif %}>
+          <summary>Sending limits: <strong>{{ 'Warm-up' if lb_.mode == 'warmup' else 'Full sending' }}</strong>{% if not lb_.mode_choice %} <span class="muted small">(automatic)</span>{% endif %} <span class="muted small">(mode, daily numbers and gaps for this account)</span></summary>
+          {{ account_limits(lb_, '/accounts') }}
+        </details>
+      </td>
+    </tr>
+    {% endif %}
     {% endfor %}
     </tbody>
   </table>
@@ -93,7 +97,7 @@
 {% set iv = inbox_values %}{% set ie = inbox_errors %}
 <section class="card" id="email-inboxes" aria-labelledby="email-inboxes-h">
   <h2 id="email-inboxes-h">Email inboxes</h2>
-  <p class="muted">Paralax sends cold email itself from these inboxes and reads the replies. A new inbox sends nothing until its warm-up date. After that, each campaign's "Emails a week" decides how many go out, never more than 50 a day per inbox.</p>
+  <p class="muted">Paralax sends cold email itself from these inboxes and reads the replies. A new inbox sends nothing until its warm-up date. After that, each campaign's "Emails a week" and the inbox's own sending limits (below each inbox in the list above) decide how many go out. We recommend at most 50 a day per inbox.</p>
   {% if email_inboxes %}
   <div class="table-wrap">
   <table class="compact">
@@ -163,7 +167,7 @@
         <p class="hint">When warm-up is done. Leave empty for 14 days from today. Use the date your warm-up service says it is done.</p>
         {{ field_error(ie.cold_sends_from) }}
       </div>
-      <p class="hint">How many emails go out is set per campaign ("Emails a week", asked when you tick Email). An inbox never sends more than 50 a day.</p>
+      <p class="hint">How many emails go out is set per campaign ("Emails a week", asked when you tick Email). Its own sending limits set its most a day; we recommend at most 50.</p>
       <details>
         <summary>Mail servers (only for "Other")</summary>
         <div class="field {% if ie.host %}has-error{% endif %}"><label for="in-host">Sending server (SMTP)</label><input type="text" id="in-host" name="host" value="{{ iv.host if iv.preset == 'custom' else '' }}" placeholder="smtp.example.com">{{ field_error(ie.host) }}</div>
