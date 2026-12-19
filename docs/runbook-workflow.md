@@ -54,7 +54,7 @@ bindings through the existing adapter configuration mechanisms. The Contact Find
 still requires its existing Gate 4/playbook process; this release does not edit that KB.
 
 Each binding requires `budget_scopes`: an array of approved existing `workflow_budgets.scope` keys.
-The operator must include both the specific campaign scope and the current provider-month scope,
+The binding enforces both `campaign:<campaign-id>` and `explee:YYYY-MM` (current UTC month) scopes,
 with owner-selected limits. Creating a campaign does not create/approve these paid limits. Missing
 key, missing cap or exhausted cap prevents the call; eligible existing discovery sources continue.
 Do not use a permanent unbounded month scope across periods: create a new approved month record

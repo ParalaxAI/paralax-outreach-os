@@ -18,6 +18,8 @@ class ExpleeData:
     def __init__(self, key, *, transport=None, meter=NULL_METER, budget_scopes=None):
         if not key:
             raise AdapterNotConfigured("EXPLEE_API_KEY must be configured.")
+        if meter.session is None and transport is None:
+            raise AdapterNotConfigured("Live Explee data calls require a metered database context.")
         self.meter = meter
         self.budget_scopes = budget_scopes
         self.client = httpx.Client(

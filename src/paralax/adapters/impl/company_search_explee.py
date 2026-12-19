@@ -58,12 +58,16 @@ class ExpleeCompanySearch(ExpleeData):
 def _factory(ctx):
     from paralax.adapters.impl._common import AdapterNotConfigured
 
-    if not ctx.config.get("budget_scopes"):
-        raise AdapterNotConfigured("Explee company search needs approved budget scopes.")
+    if ctx.session is None or ctx.session.get_bind().dialect.name != "postgresql":
+        raise AdapterNotConfigured("Paid Explee data requires a Postgres context.")
+    clock = ctx.clock or SystemClock()
+    required = {f"campaign:{ctx.campaign_id}", f"explee:{clock.now():%Y-%m}"}
+    if not ctx.campaign_id or not required <= set(ctx.config.get("budget_scopes") or []):
+        raise AdapterNotConfigured("Explee needs approved campaign and current provider-month budget scopes.")
     return ExpleeCompanySearch(
         adapter_settings().explee_api_key.get_secret_value(),
         meter=meter_for(ctx),
-        clock=ctx.clock,
+        clock=clock,
         budget_scopes=ctx.config["budget_scopes"],
     )
 

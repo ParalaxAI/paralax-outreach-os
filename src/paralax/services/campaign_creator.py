@@ -34,6 +34,8 @@ def owned_creation(session: Session, creation_id: str, user: User, *, lock: bool
 
 
 def start_creation(session: Session, *, user: User, inputs: dict, clock: Clock) -> CreationSession:
+    # Serialize request identity checks for one owner on production Postgres.
+    session.get_one(User, user.id, with_for_update=True)
     request_key = str(inputs.get("request_key") or new_id())
     if len(request_key) > 36:
         raise ValueError("Invalid creation request.")

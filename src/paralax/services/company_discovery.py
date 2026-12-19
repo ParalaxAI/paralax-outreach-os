@@ -14,7 +14,9 @@ def discover_company_candidates(ctx, campaign, *, query: str, industry: str, cfg
     if len(hits) < limit:
         source = None
         try:
-            source = get_adapter("company_search", session=ctx.session, campaign_id=campaign.id)
+            source = get_adapter(
+                "company_search", session=ctx.session, campaign_id=campaign.id, clock=ctx.clock
+            )
             if getattr(source, "name", "") != "index":
                 result = source.search(query, country="AE", limit=limit - len(hits))
                 hits.extend(result.items)
