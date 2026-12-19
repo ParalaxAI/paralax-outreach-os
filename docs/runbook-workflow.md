@@ -22,7 +22,8 @@ The final roadmap is in `docs/superpowers/plans/2026-12-19-explee-integration-fi
 
 The creator does not itself approve targets/messages, allocate sending accounts, purchase data or
 change lawful basis. Existing campaign settings remain authoritative. Audience hypotheses and
-criteria are preserved for review; they are not verified prospect characteristics or conversion odds.
+criteria pass into the approved brief as research guidance and remain subject to target-list review;
+they are not verified prospect characteristics, automatic eligibility guarantees or conversion odds.
 
 ## Production preparation
 

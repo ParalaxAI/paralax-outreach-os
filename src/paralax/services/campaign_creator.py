@@ -316,6 +316,15 @@ def submit_creation(
             limits={"channels": [channel], "budget": budget},
             sender_name=sender_name,
             sender_company=draft["name"],
+            research_guidance=canonical_json(
+                {
+                    "audience": segment.get("name", ""),
+                    "buyer_role": segment.get("buyer_role", ""),
+                    "inclusion": segment.get("inclusion", []),
+                    "exclusion": segment.get("exclusion", []),
+                    "basis": "Owner-reviewed guidance; verify evidence and target eligibility.",
+                }
+            ),
             user_id=user.id,
             clock=clock,
         )

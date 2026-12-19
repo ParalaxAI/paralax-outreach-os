@@ -31,6 +31,7 @@
   <details><summary>Audience criteria and sources</summary>
   <label>Include (one criterion per line)<textarea name="inclusion_{{ loop.index0 }}" rows="2">{{ segment.inclusion | join('\n') }}</textarea></label>
   <label>Exclude (one criterion per line)<textarea name="exclusion_{{ loop.index0 }}" rows="2">{{ segment.exclusion | join('\n') }}</textarea></label>
+  <p class="hint">These criteria become research guidance in the brief. Confirm eligibility when reviewing the target list.</p>
   <p class="small">Source references: {{ segment.source_ids | join(', ') }}</p></details>
   <p class="hint">A targeting hypothesis is not evidence that a specific company has this problem.</p>
   {% if draft.segments|length > 1 %}<button type="submit" name="action" value="remove:{{ loop.index0 }}" formnovalidate>Discard audience</button>{% endif %}
