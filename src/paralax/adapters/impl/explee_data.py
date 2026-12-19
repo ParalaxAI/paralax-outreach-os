@@ -72,7 +72,7 @@ class ExpleeData:
                             kind="explee_credits_exhausted",
                             dedupe_key="explee:credits_exhausted",
                             subject="Explee data source paused: no credits",
-                            message="Reconcile reserved intent and restore credits before resolving this alert.",
+                            message="Reconcile intent and restore credits before resolving this alert.",
                             clock=self.meter.clock or SystemClock(),
                         )
                         ledger.commit()
