@@ -37,3 +37,14 @@ Run SQLite checks, Postgres checks where available and concurrency checks; no pr
 Run ruff, relevant tests, guardrails, migrations/alembic check and required full suite. Inspect rendered
 creator and workspace. Update status/runbook with actual results and outstanding external prerequisites.
 Commit on the feature branch, push/open a review when access permits, and attach it to this chat.
+
+## Recorded delivery
+
+Core creator, project workspace, snapshot/index foundation, optional data adapters, budget intent,
+results, semantic opt-in scaffold and cross-campaign locks are implemented. See
+`docs/workflow-verification.md` for local checks and `docs/runbook-workflow.md` for operating limits.
+The final Results integration correction passed the complete 319-test web suite.
+GitHub writes were denied (403), so the branch remains committed locally and attached to this chat;
+no CI run, production deployment or live activation is claimed. Rapid-evidence contracts, real-model
+qualification, real provider validation, advanced retrieval benchmarking and mature-outcome learning
+remain explicitly gated roadmap work.
