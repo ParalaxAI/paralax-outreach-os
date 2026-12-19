@@ -154,3 +154,15 @@ it does not by itself prove better targeting or remove the account-health constr
 - Real paid provider validation, semantic relevance benchmarks, production restore/deployment and a
   controlled live pilot require their actual credentials, approved caps and operational prerequisites.
 - No production deployment, payment, external outreach, auto-merge or GO LIVE occurred in this build.
+
+## Workflow add-ons
+
+The six follow-up tools live at `/projects/{id}/addons`: selective profile refresh, reviewed filter
+previews, local acquisition exclusions, explicit async people enrichment, replacement-campaign
+retargeting, and row-audited CSV imports. See [ADD_ON_CONTEXT.md](explee-addons/ADD_ON_CONTEXT.md)
+for installation, budgets, reconciliation, permissions and privacy.
+
+Full saved official API references and the boundary between public observations and unknown Explee
+internals are in [EXPLEE_CONTEXT.md](explee-addons/EXPLEE_CONTEXT.md). Local validation and activation
+limits are in [VERIFICATION.md](explee-addons/VERIFICATION.md). Explicit fake bindings require fixture
+configuration and are never chosen implicitly for these capabilities.

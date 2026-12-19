@@ -136,6 +136,7 @@ def snapshot_site(
     company_id: str | None = None,
     max_pages: int = 4,
     max_age_days: int = 30,
+    force_refresh: bool = False,
 ) -> list[SiteSnapshot]:
     """Called by a job's writer, never by an agent. No commit: snapshot and job finish atomically.
 
@@ -158,7 +159,7 @@ def snapshot_site(
             if resource.erased_at is not None:
                 continue
             cached = cached_snapshot(session, current, clock)
-            if cached:
+            if cached and (not force_refresh or cached.status != "ok"):
                 snapshots.append(cached)
                 page = (
                     Page(

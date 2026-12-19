@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ operation.kind | humanize }} · {{ project.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/creator.css"><link rel="stylesheet" href="/static/workflow_addons.css"><script src="/static/workflow_addons.js" defer></script>{% endblock %}
+{% block content %}
+<div class="workflow-tools" data-operation-status="/workflow-operations/{{ operation.id }}/status" data-revision="{{ operation.revision }}" data-status="{{ operation.status }}">
+<p><a href="/projects/{{ project.id }}/addons">← Workflow tools</a></p>
+<h1>{{ operation.kind | humanize }}</h1><p role="status">{{ operation.status | humanize }}</p>
+{% if operation.error %}<p class="notice" role="alert">{{ operation.error }}</p>{% endif %}
+{% if operation.result.privacy_archived %}<p class="notice">Raw inputs/results were archived for privacy. Anonymous accounting remains.</p>{% endif %}
+<p><a href="/workflow-operations/{{ operation.id }}">Refresh progress</a> · <a href="/workflow-operations/{{ operation.id }}/status">Structured status/results</a></p>
+{% if operation.kind == 'refresh' and operation.status == 'ready' %}
+<form method="post" action="/workflow-operations/{{ operation.id }}/review" class="form">{{ csrf_field }}<input type="hidden" name="revision" value="{{ operation.revision }}">
+{% for warning in operation.result.draft.warnings %}<p class="notice">{{ warning }}</p>{% endfor %}
+{% for field in ('name','description','offer','geography') %}<section class="card"><label><input type="checkbox" name="fields" value="{{ field }}"> Accept {{ field }}</label>
+<p class="hint">Approved value: {{ profile.content[field] if profile else '' }}</p><label>Proposed value<textarea name="{{ field }}">{{ operation.result.draft[field] }}</textarea></label></section>{% endfor %}
+<p>Select only the fields you accept. A new immutable profile version is created; current campaigns stay pinned.</p><button type="submit">Accept selected profile fields</button></form>
+{% endif %}
+{% if operation.kind == 'filters' and operation.status in ('ready','failed') %}<section class="card"><h2>Review structured filters</h2><p>Edit the explicit filters if parsing was unavailable. This does not run a search or buy contacts.</p>
+<form method="post" action="/workflow-operations/{{ operation.id }}/review" class="form">{{ csrf_field }}<input type="hidden" name="revision" value="{{ operation.revision }}"><input type="hidden" name="edit_basic" value="yes">
+{% set current = operation.result.get('filters', {'company_filters':{'geo_include':['AE']},'people_filters':{}}) %}
+<label>What the companies do<input type="text" name="definition" value="{{ current.company_filters.get('definition') or '' }}" maxlength="2000"></label>
+<label>Exclude company descriptions<input type="text" name="definition_exclude" value="{{ current.company_filters.get('definition_exclude') or '' }}"></label>
+<label>Company countries (ISO codes, separated by commas)<input type="text" name="countries" required value="{{ (current.company_filters.get('geo_include') or []) | join(', ') }}" placeholder="AE"></label>
+<label>Buyer roles (separated by commas)<input type="text" name="job_titles" value="{{ (current.people_filters.get('job_titles') or []) | join(', ') }}"></label>
+<label>Exclude role keywords<input type="text" name="job_titles_exclude" value="{{ current.people_filters.get('job_titles_exclude') or '' }}"></label>
+<details><summary>Advanced structured filters</summary><p>The named fields above take precedence; other supported filters are retained.</p><label>Filters JSON<textarea name="filters" rows="14" required>{{ filters_json }}</textarea></label></details><button type="submit">Approve this filter plan</button></form></section>{% endif %}
+{% if operation.kind == 'filters' and operation.status == 'approved' %}<section class="card"><h2>Find and enrich · paid background operation</h2>
+<pre>{{ filters_json }}</pre><p>Standalone people search may be billed, even when some plan results are free. Both search and email enrichment use approved campaign/month caps. Locally owned, excluded and suppressed candidates are removed before paid email enrichment. Excluded people can still consume search credits. Results are candidates, never verified contacts.</p>
+<form method="post" action="/projects/{{ project.id }}/operations" class="form">{{ csrf_field }}<input type="hidden" name="kind" value="enrich"><input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="filter_operation_id" value="{{ operation.id }}"><input type="hidden" name="campaign_id" value="{{ operation.campaign_id }}">
+<label>Target found emails (up to 500)<input type="number" name="max_contacts" min="1" max="500" value="10" required></label><label>Maximum people to scan (up to 1,000)<input type="number" name="scan_limit" min="1" max="1000" value="30" required></label>
+<label>Enrichment preset<select name="preset"><option value="basic">Basic · up to $0.015 per found email</option><option value="premium">Premium · up to $0.05 per found email</option></select></label>
+<label><input type="checkbox" name="confirm_paid" value="yes" required> I approve paid search and enrichment within the configured caps.</label><button type="submit">Start budgeted background job</button></form></section>{% endif %}
+{% if operation.kind == 'enrich' %}<section class="card"><h2>Progress and candidate results</h2><p>{{ operation.result.scanned or 0 }} people scan positions processed; {{ operation.result.contacts | default([]) | length }} candidate emails found.</p>
+{% if operation.result.pending %}<p>Waiting for the saved provider task. Refreshing this page never resubmits paid work.</p>{% endif %}
+{% for c in operation.result.contacts or [] %}<p>{{ c.first_name }} {{ c.last_name }} · {{ c.company_domain }} · {{ c.email }} · Unverified</p>{% endfor %}
+{% if operation.status == 'completed' and operation.result.contacts and not operation.result.privacy_archived %}<form method="post" action="/workflow-operations/{{ operation.id }}/import-candidates">{{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><button type="submit">Import these candidates with a row-by-row receipt</button></form>{% endif %}
+<p>Verification and target approval are still required.</p></section>{% endif %}
+{% if operation.kind == 'import' %}<section class="card"><h2>Every input row</h2><p>{{ operation.result.imported or 0 }} imported; {{ operation.result.skipped or 0 }} skipped.</p><p><a href="/workflow-operations/{{ operation.id }}/rows.csv">Download row outcomes</a></p>
+<div class="table-wrap"><table><tr><th>Input row</th><th>Your reference</th><th>Outcome</th><th>Reason</th></tr>{% for row in audits %}<tr><td>{{ row.row_index }}</td><td>{{ row.client_ref }}</td><td>{{ row.outcome }}</td><td>{{ row.reason | humanize }}</td></tr>{% endfor %}</table></div></section>{% endif %}
+{% if operation.status not in ('completed','approved','cancelled') %}<form method="post" action="/workflow-operations/{{ operation.id }}/control">{{ csrf_field }}<button type="submit" name="action" value="cancel">Cancel local operation</button>{% if operation.result.pending %}<button type="submit" name="action" value="poll">Retry saved task status read</button>{% endif %}</form><p class="hint">Cancellation does not undo a provider request already submitted or its charges. Uncertain submissions require reconciliation.</p>{% endif %}
+</div>
+{% endblock %}

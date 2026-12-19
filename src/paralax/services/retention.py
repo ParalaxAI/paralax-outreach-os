@@ -298,7 +298,9 @@ def run_retention(
         return res  # nothing written: the owner sees what WOULD be erased
 
     from paralax.services.site_snapshots import archive_old_snapshot_payloads
+    from paralax.services.workflow_privacy import archive_operations
 
+    archive_operations(session, res.cutoff)
     archived_snapshots = archive_old_snapshot_payloads(session, res.cutoff)
     if archived_snapshots:
         record_event(

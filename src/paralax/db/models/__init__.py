@@ -54,8 +54,12 @@ from paralax.db.models.research import ResearchEnquiry
 from paralax.db.models.research_plan import ResearchPlan
 from paralax.db.models.summary import CompanySummary
 from paralax.db.models.trail import PlaybookSnapshot, TrailOutput, TrailStep
+from paralax.db.models.workflow_addons import ImportRowAudit, ProspectExclusion, WorkflowOperation
 
 __all__ = [
+    "ImportRowAudit",
+    "ProspectExclusion",
+    "WorkflowOperation",
     "BudgetReservation",
     "ClientProject",
     "CompanyEmbedding",

@@ -15,7 +15,7 @@ def money(value) -> Decimal:
     return amount.quantize(Decimal("0.000001"))
 
 
-def reserve(session, *, request_key: str, scopes: list[str], ceiling) -> BudgetReservation:
+def reserve(session, *, request_key: str, scopes: list[str], ceiling, payload_hash="") -> BudgetReservation:
     prior = session.scalar(
         select(BudgetReservation)
         .where(
@@ -24,6 +24,8 @@ def reserve(session, *, request_key: str, scopes: list[str], ceiling) -> BudgetR
         .with_for_update()
     )
     if prior:
+        if payload_hash and prior.payload_hash != payload_hash:
+            raise Permanent("Paid intent was already used with a different payload.")
         return prior
     amount = money(ceiling)
     if not scopes:
@@ -41,7 +43,12 @@ def reserve(session, *, request_key: str, scopes: list[str], ceiling) -> BudgetR
             )
             if changed.rowcount != 1:
                 raise Permanent("Paid-source budget unavailable or exhausted.")
-        row = BudgetReservation(request_key=request_key, scopes=sorted(set(scopes)), reserved_usd=amount)
+        row = BudgetReservation(
+            request_key=request_key,
+            scopes=sorted(set(scopes)),
+            reserved_usd=amount,
+            payload_hash=payload_hash,
+        )
         session.add(row)
         session.flush()
     return row

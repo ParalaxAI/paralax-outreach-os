@@ -203,6 +203,10 @@ def erase(
     if not identifiers and not person_id:
         raise ValueError("give an email, phone, LinkedIn URL or person id")
 
+    from paralax.services.workflow_privacy import scrub_operations
+
+    scrub_operations(session, email=email, linkedin=linkedin, person_id=person_id)
+
     # 1) suppress first, including identifiers we never stored
     for kind, value in identifiers:
         suppress(
@@ -219,6 +223,8 @@ def erase(
     people = _matching_people(session, identifiers)
     if person_id:
         people.add(person_id)
+    for pid in people:
+        scrub_operations(session, person_id=pid)
     for pid in people:
         if not keep_contact_point_ids:
             suppress_person_everywhere(

@@ -81,6 +81,10 @@ def check(ctx: SendContext) -> list[GateBlock]:
     ):
         r.append("dnc:company_locked")
 
+    if ctx.campaign and (ctx.campaign.options or {}).get("retargeted_by") and not ctx.is_reply:
+        if not lead.state or lead.state == "new":
+            r.append("dnc:audience_superseded_for_new_outreach")
+
     # brief limits
     brief = ctx.brief
     if brief is None:

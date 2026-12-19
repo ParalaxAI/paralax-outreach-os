@@ -540,6 +540,21 @@ class _VendorStep:
             ),
             channels=channels,
         )
+        if self.ctx.session is not None and self.ctx.campaign_id:
+            from paralax.services.prospect_exclusions import exclusion_reason
+
+            reason = exclusion_reason(
+                self.ctx.session,
+                self.ctx.campaign_id,
+                domain=query.company_domain,
+                linkedin=query.linkedin_url,
+                person_id=person.id,
+                channels=channels + (["phone"] if "whatsapp" in channels else []),
+                include_unverified=False,
+            )
+            if reason:
+                self.env.log("vendor_skipped", reason=reason)
+                return []
         tiers = ["basic"] + (["premium"] if person.company.priority == 1 else [])
         out: list[Candidate] = []
         for tier in tiers:

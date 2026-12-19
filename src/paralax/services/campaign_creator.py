@@ -132,6 +132,7 @@ def generate_creation(
     clock: Clock,
     llm=None,
     fetcher=None,
+    force_refresh=False,
 ) -> None:
     if row.status in ("ready", "submitted", "cancelled"):
         return
@@ -139,7 +140,9 @@ def generate_creation(
     warnings: list[str] = []
     if row.inputs.get("website"):
         try:
-            snapshots = snapshot_site(session, row.inputs["website"], clock=clock, fetcher=fetcher)
+            snapshots = snapshot_site(
+                session, row.inputs["website"], clock=clock, fetcher=fetcher, force_refresh=force_refresh
+            )
             sources.extend(
                 {"id": s.id, "text": s.text[:16000], "url": s.fetched_url}
                 for s in snapshots

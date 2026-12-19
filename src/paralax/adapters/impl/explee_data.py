@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from paralax.adapters.impl._common import NULL_METER, AdapterNotConfigured
 from paralax.orchestrator.errors import Permanent, Retryable
 
-PATHS = frozenset({"/search/companies", "/enrich/email", "/enrich/phone"})
+PATHS = frozenset({"/search/companies", "/enrich/email", "/enrich/phone", "/search/people"})
 
 
 class ExpleeData:
@@ -29,7 +29,7 @@ class ExpleeData:
             headers={"X-API-Key": key},
         )
 
-    def call(self, path, payload, *, capability, ceiling):
+    def call(self, path, payload, *, capability, ceiling, intent_key=None):
         if path not in PATHS:
             raise Permanent("Unsupported Explee data operation.")
         reservation_id = None
@@ -40,7 +40,7 @@ class ExpleeData:
             if engine.dialect.name != "postgresql":
                 raise AdapterNotConfigured("Paid Explee calls require Postgres durable reservations.")
             fingerprint = hashlib.sha256(json.dumps([path, payload], sort_keys=True).encode()).hexdigest()
-            key = f"explee:{self.meter.campaign_id}:{fingerprint}"
+            key = intent_key or f"explee:{self.meter.campaign_id}:{fingerprint}"
             # Commit intent BEFORE the external side effect. A job rollback must not erase paid intent.
             with Session(engine) as ledger:
                 from paralax.alerts.service import find_open_alert

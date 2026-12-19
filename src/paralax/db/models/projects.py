@@ -107,3 +107,4 @@ class BudgetReservation(IdMixin, TimestampMixin, Base):
     actual_usd: Mapped[Any | None] = mapped_column(Numeric(16, 6), default=None)
     status: Mapped[str] = mapped_column(String(24), default="reserved")
     provider_ref: Mapped[str] = mapped_column(String(200), default="")
+    payload_hash: Mapped[str] = mapped_column(String(64), default="", server_default="")
