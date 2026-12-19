@@ -38,12 +38,34 @@ from paralax.db.models.messages import (
     Thread,
 )
 from paralax.db.models.ops import AdapterBinding, AdapterCall, Heartbeat, Job, KillSwitch
+from paralax.db.models.projects import (
+    BudgetReservation,
+    ClientProject,
+    CompanyEmbedding,
+    CompanySourceObservation,
+    CreationSession,
+    ProjectProfileVersion,
+    SiteResource,
+    SiteSnapshot,
+    SnapshotHostPace,
+    WorkflowBudget,
+)
 from paralax.db.models.research import ResearchEnquiry
 from paralax.db.models.research_plan import ResearchPlan
 from paralax.db.models.summary import CompanySummary
 from paralax.db.models.trail import PlaybookSnapshot, TrailOutput, TrailStep
 
 __all__ = [
+    "BudgetReservation",
+    "ClientProject",
+    "CompanyEmbedding",
+    "CompanySourceObservation",
+    "CreationSession",
+    "ProjectProfileVersion",
+    "SiteResource",
+    "SiteSnapshot",
+    "SnapshotHostPace",
+    "WorkflowBudget",
     "PlaybookSnapshot",
     "TrailOutput",
     "TrailStep",

@@ -1,0 +1,5 @@
+id: manual
+input:
+  inputs: {business: appointment scheduling service, customer: dental clinics, geography: UAE}
+  sources: [{id: owner_input, text: Owner sells an appointment scheduling service.}]
+expect: {cited: true, draft_only: true}

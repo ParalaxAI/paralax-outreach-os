@@ -264,7 +264,22 @@ def agent_job_handler(
         if adapters_factory is not None:
             adapters = adapters_factory(jctx, job)
         else:
-            adapters = AdapterLookup(resolver=default_adapter_resolver(session, job.campaign_id))
+            resolver = default_adapter_resolver(session, job.campaign_id)
+            snapshot_buffer = None
+            from paralax.db.models import Campaign
+
+            campaign = session.get(Campaign, job.campaign_id) if job.campaign_id else None
+            if campaign and campaign.project_id and mode != "dry_run" and jctx.factory and resolver:
+                from paralax.services.snapshot_buffer import SnapshotBuffer
+
+                snapshot_buffer = SnapshotBuffer(jctx.factory, clock)
+                original = resolver
+
+                def resolver(capability):
+                    value = original(capability)
+                    return snapshot_buffer.wrap(value) if capability == "web_fetch" else value
+
+            adapters = AdapterLookup(resolver=resolver)
         trail_rec.defaults = defaults
         if trail_rec.on:
             adapters = trail.TrailAdapters(adapters, trail_rec)
@@ -329,6 +344,8 @@ def agent_job_handler(
             finally:
                 STEER.reset(token)
         refs = _trail_refs(out.get("pipeline") or {})
+        if adapters_factory is None and snapshot_buffer is not None:
+            snapshot_buffer.persist(session)
         out["trail"] = trail.write(session, trail_rec, ref_map=refs)
         return out
 

@@ -83,6 +83,11 @@
 </section>
 {% endif %}
 
+{% if workflow_stages %}
+<section class="card"><p><a href="/projects/{{ campaign.project_id }}">← Business workspace and results</a></p>
+<nav class="row" aria-label="Campaign stages">{% for stage in workflow_stages %}<a class="pill" href="{{ stage.href }}"><strong>{{ stage.name }}</strong> · {{ stage.detail }}</a>{% endfor %}</nav></section>
+{% endif %}
+
 {# ---------------------------------------------------------------- brief form #}
 <section class="card cs-brief" id="brief-form">
 <details class="form-toggle" {% if form_open %}open{% endif %}>

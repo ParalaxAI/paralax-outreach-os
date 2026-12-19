@@ -147,6 +147,10 @@ class ScraplingFetcher(PoliteFetcher):
         host = self._host_key(url)
         self._pace(host, self._interval_for(host))
         raw = self._http_get(url, timeout=self._timeout)
+        if (raw.status >= 400 or len(self._text_of(raw)) < MIN_TEXT_CHARS) and _CHALLENGE.search(
+            raw.body.decode(raw.encoding or "utf-8", "replace")
+        ):
+            raise BotCheck("Site returned a bot challenge; no renderer or alternate reader attempted.")
         if self.use_browser and self._needs_browser(raw):
             self._pace(host, self._interval_for(host))
             rendered = self._browser_get(url, timeout=self._timeout)

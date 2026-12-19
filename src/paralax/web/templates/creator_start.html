@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}New campaign{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/creator.css"><script src="/static/creator.js" defer></script>{% endblock %}
+{% block content %}
+<div class="creator-shell">
+  <p class="creator-eyebrow">A clearer path to your next client</p>
+  <h1>Start with your business.<br>Find your next audience.</h1>
+  <p class="creator-lead">Your website becomes a business profile and audience drafts. You review the details before research starts.</p>
+  <form action="/creator" method="post" class="creator-domain" autocomplete="off">
+    {{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="mode" value="website">
+    <label for="website" class="sr-only">Your business website</label>
+    <input id="website" name="website" type="text" placeholder="Paste your website, e.g. yourbusiness.com" required maxlength="1000" aria-controls="company-suggestions">
+    <button class="primary" type="submit" aria-label="Analyze website">Continue →</button>
+  </form>
+  <div id="company-suggestions" class="creator-suggestions" aria-live="polite"></div>
+  <p><button type="button" class="link" data-open-manual>I don't have a website</button></p>
+  <div class="creator-steps"><span>01 · Understand your business</span><span>02 · Explore buyer segments</span><span>03 · Review your campaign</span></div>
+  <dialog id="manual-business" aria-labelledby="manual-title">
+    <button type="button" class="creator-close" data-close-manual aria-label="Close">×</button>
+    <h2 id="manual-title">Tell us about your business</h2><p>We'll build your campaigns from your answers.</p>
+    <form action="/creator" method="post" class="form" id="manual-form">
+      {{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="mode" value="manual">
+      <label>What do you sell or want to build?<textarea name="business" required maxlength="3000" placeholder="An AI assistant that helps sales teams follow up on enquiries"></textarea></label>
+      <label>Who is your ideal customer?<textarea name="customer" required maxlength="3000" placeholder="Sales leaders at growing service businesses"></textarea></label>
+      <label>Which markets or geography?<input name="geography" required maxlength="200" placeholder="UAE, starting with Dubai"></label>
+      <p class="hint" id="manual-help">Complete all three answers to continue. Your answers can be edited before approval.</p>
+      <button type="submit" class="primary" id="generate-campaigns" aria-describedby="manual-help">Generate my campaigns →</button>
+    </form>
+  </dialog>
+  {% if projects %}<details class="card"><summary>Create another campaign for an existing business</summary>
+    <form action="/creator" method="post" class="form">{{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="mode" value="existing">
+      <label>Business<select name="project_id">{% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
+      <label>Audience<input name="audience" required placeholder="e.g. Hotel operations teams in Dubai"></label><button type="submit">Draft campaign</button>
+    </form></details>{% endif %}
+  {% if drafts %}<section class="card"><h2>Pick up where you left off</h2>{% for d in drafts %}<p><a href="/creator/{{ d.id }}">{{ d.inputs.website or d.inputs.business or d.inputs.audience }}</a> <span class="tag">{{ d.status }}</span></p>{% endfor %}</section>{% endif %}
+  <p class="muted small"><a href="/campaigns#new-campaign">Manual setup or an existing contact list</a></p>
+</div>
+{% endblock %}

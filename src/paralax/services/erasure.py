@@ -263,6 +263,10 @@ def erase(
         person = session.get(Person, pid)
         if person is None:
             continue
+        if person.company_id:
+            from paralax.services.site_snapshots import erase_company_snapshots
+
+            erase_company_snapshots(session, person.company_id, clock=clock)
         if person.profile_url:
             cp_hashes.add(hash_value("linkedin", person.profile_url))
         person.full_name, person.title, person.profile_url, person.card = "", "", "", {}

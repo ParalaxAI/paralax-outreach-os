@@ -121,9 +121,18 @@ def _lock_company(
     job_id: str | None,
 ) -> None:
     # Any reply on any channel pauses everyone at this company until the Conversation Manager replans.
-    if cc.company_lock_at is not None:
+    # Shared identity: a reply in one campaign also suppresses prospecting in the others.
+    changed = False
+    for related in session.scalars(
+        select(CampaignCompany).where(
+            CampaignCompany.company_id == company.id,
+        )
+    ):
+        if related.company_lock_at is None:
+            related.company_lock_at = clock.now()
+            changed = True
+    if not changed:
         return
-    cc.company_lock_at = clock.now()
     record_event(
         session,
         entity_type="campaign_company",

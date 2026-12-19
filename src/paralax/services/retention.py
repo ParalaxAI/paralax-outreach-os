@@ -297,6 +297,21 @@ def run_retention(
     if dry_run:
         return res  # nothing written: the owner sees what WOULD be erased
 
+    from paralax.services.site_snapshots import archive_old_snapshot_payloads
+
+    archived_snapshots = archive_old_snapshot_payloads(session, res.cutoff)
+    if archived_snapshots:
+        record_event(
+            session,
+            entity_type="system",
+            entity_id="snapshots",
+            type="retention.snapshots_archived",
+            actor_type="system",
+            actor_id=ACTOR,
+            payload={"count": archived_snapshots, "months": months},
+            clock=clock,
+        )
+
     for e in old_enquiries:
         erase_enquiry_text(session, e, clock=clock)
         res.enquiries_erased.append(e.id)

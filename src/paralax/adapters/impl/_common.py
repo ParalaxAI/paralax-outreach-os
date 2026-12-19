@@ -39,6 +39,7 @@ class AdapterSettings(Settings):
     # Treg (treg.to): paid contact lookups for the Contact Finder trial (owner, 2 Dec 2026)
     treg_api_token: SecretStr = SecretStr("")
     treg_base_url: str = "https://treg.to"
+    explee_api_key: SecretStr = SecretStr("")
     # WhatsApp via self-hosted WAHA (owner decision 10 Nov 2026); see adapters/impl/waha.py
     waha_base_url: str = "http://localhost:3000"
     waha_api_key: SecretStr = SecretStr("")

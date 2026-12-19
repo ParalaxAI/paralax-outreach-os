@@ -23,14 +23,22 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from paralax.agents.base import AgentResult
 from paralax.agents.market_mapper.names import basic
 from paralax.core.clock import Clock
 from paralax.db.events import record_event
-from paralax.db.models import CampaignCompany, Company, ContactPoint, Industry, Lead, Person
+from paralax.db.models import (
+    CampaignCompany,
+    Company,
+    CompanySourceObservation,
+    ContactPoint,
+    Industry,
+    Lead,
+    Person,
+)
 
 log = logging.getLogger(__name__)
 
@@ -111,6 +119,18 @@ class _CompanyIndex:
 
 
 def _upsert_company(session: Session, index: _CompanyIndex, row: Mapping[str, Any]) -> tuple[Company, bool]:
+    domain = row.get("website_domain")
+    if domain and session.get_bind().dialect.name == "postgresql":
+        # Serialize new identity decisions as well as updates; the in-memory index predates this lock.
+        session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+            {"key": "company-domain:" + domain},
+        )
+        existing = session.scalar(
+            select(Company).where(Company.normalized_domain == domain).order_by(Company.id).limit(1)
+        )
+        if existing:
+            index.add(existing)
     c = index.find(row)
     created = c is None
     if c is None:
@@ -261,6 +281,31 @@ def persist(
         ind = industry(str(row.get("industry_id") or "unassigned"))
         company, new_company = _upsert_company(session, index, row)
         created["companies"] += new_company
+        for source in row.get("sources") or []:
+            observed = _dt(source.get("retrieved_at"))
+            kind, url = str(source.get("kind") or ""), str(source.get("url") or "")
+            if not kind or not observed:
+                continue
+            existing = session.scalar(
+                select(CompanySourceObservation.id)
+                .where(
+                    CompanySourceObservation.company_id == company.id,
+                    CompanySourceObservation.source == kind,
+                    CompanySourceObservation.source_url == url,
+                    CompanySourceObservation.observed_at == observed,
+                )
+                .limit(1)
+            )
+            if not existing:
+                session.add(
+                    CompanySourceObservation(
+                        company_id=company.id,
+                        source=kind,
+                        source_url=url,
+                        observed_at=observed,
+                        attributes={"campaign_id": campaign_id},
+                    )
+                )
         cc = session.scalars(
             select(CampaignCompany).where(
                 CampaignCompany.campaign_id == campaign_id, CampaignCompany.company_id == company.id

@@ -32,6 +32,15 @@ class OpenAIProvider:
     def has_key(self) -> bool:
         return bool(self._key.strip())
 
+    def embed(self, texts: list[str], *, model: str, timeout_s: float = 60) -> tuple[list[list[float]], int]:
+        client = self._factory(self._key, timeout_s)
+        try:
+            response = client.embeddings.create(model=model, input=texts, encoding_format="float")
+            values = [item.embedding for item in sorted(response.data, key=lambda item: item.index)]
+            return values, int(response.usage.total_tokens)
+        finally:
+            client.close()
+
     def complete(
         self,
         *,

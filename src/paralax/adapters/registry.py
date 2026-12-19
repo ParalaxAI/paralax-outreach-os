@@ -25,6 +25,7 @@ from paralax.core.clock import Clock
 
 CAPABILITIES = (
     "places",
+    "company_search",
     "reviews",
     "web_fetch",
     "email_verifier",
@@ -77,9 +78,14 @@ DEFAULTS: dict[str, str] = {
 # Capabilities whose fake must never be picked implicitly in test mode either (paid data: bind explicitly).
 # Booking links (Day 5): no production default either; a link is only used when a ``booking`` binding exists
 # (calcom / calendly / fake), otherwise meeting requests stay human tasks (Conversation Manager CM-027).
-NO_IMPLICIT_FAKE = frozenset({"contact_vendor", "booking"})
+NO_IMPLICIT_FAKE = frozenset({"contact_vendor", "booking", "company_search"})
 
 _IMPL_MODULES = (
+    "paralax.adapters.impl.company_search_index",
+    "paralax.adapters.impl.company_search_semantic",
+    "paralax.adapters.impl.company_search_fake",
+    "paralax.adapters.impl.company_search_explee",
+    "paralax.adapters.impl.contact_vendor_explee",
     "paralax.adapters.impl.places_fake",
     "paralax.adapters.impl.places_google",
     "paralax.adapters.impl.places_osm",

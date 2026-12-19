@@ -211,6 +211,7 @@ def _detail_ctx(
             )
         ).first()
     approved_brief = db.get(Brief, campaign.approved_brief_id) if campaign.approved_brief_id else None
+    from paralax.services.workflow_results import workflow_stages
     return {
         "campaign": campaign,
         "brief": brief,
@@ -218,6 +219,7 @@ def _detail_ctx(
         "pending": pending,
         "approved_brief": approved_brief,
         "progress": campaign_progress(db, campaign),
+        "workflow_stages": workflow_stages(db, campaign) if campaign.project_id else [],
         "values": values or _brief_form_values(campaign, brief),
         "errors": errors or {},
         "form_open": bool(errors) or brief is None,

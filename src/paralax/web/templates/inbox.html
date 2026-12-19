@@ -6,12 +6,14 @@
 
 <nav class="tabs" aria-label="Which replies">
   {% for key, label in shows.items() %}
-  <a href="/inbox?show={{ key }}{% if channel %}&amp;channel={{ channel }}{% endif %}" class="{% if key == show %}active{% endif %}">{{ label }} {% if counts[key] %}<span class="count">{{ counts[key] }}</span>{% endif %}</a>
+  <a href="/inbox?show={{ key }}{% if channel %}&amp;channel={{ channel }}{% endif %}{% if project_id %}&amp;project_id={{ project_id | urlencode }}{% endif %}{% if campaign_id %}&amp;campaign_id={{ campaign_id | urlencode }}{% endif %}" class="{% if key == show %}active{% endif %}">{{ label }} {% if counts[key] %}<span class="count">{{ counts[key] }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
 
 <form method="get" action="/inbox" class="row filters">
   <input type="hidden" name="show" value="{{ show }}">
+  {% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}
+  {% if campaign_id %}<input type="hidden" name="campaign_id" value="{{ campaign_id }}">{% endif %}
   <label>Channel
     <select name="channel">
       <option value="">All channels</option>
@@ -40,7 +42,7 @@
   </table>
   </div>
   {% else %}
-    {% if show == 'needs_me' %}<p class="muted">Nothing is waiting for you. {% if counts['all'] %}<a href="/inbox?show=all{% if channel %}&amp;channel={{ channel }}{% endif %}">See all replies</a>.{% endif %}</p>
+    {% if show == 'needs_me' %}<p class="muted">Nothing is waiting for you. {% if counts['all'] %}<a href="/inbox?show=all{% if channel %}&amp;channel={{ channel }}{% endif %}{% if project_id %}&amp;project_id={{ project_id | urlencode }}{% endif %}{% if campaign_id %}&amp;campaign_id={{ campaign_id | urlencode }}{% endif %}">See all replies</a>.{% endif %}</p>
     {% elif show == 'opted_out' %}<p class="muted">No one who wrote back has opted out.</p>
     {% else %}<p class="muted">No replies yet.</p>{% endif %}
   {% endif %}

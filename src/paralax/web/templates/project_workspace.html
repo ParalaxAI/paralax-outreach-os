@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/creator.css">{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/campaigns">Campaigns</a> / Business workspace</p>
+<p class="creator-eyebrow">Learn → Target → Find → Write → Reply → Improve</p>
+<h1>{{ project.name }}</h1><p>{{ project.domain }} · {{ campaigns|length }} audience campaigns</p>
+<p><a class="button primary" href="/campaigns/new">New audience campaign</a> <a class="button" href="/inbox?project_id={{ project.id }}">Project inbox</a> <a href="/accounts">Sending readiness</a></p>
+{% for campaign in campaigns %}{% set outcome = outcomes[campaign.id] %}
+<section class="card"><span class="tag">{{ campaign.status | humanize }}</span>
+<h2><a href="/campaigns/{{ campaign.id }}">{{ campaign.name }}</a></h2>
+{% set profile = profiles[campaign.id] %}{% if profile %}<details><summary>Approved business profile · version {{ profile.version }}</summary><p>{{ profile.content.description }}</p><p><strong>Offer:</strong> {{ profile.content.offer }}</p><p><strong>Audience:</strong> {{ campaign.segment.name }}</p><p><strong>Buyer problem hypothesis:</strong> {{ campaign.segment.problem }}</p><p class="hint">This campaign is pinned to this profile version. Later profile edits do not silently change its brief.</p></details>{% endif %}
+<nav class="workflow-stages" aria-label="Campaign stages">{% for stage in stages[campaign.id] %}<a class="workflow-stage" href="{{ stage.href }}"><strong>{{ stage.name }}</strong>{{ stage.detail }}</a>{% endfor %}</nav>
+<h3>Improve · results so far</h3>
+<div class="creator-grid"><p><strong>{{ outcome.contacted }}</strong><br>Companies contacted</p><p><strong>{{ outcome.interested }}</strong><br>Interested company replies</p><p><strong>{% if outcome.cost_per_interested is not none %}{{ outcome.cost_per_interested | usd }}{% else %}—{% endif %}</strong><br>Cost per interested reply</p><p><strong>{% if outcome.meetings_per_100 is not none %}{{ '%.1f'|format(outcome.meetings_per_100) }}{% else %}—{% endif %}</strong><br>Companies with meetings per 100 contacted</p></div>
+<p class="muted small">Recorded campaign spend: {{ outcome.spend | usd }}. Distinct-company cohort, test events excluded. Outcomes may still arrive. Unattributed overhead is excluded. A small pilot cannot establish a winner.</p>
+<details><summary>Spend breakdown</summary>{% for kind, cost in outcome.costs.items() %}<p>{{ kind }}: {{ cost | usd }}</p>{% else %}<p>No attributed adapter costs recorded.</p>{% endfor %}</details>
+<p><a href="/results?campaign={{ campaign.id }}">Full Analyst results and proposals</a> · <a href="/approvals">Review pending approvals</a></p>
+</section>{% else %}<p>Your campaigns will appear here after you submit their completed briefs.</p>{% endfor %}
+{% endblock %}

@@ -1,0 +1,5 @@
+id: no_numbers
+input:
+  inputs: {business: inquiry assistant, customer: dealers, geography: UAE}
+  sources: [{id: page1, text: We provide inquiry assistance; no performance measurements are available.}]
+expect: {cited: true, draft_only: true}

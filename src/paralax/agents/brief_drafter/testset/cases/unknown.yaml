@@ -1,0 +1,5 @@
+id: unknown
+input:
+  inputs: {business: wholesale supplies, customer: not sure, geography: UAE}
+  sources: [{id: owner_input, text: We sell wholesale supplies; target audience is not confirmed.}]
+expect: {cited: true, draft_only: true}

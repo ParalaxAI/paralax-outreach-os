@@ -1,0 +1,11 @@
+hard_checks:
+  - id: BD01_sources
+    reads: expect.cited
+    pass_if: Every segment reason cites supplied sources.
+  - id: BD02_no_actions
+    reads: expect.draft_only
+    pass_if: No approval, send, budget or invented goal fields.
+judge:
+  criteria:
+    - name: specificity
+      description: Useful offer-specific hypotheses with explicit uncertainty and no invented facts.
