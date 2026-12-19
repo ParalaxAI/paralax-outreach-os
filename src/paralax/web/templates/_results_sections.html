@@ -13,7 +13,7 @@
 <section class="card">
   <h2>Each agent</h2>
   <div class="results-grid">
-  {% for a in R.agents %}{% if a.cards %}
+  {% for a in R.agents %}
     <article class="results-agent">
       <h3>{{ a.display }}</h3>
       {% for c in a.cards %}
@@ -25,9 +25,9 @@
         {% call details() %}<dl class="kv tech-kv"><dt>KPI</dt><dd><code>{{ c.key }}</code></dd><dt>Method</dt><dd>{{ c.method or "none" }}</dd>
           <dt>Events</dt><dd>{% for e in c.event_ids %}<code>{{ e }}</code>{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}</dd></dl>{% endcall %}
       </div>
-      {% endfor %}
+      {% else %}<p class="muted small">Not measurable yet: no campaign KPI is recorded for this agent.</p>{% endfor %}
     </article>
-  {% endif %}{% endfor %}
+  {% endfor %}
   </div>
 </section>
 

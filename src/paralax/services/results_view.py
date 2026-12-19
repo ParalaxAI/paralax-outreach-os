@@ -250,7 +250,7 @@ def results_page(session: Session, campaign_id: str | None, *, now: datetime) ->
                     "display": DISPLAY_NAMES.get(a, a.replace("_", " ").title()),
                     "cards": by_agent.get(a, []),
                 }
-                for a in en.AGENTS
+                for a in dict.fromkeys([*en.AGENTS, *DISPLAY_NAMES])
             ],
             "funnel": {
                 "counts": f["counts"],
