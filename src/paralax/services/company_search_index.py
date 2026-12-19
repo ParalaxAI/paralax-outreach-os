@@ -86,7 +86,7 @@ def similar_companies(session, text_or_domain: str, *, llm, clock, country="AE",
     erased = set(session.scalars(select(SiteResource.company_id).where(SiteResource.erased_at.is_not(None))))
     unique = {}
     for company, embedding in candidates:
-        if company.id not in erased and company.id not in unique:
+        if embedding.embedding and company.id not in erased and company.id not in unique:
             unique[company.id] = (company, embedding)
     if session.get_bind().dialect.name == "postgresql" and session.scalar(
         text("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'vector')")

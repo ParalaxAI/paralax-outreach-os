@@ -156,3 +156,26 @@ def test_retention_archives_old_raw_pages_but_dry_run_keeps_them(session, clock)
     assert page.text == "Public team contact"
     run_retention(session, clock=clock, months=6)
     assert page.id == original_id and page.text == "" and page.status == "archived"
+
+
+def test_semantic_search_excludes_archived_empty_embeddings(session, clock):
+    from paralax.db.models import CompanyEmbedding
+    from paralax.services.company_search_index import MODEL, similar_companies
+
+    w = build_world(session, clock, channel="email")
+    session.add(
+        CompanyEmbedding(
+            company_id=w.company.id,
+            model=MODEL,
+            content_hash="archived",
+            embedding=[],
+            fetched_at=clock.now(),
+        )
+    )
+    session.flush()
+
+    class LLM:
+        def embed_texts(self, texts, *, model):
+            return [[1.0, 0.0]]
+
+    assert similar_companies(session, "car dealers", llm=LLM(), clock=clock) == []
