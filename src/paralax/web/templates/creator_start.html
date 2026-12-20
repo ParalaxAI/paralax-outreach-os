@@ -6,6 +6,7 @@
   <p class="creator-eyebrow">Agency prospecting</p>
   <h1>Who should we find<br>for this campaign?</h1>
   <p class="creator-lead">Define the companies you want as clients. We discover matching businesses, research their details and help you reach the right people. No prospect website or existing list is required.</p>
+  <p class="creator-paths"><a href="{{ '/projects/' ~ selected_project ~ '/strategy' if selected_project else '/agency/new' }}">Explore campaign opportunities first</a> · Keep your agency context, then compare potential audiences.</p>
   <form action="/creator" method="post" class="form agency-intake" id="agency-target-form">
     {{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="mode" value="agency">
     <section class="card"><h2>1 · Target clients</h2>

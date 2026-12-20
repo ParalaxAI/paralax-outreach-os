@@ -30,6 +30,7 @@ HEARTBEAT_INTERVAL = timedelta(seconds=15)
 
 # Modules that register job handlers on import. Later days append here (agents, sends, ...).
 HANDLER_MODULES: tuple[str, ...] = (
+    "paralax.services.market_strategy",
     "paralax.services.workflow_addons",
     "paralax.services.campaign_creator",
     "paralax.orchestrator.handlers",

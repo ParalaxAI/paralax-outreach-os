@@ -93,3 +93,10 @@ setup flow; they do not guarantee replies, conversion rates or lead costs.
 
 See VERIFICATION.md for current checks. The saved Explee context/API documentation describes research
 sources and observed/documented workflow only. It is not configuration or execution guidance for us.
+
+## Final connected workspace extension
+
+The demo-inspired extension adds standalone agency setup, source-backed strategy research/opportunity cards
+and the owned Companies → People → Messages workspace. New edits preserve source/playbook lineage and
+force fresh Gate 3 review. Read `docs/CONNECTED_WORKSPACE_CONTEXT.md`; this does not restore Explee as a
+provider or add a proprietary external company/competitor database.

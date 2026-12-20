@@ -12,3 +12,7 @@ approvals and sending remain in Paralax's existing stack. Explee runtime connect
 
 Use the corrected handoff ZIP rather than the older provider-enabled packages. The top-level package
 README explains how to choose the correction patch or a cumulative installation alternative.
+
+The final demo-inspired extension is documented in `docs/CONNECTED_WORKSPACE_CONTEXT.md`. It adds the
+strategy/opportunity and connected company/person/message screens using our own data and controls.
+The handoff includes `DESIGN_INSPIRATION.md`, standalone HTML and a printable PDF reference.

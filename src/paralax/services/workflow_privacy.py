@@ -5,9 +5,12 @@ import json
 from sqlalchemy import select
 
 from paralax.db.models import (
+    Approval,
     Company,
     ContactPoint,
+    Finding,
     ImportRowAudit,
+    Lead,
     Person,
     ProspectExclusion,
     WorkflowOperation,
@@ -37,11 +40,36 @@ def scrub_operations(session, *, email=None, linkedin=None, person_id=None):
         for point in session.scalars(select(ContactPoint).where(ContactPoint.person_id == person_id)):
             if point.channel == "email" and point.erased_at is None:
                 emails.add(point.value_normalized)
-    needles = {s.casefold() for s in [*emails, *domains, linkedin] if s}
+    needles = {
+        s.casefold() for s in [*emails, *domains, linkedin, str(person_id) if person_id else None] if s
+    }
     for row in session.scalars(select(WorkflowOperation)):
         value = json.dumps([row.payload, row.result], ensure_ascii=False).casefold()
         if any(needle in value for needle in needles):
             _archive(row)
+    if person_id:
+        # Message sample snapshots and source excerpts are raw data too, not just operation payloads.
+        lead_ids = set(session.scalars(select(Lead.id).where(Lead.person_id == person_id)))
+        for approval in session.scalars(select(Approval).where(Approval.kind == "message_sample")):
+            snapshot = dict(approval.snapshot or {})
+            messages = snapshot.get("messages", [])
+            if any(item.get("lead_id") in lead_ids for item in messages):
+                snapshot["messages"] = [
+                    {**item, "subject": "[Erased]", "body": "[Erased]"}
+                    if item.get("lead_id") in lead_ids
+                    else item
+                    for item in messages
+                ]
+                approval.snapshot = snapshot
+        person = session.get(Person, person_id)
+        if person and person.company_id:
+            for finding in session.scalars(
+                select(Finding).where(
+                    Finding.company_id == person.company_id,
+                    Finding.method == "strategy_source",
+                )
+            ):
+                finding.text, finding.source_url, finding.extra = "[Erased]", "", {}
     digests = {hash_value("email", e) for e in emails if e}
     for audit in session.scalars(select(ImportRowAudit)):
         if (

@@ -110,6 +110,26 @@ stale-profile refusal. Retargeting copies updated criteria into a replacement br
 
 See `2026-12-20-agency-target-first-creator.md` for the task-level plan and regression checks.
 
+### 3.4 Demo-inspired strategy and connected workspace — implemented
+
+The user's recorded demo provides direct UI evidence for persistent seller context, positioning/competitor
+sources, opportunity cards and Companies → People → Messages navigation. These are now implemented in
+our own stack; the audience-first agency entry remains. An independent agency profile can be saved before
+opportunity exploration. Qualified existing drafting produces sourced hypotheses; manual cards remain available.
+
+Competitor research is bounded to supplied URLs and local index candidates, with source findings and owner
+review. No comprehensive competitor index, fabricated market counts, traffic or keyword volumes are claimed.
+A chosen opportunity becomes an ordinary target brief for Gate 1, never a live campaign.
+
+The owned connected workspace shows real rows, contact verification and cited evidence. Admin draft edits
+preserve lineage and require a fresh Gate 3 snapshot covering all manually revised messages; released or
+attempted batches cannot be edited. Existing waiting work is rebound, not newly sent. Sample release and
+edits serialize on the campaign. All nine send gates and typed GO LIVE remain.
+
+Implementation plan: `2026-12-20-demo-inspired-workspace.md`. Current context:
+`docs/CONNECTED_WORKSPACE_CONTEXT.md`. Design references: `docs/design/DESIGN_INSPIRATION.md` and
+`docs/design/DESIGN_REFERENCE.html`. The original demo does not establish private backend internals.
+
 ## 4. Controls and decisions
 
 The user's approval to prepare this plan is not GO LIVE or authorization to buy data, deploy,

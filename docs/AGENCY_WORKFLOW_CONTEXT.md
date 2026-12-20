@@ -47,3 +47,10 @@ Explee is workflow inspiration only, with no service/API/data dependency or repl
 Current implementation plan: docs/superpowers/plans/2026-12-20-agency-target-first-creator.md.
 Master roadmap: docs/superpowers/plans/2026-12-19-explee-integration-final-plan.md.
 Current operating notes: docs/runbook-workflow.md. Earlier website-first instructions are superseded.
+
+## Demo-inspired refinement
+
+Target-first intake remains the default. “Explore opportunities first” can now start from a standalone
+agency profile and bounded positioning/competitor-source research. Qualified or manually supplied audience
+cards feed the same target-brief approval flow. `/campaigns/{id}/workspace` connects company evidence,
+decision-makers and editable draft review. See `docs/CONNECTED_WORKSPACE_CONTEXT.md` for the final scope.

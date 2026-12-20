@@ -629,6 +629,10 @@ def decide_approval(
     approval = session.get(Approval, approval_id)
     if approval is None:
         raise ApprovalNotFound("Approval not found.")
+    if approval.kind == "message_sample" and approval.campaign_id:
+        # Serialize release with workspace edits: an old approval must never release revised text.
+        session.get(Campaign, approval.campaign_id, with_for_update=True)
+        session.refresh(approval)
     if approval.status != "pending":
         if approval.status == decision:
             return approval

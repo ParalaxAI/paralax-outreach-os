@@ -143,3 +143,17 @@ Full saved official API references and the boundary between public observations 
 internals are in [EXPLEE_CONTEXT.md](explee-addons/EXPLEE_CONTEXT.md). Local validation and activation
 limits are in [VERIFICATION.md](explee-addons/VERIFICATION.md). Explicit fake bindings require fixture
 configuration and are never chosen implicitly for these capabilities.
+
+## Strategy and connected workspace
+
+The optional creator link opens `/agency/new` for first setup or an existing `/projects/{id}/strategy`.
+An admin queues bounded competitor-source research and optional qualified opportunities. Choosing a
+card creates the ordinary editable target brief. No market-size or traffic figure is invented.
+
+Open `/campaigns/{id}/workspace` for strategy, company evidence, people/verification and recipient-specific
+drafts. Admin draft edits return the pending sample and request fresh review covering every workspace-edited
+message. No released/attempted batch is editable, and no send job is created by editing. All gates remain.
+
+The existing worker loads `strategy.prepare`; no new scheduler or migration is required. Model qualification
+and budgets still apply to optional card generation. Read `docs/CONNECTED_WORKSPACE_CONTEXT.md` and the
+design guide for current scope, source limitations, privacy and install/restart instructions.

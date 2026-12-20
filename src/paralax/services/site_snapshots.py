@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from paralax.adapters.capabilities.web_fetch import Page, RobotsDisallowed, extract_links
 from paralax.adapters.impl.web_fetch_httpx import PoliteFetcher
+from paralax.adapters.impl.web_fetch_scrapling import BotCheck
 from paralax.core.clock import Clock
 from paralax.db.models import SiteResource, SiteSnapshot, SnapshotHostPace
 from paralax.orchestrator.errors import Permanent, Retryable
@@ -195,6 +196,8 @@ def snapshot_site(
                         page, state = candidate, "ok"
                 except RobotsDisallowed:
                     state = "robots_disallowed"
+                except BotCheck:
+                    state = "blocked"
                 except (Permanent, Retryable, httpx.HTTPError):
                     state = "unavailable"
                 cached = SiteSnapshot(

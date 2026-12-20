@@ -5,11 +5,11 @@
 <p class="crumbs"><a href="/campaigns">Campaigns</a> / Business workspace</p>
 <p class="creator-eyebrow">Learn → Target → Find → Write → Reply → Improve</p>
 <h1>{{ project.name }}</h1><p>{{ project.domain }} · {{ campaigns|length }} audience campaigns</p>
-<p><a class="button" href="/projects/{{ project.id }}/addons">Research and workflow tools</a></p>
+<p><a class="button primary" href="/projects/{{ project.id }}/strategy">Strategy and opportunities</a> <a class="button" href="/projects/{{ project.id }}/addons">Research and workflow tools</a></p>
 <p><a class="button primary" href="/campaigns/new?project_id={{ project.id }}">New audience campaign</a> <a class="button" href="/inbox?project_id={{ project.id }}">Project inbox</a> <a href="/accounts">Sending readiness</a></p>
 {% for campaign in campaigns %}{% set outcome = outcomes[campaign.id] %}
 <section class="card"><span class="tag">{{ campaign.status | humanize }}</span>
-<h2><a href="/campaigns/{{ campaign.id }}">{{ campaign.name }}</a></h2>
+<h2><a href="/campaigns/{{ campaign.id }}/workspace">{{ campaign.name }}</a></h2>
 {% set profile = profiles[campaign.id] %}{% if profile %}<details><summary>Approved business profile · version {{ profile.version }}</summary><p>{{ profile.content.description }}</p><p><strong>Offer:</strong> {{ profile.content.offer }}</p><p><strong>Audience:</strong> {{ campaign.segment.name }}</p><p><strong>Buyer problem hypothesis:</strong> {{ campaign.segment.problem }}</p><p class="hint">This campaign is pinned to this profile version. Later profile edits do not silently change its brief.</p></details>{% endif %}
 <nav class="workflow-stages" aria-label="Campaign stages">{% for stage in stages[campaign.id] %}<a class="workflow-stage" href="{{ stage.href }}"><strong>{{ stage.name }}</strong>{{ stage.detail }}</a>{% endfor %}</nav>
 <h3>Improve · results so far</h3>

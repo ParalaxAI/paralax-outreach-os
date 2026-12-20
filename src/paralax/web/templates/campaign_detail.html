@@ -4,6 +4,7 @@
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/campaign_start.css">{% endblock %}
 {% block content %}
+<p><a class="button" href="/campaigns/{{ campaign.id }}/workspace">Open connected campaign workspace →</a></p>
 {% set tz = campaign.timezone %}
 {% set v = values %}
 <p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>

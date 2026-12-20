@@ -26,9 +26,11 @@ from paralax.web.routes import (
     webhooks,
     whatsapp_cloud,
     workflow_addons,
+    workspace,
 )
 
 ROUTERS = [
+    workspace.router,
     workflow_addons.router,
     creator.router,
     auth_routes.router,
