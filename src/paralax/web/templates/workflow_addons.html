@@ -12,14 +12,14 @@
 <input type="hidden" name="kind" value="refresh"><input type="hidden" name="request_key" value="{{ request_key }}">
 <button type="submit">Prepare profile refresh draft</button></form></section>
 <section class="card"><h2>2 · Preview a search</h2>
-<p>Explee's query parser does not run the search. Review its structured interpretation first. A configured parser and positive vendor balance may be required.</p>
+<p>Our configured model drafts the filters for your review. If it is unavailable, enter them manually. This step does not run a search; normal model usage limits apply.</p>
 <form method="post" action="/projects/{{ project.id }}/operations" class="form">{{ csrf_field }}
 <input type="hidden" name="kind" value="filters"><input type="hidden" name="request_key" value="{{ request_key }}">
 <label>Campaign<select name="campaign_id" required>{% for c in campaigns %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
 <label>Who to find<textarea name="query" required maxlength="2000" placeholder="Operations directors at UAE clinics"></textarea></label>
 <button type="submit">Parse and preview filters</button></form></section>
-<section class="card"><h2>3 · Exclude prospects from paid lookup</h2>
-<p>These exclusions apply to this business. They are separate from do-not-contact. Removing one never removes a STOP or DNC suppression. Identifiers are stored as salted hashes; these lists are not uploaded to Explee.</p>
+<section class="card"><h2>3 · Exclude prospects from lookup</h2>
+<p>These exclusions apply to this business. They are separate from do-not-contact. Removing one never removes a STOP or DNC suppression. Identifiers are stored as salted hashes; these lists stay in our database.</p>
 <form method="post" action="/projects/{{ project.id }}/exclusions" class="form">{{ csrf_field }}
 <label>Label<input type="text" name="label" maxlength="120" placeholder="Existing CRM customers"></label>
 <label>Identifier type<select name="kind"><option value="domain">Company domain</option><option value="email">Email</option><option value="linkedin">LinkedIn person URL</option></select></label>
@@ -46,7 +46,7 @@
 <label>Include (one criterion per line)<textarea name="inclusion"></textarea></label><label>Exclude (one criterion per line)<textarea name="exclusion"></textarea></label>
 <details><summary>Advanced targeting changes</summary><p>Use a JSON object with the fields you intend to change: name,offer,problem,geography,buyer_role,inclusion,exclusion. Dates and numeric goals remain those in the original brief; update an expired goal first.</p><label>Explicit JSON changes<textarea name="edits" rows="4">{}</textarea></label></details><button type="submit">Create replacement for review</button></form></section>
 <section class="card"><h2>Saved operations · including async find and enrich</h2>
-<p>Approve a filter preview to start an explicitly budgeted background find-and-enrich job.</p>
+<p>Approve a filter preview to search contacts already indexed in this business. New prospect discovery and contact finding use the existing campaign pipeline.</p>
 {% for op in operations %}<p><a href="/workflow-operations/{{ op.id }}">{{ op.kind | humanize }}</a> · {{ op.status | humanize }} · {{ fmt_time(op.created_at) }}</p>{% else %}<p>No operations yet.</p>{% endfor %}</section>
 </div>
 {% endblock %}

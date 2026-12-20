@@ -1,4 +1,9 @@
-# Paralax Outreach OS — final Explee-inspired integration plan
+# Paralax Outreach OS — workflow inspiration, no Explee service dependency
+
+> Owner clarification: Explee supplies workflow inspiration only. No Explee API, credential,
+> company source, contact vendor, campaign binding or outsourcing is part of this platform.
+> This revision supersedes earlier connector recommendations and historical H6 mentions.
+
 
 Date: 19 December 2026
 Status: implementation authorized by the user. Core creator/data/workspace release implemented on
@@ -36,9 +41,9 @@ Explee's private database, models, scraper or delivery infrastructure.
 | Application | Keep Python, FastAPI, Jinja, SQLAlchemy/Alembic and existing UI conventions |
 | Orchestration | Keep the durable DB queue, lead state machine, agent contract and single scheduler |
 | Company identity | Extend existing global Company and CampaignCompany; no competing IndexedCompany |
-| Discovery | Reusable local data first, explicitly enabled vendor discovery for gaps, approved source fallbacks |
+| Discovery | Reusable local data first, existing approved discovery sources for gaps, approved source fallbacks |
 | Website reading | Reusable snapshots through the existing web_fetch boundary, with shared pacing and freshness |
-| Explee integration | Optional company/contact data only; Paralax owns campaigns, approvals and sending |
+| Inspiration boundary | Adopt the workflow; all implementation, data access and campaigns remain ours |
 | Research | Full evidence remains default; rapid evidence is a separately approved contract, never unsupported claims |
 | Qualification | Preserve live eval qualification; no below-eval pilot exception in this implementation |
 | Approval | Existing brief, target, message and decision approvals remain; no timed auto-approval |
@@ -56,7 +61,7 @@ Explee outbound-sending integration or automatic calendar booking to this scope.
 ```text
 Project: selling business + approved offer facts + versioned defaults
   Learn: URL/manual description → profile draft → segment proposals → approved brief
-  Target: local discovery → optional vendors → evidence research → qualification → Gate 2
+  Target: local discovery → existing approved discovery → evidence research → qualification → Gate 2
   Find: Buyer Mapper / Contact Finder → independent verification → useful person research
   Write: evidence-linked drafts → Gate 3 → all 9 send gates → existing outbox
   Reply: project inbox → classification → grounded drafts → approved response/human handoff
@@ -174,7 +179,7 @@ change locked conduct rules or waive qualification. Record decisions through exi
 
 | Decision | Proposed implementation stance | What waits |
 |---|---|---|
-| Explee company-data scope and budget | Extend existing data-only vendor scope; explicit per-campaign/project/monthly limits | Real vendor calls and live binding |
+| Explee service use | Excluded by owner clarification; no credential or binding | Never part of campaign execution |
 | Rapid evidence and report-independent targets | Define minimum measured findings per offer; approve the altered handover contract | Enabling rapid mode and report-independent Gate 2 |
 | First pilot | Owner selects offer, segment, channel, duration, spend/company/message caps and stop thresholds | Real outreach |
 | Project defaults/version adoption | Explicit campaign inheritance and override indicators; active campaigns pin approved versions | Finalizing behavior if existing owner decisions conflict |
@@ -329,34 +334,18 @@ that the default creator no longer opens the old long manual form.
 Exit: minimal website/manual input → generated editable audience campaigns → concise final review
 → valid approved briefs → visible research progress, with no invented goal/fact or implicit sending.
 
-### Phase E — optional Explee data adapters and spend controls
+### Phase E — use our own discovery and contact stack
 
-Tasks:
+1. Keep OpenStreetMap, approved Places/search/listing sources, owner imports and our reusable index.
+2. Keep the existing Contact Finder waterfall and independently configured providers; do not add Explee.
+3. Draft filters through our configured model with a Paralax-owned schema and explicit review.
+4. Use our queue, local lookup receipts, exclusions, retries and import audit trail.
+5. Existing external-provider caps, verification, evidence and approvals still apply in their normal pipeline.
+6. Retire any earlier Explee binding; preserve unresolved receipts for manual reconciliation without retry.
 
-1. Recheck official OpenAPI contracts/pricing and save schema hash before adapter implementation.
-2. Add company_search_explee and contact_vendor_explee using the existing capability/registry pattern.
-   company_search must not resolve to a fake implicitly.
-3. Return search provenance, pagination, partial status and actual cost/credit metadata in an envelope.
-4. Map required email names/domain and phone LinkedIn URL carefully; missing identifiers mean
-   unsupported lookup/fallback, not invented values. Map our basic phone tier to documented basic_new.
-5. Enforce free-source-first contact rules, approved paid scopes and premium-tier constraints.
-6. Add atomic budget reservation/settlement for campaign, project and monthly scope; use Decimal.
-7. Persist async task IDs and poll through queue jobs. Reconcile uncertain charged submissions
-   before retrying; do not assume all provider POSTs are idempotent.
-8. Handle missing key, 401/403, 402, 422, quota/rate 429, timeouts and 5xx explicitly.
-9. Reject wrong-employer contacts, retain only allowed contact fields and independently verify.
-   Vendor phones never acquire publication/consent status automatically.
-10. Expose spend, credit/health alerts and degraded-source status. Paid KB waterfall changes require
-    existing Gate 4/version/eval treatment.
-
-Primary files: new adapter implementations and contract fixtures, `adapters/registry.py`,
-Market Mapper source composition, Contact Finder integration, adapter-call/budget services and health views.
-
-Checks: keyless fixtures, schema mapping, tiers, paging, async restart, wrong employer, double-settlement,
-concurrent reservation, credit exhaustion and eligible fallback continuation.
-
-Exit: data-only integration is testable with no real key. Real binding/spend remains separately controlled.
-No Explee outreach import/start/send/approve API is part of the integration.
+The native contact-index lookup is limited to the current business's stored people; it does not enrich
+new email addresses or supply a proprietary external company database. New contacts come from the
+existing discovery/research/Contact Finder pipeline. No new vendor is silently substituted.
 
 ### Phase F — rapid evidence and rolling target approval
 
@@ -491,7 +480,7 @@ unapproved/unqualified changes never alter live targeting, messages or spend.
 
 ```text
 A baseline/contracts
-  ├─ B snapshots + local company search ── E optional Explee data
+  ├─ B snapshots + local company search ── E own discovery/contact stack
   └─ C projects/profile versions ── D onboarding/segments
 B + approved research contract ── F rapid evidence
 C + F ── G stages/inbox/readiness
@@ -501,7 +490,7 @@ B + C + cost controls + migration approval ── J Postgres/semantic/workers
 Attributed mature real outcomes ── K improvement proposals
 ```
 
-E is optional: no key or vendor approval must not block onboarding or existing-source campaigns.
+E has no Explee credential or service dependency. Existing source campaigns continue normally.
 G/H can land incrementally before F is enabled. J is not required for the first small pilot on
 a healthy single-worker deployment; Postgres is required before multiple production workers.
 
@@ -509,7 +498,7 @@ a healthy single-worker deployment; Postgres is required before multiple product
 |---|---|
 | 1 | Two fake campaigns reuse company snapshots with correct evidence, pacing and cost attribution |
 | 2 | URL/manual input → editable profile/segments → approved Direction Brief |
-| 3 | Local/vendor discovery → sufficient measured evidence → Gate 2 → verified contacts → Gate 3 |
+| 3 | Local/existing-source discovery → sufficient measured evidence → Gate 2 → verified contacts → Gate 3 |
 | 4 | Stage view, inbox, readiness and honest results; transport-isolated full-day rehearsal |
 | 5 | Separately authorized, qualified pilot and documented findings |
 | 6 | Rehearsed Postgres migration, evaluated semantic retrieval and controlled worker scaling |

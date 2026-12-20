@@ -40,7 +40,7 @@ TOOL_WORDS = {
     "chat": "WhatsApp and LinkedIn messages (WAHA / Unipile)",
     "whatsapp_check": "Checks a number is on WhatsApp",
     "linkedin_profile": "Reads LinkedIn profiles (Unipile)",
-    "contact_vendor": "Contact data vendor (Explee)",
+    "contact_vendor": "Contact data vendor",
     "booking": "Booking link (Cal.com / Calendly)",
     "notifier": "Alert emails",
 }

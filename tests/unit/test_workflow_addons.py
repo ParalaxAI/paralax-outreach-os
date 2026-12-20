@@ -6,7 +6,6 @@ import pytest
 from sqlalchemy import func, select
 
 from paralax.adapters.impl._common import NULL_METER
-from paralax.adapters.impl.explee_workflow import validate_filters
 from paralax.core.config import Settings
 from paralax.db.models import (
     Approval,
@@ -25,6 +24,7 @@ from paralax.services.workflow_addons import (
     retarget,
     run_operation,
 )
+from paralax.services.workflow_filters import validate_filters
 from paralax.services.workflow_imports import parse_csv
 from tests.unit.test_workflow_creator import make_draft
 

@@ -1,52 +1,33 @@
-# Local verification — six workflow add-ons
+# Local verification — inspiration-only correction
 
-Branch: `feat/explee-workflow-addons`. Add-on base: `a47cd022440f6c0496a1f22033f3e3ba4831e8eb`.
-This records local checks, not a pushed CI result or production qualification.
+This correction starts at the earlier add-on commit `0635dd77ed5bba3b263ba14e502f3cb82a0b8ded`.
+No pushed CI or production result is claimed.
 
-## Final focused checks
+- Final SQLite workflow/native-parser/local-index/registry/Contact Finder/web/import/safety regression:
+  **96 passed, 1 skipped**. The skipped row-lock concurrency case requires Postgres.
+- Final Postgres 17 native contract, upgrade behavior, add-on services, registry, existing safety and web:
+  **44 passed**, including the concurrency path and rejection of retired-provider candidate imports.
+- Complete local guardrail run: **544 passed**. All nine gates, STOP/DNC and existing holds remain.
+- Ruff over `src tests`, Git whitespace checks and locked dependency sync passed.
+- SQLite and Postgres upgrade to `a2b194c63d90`, followed by `alembic check`, passed without model drift.
+- Built application wheel inspected: no Explee connector filename or `api.explee.com` endpoint in code.
+  Source scan finds no Explee API endpoint or key field in the active application.
 
-- SQLite: **84 passed, 2 skipped**. Includes all add-on unit/HTTP/web tests, retarget guard,
-  adapter-registry contract, Contact Finder regression and existing company-import tests.
-  The skipped durable paid-intent cases require Postgres and are exercised below.
-- Postgres 17: **43 passed**. Includes all new tests, registry compatibility and company-import regression;
-  durable provider-reference recovery, conflicting-body replay and uncertain submission are covered.
-- Existing core workflow/safety/Explee adapter regression: **19 passed, 3 skipped** on SQLite.
-  These Postgres-specific core paths were also checked in the prior core delivery and earlier add-on runs.
-- Final complete guardrail rerun: **544 passed**.
-- Ruff over `src tests` and Git whitespace checks passed. Locked dependency sync passed.
-- SQLite and Postgres `alembic check`: no new upgrade operations detected after migrations.
-  Fresh migrations and a populated legacy SQLite upgrade were checked; the latter retained the existing
-  in-flight reservation/provider reference and backfilled its new identity field without changing it.
-- Staged-source secret scan: no leaks found. No private `.env`, database, virtual environment or key is
-  included in the portable delivery.
+The new native contract tests prove that all four Explee selections are unregistered, the credential is
+absent from AdapterSettings, local lookup makes no HTTP call, results cannot cross business boundaries,
+lookup receipts are local/zero-cost, and upgrade disables only retired bindings while preserving saved
+receipts and stopping unfinished legacy operations. The web tests exercise manual filter approval,
+confirmed LOCAL background lookup, empty-result completion and a 409 for importing retired-provider data.
 
-## Full-suite finding and follow-up
+A Postgres check caught JSON-column equality in an initial DISTINCT query; the query now uses an owned
+person-ID subquery, and the final Postgres checks above pass. No test fixture was changed to hide it.
+Provider-specific contract tests and the old paid-search UI test are archived because the owner removed
+that feature. Their original cases remain intact. Reusable safety cases remain active; new native/UI/
+migration tests cover the replacement specification. Archive is excluded from runtime and test discovery.
 
-A broader local run before the last fixes finished with **2,959 passed, 5 skipped, 7 deselected and
-1 failed**. The failing unchanged registry test requires every registered capability to expose an
-explicit fake implementation. Both new capabilities now have fixture-backed fake adapters; they remain
-excluded from implicit fallback. The final SQLite/Postgres runs above pass that unchanged registry test
-and test that missing fixtures fail visibly. The entire 21-minute suite was not repeated after this
-focused correction. No existing test case or fixture was changed to turn the result green.
+The full 21-minute suite was not rerun for this correction. Earlier package results are historical and
+are not represented as current CI. No real Explee call, replacement paid data vendor, model inference,
+external send, production migration, deployment or GO LIVE occurred during this correction.
 
-Final import-regression fixes are also covered by the focused runs: Industry is persisted correctly,
-owner-approved import provenance enters the existing research path, replay does not duplicate research
-jobs, and imported contacts remain unverified with no message-send job created.
-
-## Browser verification
-
-The actual local app was driven through login/CSRF, friendly filter preparation, filter approval,
-explicit acquisition with an injected fake provider, candidate import with row receipt, selective profile
-refresh with a fake model and replacement-campaign retarget approval. Desktop and 390px mobile layouts
-were checked; no JavaScript errors or horizontal mobile overflow remained. Screenshots are included.
-These checks used an isolated local demonstration database with the go-live hold engaged and no worker
-performing external calls. They do not count as real-provider or live-model validation.
-
-## Practical boundary
-
-No real Explee key, paid API call, customer data upload, company message, production migration,
-deployment, eval waiver or GO LIVE occurred. Saved official documentation describes vendor contracts;
-credentialed interoperability and current billing must be checked before owner-approved live activation.
-Incomplete vendor coverage, stale employer data, review workload, upstream billing ambiguity and small
-outcome samples remain material risks. Unknown paid submissions deliberately stop for reconciliation.
-The complete proprietary Explee backend stack has not been established and is not claimed here.
+Official API reference materials and old implementation files are retained only as research/archive.
+They are not imported by the platform, packaged in its wheel or instructions to enable the service.

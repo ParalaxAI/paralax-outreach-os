@@ -1,19 +1,12 @@
-# Explee workflow add-ons
+# Workflow add-ons — no Explee service dependency
 
-These six additions extend the existing campaign-creation upgrade. They are a separate delivery,
-not a replacement for the earlier package. No production deployment or real-company send occurred.
+The owner's clarification is implemented: workflow inspiration only. All campaigns, data access,
+approvals and sending remain in Paralax's existing stack. Explee runtime connectors are retired.
 
-- [Add-on context and installation](ADD_ON_CONTEXT.md): what changed, why, exact adaptation,
-  operating controls, budgets, reconciliation, privacy and remaining prerequisites.
-- [Explee context and official API documentation](EXPLEE_CONTEXT.md): verified public workflow,
-  unknown internals, and the complete captured official agent guide and API reference inline.
-- [Official API snapshots](official-api/): full OpenAPI JSON, Markdown references and capture manifest.
-- [Verification](VERIFICATION.md): actual local checks, browser flow and external-validation limits.
+- ADD_ON_CONTEXT.md: current architecture, upgrade and migration behavior, limits and risks.
+- EXPLEE_CONTEXT.md: research context and saved official references; not a provider configuration.
+- VERIFICATION.md: local checks for the corrected build.
+- official-api/: reference snapshots, retained at the user's earlier request.
 
-Open `/projects/{project-id}/addons` from an owned business workspace. Admins can change data;
-other owners' projects and operation results remain inaccessible. Each paid acquisition needs an
-approved filter plan, explicit paid confirmation, real provider binding, Postgres and existing approved
-campaign/month budget scopes. No fake provider is selected implicitly.
-
-The portable ZIP additionally contains `changed-files/`, patches, Git bundles, screenshots and a
-package manifest. Install with ONE compatible method described in its top-level README.
+Use the corrected handoff ZIP rather than the older provider-enabled packages. The top-level package
+README explains how to choose the correction patch or a cumulative installation alternative.

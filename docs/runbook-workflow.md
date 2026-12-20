@@ -29,7 +29,7 @@ they are not verified prospect characteristics, automatic eligibility guarantees
 
 The repository baseline already deploys Postgres 17 with four workers and one scheduler, and has a
 Postgres CI lane. Do not perform an unnecessary SQLite-to-Postgres cutover. SQLite remains useful
-for local tests/demo, with one worker. Paid Explee reservations require Postgres.
+for local tests/demo, with one worker. No Explee service or key is used.
 
 Before deploying a reviewed build: take the existing verified database/blob backup, engage the
 existing go-live hold, stop workers during the schema update, apply `paralax migrate`, verify
@@ -43,41 +43,18 @@ these migrations to a populated pre-change SQLite database and checks that its c
 A production rollback after new writes requires restoring a consistent backup or reconciling writes;
 do not downgrade and discard newly created projects/profiles.
 
-## Optional Explee data binding
+## Workflow inspiration only
 
-The official schema snapshot is `docs/research/explee/openapi-2026-12-19.json`. Only company search,
-email enrichment and phone enrichment are allowlisted. Explee outreach/start/send APIs are excluded.
-The supplied TinyFish research credential is not an Explee data credential.
+The owner clarified that Explee is a research reference, not a provider. Its API implementations,
+credential setting, bindings, billing presets and setup instructions have been retired. The migration
+`a2b194c63d90` disables old bindings and stops unfinished external lookup operations. Saved charges,
+provider receipts and audit history remain for manual reconciliation; no new external retry occurs.
 
-Configure `EXPLEE_API_KEY` in the deployment's private `.env`. Never put it in a binding, database,
-commit, template or URL. Configure explicit `company_search=explee` and/or `contact_vendor=explee`
-bindings through the existing adapter configuration mechanisms. The Contact Finder vendor order
-still requires its existing Gate 4/playbook process; this release does not edit that KB.
-
-Each binding requires `budget_scopes`: an array of approved existing `workflow_budgets.scope` keys.
-The binding enforces both `campaign:<campaign-id>` and `explee:YYYY-MM` (current UTC month) scopes,
-with owner-selected limits. Creating a campaign does not create/approve these paid limits. Missing
-key, missing cap or exhausted cap prevents the call; eligible existing discovery sources continue.
-Do not use a permanent unbounded month scope across periods: create a new approved month record
-and update the explicit binding at month rollover.
-
-Reservations use Decimal amounts and conditional row updates for every scope. On Postgres the
-reservation and in-flight status commit independently before HTTP, so a job rollback cannot erase
-paid intent. Settlement commits independently too. A repeated identical campaign/query cannot
-silently charge again. Network uncertainty, server errors, invalid billing metadata or a crash leave
-conservative intent for reconciliation rather than automatic paid retry. Costs shows committed caps
-and recent unresolved requests separately from ordinary adapter spend; overlapping scopes must
-not be summed. A durable reservation is an audit/cap record, not a cached vendor result.
-
-Reconcile an unresolved lookup against vendor records before any repeat: retain its old record,
-record the actual charge/refund and explanation in the operational audit, then explicitly authorize
-fresh work if needed. Do not simply delete/reset the intent. This release deliberately has no
-one-click force-retry or reconciliation UI. A provider billing above its documented maximum can
-exceed an estimate; this is marked for reconciliation, not hidden as a successful capped call.
-
-Vendor verification is not our verification. Wrong-employer email is discarded even when billed;
-phone data stays personal/unverified until existing verification and eligibility rules pass.
-The adapter performs no contact import into Explee and delegates no sending to Explee.
+The filter preview uses our existing LLM client and our own Pydantic schema. Manual review is available
+if the model is unavailable. Background contact lookup reads only the current business's stored index
+and charges no enrichment fee. It can yield no candidates because known contacts/exclusions are skipped.
+Use existing campaign discovery, approved sources and Contact Finder for new contacts. Existing sources
+are not replaced or silently rebound. Official vendor docs remain research-only references.
 
 ## Cache, identity, privacy and concurrency
 
@@ -107,7 +84,7 @@ channels. Existing conversation replanning cannot accidentally revive cold outre
 
 ## Search and learning
 
-Structured local company search and optional Explee search augment existing Market Mapper discovery
+Structured local company search augments existing Market Mapper discovery
 for project campaigns. Mandatory map/research coverage rules have not been bypassed. This release
 therefore does not promise that the first campaign avoids every map sweep or reproduces Explee's
 proprietary company database.
@@ -151,7 +128,7 @@ it does not by itself prove better targeting or remove the account-health constr
   Sandbox/model testing is not a production qualification result.
 - Rapid/report-independent outreach remains unavailable pending approved measurement and handover
   contracts. No website-only Qualifier scoring or below-eval pilot exception is implemented.
-- Real paid provider validation, semantic relevance benchmarks, production restore/deployment and a
+- Validation of the existing independently configured providers, semantic relevance benchmarks, production restore/deployment and a
   controlled live pilot require their actual credentials, approved caps and operational prerequisites.
 - No production deployment, payment, external outreach, auto-merge or GO LIVE occurred in this build.
 

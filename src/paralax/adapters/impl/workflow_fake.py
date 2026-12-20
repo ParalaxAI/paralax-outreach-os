@@ -3,8 +3,8 @@
 from copy import deepcopy
 
 from paralax.adapters.impl._common import NULL_METER, AdapterNotConfigured
-from paralax.adapters.impl.explee_workflow import validate_filters
 from paralax.adapters.registry import register_impl
+from paralax.services.workflow_filters import validate_filters
 
 
 class FakeWorkflow:

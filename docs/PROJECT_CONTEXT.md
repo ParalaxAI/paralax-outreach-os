@@ -1,5 +1,10 @@
 # Paralax Outreach OS — Project Context
 
+> Current owner clarification: Explee is workflow inspiration only, never a runtime provider.
+> Historical connector/H6 recommendations below are superseded by
+> `docs/decisions/2026-12-19-workflow-inspiration-only.md`.
+
+
 > Hand-off document for a fresh Claude Code session. It holds everything decided so far for the new project.
 > Written 6 Nov 2026, from the DubiCars project (`Desktop/ScraperForClients`) and the "Paralax Outreach OS SOP (V3, 5 Nov 2026)".
 > **Status: design agreed. Nothing is built yet.** **Timeline: 7 days** (decision #19): MVP at the end of day 2, the full working system at the end of day 7. One combined spec for the week, then build.

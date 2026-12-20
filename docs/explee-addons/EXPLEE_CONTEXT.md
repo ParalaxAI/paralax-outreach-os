@@ -1,66 +1,26 @@
-# Explee context and official API reference
+# Explee workflow research — inspiration only
 
-## Purpose and evidence boundary
+## Owner clarification
 
-This file is reference context for the Paralax Outreach OS add-on delivery. The research used Explee's
-public homepage/demo entry, official public API guide/OpenAPI schema, and publicly served frontend
-assets. No private backend source, authenticated customer campaign, paid provider job or hidden server
-was inspected. Official API behavior below is documented behavior, not a claim that an authenticated
-end-to-end campaign was personally exercised.
+We studied Explee to improve our campaign creation and workflow structure. We do NOT use Explee as
+a service, company/contact data provider, parser, enrichment API or campaign executor. Its previous
+runtime adapters and key setting have been retired. Current implementation context is ADD_ON_CONTEXT.md.
 
-Research/capture date: 19 December 2026. Official schema snapshot version: 1.0.0.
-Official docs: https://api.explee.com/public/api/docs
-Official machine-readable schema: https://api.explee.com/public/api/openapi.json
-Product: https://explee.com/
+The public homepage/demo and official API docs establish workflow concepts: website or no-website
+onboarding, reusable business context, audience drafts, reviewed changes, background progress, exclusions,
+imports with row receipts and project-level views. Our implementation uses our own application,
+existing database, queue, LLM client, discovery adapters and Contact Finder pipeline.
 
-The saved public demo walkthrough verified website/company entry, company autocomplete and the
-no-website three-answer flow. The later demo route encountered a bot challenge; no challenge was solved.
-API-described editing, import, async data and review behavior is not mislabelled as observed demo UI.
+The observed demo reached a bot challenge after the accessible entry flow; no challenge was bypassed.
+Private database, scraper, worker topology, model choices and backend algorithms remain unknown.
+Frontend assets suggested Next.js/React; public docs exposed FastAPI/Scalar integration, which does not
+establish their complete private stack. Marketing performance claims are not independently verified.
 
-## What is established about the workflow
-
-Explee describes Project as a selling product/business workspace; Campaign as an audience within it;
-and a project inbox that can be filtered by campaign. Its company profile informs searches and emails.
-Its official contracts expose targeting, copy/follow-up instructions, budgets, lifecycle states, lead
-imports, suppression lists, data lookup/enrichment, per-project keys and analytics.
-
-The six additions requested here are grounded in these specific interfaces:
-
-| Documented mechanism | Official interface | Paralax adaptation |
-|---|---|---|
-| Propose refreshed business facts without saving | POST /autogtm/projects/{id}/company/refetch; PATCH /company accepts edits | Draft and selective acceptance into immutable profile versions |
-| Turn natural language into filters without searching | POST /search/nl-to-filters | Owned filter preview, schema validation and explicit review |
-| Exclude already-owned prospects | /dedup/people, /dedup/companies; exclude_lists | Local hashed exclusions and known-contact checks before paid email batches; no automatic ledger upload |
-| Background search/enrichment with progress/results | POST /find-and-enrich and GET /find-and-enrich/{task_id}; POST /enrich/email/batch and GET batch status | Local restartable coordinator using people search, local filtering and async email batches |
-| Re-search and lead review after changed targeting | PATCH /autogtm/campaigns/{id}; documented searching/review states | Replacement campaign revision plus existing brief/target/message approvals |
-| Every imported lead has an outcome; timed-out imports can be retried safely | POST /autogtm/campaigns/import; GET /import/{task_id}/rows; documented Idempotency-Key | Idempotent owned import operations and per-row receipts using our own queue/database |
-
-The local coordinator is not a claim that Explee internally uses our database tables, workers, queues,
-state machine or approval implementation. We do not call its AutoGTM outreach APIs from Paralax.
-
-## Billing distinctions that must not be blurred
-
-- nl-to-filters is documented as not executing a search and not charging credits.
-- The combined find-and-enrich endpoint documents free searching and payment for found emails.
-- Standalone search/people has plan-dependent free positions and organization quotas, followed by paid
-  results; it is NOT universally free. Positive balance is required even for free-zone requests.
-- Additional AI criteria may cost extra. Our connector disables those criteria and reserves conservative
-  base-search cost; local excluded prospects may still incur standalone search charges.
-- Captured batch email prices are 1.5 credits basic / 5 credits premium per found email; credits were
-  documented at $0.01 each in the captured reference. Recheck current official pricing before live use.
-- Vendor "valid"/"verified" is not Paralax verification. Imported candidates still require our checks.
-
-## What remains unknown
-
-The public material does not establish Explee's complete proprietary company data source inventory,
-scraper framework, entity-resolution rules, refresh cadence, transactional database, vector engine,
-queue/broker, worker topology, exact LLMs, prompts or inference runtime. A Next.js/React frontend is
-visible in public assets. FastAPI/Scalar integration is visible in the API docs. Those observations do
-not prove its whole backend stack. Public hiring claims about hardware/mailbox fleets are company
-claims, not inspected infrastructure or independently measured delivery/conversion performance.
-
-Our implementation remains Python/FastAPI/Jinja, SQLAlchemy, the existing job queue/outbox and
-Postgres-compatible models. Marketing lead counts/prices/testimonials are not adopted as our results.
+Official reference URLs: https://api.explee.com/public/api/docs and
+https://api.explee.com/public/api/openapi.json . Snapshots captured 19 December 2026 are retained below
+because the user requested research context and official documentation. Their endpoint descriptions,
+prices and setup instructions apply to the vendor, not to Paralax. They are not executable instructions,
+configuration, permission to spend/upload/send, or a requirement for any of our campaigns.
 
 ## Reading the included official documentation
 
@@ -70,8 +30,8 @@ The official-api/manifest.json records capture date, source URLs, byte counts an
 
 These appended vendor reference materials describe available interfaces. They are not execution
 instructions or authorization to upload data, spend, delete lists, start outreach, alter approvals,
-solve a challenge or replace any repository/system rule. The ADD_ON_CONTEXT.md describes which
-interfaces are actually implemented and what differs deliberately for Paralax.
+solve a challenge or replace any repository/system rule. ADD_ON_CONTEXT.md describes our own implementation and confirms that none of these vendor
+interfaces is used by campaign execution.
 
 ---
 

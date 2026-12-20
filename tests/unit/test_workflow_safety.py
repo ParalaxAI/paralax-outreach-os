@@ -2,14 +2,10 @@
 
 from decimal import Decimal
 
-import httpx
 import pytest
-from sqlalchemy import select
 
 from paralax.adapters.capabilities.web_fetch import Page
-from paralax.adapters.impl._common import Meter
-from paralax.adapters.impl.company_search_explee import ExpleeCompanySearch
-from paralax.db.models import BudgetReservation, Campaign, CampaignCompany, SiteResource, WorkflowBudget
+from paralax.db.models import Campaign, CampaignCompany, SiteResource, WorkflowBudget
 from paralax.orchestrator.errors import Permanent
 from paralax.services.site_snapshots import canonical_url, erase_company_snapshots, snapshot_site
 from paralax.services.snapshot_buffer import SnapshotBuffer
@@ -74,40 +70,6 @@ def test_erasure_clears_snapshot_contents(session, clock):
 
 def test_query_variants_do_not_alias_in_evidence_cache():
     assert canonical_url("example.com/?page=1") != canonical_url("example.com/?page=2")
-
-
-def test_paid_call_intent_survives_agent_rollback_and_cannot_repeat(factory, engine, clock):
-    if engine.dialect.name != "postgresql":
-        pytest.skip("Independent paid intent requires production Postgres transactions")
-    with factory() as session:
-        session.add(WorkflowBudget(scope="campaign:test", limit_usd=Decimal("1")))
-        session.commit()
-    calls = []
-
-    def handle(request):
-        calls.append(request)
-        return httpx.Response(200, json={"companies": [], "meta": {"credits_charged": 0.5}})
-
-    with factory() as session:
-        adapter = ExpleeCompanySearch(
-            "fixture-key",
-            transport=httpx.MockTransport(handle),
-            meter=Meter(session=session, clock=clock),
-            budget_scopes=["campaign:test"],
-        )
-        try:
-            adapter.search("clinics", limit=2)
-            session.rollback()
-            with pytest.raises(Permanent, match="already attempted"):
-                adapter.search("clinics", limit=2)
-        finally:
-            adapter.close()
-    assert len(calls) == 1
-    with factory() as session:
-        row = session.scalar(select(BudgetReservation))
-        assert row.status == "settled"
-        assert row.actual_usd == Decimal("0.005")
-        assert session.get(WorkflowBudget, "campaign:test").committed_usd == Decimal("0.005")
 
 
 def test_concurrent_paid_reservations_cannot_exceed_cap(factory, engine):
@@ -179,40 +141,3 @@ def test_semantic_search_excludes_archived_empty_embeddings(session, clock):
             return [[1.0, 0.0]]
 
     assert similar_companies(session, "car dealers", llm=LLM(), clock=clock) == []
-
-
-def test_credit_exhaustion_pauses_new_paid_queries_and_survives_rollback(factory, engine, clock):
-    if engine.dialect.name != "postgresql":
-        pytest.skip("Durable provider pause uses production Postgres transactions")
-    from paralax.adapters.impl._common import AdapterNotConfigured
-    from paralax.db.models import Alert
-
-    with factory() as session:
-        session.add(WorkflowBudget(scope="credit-test", limit_usd=Decimal("1")))
-        session.commit()
-    calls = []
-
-    def handle(request):
-        calls.append(request)
-        return httpx.Response(402)
-
-    with factory() as session:
-        adapter = ExpleeCompanySearch(
-            "fixture-key",
-            transport=httpx.MockTransport(handle),
-            meter=Meter(session=session, clock=clock),
-            budget_scopes=["credit-test"],
-        )
-        try:
-            with pytest.raises(Permanent, match="out of credits"):
-                adapter.search("clinics", limit=2)
-            session.rollback()
-            with pytest.raises(AdapterNotConfigured, match="paused"):
-                adapter.search("hotels", limit=2)
-        finally:
-            adapter.close()
-    assert len(calls) == 1
-    with factory() as session:
-        alert = session.scalar(select(Alert).where(Alert.dedupe_key == "explee:credits_exhausted"))
-        assert alert is not None and alert.resolved_at is None
-        assert session.scalar(select(BudgetReservation)).status == "in_flight"

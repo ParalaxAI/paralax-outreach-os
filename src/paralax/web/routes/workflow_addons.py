@@ -101,7 +101,7 @@ async def create_operation(
                 "max_contacts": int(str(form.get("max_contacts") or "0")),
                 "scan_limit": int(str(form.get("scan_limit") or "0")),
                 "preset": str(form.get("preset") or "basic"),
-                "confirm_paid": form.get("confirm_paid") == "yes",
+                "confirm_paid": form.get("confirm_lookup") == "yes",
             }
         row = service.queue_operation(
             db,
@@ -319,6 +319,8 @@ async def import_candidates(
     operation_id: str, request: Request, db: Session = Depends(get_db), user: User = Depends(require_admin)
 ):
     row = operation(db, operation_id, user, lock=True)
+    if row.result.get("provider") == "explee":
+        raise HTTPException(409, "Retired provider results are audit history, not new campaign inputs.")
     if row.kind != "enrich" or row.status != "completed" or row.result.get("privacy_archived"):
         raise HTTPException(409, "Only completed, retained enrichment results can be imported.")
     form = await request.form()

@@ -6,7 +6,6 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from paralax.adapters.impl.explee_workflow import validate_filters
 from paralax.adapters.registry import get_adapter
 from paralax.core.ids import new_id
 from paralax.db.models import Campaign, ClientProject, CreationSession, ProjectProfileVersion, User
@@ -17,6 +16,19 @@ from paralax.orchestrator.queue import enqueue
 from paralax.services.campaign_creator import generate_creation
 from paralax.services.campaigns import canonical_json, create_campaign, latest_brief, sha256_hex, submit_brief
 from paralax.services.prospect_exclusions import exclusion_reason
+from paralax.services.workflow_filters import validate_filters
+
+
+def native_adapter(ctx, capability, campaign_id):
+    # Only our own parser and index are used here. Existing Contact Finder owns external lookups.
+    return get_adapter(
+        capability,
+        "native" if capability == "search_parser" else "index",
+        session=ctx.session,
+        campaign_id=campaign_id,
+        clock=ctx.clock,
+    )
+
 
 TERMINAL = {"completed", "approved", "cancelled", "failed", "reconciliation"}
 
@@ -75,7 +87,7 @@ def queue_operation(session, *, project_id, campaign_id, user, kind, payload, re
         if payload["max_contacts"] > 500 or payload.get("preset") not in ("basic", "premium"):
             raise ValueError("Invalid target count or preset.")
         if payload.get("confirm_paid") is not True:
-            raise ValueError("Explicitly confirm the paid search and enrichment operation.")
+            raise ValueError("Explicitly confirm the contact lookup operation.")
         payload = {**payload, "filters": plan.result["filters"]}
     row = WorkflowOperation(
         owner_user_id=user.id,
@@ -280,14 +292,13 @@ def _eligible(session, campaign, person):
 
 
 def advance_enrichment(ctx, row, adapter):
-    from paralax.adapters.impl.explee_data import credits
     from paralax.domain.normalize import email_domain, normalize_email
 
     result = {**row.result, "provider": adapter.name}
     campaign = ctx.session.get_one(Campaign, row.campaign_id)
     target, scan_limit = row.payload["max_contacts"], row.payload["scan_limit"]
     if (campaign.options or {}).get("retargeted_by") and row.status != "polling":
-        row.status, row.error = "cancelled", "Audience replaced; no further paid work is submitted."
+        row.status, row.error = "cancelled", "Audience replaced; no further lookup work is submitted."
         return
     if row.status in ("queued", "searching"):
         scanned = int(result.get("scanned", 0))
@@ -342,12 +353,14 @@ def advance_enrichment(ctx, row, adapter):
             cost_usd=0,
             units=1,
             cost_of=lambda r: (
-                float(credits(r) * Decimal("0.01")) if r.get("meta", {}).get("status") == "completed" else 0
+                float(Decimal(str(r.get("meta", {}).get("cost_usd", 0))))
+                if r.get("meta", {}).get("status") == "completed"
+                else 0
             ),
         )
         status = response["meta"]["status"]
         if status == "failed":
-            raise ValueError("Provider batch failed; reconcile its reserved credits.")
+            raise ValueError("Lookup task failed; review its recorded status.")
         if status == "completed":
             allowed = {canonical_json(c) for c in pending["contacts"]}
             found = list(result.get("contacts", []))
@@ -420,9 +433,7 @@ def run_operation(ctx, job, *, adapter=None, llm=None, fetcher=None):
             row.result = {"draft": temporary.draft, "base_profile_id": profile.id if profile else None}
             row.status = "ready"
         elif row.kind == "filters":
-            adapter = adapter or get_adapter(
-                "search_parser", session=ctx.session, campaign_id=row.campaign_id, clock=ctx.clock
-            )
+            adapter = adapter or native_adapter(ctx, "search_parser", row.campaign_id)
             filters = adapter.parse_filters(row.payload["query"])
             if row.campaign_id and not filters["company_filters"].get("geo_include"):
                 filters["company_filters"]["geo_include"] = ctx.session.get_one(
@@ -430,9 +441,13 @@ def run_operation(ctx, job, *, adapter=None, llm=None, fetcher=None):
                 ).target_countries
             row.result, row.status = {"filters": filters}, "ready"
         elif row.kind == "enrich":
-            adapter = adapter or get_adapter(
-                "people_enrichment", session=ctx.session, campaign_id=row.campaign_id, clock=ctx.clock
-            )
+            if row.result.get("provider") == "explee":
+                row.status, row.error = (
+                    "reconciliation",
+                    "Retired provider task: reconcile its saved receipt manually.",
+                )
+                return {"operation_id": row.id, "status": row.status}
+            adapter = adapter or native_adapter(ctx, "people_enrichment", row.campaign_id)
             advance_enrichment(ctx, row, adapter)
         elif row.kind == "import":
             from paralax.services.workflow_imports import apply_import
