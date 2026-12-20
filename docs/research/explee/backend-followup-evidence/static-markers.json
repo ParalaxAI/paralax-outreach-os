@@ -1,0 +1,14 @@
+[
+  {
+    "file": "26mioc4kbi5j2.js",
+    "term": "clearout",
+    "offset": 48033,
+    "context": "e).then(e=>(this._numProcessing--,e),e=>(this._numProcessing--,e===t2&&this.recordDroppedEvent(\"queue_overflow\",t),e))}_clearOutcomes(){let e=this._outcomes;return this._outcomes={},Object.entries(e).map(([e,t])=>{let[n,r]=e.split(\":\");return{reason:n,category:r,quantity:t}})}_flushOutcomes(){var e;let t;S."
+  },
+  {
+    "file": "26mioc4kbi5j2.js",
+    "term": "clearout",
+    "offset": 48268,
+    "context": ";return{reason:n,category:r,quantity:t}})}_flushOutcomes(){var e;let t;S.f&&k.h.log(\"Flushing outcomes...\");let n=this._clearOutcomes();if(0===n.length){S.f&&k.h.log(\"No outcomes to send\");return}if(!this._dsn){S.f&&k.h.log(\"No dsn provided, will not send outcomes\");return}S.f&&k.h.log(\"Sending outcomes:\",n"
+  }
+]

@@ -1,5 +1,10 @@
 # Final context: demo-inspired agency strategy and connected campaign workspace
 
+The final branch also includes the 20 December backend research supplement in
+`docs/research/explee/backend-investigation-2026-12-20.md` and its portable evidence folder.
+It documents public disclosures and unknowns; its proposed verification follow-ups are not implemented
+changes or authorization to use Explee. The runtime remains inspiration-only.
+
 Required correction base for this delivery: `56f510acc3fb1209376041fd6f1414bbbbe641aa` (target-first handoff).
 The ZIP also contains the complete source and cumulative alternatives for older delivered bases.
 
