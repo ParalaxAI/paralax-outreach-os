@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
-from paralax.db.models import ContactPoint
+from paralax.db.models import CampaignCompany, ContactPoint
 from paralax.domain.checklist import norm_name
 from paralax.domain.lead_states import may_receive_outreach
 from paralax.domain.normalize import email_domain, normalize_domain
@@ -68,8 +68,22 @@ def check(ctx: SendContext) -> list[GateBlock]:
     cc = ctx.campaign_company
     if cc is None:
         r.append("dnc:campaign_company_missing")
-    elif cc.company_lock_at is not None and not ctx.is_reply:
+    elif not ctx.is_reply and (
+        cc.company_lock_at is not None
+        or ctx.session.scalar(
+            select(CampaignCompany.id)
+            .where(
+                CampaignCompany.company_id == co.id,
+                CampaignCompany.company_lock_at.is_not(None),
+            )
+            .limit(1)
+        )
+    ):
         r.append("dnc:company_locked")
+
+    if ctx.campaign and (ctx.campaign.options or {}).get("retargeted_by") and not ctx.is_reply:
+        if not lead.state or lead.state == "new":
+            r.append("dnc:audience_superseded_for_new_outreach")
 
     # brief limits
     brief = ctx.brief

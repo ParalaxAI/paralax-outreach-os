@@ -109,7 +109,13 @@ def normalize_limits(raw: dict[str, Any] | None) -> dict[str, Any]:
     except ValueError:
         epw = 0
     chans = {str(c).strip().lower() for c in (raw.get("channels_allowed") or raw.get("channels") or [])}
+    targeting = {}
+    if "targeting" in raw:
+        from paralax.services.campaign_targeting import normalize_targeting
+
+        targeting = {"targeting": normalize_targeting(raw["targeting"])}
     return {
+        **targeting,
         **({"good_target": good} if good else {}),
         **({"emails_per_week": epw} if epw > 0 and "email" in chans else {}),
         "budget": budget,
@@ -408,6 +414,18 @@ def submit_brief(
     """Store a new brief version and validate it. Valid -> pending brief approval; invalid -> returned."""
     clock = clock or SystemClock()
     norm_limits = normalize_limits(limits)
+    previous = latest_brief(session, campaign.id)
+    if previous and (previous.limits or {}).get("targeting") and "targeting" not in norm_limits:
+        from paralax.services.campaign_targeting import normalize_targeting
+
+        # Editing goal/budget through the legacy form must not discard an agency's approved audience.
+        norm_limits["targeting"] = normalize_targeting(
+            {
+                **previous.limits["targeting"],
+                "geography": (geography or "").strip(),
+                "countries": list(campaign.target_countries),
+            }
+        )
     result = validate_brief(
         direction,
         offer,
@@ -611,6 +629,10 @@ def decide_approval(
     approval = session.get(Approval, approval_id)
     if approval is None:
         raise ApprovalNotFound("Approval not found.")
+    if approval.kind == "message_sample" and approval.campaign_id:
+        # Serialize release with workspace edits: an old approval must never release revised text.
+        session.get(Campaign, approval.campaign_id, with_for_update=True)
+        session.refresh(approval)
     if approval.status != "pending":
         if approval.status == decision:
             return approval

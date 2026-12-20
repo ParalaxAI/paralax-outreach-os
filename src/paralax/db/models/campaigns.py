@@ -24,6 +24,11 @@ class Campaign(IdMixin, TimestampMixin, Base):
     options: Mapped[dict[str, Any]] = mapped_column(default=dict)
     owner_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), default=None)
     approved_brief_id: Mapped[str | None] = mapped_column(String(36), default=None)
+    project_id: Mapped[str | None] = mapped_column(ForeignKey("client_projects.id"), default=None, index=True)
+    profile_id: Mapped[str | None] = mapped_column(
+        ForeignKey("project_profile_versions.id"), default=None
+    )
+    segment: Mapped[dict[str, Any]] = mapped_column(default=dict, server_default="{}")
 
 
 ARCHIVED = "archived"

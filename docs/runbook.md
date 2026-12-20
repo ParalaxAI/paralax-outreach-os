@@ -138,3 +138,8 @@ raises the usual critical alert. Messages after an accept are counted whoever se
 LinkedIn itself is picked up by the chat poll (read-only) and marked "by a person". Open **LinkedIn analytics for
 this campaign** from the campaign's At a glance block (or from Analytics with the campaign chosen): tiles, the
 request-to-meeting funnel, day-by-day bars and a people table with a stage filter. Every signed-in user can look.
+
+## Generation-first campaign workflow
+
+See [workflow operation and release notes](runbook-workflow.md) for the new creator, project workspace,
+snapshot/privacy behavior, optional paid bindings, migration checks and activation prerequisites.

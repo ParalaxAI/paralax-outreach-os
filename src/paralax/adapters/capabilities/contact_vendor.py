@@ -9,7 +9,7 @@ through the email verifier and every mobile through the WhatsApp live-check (CF-
 Spending is guarded by the agent, not the vendor: no reveal without an approved budget (Gate 4, CF-035),
 reveals in batches of <= 50 people (CF-034), no duplicate reveal (CF-037). Implementations report what a
 reveal cost so the agent can keep inside the budget. No implementation is bound by default; the step is
-skipped until one is (``registry.NO_IMPLICIT_FAKE``). Explee is planned as the first real implementation.
+skipped until one is (``registry.NO_IMPLICIT_FAKE``). Independent providers are bound explicitly.
 
 Only the fields below come back; anything else a vendor returns (home city, age, photo ...) is discarded at
 the adapter boundary (CF-038).

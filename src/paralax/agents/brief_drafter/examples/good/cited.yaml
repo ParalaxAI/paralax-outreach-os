@@ -1,0 +1,6 @@
+name: Appointment assistant
+segments:
+  - name: Dental clinic managers
+    problem: Hypothesis that manual appointment follow-up causes scheduling delays
+    rationale: Appointment workflows match the owner's offer; confirm the problem in research.
+    source_ids: [owner_input]

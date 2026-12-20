@@ -4,6 +4,7 @@
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/campaign_start.css">{% endblock %}
 {% block content %}
+<p><a class="button" href="/campaigns/{{ campaign.id }}/workspace">Open connected campaign workspace →</a></p>
 {% set tz = campaign.timezone %}
 {% set v = values %}
 <p class="crumbs"><a href="/campaigns">Campaigns</a> /</p>
@@ -81,6 +82,11 @@
   <p class="muted small">This approved version keeps running until you approve the newer one.</p>
   {{ brief_view(approved_brief) }}
 </section>
+{% endif %}
+
+{% if workflow_stages %}
+<section class="card"><p><a href="/projects/{{ campaign.project_id }}">← Business workspace and results</a></p>
+<nav class="row" aria-label="Campaign stages">{% for stage in workflow_stages %}<a class="pill" href="{{ stage.href }}"><strong>{{ stage.name }}</strong> · {{ stage.detail }}</a>{% endfor %}</nav></section>
 {% endif %}
 
 {# ---------------------------------------------------------------- brief form #}

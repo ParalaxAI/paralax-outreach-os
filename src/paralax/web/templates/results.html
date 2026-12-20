@@ -19,6 +19,11 @@
 </section>
 
 <section class="card">
+  {% if outcomes %}<h2>Business outcomes so far</h2>
+  <div class="row"><p><strong>{% if outcomes.cost_per_interested is not none %}{{ outcomes.cost_per_interested | usd }}{% else %}—{% endif %}</strong><br>Cost per interested company reply</p>
+  <p><strong>{% if outcomes.meetings_per_100 is not none %}{{ '%.1f'|format(outcomes.meetings_per_100) }}{% else %}—{% endif %}</strong><br>Companies with meetings per 100 contacted</p>
+  <p><strong>{{ outcomes.contacted }}</strong><br>Distinct companies contacted</p></div>
+  <p class="muted small">{{ outcomes.spend | usd }} attributed adapter spend. Test sends excluded; shared overhead excluded. These are cumulative operational counts, not mature-cohort conversion estimates. Replies may still arrive; use the sample sizes and mature-cohort funnel below to evaluate performance.</p>{% endif %}
   <h2>The funnel</h2>
   <p class="muted small">{{ funnel.counts.contacted }} people contacted at {{ funnel.counts.companies_contacted }} companies; {{ funnel.counts.replied }} replied, {{ funnel.counts.positive }} replied positively, {{ funnel.counts.meetings }} booked a meeting, {{ funnel.counts.attended }} attended, {{ funnel.counts.proposals }} received a proposal and {{ funnel.counts.won }} became clients.{% if funnel.in_progress %} {{ funnel.in_progress }} were contacted too recently to count in the rates.{% endif %}</p>
   <div class="table-wrap">

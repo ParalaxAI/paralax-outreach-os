@@ -1,0 +1,939 @@
+{
+  "type": "object",
+  "properties": {
+    "company_filters": {
+      "$ref": "#/components/schemas/PublicCompaniesFilters"
+    },
+    "people_filters": {
+      "$ref": "#/components/schemas/PublicPeopleFilters"
+    }
+  },
+  "required": [
+    "company_filters",
+    "people_filters"
+  ],
+  "additionalProperties": false,
+  "components": {
+    "schemas": {
+      "PublicCompaniesFilters": {
+        "properties": {
+          "definition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Structured definition of target companies. Describes what the company does using natural language. This is the primary search parameter.",
+            "example": "electronic signature platform"
+          },
+          "definition_exclude": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Comma-separated keywords to exclude from search results.",
+            "example": "consulting, agency"
+          },
+          "min_relevance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Minimum relevance score (0.0-1.0). Higher values return more relevant results.",
+            "example": 0.5
+          },
+          "geo_include": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Include companies from these countries. Use ISO 3166-1 alpha-2 codes (e.g., US, GB, DE).",
+            "example": [
+              "US",
+              "GB",
+              "DE"
+            ]
+          },
+          "geo_exclude": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Exclude companies from these countries. Use ISO 3166-1 alpha-2 codes.",
+            "example": [
+              "CN",
+              "RU"
+            ]
+          },
+          "geo_include_empty": {
+            "type": "boolean",
+            "title": "",
+            "description": "Include companies with unknown location.",
+            "default": false
+          },
+          "geo_subdivision": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by state/region using ISO 3166-2 codes (e.g., US-CA for California).",
+            "example": [
+              "US-CA",
+              "US-NY",
+              "US-TX"
+            ]
+          },
+          "geo_city": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by city name. Case-insensitive.",
+            "example": [
+              "San Francisco",
+              "New York",
+              "London"
+            ]
+          },
+          "geo_subdivision_exclude": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Exclude companies from these states/regions. Use ISO 3166-2 codes.",
+            "example": [
+              "US-CA"
+            ]
+          },
+          "geo_city_exclude": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Exclude companies from these cities.",
+            "example": [
+              "Los Angeles"
+            ]
+          },
+          "geo_founders": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by founders origin countries. Use ISO 3166-1 alpha-2 codes.",
+            "example": [
+              "US",
+              "IN",
+              "IL"
+            ]
+          },
+          "location_hq": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by company headquarters location. When both location_hq and location_customer are false or both true, searches across all location fields."
+          },
+          "location_customer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by customer locations. When both location_hq and location_customer are false or both true, searches across all location fields."
+          },
+          "founded": {
+            "properties": {
+              "min": {
+                "type": "integer",
+                "description": "Minimum value (inclusive)"
+              },
+              "max": {
+                "type": "integer",
+                "description": "Maximum value (inclusive)"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "title": "",
+            "description": "Filter by year company was founded. Specify min and/or max year.",
+            "example": {
+              "max": 2023,
+              "min": 2015
+            }
+          },
+          "size": {
+            "properties": {
+              "min": {
+                "type": "integer",
+                "description": "Minimum value (inclusive)"
+              },
+              "max": {
+                "type": "integer",
+                "description": "Maximum value (inclusive)"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "title": "",
+            "description": "Filter by estimated number of employees. Specify min and/or max count.",
+            "example": {
+              "max": 500,
+              "min": 50
+            }
+          },
+          "size_on_linkedin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Use LinkedIn-reported company size instead of estimated size."
+          },
+          "revenue_annual": {
+            "properties": {
+              "min": {
+                "type": "integer",
+                "description": "Minimum value (inclusive)"
+              },
+              "max": {
+                "type": "integer",
+                "description": "Maximum value (inclusive)"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "title": "",
+            "description": "Filter by estimated annual revenue in USD. Specify min and/or max value.",
+            "example": {
+              "max": 100000000,
+              "min": 1000000
+            }
+          },
+          "is_b2b": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter for B2B companies. true = B2B only, false = B2C only."
+          },
+          "is_saas": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter for SaaS companies. true = SaaS only."
+          },
+          "is_startup": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter for startups. true = startups only (young, VC-backed, fast-growing companies)."
+          },
+          "is_tech": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter for technology companies. true = tech companies only."
+          },
+          "is_merchant": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter for merchants (companies selling physical goods). true = merchants only."
+          },
+          "is_digital": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter for digital companies (providing digital services). true = digital only."
+          },
+          "is_ai": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter for AI companies. true = AI-related companies only."
+          },
+          "is_alive_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Minimum website liveliness score (0.0-1.0). Filters out parked domains.",
+            "example": 0.7
+          },
+          "is_alive": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter for companies with active websites. true = active websites only."
+          },
+          "geo_employee_distribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by employee geographic distribution. Format: \"COUNTRY_CODE OPERATOR PERCENTAGE\" with AND/OR.",
+            "example": "US >= 50%"
+          },
+          "geo_employees_country_count_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Minimum number of countries where company has employees.",
+            "example": 3
+          },
+          "employees_growth": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "growing",
+                    "stable",
+                    "declining"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by YoY employee growth. Values: high (>50%), growing (10-50%), stable (\u00b110%), declining (<-10%). Multiple values use OR.",
+            "example": [
+              "high",
+              "growing"
+            ]
+          },
+          "hiring_is": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by hiring status. true = currently hiring."
+          },
+          "funding_last_round_stage": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "no_funding",
+                    "pre_seed_seed",
+                    "series_a",
+                    "series_b_plus"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by last funding round stage. Values: no_funding, pre_seed_seed, series_a, series_b_plus. Multiple values use OR.",
+            "example": [
+              "series_a",
+              "series_b_plus"
+            ]
+          },
+          "funding_last_round_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "6_months",
+                  "1_year",
+                  "any"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by last funding round date. Values: 6_months, 1_year, any.",
+            "example": "1_year"
+          },
+          "technologies": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by technologies used. All specified technologies must be present (AND logic).",
+            "example": [
+              "react",
+              "aws",
+              "stripe"
+            ]
+          },
+          "traffic": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "<1K",
+                    "1K-10K",
+                    "10K-100K",
+                    "100K-1M",
+                    "1M+",
+                    "unknown"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by monthly website traffic range. Multiple values use OR.",
+            "example": [
+              "100K-1M",
+              "1M+"
+            ]
+          },
+          "traffic_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Minimum monthly website visitors.",
+            "example": 10000
+          },
+          "traffic_max": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Maximum monthly website visitors.",
+            "example": 1000000
+          },
+          "geo_countries_traffic": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by countries where website has traffic. Use ISO 3166-1 alpha-2 codes.",
+            "example": [
+              "US",
+              "GB"
+            ]
+          },
+          "traffic_growth": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "high",
+                    "growing",
+                    "stable",
+                    "declining",
+                    "unknown"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by YoY traffic growth. Values: high (>50%), growing (10-50%), stable (\u00b110%), declining (<-10%), unknown. Multiple values use OR.",
+            "example": [
+              "high",
+              "growing"
+            ]
+          },
+          "is_b2b_score": {
+            "properties": {
+              "min": {
+                "type": "number",
+                "description": "Minimum value (inclusive)"
+              },
+              "max": {
+                "type": "number",
+                "description": "Maximum value (inclusive)"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "title": "",
+            "description": "B2B probability score range (0.0-1.0). Higher = more likely B2B.",
+            "example": {
+              "max": 1,
+              "min": 0.7
+            }
+          },
+          "size_gm_branches": {
+            "properties": {
+              "min": {
+                "type": "integer",
+                "description": "Minimum value (inclusive)"
+              },
+              "max": {
+                "type": "integer",
+                "description": "Maximum value (inclusive)"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "title": "",
+            "description": "Filter by number of branches on Google Maps. Specify min and/or max.",
+            "example": {
+              "max": 100,
+              "min": 5
+            }
+          },
+          "size_gm_reviews": {
+            "properties": {
+              "min": {
+                "type": "integer",
+                "description": "Minimum value (inclusive)"
+              },
+              "max": {
+                "type": "integer",
+                "description": "Maximum value (inclusive)"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "title": "",
+            "description": "Filter by number of reviews on Google Maps. Specify min and/or max.",
+            "example": {
+              "max": 10000,
+              "min": 100
+            }
+          },
+          "employees_by_department": {
+            "properties": {
+              "department": {
+                "type": "string",
+                "description": "Department name: administrative, consulting, customer_service, design, education, finance, general_management, hr, legal, marketing, medical, operations, other_department, product, project_management, real_estate, research, sales, technical, trades"
+              },
+              "min": {
+                "type": "integer",
+                "description": "Minimum employee count"
+              },
+              "max": {
+                "type": "integer",
+                "description": "Maximum employee count"
+              }
+            },
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "department"
+            ],
+            "title": "",
+            "description": "Filter by employee count in a specific department.",
+            "example": {
+              "department": "sales",
+              "max": 50,
+              "min": 5
+            }
+          },
+          "industry_nace_section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "NACE Rev. 2 section letter (A-U). Filters companies by broad industry sector. Independent from industry_nace_classes; when both are set, combined using OR.",
+            "example": "C"
+          },
+          "industry_nace_classes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "List of NACE class codes with section prefix (e.g. C29.1.0; the official notation C29.10 works too). A partial code (C29, C25.1) matches every class under it. Filters by specific industry activities. Independent from industry_nace_section; when both are set, combined using OR.",
+            "example": [
+              "C29",
+              "C25.1"
+            ]
+          },
+          "has_public_emails": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by presence of public contact emails. true = has emails."
+          },
+          "has_company_phone": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by presence of company phone numbers. true = has phone."
+          },
+          "has_linkedin_page": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by presence of LinkedIn company page. true = has LinkedIn."
+          },
+          "has_employees_on_linkedin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter by presence of employees on LinkedIn. true = has employees listed."
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "AI enrichment criteria. Each company will be evaluated and scored 0-5. Additional cost: +0.1 credits per company per criterion.",
+            "example": [
+              "Has enterprise customers",
+              "Uses modern tech stack"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "PublicCompaniesFilters",
+        "additionalProperties": false
+      },
+      "PublicPeopleFilters": {
+        "properties": {
+          "job_titles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Job titles to search for. Supports abbreviations (e.g., \"CTO\" expands to \"Chief Technology Officer\"). Multiple titles use OR.",
+            "example": [
+              "Head of Sales",
+              "VP Sales",
+              "Chief Revenue Officer"
+            ]
+          },
+          "min_relevance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Minimum relevance score (0.0-1.0). Higher values return more relevant job title matches.",
+            "example": 0.5
+          },
+          "job_titles_exclude": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Comma-separated job title keywords to exclude from results.",
+            "example": "intern, assistant, junior"
+          },
+          "geo": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "Filter people by their location. Use ISO 3166-1 alpha-2 country codes.",
+            "example": [
+              "US",
+              "GB",
+              "DE"
+            ]
+          },
+          "followers": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "LinkedIn follower count range for the person. Provide `min`, `max`, or both.",
+            "example": {
+              "max": 50000,
+              "min": 1000
+            }
+          },
+          "people_per_company_limit": {
+            "type": "integer",
+            "title": "",
+            "description": "Maximum number of people to return per company. Default: 2.",
+            "default": 2,
+            "example": 5
+          },
+          "criteria": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "",
+            "description": "AI enrichment criteria for people. Each person will be evaluated and scored 0-5. Additional cost: +0.1 credits per person per criterion.",
+            "example": [
+              "Has lead generation experience",
+              "Worked at Fortune 500"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "PublicPeopleFilters",
+        "additionalProperties": false
+      }
+    }
+  }
+}

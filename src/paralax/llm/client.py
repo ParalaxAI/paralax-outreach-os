@@ -194,6 +194,48 @@ class LLMClient:
 
     # ------------------------------------------------------------------ main entry
 
+    def embed_texts(self, texts: list[str], *, model: str = "text-embedding-3-small") -> list[list[float]]:
+        """Explicit metered embedding capability; no generation-provider guessing or implicit fallback."""
+        import math
+
+        if model != "text-embedding-3-small":
+            raise ValueError("This embedding model needs an explicit price/dimension migration.")
+        if not texts or len(texts) > 32 or any(len(t) > 16000 for t in texts):
+            raise ValueError("Embed 1–32 public texts of at most 16,000 characters each.")
+        provider = self.providers.get("openai")
+        if provider is None or not provider.has_key() or not hasattr(provider, "embed"):
+            raise LLMUnavailable("No embedding provider configured; structured search remains available.")
+        self.check_budget()
+        if self.session is not None and self.llm_settings.llm_monthly_budget_usd > 0:
+            ceiling = sum(len(t.encode()) for t in texts) * 0.02 / 1_000_000
+            if month_spend_usd(self.session, self.clock.now()) + ceiling > (
+                self.llm_settings.llm_monthly_budget_usd
+            ):
+                raise LLMBudgetExceeded("Insufficient embedding budget; use structured search.")
+        start = self.clock.now()
+        vectors, tokens = provider.embed(texts, model=model)
+        if (
+            len(vectors) != len(texts)
+            or not vectors
+            or not vectors[0]
+            or any(len(v) != len(vectors[0]) or any(not math.isfinite(x) for x in v) for v in vectors)
+        ):
+            raise LLMUnavailable("Embedding provider returned invalid vectors.")
+        if self.session is not None:
+            self.session.add(
+                AdapterCall(
+                    capability="llm",
+                    implementation=f"openai:{model}"[:48],
+                    campaign_id=self.campaign_id,
+                    job_id=self.job_id,
+                    started_at=start,
+                    units=float(tokens),
+                    cost_usd=tokens * 0.02 / 1_000_000,
+                    duration_ms=max(0, int((self.clock.now() - start).total_seconds() * 1000)),
+                )
+            )
+        return vectors
+
     def complete_json[M: BaseModel](
         self,
         task: str,

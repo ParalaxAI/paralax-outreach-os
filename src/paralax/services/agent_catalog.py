@@ -30,6 +30,7 @@ _AGENT_NAME = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
 _FILE_NAME = re.compile(r"^[A-Za-z0-9_\-]{1,64}\.md$")
 
 DISPLAY_NAMES = {
+    "brief_drafter": "Brief Drafter",
     "market_mapper": "Market Mapper",
     "qualifier": "Qualifier",
     "buyer_mapper": "Buyer Mapper",

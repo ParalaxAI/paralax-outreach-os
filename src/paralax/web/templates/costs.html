@@ -5,6 +5,11 @@
 {% block content %}
 {{ page_header("Costs", "What Paralax spends on AI models and paid data services: this month, per employee, per model and per day.") }}
 
+{% if workflow_budgets or uncertain_calls %}<section class="card"><h2>Paid data reservations</h2>
+<p class="muted small">Committed amounts include unresolved paid calls and are separate from recorded adapter spend. Scopes overlap; do not add these rows together.</p>
+{% for scope in workflow_budgets %}<p><code>{{ scope.scope }}</code>: {{ scope.committed_usd | usd }} committed / {{ scope.limit_usd | usd }} cap</p>{% endfor %}
+{% if uncertain_calls %}<p class="bad">{{ uncertain_calls|length }} recent requests need reconciliation before retrying.</p>{% for call in uncertain_calls %}<p><code>{{ call.id }}</code> · {{ call.status | humanize }} · {{ call.reserved_usd | usd }} reserved</p>{% endfor %}{% endif %}</section>{% endif %}
+
 {% set b = budget %}
 <section class="an-tiles" aria-label="This month">
   <div class="an-tile"><span class="k">Spent this month</span><span class="v">{{ total_month | usd }}</span><span class="n">{{ calls_month }} paid calls</span></div>

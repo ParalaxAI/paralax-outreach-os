@@ -1482,10 +1482,18 @@ class MarketMapper:
         with t.because(trail.rule("MM-012"), trail.rule("MM-014"), query_cause):
             hits, tiling = r.sweep(places, queries, areas, budget)
         out["tiling"] = tiling
+        indexed, source_observations, source_warnings = [], {}, []
+        if campaign.project_id:
+            from paralax.services.company_discovery import discover_company_candidates
+
+            indexed, source_observations, source_warnings = discover_company_candidates(
+                ctx, campaign, query=str(chosen.get("name") or chosen["id"]),
+                industry=chosen["id"], cfg=r.cfg,
+            )
         listings = [
             listing_from_platform(r.cfg, li, query=spec["query"], industry_id=chosen["id"], area=loc)
             for li, spec, loc in platform_hits
-        ] + [listing_from_place(r.cfg, p, query=q["text"], language=q["language"]) for p, q in hits]
+        ] + indexed + [listing_from_place(r.cfg, p, query=q["text"], language=q["language"]) for p, q in hits]
 
         # D/E. dedupe and rows
         limits = brief.get("limits") or {}
@@ -1497,6 +1505,12 @@ class MarketMapper:
             segments=None,
         )
         out.update(res)
+        for company_row in out.get("companies", []):
+            source = source_observations.get(company_row.get("website_domain"))
+            if source:
+                company_row["sources"].append(source)
+        if source_warnings:
+            out["company_source_warnings"] = source_warnings
         summary = r.source_summary(
             out["companies"],
             map_name=MAP_SOURCE_NAMES.get(str(getattr(places, "name", "")), "the map"),

@@ -86,12 +86,21 @@ register_subject_hasher("message_sample", _subject_hash)
 
 
 def request_sample_approval(
-    session: Session, batch: MessageBatch, *, requested_by: str, clock: Clock
+    session: Session,
+    batch: MessageBatch,
+    *,
+    requested_by: str,
+    clock: Clock,
+    required_message_ids: list[str] | None = None,
 ) -> Approval:
     messages = list(session.scalars(select(Message).where(Message.batch_id == batch.id).order_by(Message.id)))
     if not messages:
         raise ValueError("batch has no messages")
     sample = choose_sample(session, messages, sample_size(len(messages)), seed=batch.id)
+    required = set(required_message_ids or [])
+    if not required <= {m.id for m in messages}:
+        raise ValueError("Required review message is outside this batch")
+    sample = list({m.id: m for m in [*sample, *(m for m in messages if m.id in required)]}.values())
     snap = _snapshot(session, [m.id for m in sample])
     snap["batch_size"] = len(messages)
     hashed = {"messages": snap["messages"]}
@@ -128,7 +137,7 @@ def request_sample_approval(
 
 def _on_decided(session: Session, approval: Approval, decision: str, user: User, clock: Clock) -> None:
     batch = session.scalars(
-        select(MessageBatch).where(MessageBatch.sample_approval_id == approval.id)
+        select(MessageBatch).where(MessageBatch.sample_approval_id == approval.id).with_for_update()
     ).first()
     if batch is None:
         return

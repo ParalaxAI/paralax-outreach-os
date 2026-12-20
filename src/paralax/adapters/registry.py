@@ -25,6 +25,9 @@ from paralax.core.clock import Clock
 
 CAPABILITIES = (
     "places",
+    "company_search",
+    "search_parser",
+    "people_enrichment",
     "reviews",
     "web_fetch",
     "email_verifier",
@@ -72,14 +75,21 @@ DEFAULTS: dict[str, str] = {
     # Every real reader is gated by the campaign's listing_scraping switch (default off; see below).
     "listings": "router",
     # Paid contact-data vendors (Contact Finder CF-031..CF-037) have NO production default: the paid step
-    # is skipped until a binding exists. Explee drops in later as an implementation of this capability.
+    # is skipped until a binding exists. Only independently configured providers can supply this capability.
 }
 # Capabilities whose fake must never be picked implicitly in test mode either (paid data: bind explicitly).
 # Booking links (Day 5): no production default either; a link is only used when a ``booking`` binding exists
 # (calcom / calendly / fake), otherwise meeting requests stay human tasks (Conversation Manager CM-027).
-NO_IMPLICIT_FAKE = frozenset({"contact_vendor", "booking"})
+NO_IMPLICIT_FAKE = frozenset(
+    {"contact_vendor", "booking", "company_search", "search_parser", "people_enrichment"}
+)
 
 _IMPL_MODULES = (
+    "paralax.adapters.impl.workflow_fake",
+    "paralax.adapters.impl.workflow_native",
+    "paralax.adapters.impl.company_search_index",
+    "paralax.adapters.impl.company_search_semantic",
+    "paralax.adapters.impl.company_search_fake",
     "paralax.adapters.impl.places_fake",
     "paralax.adapters.impl.places_google",
     "paralax.adapters.impl.places_osm",

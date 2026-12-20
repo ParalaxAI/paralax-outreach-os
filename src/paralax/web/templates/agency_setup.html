@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Agency context{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/workspace.css">{% endblock %}
+{% block content %}
+<div class="ws-intro"><p class="ws-eyebrow">Agency context · one-time setup</p><h1>Start with what you offer.</h1><p>Save your agency's identity, then explore potential campaigns. Individual prospect websites are not required.</p></div>
+<form method="post" class="form ws-card ws-narrow">{{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}">
+<label>Agency name<input type="text" name="name" maxlength="200" required></label>
+<label>Your service or offer<textarea name="offer" maxlength="2000" rows="4" required minlength="6" placeholder="What do you help clients achieve?"></textarea></label>
+<label>Agency description (optional)<textarea name="description" maxlength="3000" rows="3"></textarea></label>
+<p class="ws-muted">These are your own business details. Prospect fit and message claims still require research.</p><button class="primary" type="submit">Save agency and explore opportunities →</button></form>
+{% endblock %}

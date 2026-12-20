@@ -133,9 +133,15 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; font-size: 13px; 
 
 <header class="top">
   <span class="eyebrow">Project status · Paralax Outreach OS</span>
-  <h1>Build status: all 12 agents built; chat, live activity, smarter targeting and server fixes (21 Nov)</h1>
+  <h1>Build status: generation-first campaign workflow (19 Dec)</h1>
   <p class="muted">The 12-agent outreach system for UAE companies (email, WhatsApp, LinkedIn). Everything below was checked against the code, tests and documents in the repository on 21 November 2026. This page is republished at the end of every build day and whenever something important changes.</p>
 </header>
+
+<section class="callout" aria-label="19 December implementation update"><h2>New campaign workflow · review build</h2><p>Agency target criteria + reusable agency offer → reviewed target brief → existing brief approval → discovery of many prospective companies → business workspace with stages, project inbox and outcome costs. Includes reusable snapshots, our existing approved data adapters, conservative paid reservations, erasure and cross-campaign reply locks.</p><p>Extends the existing Postgres deployment. No production deployment or live activation occurred. AI qualification, paid binding, semantic relevance evaluation and the rapid-evidence contract remain prerequisites where applicable. The historical inventory below predates this release; current detail is in docs/runbook-workflow.md.</p></section>
+
+<section class="callout" aria-label="Workflow add-ons update"><h2>Six workflow add-ons · local review build</h2><p>Selective profile refresh, reviewed search filters, pre-enrichment exclusions, durable asynchronous lookup tasks, replacement-campaign retargeting and row-level import receipts are implemented. Imported contacts remain unverified and use the existing guarded research flow after brief approval.</p><p>Explee is workflow inspiration only; its runtime connectors and credential setup have been retired. Official public API research references and current installation context are saved in docs/explee-addons/. No live paid call, deployment, qualification waiver or GO LIVE occurred. Local validation details are in docs/explee-addons/VERIFICATION.md; no CI result is claimed.</p></section>
+
+<section class="callout" aria-label="Connected workspace update"><h2>Strategy and connected campaign workspace · local review build</h2><p>Reusable agency setup, bounded competitor-source research, sourced opportunity hypotheses, and linked company/person/message views are implemented. Eligible admin draft edits require a fresh sample review covering every edited message. No direct send, provider integration or qualification bypass was added.</p><p>Design inspiration and standalone visual reference are in docs/design/. Current scope, limits and local checks are in docs/CONNECTED_WORKSPACE_CONTEXT.md and docs/explee-addons/VERIFICATION.md. No production deployment or CI result is claimed.</p></section>
 
 <!-- 1. Summary -->
 <section aria-labelledby="s1">

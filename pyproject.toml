@@ -46,6 +46,7 @@ packages = ["src/paralax"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+norecursedirs = ["archive", ".*", "var", "dist", "build"]
 pythonpath = ["src"]
 markers = [
     "live: hits real external services; opt-in only",

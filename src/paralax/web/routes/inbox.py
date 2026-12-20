@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from paralax.db.models import HumanTask, User
+from paralax.db.models import ClientProject, HumanTask, User
 from paralax.web.auth import require_user
 from paralax.web.deps import get_db
 from paralax.web.inbox import (
@@ -32,6 +32,8 @@ async def inbox_page(
     request: Request,
     show: str = "needs_me",
     channel: str = "",
+    project_id: str = "",
+    campaign_id: str = "",
     db: Session = Depends(get_db),  # noqa: B008
     user: User = Depends(require_user),  # noqa: B008
 ):
@@ -40,6 +42,13 @@ async def inbox_page(
     if channel not in CHANNELS:
         channel = ""
     every = load_conversations(db)
+    if project_id:
+        project = db.get(ClientProject, project_id)
+        if project is None or (project.owner_user_id != user.id and user.role != "admin"):
+            raise HTTPException(404, "Business not found.")
+        every = [c for c in every if c.campaign and c.campaign.project_id == project_id]
+    if campaign_id:
+        every = [c for c in every if c.campaign and c.campaign.id == campaign_id]
     if channel:
         every = [c for c in every if channel in c.channels]
     counts = {
@@ -59,6 +68,8 @@ async def inbox_page(
         "inbox.html",
         {
             "rows": rows,
+            "project_id": project_id,
+            "campaign_id": campaign_id,
             "show": show,
             "shows": SHOW,
             "counts": counts,

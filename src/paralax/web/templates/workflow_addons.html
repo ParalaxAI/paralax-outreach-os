@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Workflow tools · {{ project.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/creator.css"><link rel="stylesheet" href="/static/workflow_addons.css">{% endblock %}
+{% block content %}
+<div class="workflow-tools">
+<p><a href="/projects/{{ project.id }}">← {{ project.name }}</a></p>
+<h1>Research and campaign tools</h1>
+<p>Review changes before applying them. Search and enrichment do not approve targets, verify contacts or send messages.</p>
+<section class="card"><h2>1 · Refresh the business profile</h2>
+<p>Read the website again and review proposed fields. Existing campaigns keep their pinned profile.</p>
+<form method="post" action="/projects/{{ project.id }}/operations">{{ csrf_field }}
+<input type="hidden" name="kind" value="refresh"><input type="hidden" name="request_key" value="{{ request_key }}">
+<button type="submit">Prepare profile refresh draft</button></form></section>
+<section class="card"><h2>2 · Preview a search</h2>
+<p>Our configured model drafts the filters for your review. If it is unavailable, enter them manually. This step does not run a search; normal model usage limits apply.</p>
+<form method="post" action="/projects/{{ project.id }}/operations" class="form">{{ csrf_field }}
+<input type="hidden" name="kind" value="filters"><input type="hidden" name="request_key" value="{{ request_key }}">
+<label>Campaign<select name="campaign_id" required>{% for c in campaigns %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+<label>Who to find<textarea name="query" required maxlength="2000" placeholder="Operations directors at UAE clinics"></textarea></label>
+<button type="submit">Parse and preview filters</button></form></section>
+<section class="card"><h2>3 · Exclude prospects from lookup</h2>
+<p>These exclusions apply to this business. They are separate from do-not-contact. Removing one never removes a STOP or DNC suppression. Identifiers are stored as salted hashes; these lists stay in our database.</p>
+<form method="post" action="/projects/{{ project.id }}/exclusions" class="form">{{ csrf_field }}
+<label>Label<input type="text" name="label" maxlength="120" placeholder="Existing CRM customers"></label>
+<label>Identifier type<select name="kind"><option value="domain">Company domain</option><option value="email">Email</option><option value="linkedin">LinkedIn person URL</option></select></label>
+<label>Identifier<input type="text" name="value" required maxlength="500"></label><button type="submit">Exclude from lookup</button></form>
+{% for e in exclusions %}<p>{{ e.label }} · {{ e.kind }} · {{ 'active' if e.active else 'archived' }}</p>
+{% if e.active %}<form method="post" action="/projects/{{ project.id }}/exclusions">{{ csrf_field }}<input type="hidden" name="exclusion_id" value="{{ e.id }}"><button type="submit">Archive lookup exclusion</button></form>{% endif %}{% endfor %}</section>
+<section class="card"><h2>4 · Import leads with a row-by-row receipt</h2>
+<p>CSV columns: first_name,last_name,company_domain,email. Optional: company_name,client_ref. Up to 1,000 rows / 1 MB. Imported emails remain unverified and targets remain unapproved.</p>
+<form method="post" enctype="multipart/form-data" action="/projects/{{ project.id }}/operations" class="form">{{ csrf_field }}
+<input type="hidden" name="kind" value="import"><input type="hidden" name="request_key" value="{{ request_key }}">
+<label>Campaign<select name="campaign_id" required>{% for c in campaigns %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+<label>CSV file<input type="file" name="file" accept=".csv,text/csv"></label>
+<label>Or paste CSV<textarea name="csv" rows="5" placeholder="first_name,last_name,company_domain,email,client_ref"></textarea></label><button type="submit">Queue audited import</button></form></section>
+<section class="card"><h2>5 · Retarget with fresh approvals</h2>
+<p>A targeting change creates a replacement audience campaign. The original keeps its history and existing conversations, but cannot contact new prospects. The replacement needs a new brief, target-list and message approval.</p>
+
+<form method="post" action="/projects/{{ project.id }}/retarget" class="form">{{ csrf_field }}
+<input type="hidden" name="request_key" value="{{ request_key }}">
+<label>Original campaign<select name="campaign_id" required>{% for c in campaigns %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+<p>Enter only what changes. Blank fields keep current values. The replacement retains the original country/channel scope.</p>
+<label>New campaign name<input type="text" name="name" maxlength="200"></label><label>New buyer role<input type="text" name="buyer_role" maxlength="200"></label>
+<label>New offer<textarea name="offer" maxlength="3000"></textarea></label><label>New buyer problem<textarea name="problem" maxlength="3000"></textarea></label>
+<label>New geography within the original markets<input type="text" name="geography" maxlength="200"></label>
+<label>Include (one criterion per line)<textarea name="inclusion"></textarea></label><label>Exclude (one criterion per line)<textarea name="exclusion"></textarea></label>
+<details><summary>Advanced targeting changes</summary><p>Use a JSON object with the fields you intend to change: name,offer,problem,geography,buyer_role,inclusion,exclusion. Dates and numeric goals remain those in the original brief; update an expired goal first.</p><label>Explicit JSON changes<textarea name="edits" rows="4">{}</textarea></label></details><button type="submit">Create replacement for review</button></form></section>
+<section class="card"><h2>Saved operations · including async find and enrich</h2>
+<p>Approve a filter preview to search contacts already indexed in this business. New prospect discovery and contact finding use the existing campaign pipeline.</p>
+{% for op in operations %}<p><a href="/workflow-operations/{{ op.id }}">{{ op.kind | humanize }}</a> · {{ op.status | humanize }} · {{ fmt_time(op.created_at) }}</p>{% else %}<p>No operations yet.</p>{% endfor %}</section>
+</div>
+{% endblock %}

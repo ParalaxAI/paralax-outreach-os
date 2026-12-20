@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Review campaign drafts{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/creator.css"><script src="/static/creator.js" defer></script>{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/campaigns/new">New campaign</a> / Your draft</p>
+{% if creation.status == 'queued' %}
+<section class="creator-shell card" data-creation-status="/creator/{{ creation.id }}/status" data-creator-mode="{{ creation.inputs.mode }}">
+  <p class="creator-eyebrow">Preparing your workspace</p><h1>{{ 'Preparing your target brief' if creation.inputs.mode == 'agency' else 'Learning about your business' }}</h1>
+  <p role="status">{% if job and job.status == 'running' %}{{ 'Preparing your editable target brief.' if creation.inputs.mode == 'agency' else 'Checking sources and preparing an editable draft.' }}{% elif job and job.status in ('dead','failed') %}Analysis needs attention. Your input is saved; check System health.{% else %}Analysis is queued. The background worker will prepare your draft.{% endif %}</p>
+  <p>You can leave this page and return to the draft. No campaign has started.</p>
+  <a href="/creator/{{ creation.id }}">Refresh progress</a>
+</section>
+{% elif creation.status == 'cancelled' %}<h1>Draft cancelled</h1><a href="/campaigns/new">Start another campaign</a>
+{% elif creation.status == 'submitted' %}<h1>Your campaigns are ready for brief approval</h1><a class="button primary" href="/projects/{{ creation.project_id }}">Open business workspace</a>
+{% else %}
+<h1>{{ 'Review your prospecting campaign' if creation.inputs.mode == 'agency' else 'Your business. Your next audiences.' }}</h1><p>Review your agency offer and target criteria, save any edits, then set the campaign goal. Each audience can contain many companies.</p>
+{% for warning in draft.warnings %}<p class="notice" role="status">{{ warning }}</p>{% endfor %}
+<form action="/creator/{{ creation.id }}/save" method="post" class="form">{{ csrf_field }}<input type="hidden" name="revision" value="{{ creation.revision }}">
+<section class="card"><p class="creator-eyebrow">01 · {{ 'Your agency and offer' if creation.inputs.mode == 'agency' else 'Business profile' }}</p>
+  <label>Agency / sender business name<input name="name" value="{{ draft.name }}" maxlength="200" required></label>
+  <label>Agency / sender description<textarea name="description" rows="3">{{ draft.description }}</textarea></label>
+  <label>What you offer<textarea name="offer" rows="3" required>{{ draft.offer }}</textarea></label>
+  <label>Target geography<input name="geography" value="{{ draft.geography }}" required maxlength="200"></label>
+  {% if draft.target_countries %}<p>Target countries: {{ draft.target_countries | country_names }}. These define this campaign's scope.</p>{% endif %}
+</section>
+<section><p class="creator-eyebrow">02 · Audience hypotheses and target criteria</p><div class="creator-grid">
+{% for segment in draft.segments %}<article class="card"><span class="tag">Hypothesis · review required</span>
+  <label>Audience<input name="name_{{ loop.index0 }}" value="{{ segment.name }}" required maxlength="160"></label>
+  <label>Buyer role<input name="buyer_role_{{ loop.index0 }}" value="{{ segment.buyer_role }}" maxlength="500"></label>
+  <label>Problem the buyer would pay to fix<textarea name="problem_{{ loop.index0 }}" required rows="3" placeholder="Describe a specific buyer problem; confirm it as a targeting hypothesis.">{{ segment.problem }}</textarea></label>
+  <label>Why this audience<textarea name="rationale_{{ loop.index0 }}" rows="2">{{ segment.rationale }}</textarea></label>
+  <details><summary>Audience criteria and sources</summary>
+  <label>Include (one criterion per line)<textarea name="inclusion_{{ loop.index0 }}" rows="2">{{ segment.inclusion | join('\n') }}</textarea></label>
+  <label>Exclude (one criterion per line)<textarea name="exclusion_{{ loop.index0 }}" rows="2">{{ segment.exclusion | join('\n') }}</textarea></label>
+  <p class="hint">These criteria become research guidance in the brief. Confirm eligibility when reviewing the target list.</p>
+  <p class="small">Source references: {{ segment.source_ids | join(', ') }}</p></details>
+  <p class="hint">A targeting hypothesis is not evidence that a specific company has this problem.</p>
+  {% if draft.segments|length > 1 %}<button type="submit" name="action" value="remove:{{ loop.index0 }}" formnovalidate>Discard audience</button>{% endif %}
+</article>{% endfor %}</div></section>
+<button type="submit" class="primary">Save profile and audience edits</button>
+{% if draft.segments|length < 5 %}<button type="submit" name="action" value="add" formnovalidate>Add a custom audience</button>{% endif %}
+</form>
+<section class="card"><p class="creator-eyebrow">03 · Campaign scope</p>
+<form action="/creator/{{ creation.id }}/submit" method="post" class="form">{{ csrf_field }}<input type="hidden" name="revision" value="{{ creation.revision }}">
+  <fieldset><legend>Choose audiences</legend>{% for s in draft.segments %}<label><input type="checkbox" name="segments" value="{{ loop.index0 }}" checked> {{ s.name }}</label>{% endfor %}</fieldset>
+  <div class="creator-grid"><label>Goal number<input type="number" name="goal_number" required min="1" step="1" placeholder="10"></label><label>Goal metric<input name="goal_metric" value="meetings booked" required></label><label>Goal date<input type="date" name="goal_date" required min="{{ today }}"></label></div>
+  <div class="creator-grid"><label>Allowed channel<select name="channel"><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="linkedin">LinkedIn</option></select></label><label>Budget per campaign (USD)<input type="number" min="0" step="0.01" name="budget" required></label><label>Sender name<input name="sender_name" value="{{ user.name }}" required></label></div>
+  <p class="hint">Each selected audience gets its own goal and budget limit shown above. No paid source is activated here. Full evidence research remains the default.</p>
+  <details><summary>Advanced settings and evidence</summary><p>Schedule, research options, accounts and source bindings stay available on each campaign. Existing safeguards apply.</p>{% for source in draft.sources %}<p>{% if source.url %}<a href="{{ source.url | http_url }}" rel="noreferrer">{{ source.url }}</a>{% else %}Your supplied agency details and prospecting criteria{% endif %}</p>{% endfor %}</details>
+  <p>Save any profile edits first. Next, each brief goes to the existing approval queue. Nothing sends from this page.</p>
+  <button type="submit" class="primary">Create campaigns for brief approval →</button>
+</form></section>
+{% endif %}
+{% if creation.status not in ('submitted','cancelled') %}<form action="/creator/{{ creation.id }}/cancel" method="post">{{ csrf_field }}<button type="submit">Cancel draft</button></form>{% endif %}
+{% endblock %}

@@ -4,9 +4,10 @@ Outreach plan (per campaign: companies, people, channels and drafted first messa
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from paralax.db.models import User
+from paralax.db.models import BudgetReservation, User, WorkflowBudget
 from paralax.services import analytics, costs, outreach_plan, workflow
 from paralax.services.results_view import results_page
 from paralax.web.approval_views import gate_reason_text
@@ -80,6 +81,17 @@ async def analytics_list_page(
 async def costs_page(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
     settings = request.app.state.settings
     data = costs.page(db, request.app.state.clock.now(), tz=settings.default_timezone)
+    data["workflow_budgets"] = list(
+        db.scalars(select(WorkflowBudget).order_by(WorkflowBudget.scope).limit(100))
+    )
+    data["uncertain_calls"] = list(
+        db.scalars(
+            select(BudgetReservation)
+            .where(BudgetReservation.status.in_(["in_flight", "needs_reconciliation"]))
+            .order_by(BudgetReservation.created_at.desc())
+            .limit(30)
+        )
+    )
     return render(request, db, "costs.html", data)
 
 

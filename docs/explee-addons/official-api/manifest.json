@@ -1,0 +1,23 @@
+{
+  "captured_date": "2026-12-19",
+  "documentation_url": "https://api.explee.com/public/api/docs",
+  "schema_url": "https://api.explee.com/public/api/openapi.json",
+  "note": "Copies of the official public API materials saved during this conversation. These are reference artifacts, not authorization to call outreach endpoints. Verify current billing and schemas before live use.",
+  "files": [
+    {
+      "path": "agent-guide.md",
+      "bytes": 38681,
+      "sha256": "75f2270d5d796107df22a6ec4db9de7b4ecc06325d74ab45a13d1afcebdb62ca"
+    },
+    {
+      "path": "api-reference.md",
+      "bytes": 209616,
+      "sha256": "8b96d117c7b5cd4f71b561ca5a86b00a7e2e8c19bd3736265503f0f85036442c"
+    },
+    {
+      "path": "openapi.json",
+      "bytes": 751267,
+      "sha256": "339a4e6142f29c2ef9e937695fd173ee40e3b5a00db4ccf9fdea71389bb448cf"
+    }
+  ]
+}
