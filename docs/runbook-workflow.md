@@ -4,26 +4,26 @@ This change is an internal campaign-creation and data-reuse release. It does not
 waive agent qualification, replace measured research, or deploy to the production server.
 The final roadmap is in `docs/superpowers/plans/2026-12-19-explee-integration-final-plan.md`.
 
-## Using the workflow
+## Using the workflow — agency prospecting
 
-1. Campaigns → New campaign. Enter a public website, or answer the three business questions.
-2. A `creator.prepare` queue job collects bounded public website sources and prepares a saved draft.
-   The existing worker loads this handler. No separate scheduler or new infrastructure is necessary.
-3. Review business facts and audience hypotheses. Edit, add or discard audiences; save changes.
-   Source references remain controlled by the server. A missing/unqualified model or unreadable
-   website returns an editable manual draft rather than invented company facts.
-4. Select audiences and enter the goal/date, allowed channel, sender and per-campaign budget.
-   Each audience becomes one campaign with an immutable profile-version reference.
-5. Submit to the existing brief approval queue. An admin must still approve each valid brief.
-   Existing research, target approval, message approval, qualification, send gates and outbox apply.
-6. Use the business workspace for five-stage progress, profile context, project replies and results.
-   Existing account readiness, detailed agent screens, approvals, Analyst and send-only imports remain.
-   A later audience can reuse the same approved business profile.
+1. Campaigns → New campaign. Describe your target companies, locations/countries, buyer roles and optional
+   company characteristics/exclusions. No single company website or existing prospect list is required.
+2. Enter the agency service/offer and buyer-problem hypothesis. Reuse an approved agency workspace or
+   provide the sender agency name during first setup. Agency identity is separate from target companies.
+3. `creator.prepare` formats the supplied criteria into an editable target brief using our existing queue.
+   This entry path makes no website, LLM or external-provider call. It preserves explicit owner targeting.
+4. Review/save the target brief, then enter the goal/date, channel, sender and per-campaign budget.
+   One audience can cover many companies; optional separate audiences create separate campaigns.
+5. Submit to the existing brief approval queue. No research starts until Gate 1 approval. The existing
+   discovery pipeline then finds companies and their websites, measures evidence, qualifies targets,
+   finds/verifies contacts and prepares evidence-backed messages for the remaining approvals/gates.
+6. Use the agency workspace for stage progress, replies and results. Reuse it for later audiences;
+   the profile and campaign target geography remain separate. Existing saved legacy drafts still work.
 
-The creator does not itself approve targets/messages, allocate sending accounts, purchase data or
-change lawful basis. Existing campaign settings remain authoritative. Audience hypotheses and
-criteria pass into the approved brief as research guidance and remain subject to target-list review;
-they are not verified prospect characteristics, automatic eligibility guarantees or conversion odds.
+Target criteria are stored in campaign.segment and validated brief.limits.targeting, included in the
+existing brief hash and passed to the mapper. They are research guidance, not verified company facts.
+Free-text characteristics are not new guaranteed hard filters. Target-list review and evidence remain
+necessary. Goal/date and live qualification requirements are unchanged; no new send or GO LIVE path.
 
 ## Production preparation
 

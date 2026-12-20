@@ -14,16 +14,16 @@ Reviewed baseline: `81ba41042e9847d205279488d8a6cf4b251feb96`
 
 ## 1. Outcome
 
-Make Paralax operate as a clear end-to-end workflow: learn a business, propose buyer segments,
+Make Paralax operate as a clear agency workflow: define target clients and reuse the agency offer,
 find and research prospects using reusable data, prepare approved outreach, handle replies,
 and use results to improve the next campaign. Preserve evidence-led research, internal team
 use and the existing multi-channel engine.
 
 The finished product should let the team:
 
-1. Click New campaign and enter a website or a short manual business description.
-2. Review the generated business profile and 3–5 suggested audience campaigns without filling a long form.
-3. Complete the goal, geography, channels and budget, then approve a valid Direction Brief.
+1. Click New campaign and describe the companies your agency wants as prospective clients.
+2. Review target industry/type, locations, buyer roles, characteristics, exclusions, agency offer and buyer problem.
+3. Reuse the agency identity, complete goal/date/channel/budget and submit a valid Direction Brief for approval.
 4. Start a campaign for each selected segment, using reusable company data and snapshots.
 5. Review qualified targets and evidence-backed message previews before any sending.
 6. Manage conversations through a project inbox, with approved business facts for reply drafts.
@@ -60,7 +60,7 @@ Explee outbound-sending integration or automatic calendar booking to this scope.
 
 ```text
 Project: selling business + approved offer facts + versioned defaults
-  Learn: URL/manual description → profile draft → segment proposals → approved brief
+  Learn: target criteria + reusable agency offer → reviewed target brief → Gate 1 approval
   Target: local discovery → existing approved discovery → evidence research → qualification → Gate 2
   Find: Buyer Mapper / Contact Finder → independent verification → useful person research
   Write: evidence-linked drafts → Gate 3 → all 9 send gates → existing outbox
@@ -72,105 +72,43 @@ Each stage shows progress, blockers, required human action and links to underlyi
 Keep the current office/agent detail screens available. The new workflow becomes the primary
 campaign view rather than replacing the agent engine.
 
-### 3.1 Campaign creation is a primary redesign, not an optional URL shortcut
+### 3.1 Agency prospecting comes first
 
-Replace the current long campaign-creation experience with a generation-first creator modeled
-on Explee's verified entry behavior. The team should not need to understand project models,
-agents, research jobs or adapter settings to start. Create/select the internal project behind
-the flow; expose its business label where useful. Existing manual/import workflows remain
-available as explicit alternatives, rather than competing mandatory forms.
+Paralax is an agency finding its own prospective clients. A campaign describes an audience containing
+many companies; it is not a campaign for one supplied prospect website. Explee is workflow inspiration
+only and its website-first onboarding is not copied when it conflicts with this purpose.
 
-Observation boundary:
+### 3.2 Current creation journey
 
-| Explee behavior | Evidence | How it shapes our creator |
+| Step | Owner provides/reviews | Platform behavior |
 |---|---|---|
-| Website input with Launch and a separate no-website option | Direct homepage browser observation from the earlier review | One prominent domain field and clear manual alternative |
-| Tell us about your business; three questions; Generate my campaigns | Live TinyFish walkthrough, cross-checked with saved frontend chunk `0bwcmccetrwd1.js` | Modal with the same three-question structure; CTA enabled once all three answers are non-empty |
-| Website autocomplete shows company name, description and domain, with loading skeletons | Live walkthrough using the site's public example consolto.com | Debounced company suggestion card; clear domain confirmation before generation |
-| Website validation, suggestions, spelling/error handling and progression into an explore flow | Saved frontend implementation; not every branch exercised in a browser | Normalize URLs, explain invalid/unreachable input, preserve answers and offer manual continuation |
-| Campaign needs only project_id and name; offer/problem/targeting may be drafted | Official CampaignCreate schema and API guide | Existing-business quick creation: describe an audience, review generated campaign details |
-| Editable campaign offer, customer problem, role, geography, size, inclusion/exclusion criteria, examples and instructions | Official CampaignDefinition/Update contracts | Generate these fields and let the human edit in context; do not require typing them all initially |
-| Exact later onboarding screens, ordering and defaults | Not yet fully observed in a signed-in walkthrough | Validate before declaring pixel/interaction parity; do not invent Explee screen details |
+| Target clients | Company type/industry, locations, countries, buyer roles, characteristics and exclusions | Stores explicit criteria without a prospect URL or an external call |
+| Outreach angle | Agency service/offer and buyer-problem hypothesis | Keeps a hypothesis separate from a verified problem at a specific company |
+| Agency identity | Reuse approved agency workspace, or enter agency name on first setup | Saves seller context independently of prospects and campaign geography |
+| Target brief | Edit the audience/criteria/offer and optionally add separate audiences | Deterministic owner-input draft; no AI replacement of explicit targeting |
+| Campaign scope | Goal number/date, channel, sender and budget | Existing valid brief and Gate 1; no automatic research activation |
+| After approval | Review research/target list, then evidence-backed messages | Existing discovery finds many companies and their websites, then contacts and evidence |
 
-The first connector walkthrough could not start because its wallet was insufficient. A subsequent
-direct TinyFish API run using the user-supplied credential completed on 19 December 2026:
-`c1738133-079b-4213-ba71-17bb446850d8`. It observed the homepage, manual modal and validation,
-and company autocomplete. Selecting the public Consolto example reached
-`https://explee.com/auto-gtm/company/consolto.com/explore`, where a Cloudflare verification
-interstitial prevented the preview from rendering. No challenge was solved, account/campaign
-created, card entered or outreach activated. Manual answers were not submitted.
+One audience can contain many matching companies. Different audiences/offers may use separate campaigns
+under the same agency workspace. Repeating a campaign does not require setting up the agency again.
+There is no forced automatic split into 3–5 audience campaigns.
 
-Evidence: `/workspace/research/explee-stack/campaign-creation-live-walkthrough.md`.
-The later preview, segment editing, budget/schedule screens and final activation UI remain
-unobserved. Their design below is an explicit Paralax proposal informed by public contracts,
-not a claim of exact observed Explee parity. The remaining walkthrough checkpoint still applies.
+### 3.3 Implementation contract
 
-### 3.2 Required campaign-creation experience
+`mode=agency` is the creator default. Agency intake uses the existing creation JSON/job/review/submit
+boundary. The preparation job formats owner criteria locally; it fetches no website and invokes no model.
+Legacy saved website/manual sessions remain compatible. Prospect websites are found after discovery.
 
-| Screen / state | Human sees and does | System behavior |
-|---|---|---|
-| 1. Start | New campaign opens one website field with example domains and an accessible arrow/Launch action. A secondary I don't have a website action opens the modal. An existing-business choice supports repeat campaigns. | No long brief form or infrastructure choices at entry. Normalize/validate URLs; debounce company autocomplete and show loading skeletons followed by name, description and normalized domain. No outreach or paid vendor call implicitly enabled. |
-| 1a. No website | Modal title: Tell us about your business. Subtitle: We'll build your campaigns from your answers. Two textareas ask What do you sell or want to build? and Who is your ideal customer? A single-line field asks Which markets or geography? Primary action: Generate my campaigns. Include a close control. | Initially disable CTA; enable it after all three answers are non-empty, matching observed Explee entry behavior. Validate meaning and limits server-side too. Explicit uncertainty is stored as a hypothesis/missing decision rather than invented facts. Preserve answers on accidental close/back. |
-| 1b. Existing business | Select the existing selling-business profile, then type a campaign/audience name or short description. | Reuse the approved profile and defaults; generate a new segment/campaign draft without repeating website onboarding. |
-| 2. Generation | A compact analysis screen shows real progress, offers cancel/back, and explains unreadable sources. | Fetch permitted snapshots and draft business/segment information using queued jobs. Show completed/waiting/failed steps from actual state, not fake completion percentages. |
-| 3. Business review | Show business description, offer and buyer-problem hypotheses with Edit and source disclosures. Competitor URLs are optional and collapsed until requested. | Separate source facts from hypotheses. Accept edits into a draft profile; missing evidence is visible. Reuse confirmed information later. |
-| 4. Suggested campaigns | Show 3–5 audience cards: segment name, intended buyer, fit rationale, geography/size and inclusion/exclusion summary. Select, edit, discard or add a custom audience. | Draft each audience as a separate campaign. Fit/counts show their basis and unknowns; no fabricated market size or automatic target expansion. |
-| 5. Campaign review | A selected card opens its generated offer/problem/target role and criteria. Human confirms geography, allowed channel, sender, budget and required numeric/dated goal. | Prefill known approved values and visually identify inherited defaults. Run the existing brief validator on the completed draft. Highlight only missing/invalid essentials. |
-| 5a. Optional controls | Advanced exposes research mode, language, schedule/follow-ups and source/adapter choices where authorized. Show concise sender/account readiness. | Preserve existing defaults and gates. Settings remain editable; users need not configure adapters, agent thresholds or account pools to create a draft. |
-| 6. Review and start research | Show a short summary of chosen audience(s), evidence mode, channels, spend bounds, goal and any blockers. Primary action: Approve brief and start research. Secondary: Save draft. | Create approved immutable briefs only after confirmation. Queue approved discovery/research only. Existing GO LIVE, Gate 2 and Gate 3 still control subsequent sending. |
-| 7. Campaign workspace | Land in the stage view with progress, the next review task and access to edit campaign settings. | Show durable job state; resuming/reloading does not create duplicate campaigns or lose the draft. |
+Owner-reviewed targeting is saved in campaign.segment and validated brief.limits.targeting. Existing brief
+hashing includes those limits, so changes invalidate pending approval. The mapper receives this approved
+limits snapshot. These are discovery/research instructions, not proof of company eligibility. Characteristics
+still require findings and target-list review; no new automatic firmographic verifier is claimed.
 
-This is the adopted creation pattern: minimal input → generated campaigns → contextual edits →
-explicit confirmation → progress. Do not turn the required fields into an equally long wizard
-of empty forms. Keep goal and approval requirements concise in final review, even though Explee
-does not publicly document the same Direction Brief requirement.
+Seller profile versions contain agency identity/offer, not the target audience or campaign geography.
+Existing campaign profile references remain pinned. Profile changes during another draft cause a visible
+stale-profile refusal. Retargeting copies updated criteria into a replacement brief and requires approval.
 
-For multiple selected audiences, show shared defaults once and campaign-specific differences
-clearly. A bulk confirmation is allowed only if each brief is individually valid and the backend
-creates an explicit approval per brief. A blocked audience cannot make other briefs implicitly approved.
-Show selected total spend bounds; do not multiply a shared budget silently across campaigns.
-
-### 3.3 Creator implementation contract
-
-- Use one resumable creation session: input → analyzing → profile_review → segment_selection →
-  campaign_review → ready_for_approval → research_started; include failed/cancelled states.
-  These are creation states, not replacements for the existing campaign/lead state machines.
-- Persist draft input and generated results with ownership/versioning. Support refresh, back,
-  save/exit and return without losing edits. Apply retention to abandoned drafts as well.
-- Deduplicate generation submissions and campaign creation using stable session/segment/version
-  idempotency keys. Retrying a network request must not create or approve a second campaign.
-- Derive generation steps from real queue jobs. Surface failed pages and retry only eligible
-  transient errors. A site challenge cannot be bypassed through a different reader.
-- Preserve manual edits on regeneration. Show a diff before replacing accepted values or segments.
-- Display known factual profile data separately from suggested targeting/copy. Source evidence
-  remains available through Details without overwhelming the entry screens.
-- Company autocomplete should use the existing local company/profile index or explicitly enabled
-  lookup. Debounce input, cache results, suppress stale responses and meter any approved external
-  enrichment. Show normalized domain prominently; similarly named companies cannot auto-select
-  each other. No match must still allow a valid new domain to proceed to permitted analysis.
-- Mirror the verified manual modal's two textareas, one geography input, close behavior and
-  disabled-until-complete action. Keep an accessible explanation of missing requirements and
-  server-side error feedback; the absence of inline errors observed in Explee is not a reason
-  to remove useful accessibility or validation feedback from Paralax.
-- Validate input and submission server-side; keep model prompts, API keys and job internals out
-  of the product flow. Reuse current authorization, CSRF conventions and CSP self-only.
-- Support keyboard navigation, mobile layouts, accessible validation and reduced-motion generation
-  status. Competitor analysis is optional, not an entry requirement.
-- Creating a draft, generating suggestions and approving a brief are separate actions. A button
-  labeled Launch must never silently bypass approvals or activate real sending in Paralax.
-
-### 3.4 UX parity checkpoint before implementation of the creator
-
-Before coding Phase D, inspect the accessible Explee creation flow in the authorized browser,
-including website/no-website paths, repeat campaign creation, generation/review, target settings,
-budget and final action. Do not launch real outreach merely to inspect the UI. Record each observed
-screen, labels, defaults, edit/back behavior and boundary where login/payment is required.
-
-Produce a screen-by-screen Explee → Paralax mapping and clickable/static local prototype for review.
-Classify differences as required by a Paralax control or optional design choices. Preserve Explee's
-verified interaction pattern closely; keep Paralax branding and existing security/approval rules.
-If a later screen is inaccessible, mark it unresolved and use the explicit design above without
-claiming it was copied exactly. This checkpoint is part of the plan, not authorization to start coding.
+See `2026-12-20-agency-target-first-creator.md` for the task-level plan and regression checks.
 
 ## 4. Controls and decisions
 
@@ -291,48 +229,15 @@ rejection, private-fact isolation, archive/restore and unchanged legacy campaign
 
 Exit: multiple audience campaigns can reuse one approved business profile safely.
 
-### Phase D — website onboarding and buyer-segment proposals
+### Phase D — target-first agency campaign creation
 
-Tasks:
+Implemented: audience/location/country/role/criteria intake, reusable agency context, deterministic draft,
+existing goal/channel/budget review, immutable approved targeting snapshot, agency ownership checks and
+legacy saved-draft compatibility. No website or model is required for this entry path.
 
-1. Complete the creation-flow observation/mapping checkpoint in section 3.4; resolve exact-parity
-   claims before implementation. Prepare the creator prototype and task-level UI/state plan.
-2. Replace the default New campaign route with the entry flow in section 3.2: website first,
-   company-enrichment autocomplete, the verified three-question no-website modal with all-answer
-   CTA enablement, and an existing-business/audience-name quick path.
-3. Implement a durable resumable creation session, real job-progress states, ownership checks
-   and idempotent generation/creation. Keep the legacy/manual/import entry accessible.
-4. Use snapshots to draft profile facts and buyer hypotheses with source references.
-5. Implement brief_drafter using standard agent layout, hard checks, examples and testset.
-6. Propose 3–5 audience campaign cards with buyer role, exclusions, geography/size, evidence-backed rationale
-   and transparent fit components. Leave unsupported counts unknown and distinguish hypotheses.
-7. Implement deterministic scoring only after weights/missing-data rules are defined and reviewed.
-   A score is not a probability or measured buyer intent.
-8. Implement inline profile/card edits, custom audiences, regeneration diffs and up to three optional
-   competitor URLs. Regeneration cannot silently overwrite human edits.
-9. Prefill approved project defaults. Keep technical/rare settings in Advanced and show only essential
-   missing goal/date, geography, allowed channel, sender and spend fields during final review.
-10. Validate completed briefs through existing brief_validation unchanged. Store explicit approvals
-    per valid selected brief; start discovery/research only after final confirmation.
-11. Clarify shared versus per-campaign budgets when multiple audiences are selected. Do not multiply
-    or activate paid data budgets as a side effect of campaign creation.
-12. Offer manual fallback for unreadable sites; treat retrieved text as untrusted data, never instructions.
-13. Route confirmed creation into the stage workspace. Preserve save/resume, back navigation,
-    mobile/keyboard accessibility and failure recovery through the complete flow.
-
-Primary files: new `agents/brief_drafter/` in standard layout, project services,
-`web/routes/campaigns.py`, new project/creation-session routes and services, creation-session model
-and migration if required, replacement builder templates/static assets and progress endpoint.
-
-Checks: URL/manual/existing-business paths, unreadable sites, prompt-injection content, citations,
-all-three-answer CTA enablement, autocomplete loading/no-match/wrong-domain/stale-response cases,
-missing goals, inline edits and regeneration, save/resume/back/refresh, duplicate clicks/retries,
-multi-audience budget/approval isolation, mobile/keyboard flow, rejected briefs and no research
-jobs from an unapproved draft. Serial real-model eval later. Add a journey-level acceptance check
-that the default creator no longer opens the old long manual form.
-
-Exit: minimal website/manual input → generated editable audience campaigns → concise final review
-→ valid approved briefs → visible research progress, with no invented goal/fact or implicit sending.
+After Gate 1, the existing engine discovers many prospects and collects their websites/details as evidence.
+Website-driven business-profile generation remains only a legacy compatibility path, not the default
+agency campaign journey. Native filter-preview and research tools remain separate optional tools.
 
 ### Phase E — use our own discovery and contact stack
 

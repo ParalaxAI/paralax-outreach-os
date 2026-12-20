@@ -6,7 +6,7 @@
 <p class="creator-eyebrow">Learn → Target → Find → Write → Reply → Improve</p>
 <h1>{{ project.name }}</h1><p>{{ project.domain }} · {{ campaigns|length }} audience campaigns</p>
 <p><a class="button" href="/projects/{{ project.id }}/addons">Research and workflow tools</a></p>
-<p><a class="button primary" href="/campaigns/new">New audience campaign</a> <a class="button" href="/inbox?project_id={{ project.id }}">Project inbox</a> <a href="/accounts">Sending readiness</a></p>
+<p><a class="button primary" href="/campaigns/new?project_id={{ project.id }}">New audience campaign</a> <a class="button" href="/inbox?project_id={{ project.id }}">Project inbox</a> <a href="/accounts">Sending readiness</a></p>
 {% for campaign in campaigns %}{% set outcome = outcomes[campaign.id] %}
 <section class="card"><span class="tag">{{ campaign.status | humanize }}</span>
 <h2><a href="/campaigns/{{ campaign.id }}">{{ campaign.name }}</a></h2>

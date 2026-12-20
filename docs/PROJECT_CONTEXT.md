@@ -1,5 +1,8 @@
 # Paralax Outreach OS — Project Context
 
+> Agency correction: New campaign defines a prospect audience containing many companies, not one website.
+> Reuse the agency identity; see `docs/AGENCY_WORKFLOW_CONTEXT.md` for the current flow.
+
 > Current owner clarification: Explee is workflow inspiration only, never a runtime provider.
 > Historical connector/H6 recommendations below are superseded by
 > `docs/decisions/2026-12-19-workflow-inspiration-only.md`.

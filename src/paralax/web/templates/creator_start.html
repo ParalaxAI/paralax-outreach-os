@@ -1,38 +1,43 @@
 {% extends "base.html" %}
-{% block title %}New campaign{% endblock %}
+{% block title %}New prospecting campaign{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/creator.css"><script src="/static/creator.js" defer></script>{% endblock %}
 {% block content %}
 <div class="creator-shell">
-  <p class="creator-eyebrow">A clearer path to your next client</p>
-  <h1>Start with your business.<br>Find your next audience.</h1>
-  <p class="creator-lead">Your website becomes a business profile and audience drafts. You review the details before research starts.</p>
-  <form action="/creator" method="post" class="creator-domain" autocomplete="off">
-    {{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="mode" value="website">
-    <label for="website" class="sr-only">Your business website</label>
-    <input id="website" name="website" type="text" placeholder="Paste your website, e.g. yourbusiness.com" required maxlength="1000" aria-controls="company-suggestions">
-    <button class="primary" type="submit" aria-label="Analyze website">Continue →</button>
+  <p class="creator-eyebrow">Agency prospecting</p>
+  <h1>Who should we find<br>for this campaign?</h1>
+  <p class="creator-lead">Define the companies you want as clients. We discover matching businesses, research their details and help you reach the right people. No prospect website or existing list is required.</p>
+  <form action="/creator" method="post" class="form agency-intake" id="agency-target-form">
+    {{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="mode" value="agency">
+    <section class="card"><h2>1 · Target clients</h2>
+      <label>What types of companies do you want to reach?<input type="text" name="audience" required maxlength="160" placeholder="e.g. Independent dental clinics"></label>
+      <div class="creator-grid"><label>Target locations<input type="text" name="geography" required maxlength="200" placeholder="e.g. Dubai and Abu Dhabi"></label>
+      <label>Target countries<select name="countries" multiple size="4" required>{% for c in countries %}<option value="{{ c.code }}"{% if c.code == 'AE' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label></div>
+      <label>Who should we reach inside those companies?<input type="text" name="buyer_role" required maxlength="500" placeholder="e.g. Owner, clinic manager or head of operations"></label>
+      <details><summary>Company characteristics and exclusions</summary>
+        <label>Include companies with these characteristics (one per line)<textarea name="inclusion" maxlength="2000" rows="3" placeholder="e.g. Multiple locations&#10;Accepts enquiries through WhatsApp"></textarea></label>
+        <label>Exclude (one per line)<textarea name="exclusion" maxlength="2000" rows="3" placeholder="e.g. Hospital chains&#10;Existing clients"></textarea></label>
+        <p class="hint">These are research criteria, not claims that a company matches. Unknown details must be checked. Existing clients and do-not-contact records remain subject to their normal controls.</p>
+      </details>
+    </section>
+    <section class="card"><h2>2 · Your outreach angle</h2>
+      <label>What service or offer will your agency lead with?<textarea name="offer" id="agency-offer" required maxlength="2000" rows="3" placeholder="e.g. An AI enquiry assistant with automated follow-up"></textarea></label>
+      <label>What buyer problem should the research investigate?<textarea name="problem" required maxlength="2000" rows="3" placeholder="e.g. Clinics lose enquiries because manual follow-up is delayed"></textarea></label>
+      <p class="hint">We investigate this hypothesis for each prospect before making an evidence-backed claim. You review the brief before research starts.</p>
+    </section>
+    <section class="card"><h2>3 · Your agency</h2>
+      <p>Reuse your sender business across campaigns. This is your agency's identity, separate from the companies you want to target.</p>
+      <label>Agency workspace<select name="project_id" id="agency-workspace">
+        {% for p in projects %}<option value="{{ p.id }}" data-agency-name="{{ p.name }}" data-agency-offer="{{ profiles[p.id].get('offer', '') }}"{% if p.id == selected_project %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+        <option value=""{% if not selected_project %} selected{% endif %}>Set up an agency profile</option>
+      </select></label>
+      <label>Agency name<input type="text" id="agency-name" name="agency_name" required maxlength="200" value="{{ profiles.get(selected_project, {}).get('name', '') }}" placeholder="Your agency name"></label>
+      <details><summary>Agency description (optional)</summary><label>About your agency<textarea name="agency_description" maxlength="2000" rows="2">{{ profiles.get(selected_project, {}).get('description', '') }}</textarea></label></details>
+    </section>
+    <p>One audience can include many companies. Add separate audience campaigns only if you want different targeting or outreach angles.</p>
+    <button type="submit" class="primary">Prepare target brief →</button>
   </form>
-  <div id="company-suggestions" class="creator-suggestions" aria-live="polite"></div>
-  <p><button type="button" class="link" data-open-manual>I don't have a website</button></p>
-  <div class="creator-steps"><span>01 · Understand your business</span><span>02 · Explore buyer segments</span><span>03 · Review your campaign</span></div>
-  <dialog id="manual-business" aria-labelledby="manual-title">
-    <button type="button" class="creator-close" data-close-manual aria-label="Close">×</button>
-    <h2 id="manual-title">Tell us about your business</h2><p>We'll build your campaigns from your answers.</p>
-    <form action="/creator" method="post" class="form" id="manual-form">
-      {{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="mode" value="manual">
-      <label>What do you sell or want to build?<textarea name="business" required maxlength="3000" placeholder="An AI assistant that helps sales teams follow up on enquiries"></textarea></label>
-      <label>Who is your ideal customer?<textarea name="customer" required maxlength="3000" placeholder="Sales leaders at growing service businesses"></textarea></label>
-      <label>Which markets or geography?<input name="geography" required maxlength="200" placeholder="UAE, starting with Dubai"></label>
-      <p class="hint" id="manual-help">Complete all three answers to continue. Your answers can be edited before approval.</p>
-      <button type="submit" class="primary" id="generate-campaigns" aria-describedby="manual-help">Generate my campaigns →</button>
-    </form>
-  </dialog>
-  {% if projects %}<details class="card"><summary>Create another campaign for an existing business</summary>
-    <form action="/creator" method="post" class="form">{{ csrf_field }}<input type="hidden" name="request_key" value="{{ request_key }}"><input type="hidden" name="mode" value="existing">
-      <label>Business<select name="project_id">{% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label>
-      <label>Audience<input name="audience" required placeholder="e.g. Hotel operations teams in Dubai"></label><button type="submit">Draft campaign</button>
-    </form></details>{% endif %}
-  {% if drafts %}<section class="card"><h2>Pick up where you left off</h2>{% for d in drafts %}<p><a href="/creator/{{ d.id }}">{{ d.inputs.website or d.inputs.business or d.inputs.audience }}</a> <span class="tag">{{ d.status }}</span></p>{% endfor %}</section>{% endif %}
-  <p class="muted small"><a href="/campaigns#new-campaign">Manual setup or an existing contact list</a></p>
+  <div class="creator-steps"><span>01 · Define target clients</span><span>02 · Review target brief</span><span>03 · Approve and research</span></div>
+  {% if drafts %}<section class="card"><h2>Pick up where you left off</h2>{% for d in drafts %}<p><a href="/creator/{{ d.id }}">{{ d.inputs.audience or d.inputs.business or d.inputs.website }}</a> <span class="tag">{{ d.status }}</span></p>{% endfor %}</section>{% endif %}
+  <p class="muted small"><a href="/campaigns#new-campaign">Advanced manual setup or an existing contact list</a></p>
 </div>
 {% endblock %}

@@ -12,9 +12,20 @@ Paralax-owned Pydantic contract. Product pages contain no Explee setup or credit
 Retired code/tests/instructions are under `archive/retired-explee-provider/`, outside the application
 package and pytest collection. Official API docs remain a research reference only.
 
+## Agency creation correction
+
+The owner clarified that Paralax is an agency finding its own clients. The default creator now prepares
+an owner-defined target brief locally. It does not analyse one supplied prospect website, require an LLM,
+or invent audience segments. Agency identity/offer is separate from prospects and target geography.
+Validated targeting is included in the existing brief approval hash and mapper input. No migration is
+needed; existing JSON/versioned brief/profile storage is reused. Legacy saved drafts remain compatible.
+The master plan and 2026-12-20 agency task plan supersede earlier website-first instructions.
+
 ## What remains in the platform
 
-1. Website or three-answer campaign creation; reusable business profiles and editable audience drafts.
+1. Agency target-first campaign creation: company types, locations, buyer roles, characteristics/exclusions,
+   agency offer and buyer-problem hypothesis. No prospect website is required. Reuse the agency profile;
+   each audience can contain many companies. Websites are discovered later during research.
 2. Website snapshots and company index shared through our own database and existing fetch/discovery stack.
 3. Profile refresh into an editable draft; accept selected fields into immutable profile versions.
 4. Targeting requests become a reviewed filter plan through our existing LLM client. No search runs during

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from paralax.core.ids import new_id
 from paralax.db.models import Campaign, ClientProject, CreationSession, Job, ProjectProfileVersion, User
+from paralax.domain.countries import all_countries
 from paralax.services import campaign_creator as creator
 from paralax.web.auth import require_user
 from paralax.web.deps import get_db
@@ -48,12 +49,29 @@ async def new(request: Request, db: Session = Depends(get_db), user: User = Depe
             .limit(12)
         )
     )
+    profiles = {}
+    for project in projects:
+        profile = db.scalar(
+            select(ProjectProfileVersion)
+            .where(
+                ProjectProfileVersion.project_id == project.id,
+                ProjectProfileVersion.approved_at.is_not(None),
+            )
+            .order_by(ProjectProfileVersion.version.desc())
+        )
+        if profile:
+            profiles[project.id] = profile.content
+    requested_project = request.query_params.get("project_id")
+    selected_project = requested_project if requested_project in profiles else next(iter(profiles), "")
     return render(
         request,
         db,
         "creator_start.html",
         {
-            "projects": projects,
+            "projects": [p for p in projects if p.id in profiles],
+            "profiles": profiles,
+            "selected_project": selected_project,
+            "countries": all_countries(),
             "drafts": drafts,
             "request_key": new_id(),
         },
@@ -72,7 +90,10 @@ async def suggestions(
 
 @router.post("/creator")
 async def start(request: Request, db: Session = Depends(get_db), user: User = Depends(require_user)):  # noqa: B008
-    form = dict(await request.form())
+    submitted_form = await request.form()
+    form = dict(submitted_form)
+    if form.get("mode") == "agency":
+        form["countries"] = submitted_form.getlist("countries")
     try:
         row = creator.start_creation(db, user=user, inputs=form, clock=request.app.state.clock)
         db.commit()

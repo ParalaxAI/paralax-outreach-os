@@ -41,9 +41,15 @@ def start_creation(session: Session, *, user: User, inputs: dict, clock: Clock) 
         raise ValueError("Invalid creation request.")
     request_key = f"{user.id}:{request_key}"
     previous = session.scalar(select(CreationSession).where(CreationSession.request_key == request_key))
+    mode = str(inputs.get("mode") or "agency")
+    if mode == "agency":
+        from paralax.services.agency_campaigns import start
+
+        return start(
+            session, user=user, inputs=inputs, request_key=request_key, previous=previous, clock=clock
+        )
     if previous is not None:
         return previous
-    mode = str(inputs.get("mode") or "website")
     cleaned = {
         key: str(inputs.get(key) or "").strip()
         for key in (
@@ -136,6 +142,13 @@ def generate_creation(
 ) -> None:
     if row.status in ("ready", "submitted", "cancelled"):
         return
+    if row.inputs.get("mode") == "agency":
+        from paralax.services.agency_campaigns import prepare
+
+        row.draft = prepare(row)
+        row.status, row.revision = "ready", row.revision + 1
+        row.progress = ["Target criteria saved", "Target brief ready for review"]
+        return
     sources: list[dict] = [{"id": "owner_input", "text": canonical_json(row.inputs), "url": ""}]
     warnings: list[str] = []
     if row.inputs.get("website"):
@@ -198,6 +211,9 @@ def prepare_creation(ctx: JobContext, job) -> dict:
     row = ctx.session.get(CreationSession, job.payload.get("creation_id"), with_for_update=True)
     if row is None or row.status != "queued":
         return {"skipped": True}
+    if row.inputs.get("mode") == "agency":
+        generate_creation(ctx.session, row, clock=ctx.clock)
+        return {"creation_id": row.id, "status": row.status}
     kb = KnowledgeBase.load(BriefDrafter.name)
     register_version(ctx.session, kb, ctx.clock)
     llm = LLMClient(session=ctx.session, clock=ctx.clock, settings=ctx.settings)
@@ -264,6 +280,21 @@ def submit_creation(
     from paralax.agents.market_mapper.brief_validation import validate_brief
 
     # Validate everything before creating any campaign/approval; budget is a per-campaign limit.
+    if row.inputs.get("mode") == "agency":
+        from paralax.services.campaign_targeting import normalize_targeting
+
+        for i in selected:
+            segment = segments[i]
+            normalize_targeting(
+                {
+                    "audience": segment.get("name", ""),
+                    "buyer_role": segment.get("buyer_role", ""),
+                    "inclusion": segment.get("inclusion", []),
+                    "exclusion": segment.get("exclusion", []),
+                    "geography": draft.get("geography", ""),
+                    "countries": draft.get("target_countries", []),
+                }
+            )
     for i in selected:
         validation = validate_brief(
             segments[i].get("problem", ""),
@@ -286,15 +317,37 @@ def submit_creation(
         .order_by(ProjectProfileVersion.version.desc())
         .with_for_update()
     )
+    if (
+        row.inputs.get("mode") == "agency"
+        and row.inputs.get("base_profile_id")
+        and (previous is None or previous.id != row.inputs["base_profile_id"])
+    ):
+        raise ValueError("Your agency profile changed. Start a new draft using the current agency details.")
+    profile_content = {
+        **draft,
+        "business": draft.get("description", ""),
+        "customer": row.inputs.get("customer", ""),
+    }
+    if row.inputs.get("mode") == "agency":
+        # Audiences/target geography belong to this campaign, never the seller's reusable identity.
+        base = (
+            session.get(ProjectProfileVersion, row.inputs.get("base_profile_id"))
+            if row.inputs.get("base_profile_id")
+            else None
+        )
+        profile_content = {
+            "name": draft["name"],
+            "description": draft.get("description", ""),
+            "business": draft.get("description", ""),
+            "offer": draft["offer"],
+            "geography": (base.content if base else {}).get("geography", ""),
+            "sources": draft.get("sources", []),
+        }
     profile = ProjectProfileVersion(
         project_id=project.id,
         version=(previous.version + 1 if previous else 1),
-        content={
-            **draft,
-            "business": draft.get("description", ""),
-            "customer": row.inputs.get("customer", ""),
-        },
-        content_hash=sha256_hex(canonical_json(draft)),
+        content=profile_content,
+        content_hash=sha256_hex(canonical_json(profile_content)),
         approved_at=clock.now(),
     )
     session.add(profile)
@@ -303,10 +356,26 @@ def submit_creation(
     for i in selected:
         segment = segments[i]
         campaign = create_campaign(
-            session, name=f"{draft['name']} · {segment['name']}"[:200], owner_user_id=user.id, clock=clock
+            session,
+            name=f"{draft['name']} · {segment['name']}"[:200],
+            owner_user_id=user.id,
+            clock=clock,
+            target_countries=draft.get("target_countries"),
         )
         campaign.project_id, campaign.profile_id = project.id, profile.id
         campaign.segment = {**segment, "creation_id": row.id, "source_revision": revision}
+        targeting = {
+            "audience": segment.get("name", ""),
+            "buyer_role": segment.get("buyer_role", ""),
+            "inclusion": segment.get("inclusion", []),
+            "exclusion": segment.get("exclusion", []),
+            "geography": draft.get("geography", ""),
+            "countries": campaign.target_countries,
+            "basis": "Owner-defined guidance; confirm each company's fit from evidence.",
+        }
+        limits = {"channels": [channel], "budget": budget}
+        if row.inputs.get("mode") == "agency":
+            limits["targeting"] = targeting
         submit_brief(
             session,
             campaign,
@@ -316,7 +385,7 @@ def submit_creation(
             goal_number=goal_number,
             goal_metric=goal_metric,
             goal_date=date.fromisoformat(goal_date),
-            limits={"channels": [channel], "budget": budget},
+            limits=limits,
             sender_name=sender_name,
             sender_company=draft["name"],
             research_guidance=canonical_json(

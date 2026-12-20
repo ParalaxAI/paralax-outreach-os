@@ -231,6 +231,12 @@ def retarget(session, campaign, *, user, edits, request_key, clock):
         "retargeted_by": None,
         "retarget_request_key": None,
     }
+    limits = dict(previous.limits or {})
+    if "targeting" in limits:
+        limits["targeting"] = {
+            **limits["targeting"],
+            **{key: updated[key] for key in ("buyer_role", "geography", "inclusion", "exclusion")},
+        }
     brief = submit_brief(
         session,
         replacement,
@@ -240,7 +246,7 @@ def retarget(session, campaign, *, user, edits, request_key, clock):
         goal_number=previous.goal_number,
         goal_metric=previous.goal_metric,
         goal_date=previous.goal_date,
-        limits=previous.limits,
+        limits=limits,
         sender_name=previous.sender_name,
         sender_company=previous.sender_company,
         research_guidance=canonical_json(updated),

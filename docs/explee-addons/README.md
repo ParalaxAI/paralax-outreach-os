@@ -1,5 +1,7 @@
 # Workflow add-ons — no Explee service dependency
 
+The agency creator now starts with target companies/locations/roles and an outreach angle, without a prospect website. See docs/AGENCY_WORKFLOW_CONTEXT.md.
+
 The owner's clarification is implemented: workflow inspiration only. All campaigns, data access,
 approvals and sending remain in Paralax's existing stack. Explee runtime connectors are retired.
 

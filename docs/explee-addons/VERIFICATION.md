@@ -1,33 +1,34 @@
-# Local verification — inspiration-only correction
+# Local verification — agency target-first campaign creation
 
-This correction starts at the earlier add-on commit `0635dd77ed5bba3b263ba14e502f3cb82a0b8ded`.
+This release builds on the inspiration-only correction at `a8ba330de76340b32eea2292efdd9214c68a92f4`.
 No pushed CI or production result is claimed.
 
-- Final SQLite workflow/native-parser/local-index/registry/Contact Finder/web/import/safety regression:
-  **96 passed, 1 skipped**. The skipped row-lock concurrency case requires Postgres.
-- Final Postgres 17 native contract, upgrade behavior, add-on services, registry, existing safety and web:
-  **44 passed**, including the concurrency path and rejection of retired-provider candidate imports.
-- Complete local guardrail run: **544 passed**. All nine gates, STOP/DNC and existing holds remain.
-- Ruff over `src tests`, Git whitespace checks and locked dependency sync passed.
-- SQLite and Postgres upgrade to `a2b194c63d90`, followed by `alembic check`, passed without model drift.
-- Built application wheel inspected: no Explee connector filename or `api.explee.com` endpoint in code.
-  Source scan finds no Explee API endpoint or key field in the active application.
+- Final SQLite agency intake, review, approval hashing, repeated campaign/profile reuse, native workflow,
+  legacy saved creator, import, ownership, email-volume and existing campaign services/forms/flow checks:
+  **106 passed**.
+- Focused agency/creator/add-on/ownership/email-volume checks on Postgres 17: **59 passed**.
+- Existing campaign services/forms/approval flow, Market Mapper and Copywriter sender regression:
+  **91 passed** on SQLite.
+- Complete local guardrail suite: **544 passed**.
+- Real local browser flow: target audience/criteria → review → goal/channel/budget → existing brief
+  approval queue → agency profile reused for the next audience. Desktop/mobile screenshots recorded,
+  390px layout fits, and no JavaScript errors. No website, model or provider call was used by this flow.
+- Ruff over `src tests`, Git whitespace checks and locked dependency sync passed. SQLite/Postgres
+  `alembic check` passed; no new migration or dependency was needed.
 
-The new native contract tests prove that all four Explee selections are unregistered, the credential is
-absent from AdapterSettings, local lookup makes no HTTP call, results cannot cross business boundaries,
-lookup receipts are local/zero-cost, and upgrade disables only retired bindings while preserving saved
-receipts and stopping unfinished legacy operations. The web tests exercise manual filter approval,
-confirmed LOCAL background lookup, empty-result completion and a 409 for importing retired-provider data.
+Tests caught the existing limits normalizer discarding new targeting before brief persistence. It now
+validates/preserves an optional targeting snapshot while retaining the old shape for older briefs.
+The snapshot reaches Market Mapper input and participates in existing approval hashes. Retargeting
+updates its role/location/criteria for fresh approval. Pending approval rejects changed target criteria.
+Goal/budget edits through the legacy brief form preserve targeting in the next approval snapshot.
+Stale agency profiles and foreign agency workspaces fail visibly; repeated request identity rejects
+conflicting targeting. Explicit owner criteria are formatted locally, never overwritten by model guesses.
 
-A Postgres check caught JSON-column equality in an initial DISTINCT query; the query now uses an owned
-person-ID subquery, and the final Postgres checks above pass. No test fixture was changed to hide it.
-Provider-specific contract tests and the old paid-search UI test are archived because the owner removed
-that feature. Their original cases remain intact. Reusable safety cases remain active; new native/UI/
-migration tests cover the replacement specification. Archive is excluded from runtime and test discovery.
+The old website-first page test and instructions are retained intact under archive/target-first-creator/.
+Legacy service modes/saved drafts and ownership checks remain active. New tests cover the owner-requested
+agency specification rather than keeping obsolete website-first labels in the product.
 
-The full 21-minute suite was not rerun for this correction. Earlier package results are historical and
-are not represented as current CI. No real Explee call, replacement paid data vendor, model inference,
-external send, production migration, deployment or GO LIVE occurred during this correction.
-
-Official API reference materials and old implementation files are retained only as research/archive.
-They are not imported by the platform, packaged in its wheel or instructions to enable the service.
+The full suite was not rerun for this change, and these local checks are not live-model qualification or
+CI. No research/send, paid request, Explee integration, production migration/deployment, eval waiver or
+GO LIVE occurred. Arbitrary company traits remain research guidance requiring findings/target review.
+Earlier provider-removal reference material and official API docs are historical/research only.
